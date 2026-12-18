@@ -101,16 +101,23 @@ export function CategoryGrid({ categories }: { categories: Category[] }) {
               ) : (
                 <div className="grid h-full place-items-center bg-ink-800 text-3xl">{c.icon}</div>
               )}
-              <div className="absolute inset-0 bg-gradient-to-t from-ink-950 via-ink-950/40 to-transparent" />
-              <span className="absolute left-2.5 top-2.5 grid h-8 w-8 place-items-center rounded-xl bg-ink-950/70 text-sm backdrop-blur">
-                {c.icon}
-              </span>
+              <div className="absolute inset-0 bg-gradient-to-t from-ink-950/95 via-ink-950/25 to-ink-950/70" />
+              {/* The name goes on TOP, on its own solid bar. On a photograph the
+                  old bottom caption sat over the busiest part of the picture and
+                  at 13px it was unreadable on a phone — the owner's complaint. */}
+              <div className="absolute inset-x-0 top-0 flex items-start gap-2 bg-gradient-to-b from-ink-950/95 via-ink-950/70 to-transparent p-2.5">
+                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-ink-950/85 text-sm ring-1 ring-white/15 backdrop-blur">
+                  {c.icon}
+                </span>
+                <p className="min-w-0 flex-1 pt-1.5 text-[13.5px] font-bold leading-[1.15] text-white [text-shadow:0_1px_6px_rgba(0,0,0,0.9)]">
+                  {c.name_bn}
+                </p>
+              </div>
             </div>
-            <div className="absolute inset-x-0 bottom-0 p-3">
-              <p className="text-[13px] font-semibold leading-tight">{c.name_bn}</p>
-              <p className="mt-0.5 flex items-center gap-1 text-[10.5px] text-leaf-300 opacity-0 transition group-hover:opacity-100">
+            <div className="absolute inset-x-0 bottom-0 flex items-center justify-end gap-1 p-2.5">
+              <span className="flex items-center gap-1 rounded-full bg-white/10 px-2 py-0.5 text-[10.5px] font-semibold text-leaf-200 backdrop-blur transition group-hover:bg-leaf-500/25">
                 দেখুন <ArrowRight className="h-3 w-3" />
-              </p>
+              </span>
             </div>
           </Link>
           </TiltCard>
