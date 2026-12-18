@@ -117,11 +117,15 @@ export function ProductCard({ product, priority = false }: { product: Product; p
         </div>
 
         <div className="mt-auto pt-3">
-          <div className="flex items-end justify-between gap-2">
-            <div className="leading-tight">
-              <p className="text-[17px] font-bold text-neu-accent-strong">
+          {/* On a two-up phone grid the stepper used to squeeze this column
+              until the price broke one character per line. Price keeps its width
+              (`min-w-0` + `nowrap`) and the stepper is `shrink-0`, so at worst
+              the row wraps — the text never collapses vertically again. */}
+          <div className="flex flex-wrap items-end justify-between gap-x-2 gap-y-1.5">
+            <div className="min-w-0 flex-1 whitespace-nowrap leading-tight">
+              <p className="text-[15px] font-bold text-neu-accent-strong sm:text-[17px]">
                 {money(product.price, isBn)}
-                <span className="ml-1 text-[11px] font-medium text-neu-faint">
+                <span className="ml-1 whitespace-nowrap text-[11px] font-medium text-neu-faint">
                   /{product.unit}
                 </span>
               </p>
@@ -133,7 +137,7 @@ export function ProductCard({ product, priority = false }: { product: Product; p
             </div>
 
             {qty > 0 ? (
-              <div className="neu-inset-xs flex items-center gap-1 rounded-full p-0.5">
+              <div className="neu-inset-xs flex shrink-0 items-center gap-1 rounded-full p-0.5">
                 <button
                   type="button"
                   onClick={() => cart.setQty(product.id, qty - 1)}

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useLocale } from "@/lib/locale";
 
@@ -27,6 +27,63 @@ type StripCategory = {
 export function CategoryStrip({ categories }: { categories: StripCategory[] }) {
   const { t } = useLocale();
   const rail = useRef<HTMLDivElement>(null);
+
+  /* Gentle self-scroll: the strip drifts left→right on its own so a visitor
+     who never touches it still sees the whole catalogue. It pauses the moment a
+     finger or pointer lands (so it never fights a drag), resumes a few seconds
+     after release, loops at the end, and stays completely still for anyone who
+     asked for reduced motion. */
+  useEffect(() => {
+    const el = rail.current;
+    if (!el) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+    let paused = false;
+    let resume: ReturnType<typeof setTimeout> | undefined;
+    let frame = 0;
+    let last = 0;
+
+    const hold = () => {
+      paused = true;
+      if (resume) clearTimeout(resume);
+    };
+    const release = () => {
+      if (resume) clearTimeout(resume);
+      resume = setTimeout(() => {
+        paused = false;
+      }, 2500);
+    };
+
+    const tick = (now: number) => {
+      if (!paused && el.scrollWidth > el.clientWidth) {
+        if (now - last > 32) {
+          last = now;
+          el.scrollLeft += 0.6;
+          if (el.scrollLeft + el.clientWidth >= el.scrollWidth - 1) el.scrollLeft = 0;
+        }
+      }
+      frame = requestAnimationFrame(tick);
+    };
+
+    el.addEventListener("pointerdown", hold, { passive: true });
+    el.addEventListener("pointerup", release, { passive: true });
+    el.addEventListener("pointercancel", release, { passive: true });
+    el.addEventListener("pointerleave", release, { passive: true });
+    el.addEventListener("focusin", hold);
+    el.addEventListener("focusout", release);
+    frame = requestAnimationFrame(tick);
+
+    return () => {
+      cancelAnimationFrame(frame);
+      if (resume) clearTimeout(resume);
+      el.removeEventListener("pointerdown", hold);
+      el.removeEventListener("pointerup", release);
+      el.removeEventListener("pointercancel", release);
+      el.removeEventListener("pointerleave", release);
+      el.removeEventListener("focusin", hold);
+      el.removeEventListener("focusout", release);
+    };
+  }, []);
 
   if (!categories.length) return null;
 

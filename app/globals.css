@@ -31,7 +31,7 @@
   --neu-highlight: #ffffff;
   --neu-ink: #26301f;
   --neu-muted: #5c6650;
-  --neu-faint: #6f7a63;
+  --neu-faint: #54604a; /* was #6f7a63 — lifted to clear WCAG AA 4.5:1 on the light surface */
   --neu-accent: #15803d;
   --neu-accent-strong: #0f3d22;
   --neu-accent-soft: #e3f2d8;
