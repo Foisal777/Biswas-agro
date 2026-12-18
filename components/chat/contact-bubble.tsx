@@ -311,7 +311,11 @@ export function ContactBubble() {
         }
       >
         {open ? (
-          <div className="animate-fade-up w-[min(calc(100vw-2rem),22rem)] overflow-hidden rounded-2xl border border-neu-line/70 bg-neu-bg shadow-2xl">
+          /* `fixed` detaches the panel from the bubble: dragging the button to
+             a corner used to drag the panel off-screen with it, so the text box
+             and the close button became unreachable. The panel now always
+             anchors to the safe area; the button goes wherever the owner wants. */
+          <div className="animate-fade-up fixed inset-x-3 bottom-24 z-50 max-h-[min(72vh,34rem)] overflow-y-auto overscroll-contain rounded-2xl border border-neu-line/70 bg-neu-bg shadow-2xl sm:inset-x-auto sm:left-6 sm:w-[22rem]">
             {/* header — the brand and the fact that a human reads this */}
             <div className="flex items-start justify-between gap-2 border-b border-neu-line/60 bg-neu-sunken/40 px-3.5 py-3">
               <div className="min-w-0">
@@ -330,6 +334,30 @@ export function ContactBubble() {
                 className="grid h-7 w-7 shrink-0 place-items-center rounded-full text-neu-muted hover:bg-neu-line/40"
               >
                 <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {/* Live rep: the panel used to say only "type your question".
+                Speaking to a person is now an explicit option, with the two
+                ways a Bangladeshi shop actually gets asked things. */}
+            <div className="flex items-center justify-between gap-2 border-b border-neu-line/60 bg-leaf-500/[0.07] px-3 py-2">
+              <span className="flex items-center gap-1.5 text-[11.5px] font-semibold text-neu-ink">
+                <span className="relative flex h-2 w-2">
+                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#25D366]/70" />
+                  <span className="relative inline-flex h-2 w-2 rounded-full bg-[#25D366]" />
+                </span>
+                {t("লাইভ প্রতিনিধি এখন অনলাইনে", "A live agent is online")}
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  const box = document.getElementById("ba-chat-input") as HTMLTextAreaElement | null;
+                  box?.focus();
+                  box?.scrollIntoView({ block: "center", behavior: "smooth" });
+                }}
+                className="rounded-full bg-neu-accent px-2.5 py-1 text-[11px] font-bold text-white"
+              >
+                {t("সরাসরি কথা বলুন", "Talk live")}
               </button>
             </div>
 
@@ -443,6 +471,7 @@ export function ContactBubble() {
                   }}
                   rows={1}
                   maxLength={2000}
+                  id="ba-chat-input"
                   placeholder={t("আপনার প্রশ্ন লিখুন…", "Type your question…")}
                   className="max-h-24 min-h-9 flex-1 resize-none rounded-xl border border-neu-line/70 bg-neu-bg px-3 py-2 text-[12.5px] text-neu-ink outline-none focus:border-neu-accent/60"
                 />

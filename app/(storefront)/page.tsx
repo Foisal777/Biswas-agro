@@ -197,7 +197,7 @@ async function loadHomeSections() {
     getPackages(),
     /* One query serves every slice size the ring may use; in-stock only, since
        a sold-out product at the front of the wheel is a dead end. */
-    getProducts({ sort: "newest", inStockOnly: true, limit: 24 }),
+    getProducts({ sort: "newest", inStockOnly: true, limit: 60 }),
     getBlogPosts(3),
     getFarmers(),
     getApprovedReviews(undefined, 6),
@@ -330,8 +330,31 @@ async function HomeSections() {
         spin_speed: 14,
         free_spin: true,
       });
-      const limit = Math.max(6, Math.min(24, Number(config.limit) || 12));
-      const shown = ringPool.slice(0, limit);
+      const limit = Math.max(6, Math.min(40, Number(config.limit) || 12));
+      /* The wheel used to take the newest N, and the newest N were often two
+         categories in a row — so the shop looked like it sold only ghee and
+         honey. Round-robin across categories means every kind of goods shows
+         up in the first lap, and a newly added product still enters at once
+         (it leads its own category's queue). */
+      const buckets = new Map<string, typeof ringPool>();
+      for (const product of ringPool) {
+        const key = product.category_id ?? "other";
+        const bucket = buckets.get(key);
+        if (bucket) bucket.push(product);
+        else buckets.set(key, [product]);
+      }
+      const mixed: typeof ringPool = [];
+      for (let row = 0; mixed.length < ringPool.length; row += 1) {
+        let placed = false;
+        for (const bucket of buckets.values()) {
+          if (row < bucket.length) {
+            mixed.push(bucket[row]);
+            placed = true;
+          }
+        }
+        if (!placed) break;
+      }
+      const shown = mixed.slice(0, limit);
       /* Speed and free-spin come from the homepage manager, so the owner tunes
          the wheel without a deploy. Seconds-per-turn is the number he thinks
          in; the component converts it to degrees. */
@@ -342,7 +365,9 @@ async function HomeSections() {
       return shown.length >= 2 ? (
         <ProductRing
           products={shown}
-          categories={categories}
+          /* Only chips that actually have a card behind them: a chip that
+             spins the wheel to an empty cylinder is a dead end. */
+          categories={categories.filter((c) => shown.some((p) => p.category_id === c.id))}
           headingBn={String(config.heading_bn)}
           spin={free}
           secondsPerTurn={seconds}
