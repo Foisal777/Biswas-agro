@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { currentUser } from "@/lib/api";
-import { db } from "@/lib/db";
+import { DbUnavailable } from "@/components/account/db-unavailable";
+import { db, isDbConfigured } from "@/lib/db";
 import { NotificationList } from "@/components/notification-list";
 import { PushOptIn } from "@/components/push-opt-in";
 
@@ -9,6 +10,9 @@ export const dynamic = "force-dynamic";
 export const metadata = { title: "নোটিফিকেশন", robots: { index: false } };
 
 export default async function NotificationsPage() {
+  /* No database → do not crash; the panel explains why. */
+  if (!isDbConfigured()) return <DbUnavailable />;
+
   const user = await currentUser().catch(() => null);
   if (!user) redirect("/login?next=/account/notifications");
 

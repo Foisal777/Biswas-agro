@@ -1,5 +1,7 @@
 import { db, isDbConfigured } from "@/lib/db";
+import { FALLBACK_PACKAGES } from "@/lib/fallback-catalog";
 import { SimpleManager } from "@/components/admin/simple-manager";
+import { DemoCatalogueBanner } from "@/components/admin/demo-catalogue-banner";
 
 export const dynamic = "force-dynamic";
 
@@ -16,6 +18,7 @@ export const dynamic = "force-dynamic";
 
 export default async function AdminFoodPlansPage() {
   let rows: Record<string, unknown>[] = [];
+  let stored = 0;
   let activeSubs = 0;
   let dbReady = isDbConfigured();
 
@@ -29,19 +32,25 @@ export default async function AdminFoodPlansPage() {
           .eq("status", "active"),
       ]);
       rows = (data ?? []) as Record<string, unknown>[];
+      stored = data?.length ?? 0;
       activeSubs = count ?? 0;
     } catch {
       dbReady = false;
     }
   }
 
+  /* The storefront keeps selling demo plans when the table is empty — show the
+     same rows here (read-only) so the owner can import them in one click. */
+  if (!stored) rows = FALLBACK_PACKAGES as unknown as Record<string, unknown>[];
+
   return (
     <SimpleManager
       title="মাসিক ফুড সাবস্ক্রিপশন"
-      subtitle={`${rows.length}টি প্ল্যান · ${activeSubs}টি চালু সাবস্ক্রিপশন · ওয়েবসাইটের /subscription পেজ এখান থেকেই বদলাবে`}
+      subtitle={`${rows.length}টি প্ল্যান${stored ? "" : " (ডেমো)"} · ${activeSubs}টি চালু সাবস্ক্রিপশন · ওয়েবসাইটের /subscription পেজ এখান থেকেই বদলাবে`}
       resource="subscription-plans"
       initial={rows}
       dbReady={dbReady}
+      notice={dbReady && !stored ? <DemoCatalogueBanner rows={rows.length} what="ফুড প্ল্যান" /> : null}
       emptyRow={{
         slug: "",
         name_bn: "",

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { currentUser } from "@/lib/api";
-import { db } from "@/lib/db";
+import { DbUnavailable } from "@/components/account/db-unavailable";
+import { db, isDbConfigured } from "@/lib/db";
 import {
   getReferralSettings,
   getWalletLedger,
@@ -24,6 +25,9 @@ export const metadata: Metadata = {
    the copy truthful. The code claim posts to /api/referral.
    ------------------------------------------------------------------------ */
 export default async function AccountWalletPage() {
+  /* No database → do not crash; the panel explains why. */
+  if (!isDbConfigured()) return <DbUnavailable />;
+
   const user = await currentUser();
   if (!user) return null;
 

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { currentUser } from "@/lib/api";
-import { db } from "@/lib/db";
+import { DbUnavailable } from "@/components/account/db-unavailable";
+import { db, isDbConfigured } from "@/lib/db";
 import { AddressManager } from "@/components/address-manager";
 import type { Address } from "@/lib/types";
 
@@ -13,6 +14,9 @@ export const metadata: Metadata = {
 
 
 export default async function AddressesPage() {
+  /* No database → do not crash; the panel explains why. */
+  if (!isDbConfigured()) return <DbUnavailable />;
+
   const user = await currentUser();
   if (!user) return null;
 

@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight, MapPin, Package, Repeat } from "lucide-react";
 import { currentUser } from "@/lib/api";
-import { db } from "@/lib/db";
+import { DbUnavailable } from "@/components/account/db-unavailable";
+import { db, isDbConfigured } from "@/lib/db";
 import { getOrdersForUser } from "@/lib/data";
 import { formatDateBn, money } from "@/lib/format";
 import type { Order, Subscription } from "@/lib/types";
@@ -16,6 +17,9 @@ export const metadata: Metadata = {
 
 
 export default async function AccountDashboard() {
+  /* No database → do not crash; the panel explains why. */
+  if (!isDbConfigured()) return <DbUnavailable />;
+
   const user = await currentUser();
   if (!user) return null;
 

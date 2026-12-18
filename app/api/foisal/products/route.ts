@@ -4,6 +4,13 @@ import { created, fail, handleError, ok, requirePermission } from "@/lib/api";
 import { diffOf, recordAudit } from "@/lib/audit";
 import { clientIp } from "@/lib/api";
 import { productSchema } from "@/lib/validation";
+import { isFallbackId } from "@/lib/fallback-catalog";
+
+/* Demo catalogue rows (lib/fallback-catalog.ts) live in the bundle, not in the
+   database: PATCH/DELETE on a "fallback-*" id cannot match any row. Explain
+   that instead of letting PostgREST answer with PGRST116. */
+const DEMO_ROW_MESSAGE =
+  "এটি ডেমো পণ্য — আগে অ্যাডমিন প্যানেলের পণ্য পেজে “ডেমো ক্যাটালগ ডেটাবেসে আনুন” চাপুন।";
 
 export const dynamic = "force-dynamic";
 
@@ -59,9 +66,15 @@ export async function POST(req: Request) {
 export async function PATCH(req: Request) {
   try {
     const actor = await requirePermission("products.write");
-    const data = productSchema.parse(await req.json());
+    const body = await req.json();
+    /* Check the demo id BEFORE schema validation: `productSchema` demands a
+       UUID, so a "fallback-*" id was rejected as "Invalid uuid" — technically
+       true, but it hides the real reason and the fix (import the demo rows). */
+    if (isFallbackId((body as { id?: unknown }).id as string | undefined)) {
+      return fail(DEMO_ROW_MESSAGE, 409);
+    }
+    const data = productSchema.parse(body);
     if (!data.id) return fail("পণ্যের আইডি দিন", 422);
-
     const { data: before } = await db().from("products").select("*").eq("id", data.id).maybeSingle();
 
     const { data: product, error } = await db()
@@ -98,6 +111,7 @@ export async function DELETE(req: Request) {
     const actor = await requirePermission("products.write");
     const id = new URL(req.url).searchParams.get("id");
     if (!id) return fail("পণ্যের আইডি দিন", 422);
+    if (isFallbackId(id)) return fail(DEMO_ROW_MESSAGE, 409);
 
     // Soft delete keeps order history intact.
     const { error } = await db().from("products").update({ is_active: false }).eq("id", id);

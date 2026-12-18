@@ -1,11 +1,29 @@
 import { redirect } from "next/navigation";
 import { currentUser } from "@/lib/api";
+import { isDbConfigured } from "@/lib/db";
 import { getSellerByUser } from "@/lib/sellers";
 import { AccountNav } from "@/components/account-nav";
 
 export default async function AccountLayout({ children }: { children: React.ReactNode }) {
   const user = await currentUser();
   if (!user) redirect("/login?next=/account");
+
+  /* Every account screen reads orders / addresses / wallet from Supabase. With
+     no database configured (fresh clone, demo mode) `db()` throws and the whole
+     section answered 500 — explain it instead of crashing. */
+  if (!isDbConfigured()) {
+    return (
+      <div className="container-x py-16">
+        <div className="card mx-auto max-w-lg p-6 text-center">
+          <h1 className="text-lg font-bold">অ্যাকাউন্ট এখনো চালু হয়নি</h1>
+          <p className="mt-2 text-[12.5px] leading-relaxed text-sand-100/60">
+            ডেটাবেস সংযুক্ত নেই, তাই অর্ডার, ঠিকানা ও ওয়ালেট দেখানো যাচ্ছে না। Supabase
+            env vars বসানোর পর অ্যাকাউন্টের সব তথ্য এখানেই দেখা যাবে।
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   // The sellers table is the source of truth for "is a seller"; the profile
   // flag is only a hint that survives a DB blip.

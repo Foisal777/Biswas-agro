@@ -136,6 +136,10 @@ const nextConfig: NextConfig = {
     // AVIF first: ~50% smaller than JPEG at the same quality. WebP is the
     // automatic fallback for Safari < 16.
     formats: ["image/avif", "image/webp"],
+    /* Explicit allow-list: Next 16 turns this warning into a hard error, and
+       the hero passes quality={70} — without it the LCP image would fall back
+       to the default quality (i.e. a bigger file) once we upgrade. */
+    qualities: [70, 75],
     deviceSizes: [360, 420, 640, 768, 1024, 1280, 1536, 1920],
     imageSizes: [56, 64, 96, 128, 192, 256, 384],
     minimumCacheTTL: 60 * 60 * 24 * 30, // 30 days

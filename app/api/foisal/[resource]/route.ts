@@ -1,4 +1,5 @@
 import { revalidatePath } from "next/cache";
+import { isFallbackId } from "@/lib/fallback-catalog";
 import { invalidateCatalogue } from "@/lib/catalogue-cache";
 import { dbDynamic } from "@/lib/db";
 import { fail, handleError, ok, requirePermission } from "@/lib/api";
@@ -18,6 +19,11 @@ import {
   deliveryZoneSchema,
   walletAdjustSchema,
 } from "@/lib/validation";
+
+/* Demo catalogue rows live in the bundle (lib/fallback-catalog.ts), not in the
+   database — a PATCH/DELETE on a "fallback-*" id can never match a row. */
+const DEMO_ROW_MESSAGE =
+  "এটি ডেমো সারি — আগে অ্যাডমিন প্যানেলের পণ্য পেজে “ডেমো ক্যাটালগ ডেটাবেসে আনুন” চাপুন।";
 
 export const dynamic = "force-dynamic";
 
@@ -744,6 +750,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ resour
     const raw = (await req.json()) as Record<string, unknown>;
     const id = raw.id;
     if (typeof id !== "string") return fail("আইডি দিন", 422);
+    if (isFallbackId(id)) return fail(DEMO_ROW_MESSAGE, 409);
 
     /* "wallet" maps to the profiles table for READING balances only. A generic
        update here could set any column — including `role`. */
@@ -933,6 +940,7 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ resou
 
     const id = new URL(req.url).searchParams.get("id");
     if (!id) return fail("আইডি দিন", 422);
+    if (isFallbackId(id)) return fail(DEMO_ROW_MESSAGE, 409);
 
     /* Removing a person from a coupon's audience: DELETE
        /api/foisal/coupon-audiences?coupon=<id>&user=<id> */

@@ -9,10 +9,12 @@ export function DemoCatalogNotice() {
   return (
     <div className="container-x pt-4" role="status">
       <p className="rounded-xl border border-amber-300/70 bg-amber-50 px-4 py-3 text-[13px] leading-relaxed text-amber-900">
-        ডেমো ক্যাটালগ দেখানো হচ্ছে — ডেটাবেস এখনো সংযুক্ত হয়নি। Vercel/Railway-তে
-        Supabase env vars বসিয়ে SQL seed চালালেই আসল পণ্য দেখাবে।{" "}
+        ডেমো ক্যাটালগ দেখানো হচ্ছে — ডেটাবেসে এখনো পণ্য নেই, তাই নমুনা পণ্যই দেখাচ্ছে।
+        এগুলো এডিট করতে চাইলে অ্যাডমিন প্যানেলের <strong>পণ্য</strong> পেজে গিয়ে{" "}
+        <strong>“ডেমো ক্যাটালগ ডেটাবেসে আনুন”</strong> বাটনে চাপুন — এক ক্লিকে সব পণ্য,
+        ক্যাটাগরি, কম্বো ও ফুড প্ল্যান ডেটাবেসে চলে যাবে, তারপর সবই এডিট করা যাবে।{" "}
         <span className="text-amber-800/80">
-          (Demo catalogue — connect Supabase and run the seed SQL to show live products.)
+          (Demo catalogue — admin panel → পণ্য → “ডেমো ক্যাটালগ ডেটাবেসে আনুন” to make these rows editable.)
         </span>
       </p>
     </div>

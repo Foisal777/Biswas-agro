@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { currentUser } from "@/lib/api";
-import { db } from "@/lib/db";
+import { DbUnavailable } from "@/components/account/db-unavailable";
+import { db, isDbConfigured } from "@/lib/db";
 import { formatDateBn, money } from "@/lib/format";
 import { EmptyState } from "@/components/ui";
 import { SubscriptionControls } from "@/components/subscription-controls";
@@ -22,6 +23,9 @@ const freqLabels: Record<string, string> = {
 };
 
 export default async function SubscriptionsPage() {
+  /* No database → do not crash; the panel explains why. */
+  if (!isDbConfigured()) return <DbUnavailable />;
+
   const user = await currentUser();
   if (!user) return null;
 
