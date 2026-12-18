@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { BlogBody, BlogText } from "@/components/blog/localized-blog";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -171,8 +172,8 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
         </Link>
 
         <header className="mx-auto mt-5 max-w-3xl">
-          <span className="eyebrow mb-3">{post.tag_bn}</span>
-          <h1 className="text-[26px] font-bold leading-tight sm:text-[38px]">{post.title_bn}</h1>
+          <BlogText bn={post.tag_bn} en={post.tag_en} className="eyebrow mb-3" />
+          <BlogText as="h1" bn={post.title_bn} en={post.title_en} className="text-[26px] font-bold leading-tight sm:text-[38px]" />
           <div className="mt-3.5 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11.5px] text-sand-100/45">
             <span className="flex items-center gap-1.5"><User className="h-3.5 w-3.5" /> {post.author_bn}</span>
             <span className="flex items-center gap-1.5"><Clock className="h-3.5 w-3.5" /> {post.read_minutes} মিনিট পড়া</span>
@@ -186,7 +187,13 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
           </div>
         ) : null}
 
-        <div className="prose-bn mx-auto mt-8 max-w-3xl">{renderMarkdown(post.content_bn)}</div>
+        <div className="mx-auto mt-8 max-w-3xl">
+          <BlogBody
+            bn={renderMarkdown(post.content_bn)}
+            en={post.content_en ? renderMarkdown(post.content_en) : null}
+            className="prose-bn"
+          />
+        </div>
 
         <div className="mx-auto mt-8 flex max-w-3xl items-center justify-between gap-3 border-t border-white/[0.06] pt-5">
           <p className="text-[12px] text-sand-100/45">লেখাটি ভালো লাগলে শেয়ার করুন</p>
