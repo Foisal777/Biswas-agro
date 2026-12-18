@@ -97,15 +97,15 @@ export function TrackForm({ initialOrder }: { initialOrder: string }) {
         <div className="card p-5 animate-fade-up">
           <div className="flex flex-wrap items-start justify-between gap-3 border-b border-white/[0.06] pb-4">
             <div>
-              <p className="text-[10.5px] uppercase tracking-wider text-sand-100/40">অর্ডার নম্বর</p>
+              <p className="text-[10.5px] uppercase tracking-wider text-sand-100/60">অর্ডার নম্বর</p>
               <p className="font-mono text-base font-bold text-leaf-200">{order.order_no}</p>
             </div>
             <div className="text-right">
-              <p className="text-[10.5px] uppercase tracking-wider text-sand-100/40">সর্বশেষ আপডেট</p>
+              <p className="text-[10.5px] uppercase tracking-wider text-sand-100/60">সর্বশেষ আপডেট</p>
               <p className="text-[12px] font-medium">{formatDateTimeBn(order.updated_at ?? order.created_at)}</p>
             </div>
             <div className="text-right">
-              <p className="text-[10.5px] uppercase tracking-wider text-sand-100/40">মোট</p>
+              <p className="text-[10.5px] uppercase tracking-wider text-sand-100/60">মোট</p>
               <p className="text-base font-bold text-leaf-200">{money(Number(order.total), true)}</p>
             </div>
           </div>
@@ -129,13 +129,13 @@ export function TrackForm({ initialOrder }: { initialOrder: string }) {
                     ) : null}
                     <span
                       className={`relative z-10 grid h-7 w-7 shrink-0 place-items-center rounded-full text-[11px] ${
-                        done ? "bg-leaf-500 text-ink-900" : "bg-ink-700 text-sand-100/40"
+                        done ? "bg-leaf-500 text-ink-900" : "bg-ink-700 text-sand-100/60"
                       } ${current ? "ring-4 ring-leaf-500/20" : ""}`}
                     >
                       {done ? <CheckCircle2 className="h-4 w-4" /> : s.icon}
                     </span>
                     <div className="min-w-0 flex-1">
-                      <p className={`text-[13px] font-semibold ${done ? "text-sand-100" : "text-sand-100/45"}`}>
+                      <p className={`text-[13px] font-semibold ${done ? "text-sand-100" : "text-sand-100/60"}`}>
                         {s.bn}{" "}
                         {current ? (
                           <span className="ml-1 inline-flex items-center gap-1 rounded-full bg-leaf-600/20 px-2 py-0.5 text-[9.5px] font-bold text-leaf-700">
@@ -143,7 +143,7 @@ export function TrackForm({ initialOrder }: { initialOrder: string }) {
                           </span>
                         ) : null}
                       </p>
-                      <p className="text-[11px] text-sand-100/40">
+                      <p className="text-[11px] text-sand-100/60">
                         {i === 0 ? formatDateTimeBn(order.created_at) : done ? "সম্পন্ন" : "অপেক্ষমাণ"}
                       </p>
                     </div>
@@ -167,7 +167,7 @@ export function TrackForm({ initialOrder }: { initialOrder: string }) {
 
           {order.order_items?.length ? (
             <div className="mt-3">
-              <p className="mb-1.5 text-[11.5px] font-semibold text-sand-100/50">পণ্য</p>
+              <p className="mb-1.5 text-[11.5px] font-semibold text-sand-100/70">পণ্য</p>
               <ul className="space-y-1">
                 {order.order_items.map((it) => (
                   <li key={`${it.name_bn}-${it.quantity}`} className="flex justify-between text-[12px] text-sand-100/70">
@@ -179,7 +179,7 @@ export function TrackForm({ initialOrder }: { initialOrder: string }) {
             </div>
           ) : null}
 
-          <p className="mt-4 text-center text-[10.5px] text-sand-100/35">
+          <p className="mt-4 text-center text-[10.5px] text-sand-100/60">
             স্টেটাস স্বয়ংক্রিয়ভাবে আপডেট হয় — পেজ রিফ্রেশ করে দেখুন।
           </p>
         </div>

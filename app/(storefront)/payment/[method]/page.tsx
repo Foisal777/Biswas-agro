@@ -84,10 +84,10 @@ export default async function PaymentPage({
       <div className="mx-auto max-w-xl">
         {/* ── header ────────────────────────────────────────────────────── */}
         <div className="mb-5 flex items-center justify-between">
-          <Link href={trackHref} className="inline-flex items-center gap-1 text-[11.5px] text-sand-100/40 hover:text-leaf-200">
+          <Link href={trackHref} className="inline-flex items-center gap-1 text-[11.5px] text-sand-100/60 hover:text-leaf-200">
             <ArrowLeft className="h-3.5 w-3.5" /> ফিরে যান
           </Link>
-          <span className="text-[11px] uppercase tracking-wider text-sand-100/35">
+          <span className="text-[11px] uppercase tracking-wider text-sand-100/60">
             পেমেন্ট · {refLabel}
           </span>
         </div>
@@ -104,7 +104,7 @@ export default async function PaymentPage({
                   ? "ক্যাশ অন ডেলিভারি — পণ্য হাতে পেয়ে টাকা দিন"
                   : "পেমেন্ট পরিশোধিত হিসেবে নথিভুক্ত"}
               </h1>
-              <p className="mt-1.5 text-[13px] text-sand-100/55">
+              <p className="mt-1.5 text-[13px] text-sand-100/70">
                 {isCod
                   ? "পণ্য ডেলিভারির সময় ডেলিভারি ম্যানকে ঠিক পরিমাণ টাকা দিন।"
                   : "আপনার অর্ডারটি পরিশোধিত হিসেবে চিহ্নিত হয়েছে। ধন্যবাদ!"}
@@ -146,7 +146,7 @@ export default async function PaymentPage({
                 </span>
                 <div className="min-w-0">
                   <h1 className="text-[18px] font-bold sm:text-xl">{method.name_bn}</h1>
-                  {method.name_en ? <p className="text-[12px] text-sand-100/45">{method.name_en}</p> : null}
+                  {method.name_en ? <p className="text-[12px] text-sand-100/60">{method.name_en}</p> : null}
                   <p className="mt-1 flex items-center gap-1 text-[11px] text-leaf-300/80">
                     <Wallet className="h-3 w-3" /> টাকা পাঠানোর নির্দেশনা নিচে দেওয়া হয়েছে
                   </p>
@@ -155,7 +155,7 @@ export default async function PaymentPage({
 
               {/* amount */}
               <div className="px-6 py-4">
-                <p className="text-[10.5px] uppercase tracking-wider text-sand-100/40">
+                <p className="text-[10.5px] uppercase tracking-wider text-sand-100/60">
                   পরিশোধযোগ্য পরিমাণ
                 </p>
                 <p className="mt-0.5 text-[30px] font-bold leading-tight text-leaf-200">
@@ -167,7 +167,7 @@ export default async function PaymentPage({
                   </p>
                 ) : null}
                 {target ? (
-                  <p className="mt-1 text-[11.5px] text-sand-100/40">
+                  <p className="mt-1 text-[11.5px] text-sand-100/60">
                     {order ? `অর্ডার #${order.order_no}` : `সাবস্ক্রিপশন ${sub!.sub_no}`}
                   </p>
                 ) : (
@@ -180,7 +180,7 @@ export default async function PaymentPage({
               {/* receiving number */}
               {method.kind !== "cod" && method.account_number ? (
                 <div className="border-t border-white/[0.06] px-6 py-4">
-                  <p className="text-[10.5px] uppercase tracking-wider text-sand-100/40">
+                  <p className="text-[10.5px] uppercase tracking-wider text-sand-100/60">
                     টাকা পাঠানোর নম্বর
                   </p>
                   <PaymentInstructions method={method} />
@@ -190,7 +190,7 @@ export default async function PaymentPage({
               {/* instructions */}
               {method.instruction_bn ? (
                 <div className="border-t border-white/[0.06] px-6 py-4">
-                  <p className="text-[10.5px] uppercase tracking-wider text-sand-100/40">
+                  <p className="text-[10.5px] uppercase tracking-wider text-sand-100/60">
                     কীভাবে পেমেন্ট করবেন
                   </p>
                   <ol className="mt-2 space-y-1.5">
@@ -227,9 +227,9 @@ export default async function PaymentPage({
             <div className="card p-4">
               <div className="flex items-start gap-2.5">
                 <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-leaf-400" />
-                <div className="text-[12px] leading-relaxed text-sand-100/55">
+                <div className="text-[12px] leading-relaxed text-sand-100/70">
                   <p>টাকা পাঠানোর পর আমাদের অ্যাডমিন অর্ডারটি যাচাই করে পরিশোধিত হিসেবে চিহ্নিত করবেন।</p>
-                  <p className="mt-1 text-sand-100/40">
+                  <p className="mt-1 text-sand-100/60">
                     ট্র্যান্সফার শেষ হলে অপেক্ষা করুন — আমরা কিছুক্ষণের মধ্যে অর্ডার আপডেট করব।
                   </p>
                 </div>
@@ -272,7 +272,7 @@ function SummaryRow({
 }) {
   return (
     <div className="flex items-center justify-between py-1.5">
-      <dt className="text-[12px] text-sand-100/50">{label}</dt>
+      <dt className="text-[12px] text-sand-100/70">{label}</dt>
       <dd
         className={`text-[13px] font-semibold ${
           accent ? "text-leaf-200" : mono ? "font-mono" : "text-sand-100/85"

@@ -40,7 +40,7 @@ export default function RootError({ error, reset }: { error: Error & { digest?: 
       <main className="container-x flex min-h-[70vh] flex-col items-center justify-center py-16 text-center">
         <span className="text-5xl" aria-hidden>🥕</span>
         <h1 className="mt-5 text-2xl font-bold sm:text-3xl">এক মুহূর্ত…</h1>
-        <p className="mt-2.5 max-w-md text-[13.5px] leading-relaxed text-sand-100/55">
+        <p className="mt-2.5 max-w-md text-[13.5px] leading-relaxed text-sand-100/70">
           নতুন সংস্করণ এসেছে — পৃষ্ঠাটি নিজে থেকেই রিফ্রেশ হচ্ছে।
         </p>
       </main>
@@ -53,7 +53,7 @@ export default function RootError({ error, reset }: { error: Error & { digest?: 
         🥕
       </span>
       <h1 className="mt-5 text-2xl font-bold sm:text-3xl">কিছু একটা ভুল হয়েছে</h1>
-      <p className="mt-2.5 max-w-md text-[13.5px] leading-relaxed text-sand-100/55">
+      <p className="mt-2.5 max-w-md text-[13.5px] leading-relaxed text-sand-100/70">
         দুঃখিত, পৃষ্ঠাটি লোড করা যায়নি। আবার চেষ্টা করুন — সমস্যা থাকলে একটু পরে দেখুন।
       </p>
       <div className="mt-6 flex flex-wrap justify-center gap-3">

@@ -42,7 +42,7 @@ export function ContactForm() {
   return (
     <form onSubmit={submit} className="card p-5 sm:p-6">
       <h2 className="text-[16px] font-bold">{t("বার্তা পাঠান", "Send us a message")}</h2>
-      <p className="mt-1 text-[12px] text-sand-100/50">
+      <p className="mt-1 text-[12px] text-sand-100/70">
         {t("নিচের ফর্মটি পূরণ করুন, আমরা দ্রুত উত্তর দেব।", "Fill in the form and we'll respond quickly.")}
       </p>
 
@@ -99,7 +99,7 @@ export function ContactForm() {
         {sent ? t("আরেকটি বার্তা পাঠান", "Send another message") : t("বার্তা পাঠান", "Send message")}
       </button>
 
-      <p className="mt-3 text-[10.5px] leading-relaxed text-sand-100/35">
+      <p className="mt-3 text-[10.5px] leading-relaxed text-sand-100/60">
         {t("আপনার তথ্য শুধুমাত্র যোগাযোগের জন্য ব্যবহৃত হবে।", "Your details are used only to reply to you.")}
       </p>
     </form>

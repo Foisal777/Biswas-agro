@@ -64,7 +64,7 @@ export function StoreBranding({
       <div className="flex items-start justify-between gap-2">
         <div>
           <h2 className="text-[13px] font-bold text-neu-ink">স্টোরের লোগো ও ব্যানার</h2>
-          <p className="mt-0.5 text-[11px] leading-relaxed text-sand-100/50">
+          <p className="mt-0.5 text-[11px] leading-relaxed text-sand-100/70">
             ফোনের গ্যালারি বা কম্পিউটার থেকে সরাসরি ছবি বাছুন — আপনার স্টোর পৃষ্ঠা ও মার্কেটপ্লেসে এটাই দেখাবে।
           </p>
         </div>
@@ -91,7 +91,7 @@ export function StoreBranding({
         {banner ? (
           <Image src={banner} alt="" fill sizes="320px" className="object-cover opacity-60" />
         ) : (
-          <div className="grid h-full place-items-center text-[10.5px] text-sand-100/40">ব্যানার এখনো নেই</div>
+          <div className="grid h-full place-items-center text-[10.5px] text-sand-100/60">ব্যানার এখনো নেই</div>
         )}
         <div className="absolute inset-x-0 bottom-0 flex items-end gap-2.5 bg-gradient-to-t from-scrim via-scrim/70 to-transparent p-2.5">
           <div className="relative h-10 w-10 shrink-0 overflow-hidden rounded-xl bg-white ring-2 ring-white/70">

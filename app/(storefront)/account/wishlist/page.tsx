@@ -36,7 +36,7 @@ export default async function WishlistPage() {
             <Heart className="h-4 w-4 text-red-400" />
             পছন্দের তালিকা
           </h2>
-          <p className="mt-1 text-[12px] leading-relaxed text-sand-100/50">
+          <p className="mt-1 text-[12px] leading-relaxed text-sand-100/70">
             পণ্যের পেজে <span className="text-red-300">♥</span> বাটনে চাপ দিলে পণ্যটি এখানে সংরক্ষিত
             থাকবে এবং যেকোনো ডিভাইস থেকে দেখা যাবে।
           </p>

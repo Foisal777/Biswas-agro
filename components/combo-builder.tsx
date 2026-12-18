@@ -215,7 +215,7 @@ export function ComboBuilder({
                 <p className="line-clamp-2 min-h-[30px] text-[11.5px] leading-tight text-neu-ink/90">{p.name_bn}</p>
                 <p className="mt-1 text-[11px] text-mint">
                   {money(p.price, true)}
-                  <span className="text-sand-100/35">/{p.unit}</span>
+                  <span className="text-sand-100/60">/{p.unit}</span>
                 </p>
 
                 {qty === 0 ? (
@@ -243,7 +243,7 @@ export function ComboBuilder({
         </div>
 
         {visible.length === 0 && (
-          <p className="py-8 text-center text-[12.5px] text-sand-100/40">কোনো পণ্য পাওয়া যায়নি</p>
+          <p className="py-8 text-center text-[12.5px] text-sand-100/60">কোনো পণ্য পাওয়া যায়নি</p>
         )}
       </div>
 
@@ -258,7 +258,7 @@ export function ComboBuilder({
               <button
                 type="button"
                 onClick={clear}
-                className="inline-flex items-center gap-1 text-[10.5px] text-sand-100/40 hover:text-red-300"
+                className="inline-flex items-center gap-1 text-[10.5px] text-sand-100/60 hover:text-red-300"
               >
                 <Trash2 className="h-3 w-3" /> খালি করুন
               </button>
@@ -266,7 +266,7 @@ export function ComboBuilder({
           </div>
 
           {lines.length === 0 ? (
-            <p className="py-6 text-center text-[12px] text-sand-100/40">
+            <p className="py-6 text-center text-[12px] text-sand-100/60">
               বাঁ দিক থেকে পণ্য বেছে নিন
               <br />
               <span className="text-[10.5px] text-sand-100/25">২টি থেকে কম্বো শুরু</span>
@@ -285,7 +285,7 @@ export function ComboBuilder({
               </ul>
 
               <div className="mt-3 space-y-1.5 border-t border-white/8 pt-3 text-[11.5px]">
-                <div className="flex justify-between text-sand-100/55">
+                <div className="flex justify-between text-sand-100/70">
                   <span>সাবটোটাল</span>
                   <span>{money(priced.subtotal, true)}</span>
                 </div>

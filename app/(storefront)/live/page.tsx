@@ -194,15 +194,15 @@ export default async function LiveHubPage() {
 
               <div className="p-4">
                 <h3 className="text-[15px] font-bold text-neu-ink group-hover:text-neu-accent">{farm.name_bn}</h3>
-                <p className="mt-1 flex items-center gap-1 text-[12px] text-sand-100/50">
+                <p className="mt-1 flex items-center gap-1 text-[12px] text-sand-100/70">
                   <MapPin className="h-3 w-3" /> {farm.upazila ? `${farm.upazila}, ` : ""}
                   {farm.district}
                 </p>
-                <p className="mt-2.5 line-clamp-2 text-[12.5px] leading-relaxed text-sand-100/55">
+                <p className="mt-2.5 line-clamp-2 text-[12.5px] leading-relaxed text-sand-100/70">
                   {farm.description_bn}
                 </p>
                 <div className="mt-3 flex items-center justify-between border-t border-white/5 pt-3">
-                  <span className="flex items-center gap-1.5 text-[11.5px] text-sand-100/45">
+                  <span className="flex items-center gap-1.5 text-[11.5px] text-sand-100/60">
                     <ShieldCheck className="h-3.5 w-3.5 text-leaf-400" />
                     {farm.certifications?.[0] ?? "যাচাইকৃত খামার"}
                   </span>
@@ -231,7 +231,7 @@ export default async function LiveHubPage() {
               className="rounded-full border border-white/10 bg-white/[0.03] px-3.5 py-1.5 text-[12px] text-sand-100/70 transition hover:border-mint/40 hover:text-mint"
             >
               {farmTypeIcon[type as keyof typeof farmTypeIcon]} {farmTypeLabelBn[type as keyof typeof farmTypeLabelBn]}{" "}
-              <span className="text-sand-100/35">({toBn(count)})</span>
+              <span className="text-sand-100/60">({toBn(count)})</span>
             </Link>
           ))}
         </div>
@@ -262,7 +262,7 @@ export default async function LiveHubPage() {
                 <h3 className="text-sm font-bold text-neu-ink">{plan.name_bn}</h3>
                 <p className="mt-2 text-2xl font-bold text-mint">
                   {formatTaka(plan.price)}
-                  <span className="text-[12px] font-medium text-sand-100/40">
+                  <span className="text-[12px] font-medium text-sand-100/60">
                     /{plan.interval === "monthly" ? "মাস" : plan.interval === "yearly" ? "বছর" : "৬ মাস"}
                   </span>
                 </p>
@@ -295,11 +295,11 @@ export default async function LiveHubPage() {
             <div key={item.title} className="rounded-xl border border-white/8 bg-white/[0.02] p-4">
               <span className="text-lg">{item.icon}</span>
               <h3 className="mt-2 text-[13px] font-bold text-neu-ink">{item.title}</h3>
-              <p className="mt-1 text-[12px] leading-relaxed text-sand-100/55">{item.body}</p>
+              <p className="mt-1 text-[12px] leading-relaxed text-sand-100/70">{item.body}</p>
             </div>
           ))}
         </div>
-        <p className="mt-8 text-center text-[12px] text-sand-100/40">
+        <p className="mt-8 text-center text-[12px] text-sand-100/60">
           প্রশ্ন আছে? কল করুন <a href={`tel:${site.phone}`} className="text-mint">{site.phone}</a>
         </p>
       </section>

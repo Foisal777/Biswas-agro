@@ -119,9 +119,9 @@ export function WalletPanel({
       <div className="card overflow-hidden">
         <div className="flex flex-wrap items-end justify-between gap-3 border-b border-white/[0.06] px-4 py-4">
           <div>
-            <p className="text-[11.5px] text-sand-100/45">ব্যালেন্স</p>
+            <p className="text-[11.5px] text-sand-100/60">ব্যালেন্স</p>
             <p className="mt-1 text-[28px] font-bold leading-none">{money(balance, true)}</p>
-            <p className="mt-2 text-[11px] text-sand-100/45">
+            <p className="mt-2 text-[11px] text-sand-100/60">
               শুধু পণ্যের অর্ডারে ব্যবহার করা যাবে · এক অর্ডারে সর্বোচ্চ{" "}
               <b className="text-leaf-300">{toBn(maxPercent)}%</b>
               {balance > 0 ? ` (৳${toBn(1000)} অর্ডারে সর্বোচ্চ ${money(example, true)})` : ""}
@@ -129,11 +129,11 @@ export function WalletPanel({
           </div>
           <div className="grid grid-cols-2 gap-4 text-right">
             <div>
-              <p className="text-[11px] text-sand-100/40">মোট আয়</p>
+              <p className="text-[11px] text-sand-100/60">মোট আয়</p>
               <p className="text-[13px] font-semibold text-leaf-300">{money(earned, true)}</p>
             </div>
             <div>
-              <p className="text-[11px] text-sand-100/40">মোট খরচ</p>
+              <p className="text-[11px] text-sand-100/60">মোট খরচ</p>
               <p className="text-[13px] font-semibold">{money(spent, true)}</p>
             </div>
           </div>
@@ -146,7 +146,7 @@ export function WalletPanel({
               <Gift className="h-4 w-4 text-leaf-400" />
               <h2 className="text-[13.5px] font-bold">পরিবার ও বন্ধুদের সঙ্গে শেয়ার করুন</h2>
             </div>
-            <p className="text-[11.5px] leading-relaxed text-sand-100/50">
+            <p className="text-[11.5px] leading-relaxed text-sand-100/70">
               আপনার কোড বা লিংক দিয়ে কেউ অ্যাকাউন্ট খুললে (প্রোডাক্ট শেয়ার
               লিংকও কাজ করে) তার <b>প্রতিটি</b> ডেলিভারি হওয়া অর্ডার থেকে{" "}
               <b className="text-leaf-300">{toBn(commissionPercent)}%</b> আপনার ওয়ালেটে জমা হবে
@@ -160,12 +160,12 @@ export function WalletPanel({
                 <p className="text-[11px] font-semibold text-leaf-100/85">
                   আপনার প্রোমো কোড:{" "}
                   <span className="font-mono text-[12.5px] tracking-wider text-leaf-300">{promo.code}</span>
-                  <span className="ml-1 text-sand-100/50">
+                  <span className="ml-1 text-sand-100/70">
                     ({promo.type === "percent" ? `${toBn(promo.value)}%` : money(promo.value, true)} ছাড়)
                   </span>
                 </p>
                 {promo.share_token ? (
-                  <p className="mt-1 break-all font-mono text-[10.5px] text-sand-100/45">
+                  <p className="mt-1 break-all font-mono text-[10.5px] text-sand-100/60">
                     শেয়ার লিংক: /?ref={promo.share_token}
                   </p>
                 ) : null}
@@ -175,7 +175,7 @@ export function WalletPanel({
             <div className="grid gap-2 sm:grid-cols-2">
               <div className="flex items-center justify-between rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2.5">
                 <div className="min-w-0">
-                  <p className="text-[10px] uppercase tracking-wide text-sand-100/35">আপনার কোড</p>
+                  <p className="text-[10px] uppercase tracking-wide text-sand-100/60">আপনার কোড</p>
                   <p className="truncate font-mono text-[15px] font-bold tracking-[0.18em] text-leaf-300">
                     {code}
                   </p>
@@ -191,7 +191,7 @@ export function WalletPanel({
 
               <div className="flex items-center justify-between rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2.5">
                 <div className="min-w-0">
-                  <p className="text-[10px] uppercase tracking-wide text-sand-100/35">শেয়ার লিংক</p>
+                  <p className="text-[10px] uppercase tracking-wide text-sand-100/60">শেয়ার লিংক</p>
                   <p className="truncate text-[11.5px] text-sand-100/60">{link || "—"}</p>
                 </div>
                 <button
@@ -215,7 +215,7 @@ export function WalletPanel({
               >
                 <Share2 className="h-3.5 w-3.5" /> হোয়াটসঅ্যাপে পাঠান
               </a>
-              <span className="text-[11px] text-sand-100/40">
+              <span className="text-[11px] text-sand-100/60">
                 এখন পর্যন্ত যুক্ত হয়েছে <b className="text-sand-100/70">{toBn(invited)}</b> জন
               </span>
             </div>
@@ -234,7 +234,7 @@ export function WalletPanel({
                 </button>
               </form>
             ) : (
-              <p className="border-t border-white/[0.06] pt-3 text-[11px] text-sand-100/40">
+              <p className="border-t border-white/[0.06] pt-3 text-[11px] text-sand-100/60">
                 ✓ আপনি ইতিমধ্যে পরিচিত কারো রেফারেল কোড ব্যবহার করেছেন।
               </p>
             )}
@@ -246,11 +246,11 @@ export function WalletPanel({
       <div className="card overflow-hidden">
         <div className="border-b border-white/[0.06] px-4 py-3">
           <h2 className="text-[13.5px] font-bold">লেনদেন</h2>
-          <p className="mt-0.5 text-[11px] text-sand-100/40">প্রতিটি জমা ও খরচের হিসাব</p>
+          <p className="mt-0.5 text-[11px] text-sand-100/60">প্রতিটি জমা ও খরচের হিসাব</p>
         </div>
 
         {!ledger.length ? (
-          <p className="py-10 text-center text-[12px] text-sand-100/40">
+          <p className="py-10 text-center text-[12px] text-sand-100/60">
             এখনো কোনো লেনদেন নেই — আত্মীয় বা বন্ধুকে রেফার করলে এখানে জমা দেখবেন।
           </p>
         ) : (
@@ -259,7 +259,7 @@ export function WalletPanel({
               <li key={row.id} className="flex items-center justify-between gap-3 px-4 py-3">
                 <div className="min-w-0">
                   <p className="text-[12.5px] font-medium">{walletKindLabel(row.kind)}</p>
-                  <p className="truncate text-[10.5px] text-sand-100/40">
+                  <p className="truncate text-[10.5px] text-sand-100/60">
                     {row.note_bn || row.order_no || ""}
                   </p>
                 </div>
@@ -272,7 +272,7 @@ export function WalletPanel({
                     {Number(row.amount) >= 0 ? "+" : "−"}
                     {money(Math.abs(Number(row.amount)), true)}
                   </p>
-                  <p className="text-[10px] text-sand-100/35">{money(Number(row.balance_after), true)}</p>
+                  <p className="text-[10px] text-sand-100/60">{money(Number(row.balance_after), true)}</p>
                 </div>
               </li>
             ))}

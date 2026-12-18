@@ -220,7 +220,7 @@ export function SellerApplyForm({
         )}
       </div>
 
-      <p className="rounded-lg bg-white/[0.03] px-3 py-2 text-[11px] leading-relaxed text-sand-100/45">
+      <p className="rounded-lg bg-white/[0.03] px-3 py-2 text-[11px] leading-relaxed text-sand-100/60">
         আবেদন জমা দিয়ে আপনি সম্মত হচ্ছেন বিশ্বাস এগ্রোর সেলার শর্তাবলি ও ১০% কমিশন কাঠামোতে। যাচাইয়ের জন্য
         আমাদের টিম প্রয়োজনে কল করতে পারে।
       </p>

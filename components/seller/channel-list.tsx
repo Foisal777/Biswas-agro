@@ -68,7 +68,7 @@ export function ChannelList({ channels, farmSlug }: { channels: SellerChannel[];
             {c.status === "online" ? (
               <Wifi className="h-3.5 w-3.5 shrink-0 text-mint" />
             ) : (
-              <WifiOff className="h-3.5 w-3.5 shrink-0 text-sand-100/35" />
+              <WifiOff className="h-3.5 w-3.5 shrink-0 text-sand-100/60" />
             )}
             <span className="min-w-0 flex-1 truncate text-[12.5px] text-neu-ink">{c.name_bn}</span>
 
@@ -95,7 +95,7 @@ export function ChannelList({ channels, farmSlug }: { channels: SellerChannel[];
                 type="button"
                 onClick={() => setConfirming(c.id)}
                 aria-label={`${c.name_bn} মুছে ফেলুন`}
-                className="shrink-0 rounded-full p-1.5 text-sand-100/35 transition hover:bg-red-500/10 hover:text-red-300"
+                className="shrink-0 rounded-full p-1.5 text-sand-100/60 transition hover:bg-red-500/10 hover:text-red-300"
               >
                 <Trash2 className="h-3.5 w-3.5" />
               </button>

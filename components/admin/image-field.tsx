@@ -104,7 +104,7 @@ export function ImageField({
           <button
             type="button"
             onClick={() => setUrlMode((v) => !v)}
-            className="text-[10.5px] text-sand-100/40 hover:text-leaf-200"
+            className="text-[10.5px] text-sand-100/60 hover:text-leaf-200"
           >
             {urlMode ? "আপলোড করুন" : "লিংক দিন"}
           </button>
@@ -121,7 +121,7 @@ export function ImageField({
             onChange={(e) => onChange(e.target.value)}
           />
           {value ? (
-            <button type="button" onClick={() => onChange("")} className="px-1 text-sand-100/40" aria-label="মুছুন">
+            <button type="button" onClick={() => onChange("")} className="px-1 text-sand-100/60" aria-label="মুছুন">
               <X className="h-4 w-4" />
             </button>
           ) : null}
@@ -165,7 +165,7 @@ export function ImageField({
                   </span>
                 </>
               ) : (
-                <span className="flex flex-col items-center gap-1.5 px-3 py-6 text-center text-sand-100/35">
+                <span className="flex flex-col items-center gap-1.5 px-3 py-6 text-center text-sand-100/60">
                   {busy ? (
                     <Loader2 className="h-5 w-5 animate-spin" />
                   ) : (
@@ -209,7 +209,7 @@ export function ImageField({
             ) : null}
           </div>
 
-          {hint ? <p className="text-[10px] text-sand-100/35">{hint}</p> : null}
+          {hint ? <p className="text-[10px] text-sand-100/60">{hint}</p> : null}
           {error ? <p className="text-[10.5px] text-red-300">{error}</p> : null}
         </>
       )}

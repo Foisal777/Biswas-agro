@@ -37,7 +37,7 @@ export default async function BlogPage() {
       <header className="mb-8">
         <span className="eyebrow mb-3">ব্লগ</span>
         <h1 className="text-[26px] font-bold sm:text-4xl">স্বাস্থ্যকর খাওয়ার ছোট ছোট পাঠ</h1>
-        <p className="mt-2.5 max-w-2xl text-[14px] leading-relaxed text-sand-100/55">
+        <p className="mt-2.5 max-w-2xl text-[14px] leading-relaxed text-sand-100/70">
           মৌসুমি সবজি, অর্গানিক খাবার চেনার উপায়, রেসিপি আর পুষ্টি নিয়ে আমাদের লেখা —
           সহজ ভাষায়, ঘরোয়া অভিজ্ঞতা থেকে।
         </p>
@@ -59,13 +59,13 @@ export default async function BlogPage() {
             <span className="absolute left-3 top-3 badge bg-leaf-600/90 text-white backdrop-blur">{featured.tag_bn}</span>
           </div>
           <div className="flex flex-col justify-center p-6 sm:p-8">
-            <p className="flex items-center gap-2 text-[11.5px] text-sand-100/40">
+            <p className="flex items-center gap-2 text-[11.5px] text-sand-100/60">
               <Clock className="h-3 w-3" /> {featured.read_minutes} মিনিট পড়া · {formatDateBn(featured.published_at)}
             </p>
             <h2 className="mt-2.5 text-[20px] font-bold leading-snug group-hover:text-leaf-200 sm:text-2xl">
               <BlogText bn={featured.title_bn} en={featured.title_en} />
             </h2>
-            <p className="mt-2.5 text-[13px] leading-relaxed text-sand-100/55"><BlogText bn={featured.excerpt_bn} en={featured.excerpt_en} /></p>
+            <p className="mt-2.5 text-[13px] leading-relaxed text-sand-100/70"><BlogText bn={featured.excerpt_bn} en={featured.excerpt_en} /></p>
             <span className="mt-4 inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-leaf-300">
               পুরো লেখা পড়ুন <ArrowRight className="h-4 w-4 transition group-hover:translate-x-0.5" />
             </span>
@@ -81,7 +81,7 @@ export default async function BlogPage() {
            to go instead. */
         <div className="card p-8 text-center">
           <p className="text-[15px] font-bold">এখনো কোনো লেখা প্রকাশিত হয়নি</p>
-          <p className="mx-auto mt-2 max-w-md text-[12.5px] leading-relaxed text-sand-100/55">
+          <p className="mx-auto mt-2 max-w-md text-[12.5px] leading-relaxed text-sand-100/70">
             ব্লগের লেখা এখনো যোগ করা হয়নি। ততক্ষণ তাজা সবজি ও খামারের পণ্য দেখে আসুন —
             প্রতি পণ্যের পাশে খামারি ও সংগ্রহের তারিখ দেওয়া থাকে।
           </p>
@@ -112,13 +112,13 @@ export default async function BlogPage() {
               <span className="absolute left-3 top-3 badge bg-ink-950/75 text-leaf-200 backdrop-blur">{post.tag_bn}</span>
             </div>
             <div className="p-4">
-              <p className="text-[10.5px] text-sand-100/40">
+              <p className="text-[10.5px] text-sand-100/60">
                 {post.read_minutes} মিনিট · {formatDateBn(post.published_at)}
               </p>
               <h3 className="mt-1.5 line-clamp-2 text-[14.5px] font-semibold leading-snug group-hover:text-leaf-200">
                 <BlogText bn={post.title_bn} en={post.title_en} />
               </h3>
-              <p className="mt-1.5 line-clamp-2 text-[12px] leading-relaxed text-sand-100/50"><BlogText bn={post.excerpt_bn} en={post.excerpt_en} /></p>
+              <p className="mt-1.5 line-clamp-2 text-[12px] leading-relaxed text-sand-100/70"><BlogText bn={post.excerpt_bn} en={post.excerpt_en} /></p>
             </div>
           </Link>
         ))}

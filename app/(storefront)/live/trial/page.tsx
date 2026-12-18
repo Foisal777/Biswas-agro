@@ -40,13 +40,13 @@ export default async function TrialPage() {
           <div key={item.title} className="rounded-xl border border-white/8 bg-white/[0.02] p-4 text-center">
             <span className="text-lg">{item.icon}</span>
             <p className="mt-1.5 text-[12.5px] font-bold text-neu-ink">{item.title}</p>
-            <p className="mt-0.5 text-[11px] text-sand-100/50">{item.body}</p>
+            <p className="mt-0.5 text-[11px] text-sand-100/70">{item.body}</p>
           </div>
         ))}
       </div>
 
       {cheapest && (
-        <p className="mt-8 text-center text-[12px] text-sand-100/45">
+        <p className="mt-8 text-center text-[12px] text-sand-100/60">
           ট্রায়াল শেষ হলে চালিয়ে যেতে চান?{" "}
           <Link href="/live/plans" className="font-semibold text-mint hover:underline">
             ৳{cheapest.price} থেকে প্রিমিয়াম নিন →

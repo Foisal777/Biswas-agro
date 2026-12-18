@@ -89,7 +89,7 @@ export function CategoryGrid({ categories }: { categories: Category[] }) {
         /* Reachable when the catalogue read timed out or the table is empty.
            A bare heading with nothing under it reads as a broken page; this
            says what happened in one line and links somewhere useful. */
-        <p className="rounded-xl border border-dashed border-neu-line/70 p-8 text-center text-[13.5px] text-sand-100/55">
+        <p className="rounded-xl border border-dashed border-neu-line/70 p-8 text-center text-[13.5px] text-sand-100/70">
           ক্যাটাগরি এখন দেখানো যাচ্ছে না — <Link className="text-leaf-300 underline" href="/products">সব পণ্য দেখুন</Link>।
         </p>
       ) : (
@@ -169,7 +169,7 @@ export function FeaturedProducts({
       {products.length ? (
         <ProductGrid products={products} />
       ) : (
-        <p className="rounded-xl border border-dashed border-neu-line/70 p-8 text-center text-[13.5px] text-sand-100/55">
+        <p className="rounded-xl border border-dashed border-neu-line/70 p-8 text-center text-[13.5px] text-sand-100/70">
           <LocalizedText
             bn="পণ্যের তালিকা এখন লোড হচ্ছে না — কয়েক সেকেন্ড পর আবার দেখা হবে।"
             en="The product list is loading — please check again in a moment."
@@ -219,7 +219,7 @@ export function StoryBlock({
                   </span>
                   <div>
                     <p className="text-[13.5px] font-semibold">{t}</p>
-                    <p className="text-[12px] text-sand-100/50">{d}</p>
+                    <p className="text-[12px] text-sand-100/70">{d}</p>
                   </div>
                 </li>
               ))}
@@ -281,7 +281,7 @@ export function FarmerGrid({ farmers }: { farmers: Farmer[] }) {
               </div>
             </div>
             <div className="p-3.5">
-              <p className="line-clamp-3 text-[12.5px] leading-relaxed text-sand-100/55">{f.story_bn}</p>
+              <p className="line-clamp-3 text-[12.5px] leading-relaxed text-sand-100/70">{f.story_bn}</p>
               <p className="mt-2.5 text-[11px] font-semibold uppercase tracking-wider text-leaf-300/70">
                 {f.specialty_bn}
               </p>
@@ -316,13 +316,13 @@ export function BlogGrid({ posts }: { posts: BlogPost[] }) {
               </span>
             </div>
             <div className="p-4">
-              <p className="text-[11.5px] text-sand-100/40">
+              <p className="text-[11.5px] text-sand-100/60">
                 {p.read_minutes} মিনিট পড়া · {new Date(p.published_at).toLocaleDateString("bn-BD", { day: "numeric", month: "long" })}
               </p>
               <h3 className="mt-2 line-clamp-2 text-[15px] font-semibold leading-snug group-hover:text-leaf-200">
                 {p.title_bn}
               </h3>
-              <p className="mt-2 line-clamp-2 text-[12.5px] leading-relaxed text-sand-100/50">{p.excerpt_bn}</p>
+              <p className="mt-2 line-clamp-2 text-[12.5px] leading-relaxed text-sand-100/70">{p.excerpt_bn}</p>
               <span className="mt-3 inline-flex items-center gap-1 text-[12px] font-semibold text-leaf-300">
                 পড়ুন <ArrowRight className="h-3.5 w-3.5 transition group-hover:translate-x-0.5" />
               </span>

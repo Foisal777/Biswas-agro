@@ -21,7 +21,7 @@ export function CancelOrderButton({ orderNo, status }: { orderNo: string; status
 
   if (status !== "received" && status !== "packing") {
     return (
-      <span className="inline-flex items-center gap-1.5 text-[11px] text-sand-100/35">
+      <span className="inline-flex items-center gap-1.5 text-[11px] text-sand-100/60">
         <XCircle className="h-3.5 w-3.5" />
         {status === "shipped"
           ? "ডেলিভারির পথে — এখন আর বাতিল করা যাবে না"

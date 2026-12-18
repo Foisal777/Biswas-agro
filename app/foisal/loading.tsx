@@ -10,7 +10,7 @@ export default function AdminLoading() {
         ))}
       </div>
       <div className="card h-64 animate-pulse" />
-      <p className="text-center text-[11.5px] text-sand-100/35">লোড হচ্ছে…</p>
+      <p className="text-center text-[11.5px] text-sand-100/60">লোড হচ্ছে…</p>
     </div>
   );
 }

@@ -60,7 +60,7 @@ function Field({
     <label className={`block space-y-1.5 ${wide ? "sm:col-span-2" : ""}`}>
       <span className="text-[11.5px] font-semibold text-sand-100/70">{label}</span>
       {children}
-      {hint ? <span className="block text-[10.5px] leading-relaxed text-sand-100/35">{hint}</span> : null}
+      {hint ? <span className="block text-[10.5px] leading-relaxed text-sand-100/60">{hint}</span> : null}
     </label>
   );
 }
@@ -80,7 +80,7 @@ function MessageList({
     <div className="rounded-2xl border border-white/[0.07] bg-white/[0.02] p-3">
       <div className="mb-2 flex items-center justify-between gap-2">
         <p className="text-[11.5px] font-semibold text-sand-100/70">{title}</p>
-        <span className="text-[10px] text-sand-100/35">
+        <span className="text-[10px] text-sand-100/60">
           {values.length}/{MAX_MESSAGES}
         </span>
       </div>
@@ -99,7 +99,7 @@ function MessageList({
             <button
               type="button"
               onClick={() => onChange(values.filter((_, i) => i !== index))}
-              className="grid h-9 w-9 shrink-0 place-items-center rounded-xl text-sand-100/40 transition hover:bg-red-500/15 hover:text-red-300"
+              className="grid h-9 w-9 shrink-0 place-items-center rounded-xl text-sand-100/60 transition hover:bg-red-500/15 hover:text-red-300"
               aria-label="মুছুন"
             >
               <Trash2 className="h-3.5 w-3.5" />
@@ -182,7 +182,7 @@ export function AnnouncementEditor({ initial }: { initial?: Record<string, unkno
         <Megaphone className="h-4 w-4 text-leaf-300" aria-hidden />
         <div className="min-w-0">
           <h2 className="text-[13.5px] font-bold">উপরের ঘোষণা (মার্কি)</h2>
-          <p className="text-[10.5px] text-sand-100/40">
+          <p className="text-[10.5px] text-sand-100/60">
             সাইটের একদম উপরে চলমান লেখা — লেখা, গতি ও লিঙ্ক এখান থেকেই বদলাবে।
           </p>
         </div>
@@ -194,13 +194,13 @@ export function AnnouncementEditor({ initial }: { initial?: Record<string, unkno
       <div className="space-y-4 px-4 py-4 sm:px-5">
         {/* live preview */}
         <div className="overflow-hidden rounded-xl border border-white/[0.07]">
-          <p className="flex items-center gap-1.5 bg-white/[0.03] px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-sand-100/40">
+          <p className="flex items-center gap-1.5 bg-white/[0.03] px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-sand-100/60">
             <Eye className="h-3 w-3" /> লাইভ প্রিভিউ
           </p>
           {preview.enabled && preview.messages_bn.length ? (
             <AnnouncementMarquee settings={preview} />
           ) : (
-            <p className="px-3 py-4 text-center text-[11.5px] text-sand-100/35">
+            <p className="px-3 py-4 text-center text-[11.5px] text-sand-100/60">
               বন্ধ আছে — অথবা কোনো লেখা নেই। চালু করলে এখানেই দেখা যাবে।
             </p>
           )}
@@ -297,7 +297,7 @@ export function AnnouncementEditor({ initial }: { initial?: Record<string, unkno
           >
             ডিফল্ট লেখা ফিরিয়ে আনুন
           </button>
-          <p className="text-[10.5px] text-sand-100/35">সেভের পর সাইট রিলোড করলেই দেখবেন।</p>
+          <p className="text-[10.5px] text-sand-100/60">সেভের পর সাইট রিলোড করলেই দেখবেন।</p>
         </div>
       </div>
     </section>

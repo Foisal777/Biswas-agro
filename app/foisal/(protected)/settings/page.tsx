@@ -28,7 +28,7 @@ export default async function AdminSettingsPage() {
     <div className="space-y-4">
       <header>
         <h1 className="text-[20px] font-bold sm:text-2xl">সাইট সেটিংস</h1>
-        <p className="mt-1 text-[12.5px] text-sand-100/50">
+        <p className="mt-1 text-[12.5px] text-sand-100/70">
           ডেলিভারি চার্জ, কমিশন, ট্রায়াল, জালিয়াতি রোধ ও লগইন নিরাপত্তা — কোড না ছুঁয়েই।
         </p>
       </header>

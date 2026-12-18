@@ -109,7 +109,7 @@ export function ReviewManager({
       <header className="flex flex-wrap items-end justify-between gap-2">
         <div>
           <h1 className="text-[20px] font-bold text-sand-50">রিভিউ ও রেটিং</h1>
-          <p className="mt-0.5 text-[12px] text-sand-100/50">
+          <p className="mt-0.5 text-[12px] text-sand-100/70">
             গ্রাহকের রিভিউ সাথে সাথে প্রকাশিত হয় — অনুমোদনের দরকার নেই। মোট {toBn(rows.length)}টি · লুকানো{" "}
             {toBn(hiddenCount)}টি · ১–২ তারা {toBn(lowCount)}টি
           </p>
@@ -132,7 +132,7 @@ export function ReviewManager({
               className={`badge h-9 px-3 text-[11.5px] transition ${
                 filter === option.key
                   ? "bg-leaf-600/20 text-leaf-100 ring-1 ring-leaf-400/30"
-                  : "bg-white/[0.05] text-sand-100/55 hover:bg-white/[0.09]"
+                  : "bg-white/[0.05] text-sand-100/70 hover:bg-white/[0.09]"
               }`}
             >
               {option.label}
@@ -143,7 +143,7 @@ export function ReviewManager({
       </header>
 
       {filtered.length === 0 ? (
-        <p className="card p-6 text-center text-[13px] text-sand-100/45">এই ফিল্টারে কোনো রিভিউ নেই।</p>
+        <p className="card p-6 text-center text-[13px] text-sand-100/60">এই ফিল্টারে কোনো রিভিউ নেই।</p>
       ) : (
         <ul className="space-y-2.5">
           {filtered.map((row) => (
@@ -153,7 +153,7 @@ export function ReviewManager({
                   <p className="truncate text-[13.5px] font-semibold text-sand-50">
                     {row.products?.name_bn ?? "সাইটের মতামত"}
                   </p>
-                  <p className="mt-0.5 text-[11px] text-sand-100/45">
+                  <p className="mt-0.5 text-[11px] text-sand-100/60">
                     {reviewerName(row)}
                     {row.is_verified_purchase ? (
                       <span className="ml-1.5 rounded-full bg-leaf-600/15 px-1.5 py-px text-[9.5px] font-semibold text-leaf-700">
@@ -172,7 +172,7 @@ export function ReviewManager({
                     {toBn(row.rating)}
                   </span>
                   {row.seller_rating ? (
-                    <span className="text-[10.5px] text-sand-100/45" title="বিক্রেতার রেটিং">
+                    <span className="text-[10.5px] text-sand-100/60" title="বিক্রেতার রেটিং">
                       দোকান {toBn(row.seller_rating)}★
                     </span>
                   ) : null}
@@ -203,7 +203,7 @@ export function ReviewManager({
               {row.tags?.length ? (
                 <div className="mt-2 flex flex-wrap gap-1">
                   {row.tags.map((tag) => (
-                    <span key={tag} className="rounded-md bg-white/[0.05] px-1.5 py-0.5 text-[10px] text-sand-100/55">
+                    <span key={tag} className="rounded-md bg-white/[0.05] px-1.5 py-0.5 text-[10px] text-sand-100/70">
                       {tagLabels[tag] ?? tag}
                     </span>
                   ))}
@@ -211,7 +211,7 @@ export function ReviewManager({
               ) : null}
 
               {row.seller_reply ? (
-                <p className="mt-2 rounded-lg bg-white/[0.04] px-2.5 py-1.5 text-[11px] text-sand-100/55">
+                <p className="mt-2 rounded-lg bg-white/[0.04] px-2.5 py-1.5 text-[11px] text-sand-100/70">
                   <span className="font-semibold text-leaf-200/80">সেলারের উত্তর:</span>{" "}
                   {row.seller_reply}
                 </p>

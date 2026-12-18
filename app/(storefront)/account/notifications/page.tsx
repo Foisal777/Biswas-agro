@@ -34,7 +34,7 @@ export default async function NotificationsPage() {
     <div className="space-y-4">
       <div>
         <h1 className="text-[20px] font-bold">নোটিফিকেশন</h1>
-        <p className="mt-1 text-[12.5px] text-sand-100/50">অর্ডার, ডেলিভারি ও প্রিমিয়াম আপডেট</p>
+        <p className="mt-1 text-[12.5px] text-sand-100/70">অর্ডার, ডেলিভারি ও প্রিমিয়াম আপডেট</p>
       </div>
 
       <PushOptIn signedIn />

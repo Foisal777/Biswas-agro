@@ -235,7 +235,7 @@ export function SearchBox({
                       <span className="block truncate text-[12.5px] font-medium text-sand-100">
                         {isBn ? item.name_bn : item.name_en || item.name_bn}
                       </span>
-                      <span className="block truncate text-[10.5px] text-sand-100/40">
+                      <span className="block truncate text-[10.5px] text-sand-100/60">
                         {money(item.price)} / {item.unit}
                         {item.stock <= 0 ? ` · ${t("স্টকে নেই", "out of stock")}` : ""}
                       </span>

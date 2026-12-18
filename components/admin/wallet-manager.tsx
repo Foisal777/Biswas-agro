@@ -100,14 +100,14 @@ export function WalletManager({ initial }: { initial: Row[] }) {
         <h1 className="flex items-center gap-2 text-xl font-bold">
           <WalletIcon className="h-5 w-5 text-leaf-400" /> ওয়ালেট ও রেফারেল
         </h1>
-        <p className="text-[12px] text-sand-100/45">
+        <p className="text-[12px] text-sand-100/60">
           {toBn(rows.length)}টি অ্যাকাউন্ট · মোট ব্যালেন্স {money(total, true)} · এক অর্ডারে সর্বোচ্চ{" "}
           {toBn(30)}% ব্যবহারযোগ্য (সেটিংস থেকে বদলান)
         </p>
       </div>
 
       <div className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-3">
-        <Search className="h-4 w-4 shrink-0 text-sand-100/40" />
+        <Search className="h-4 w-4 shrink-0 text-sand-100/60" />
         <input
           value={q}
           onChange={(e) => setQ(e.target.value)}
@@ -119,7 +119,7 @@ export function WalletManager({ initial }: { initial: Row[] }) {
       <div className="card overflow-x-auto">
         <table className="w-full min-w-[720px] text-[12px]">
           <thead>
-            <tr className="border-b border-white/10 text-left text-sand-100/45">
+            <tr className="border-b border-white/10 text-left text-sand-100/60">
               <th className="px-3 py-2">অ্যাকাউন্ট</th>
               <th className="px-3 py-2">রেফারেল কোড</th>
               <th className="px-3 py-2">ব্যালেন্স</th>
@@ -132,7 +132,7 @@ export function WalletManager({ initial }: { initial: Row[] }) {
               <tr key={r.id} className="border-b border-white/[0.06] last:border-0">
                 <td className="px-3 py-2">
                   <p className="font-medium text-sand-100/90">{r.full_name || "নাম নেই"}</p>
-                  <p className="text-[10.5px] text-sand-100/40">{r.phone || r.email || "—"}</p>
+                  <p className="text-[10.5px] text-sand-100/60">{r.phone || r.email || "—"}</p>
                 </td>
                 <td className="px-3 py-2 font-mono text-[11.5px] text-leaf-300">
                   {r.referral_code || "—"}
@@ -140,7 +140,7 @@ export function WalletManager({ initial }: { initial: Row[] }) {
                 <td className="whitespace-nowrap px-3 py-2 font-semibold">
                   {money(Number(r.wallet_balance ?? 0), true)}
                 </td>
-                <td className="whitespace-nowrap px-3 py-2 text-[11px] text-sand-100/50">
+                <td className="whitespace-nowrap px-3 py-2 text-[11px] text-sand-100/70">
                   ↑{money(Number(r.wallet_earned ?? 0), true)} · ↓
                   {money(Number(r.wallet_spent ?? 0), true)}
                 </td>
@@ -165,7 +165,7 @@ export function WalletManager({ initial }: { initial: Row[] }) {
           </tbody>
         </table>
         {!filtered.length ? (
-          <p className="py-10 text-center text-[12px] text-sand-100/40">কোনো অ্যাকাউন্ট পাওয়া যায়নি</p>
+          <p className="py-10 text-center text-[12px] text-sand-100/60">কোনো অ্যাকাউন্ট পাওয়া যায়নি</p>
         ) : null}
       </div>
 
@@ -175,7 +175,7 @@ export function WalletManager({ initial }: { initial: Row[] }) {
             <h2 className="text-[15px] font-bold">
               {sign === 1 ? "ব্যালেন্স বাড়ান" : "ব্যালেন্স কমান"} — {target.full_name || target.phone}
             </h2>
-            <p className="mt-1 text-[11.5px] text-sand-100/45">
+            <p className="mt-1 text-[11.5px] text-sand-100/60">
               বর্তমান ব্যালেন্স {money(Number(target.wallet_balance ?? 0), true)}। প্রতিটি সমন্বয় লেজারে লেখা থাকবে।
             </p>
 

@@ -117,7 +117,7 @@ export function TrialStarter() {
       <div className="card border-mint/25 bg-leaf-900/25 p-8 text-center">
         <CheckCircle2 className="mx-auto h-9 w-9 text-mint" />
         <p className="mt-3 text-[15px] font-bold text-neu-ink">আপনার প্রিমিয়াম সক্রিয় আছে</p>
-        <p className="mt-1 text-[12.5px] text-sand-100/55">সব লাইভ ক্যামেরা দেখতে পারবেন।</p>
+        <p className="mt-1 text-[12.5px] text-sand-100/70">সব লাইভ ক্যামেরা দেখতে পারবেন।</p>
         <div className="mt-5 flex flex-wrap justify-center gap-2">
           <Link href="/live/farms" className="btn-primary btn-sm">
             খামার দেখুন
@@ -141,7 +141,7 @@ export function TrialStarter() {
         <p className="mt-2 font-mono text-3xl font-bold tabular-nums text-mint">
           {mm}:{ss}
         </p>
-        <p className="mt-1 text-[12px] text-sand-100/50">বাকি সময়</p>
+        <p className="mt-1 text-[12px] text-sand-100/70">বাকি সময়</p>
         <div className="mt-5 flex flex-wrap justify-center gap-2">
           <Link href="/live/farms" className="btn-primary btn-sm">
             <Play className="h-3.5 w-3.5" /> লাইভ দেখুন
@@ -162,7 +162,7 @@ export function TrialStarter() {
       <div className="card border-amber-500/25 bg-amber-500/5 p-8 text-center">
         <p className="text-2xl">⏳</p>
         <p className="mt-3 text-[15px] font-bold text-neu-ink">আপনার ফ্রি ট্রায়াল শেষ হয়েছে</p>
-        <p className="mt-1 text-[12.5px] leading-relaxed text-sand-100/55">
+        <p className="mt-1 text-[12.5px] leading-relaxed text-sand-100/70">
           চালিয়ে যেতে প্রিমিয়াম প্ল্যান নিন — মাসে মাত্র ৳১৪৯ থেকে।
         </p>
         <div className="mt-5 flex flex-wrap justify-center gap-2">
@@ -187,7 +187,7 @@ export function TrialStarter() {
         <p className="mt-2 text-[15px] font-bold text-neu-ink">
           {bn(state.trial_minutes)} মিনিট ফ্রি ট্রায়াল
         </p>
-        <p className="mt-1 text-[12.5px] leading-relaxed text-sand-100/55">
+        <p className="mt-1 text-[12.5px] leading-relaxed text-sand-100/70">
           ট্রায়ালটি অ্যাকাউন্টের সাথে যুক্ত — একজন একটি। শুরু করতে লগইন করুন।
         </p>
         <div className="mt-5 flex flex-wrap justify-center gap-2">
@@ -208,7 +208,7 @@ export function TrialStarter() {
       <p className="mt-2 text-[15px] font-bold text-neu-ink">
         আপনার {bn(state?.trial_minutes ?? 10)} মিনিট ফ্রি ট্রায়াল এখনো নেওয়া হয়নি
       </p>
-      <p className="mt-1 text-[12.5px] text-sand-100/55">নিচের বাটনে চাপ দিন — সাথে সাথেই শুরু হবে।</p>
+      <p className="mt-1 text-[12.5px] text-sand-100/70">নিচের বাটনে চাপ দিন — সাথে সাথেই শুরু হবে।</p>
       <button type="button" onClick={start} disabled={starting} className="btn-mint mx-auto mt-5">
         {starting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}
         {starting ? "শুরু হচ্ছে…" : "ট্রায়াল শুরু করুন"}

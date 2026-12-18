@@ -127,7 +127,7 @@ export function ComplaintForm({
         <p className="mt-1 text-[13.5px] font-semibold text-leaf-100">
           অভিযোগ জমা হয়েছে — টিকিট #{ticket.ticketNo}
         </p>
-        <p className="mt-1 text-[11.5px] text-sand-100/55">
+        <p className="mt-1 text-[11.5px] text-sand-100/70">
           সেলার ও অ্যাডমিন দুজনেই অবহিত হয়েছেন। সাধারণত ২৪ ঘণ্টার মধ্যে উত্তর পাবেন।
         </p>
         <a href={`/account/complaints/${ticket.id}`} className="btn-primary btn-sm mt-3 min-h-[44px]">
@@ -145,7 +145,7 @@ export function ComplaintForm({
 
       {/* problem type */}
       <fieldset className="mt-2.5">
-        <legend className="mb-1.5 text-[11.5px] text-sand-100/55">কী সমস্যা হয়েছে?</legend>
+        <legend className="mb-1.5 text-[11.5px] text-sand-100/70">কী সমস্যা হয়েছে?</legend>
         <div className="flex flex-wrap gap-1.5">
           {PROBLEMS.map((p) => (
             <button
@@ -177,7 +177,7 @@ export function ComplaintForm({
 
       {/* photos */}
       <div className="mt-2.5">
-        <p className="mb-1.5 text-[11.5px] text-sand-100/55">ছবি ({photos.length}/৩)</p>
+        <p className="mb-1.5 text-[11.5px] text-sand-100/70">ছবি ({photos.length}/৩)</p>
         <div className="flex flex-wrap items-center gap-2">
           {photos.map((src) => (
             <span key={src} className="relative">
@@ -194,7 +194,7 @@ export function ComplaintForm({
             </span>
           ))}
           {photos.length < 3 ? (
-            <label className="grid h-[52px] w-[52px] cursor-pointer place-items-center rounded-lg border border-dashed border-white/25 text-[18px] text-sand-100/50 hover:border-amber-400/60 hover:text-amber-200">
+            <label className="grid h-[52px] w-[52px] cursor-pointer place-items-center rounded-lg border border-dashed border-white/25 text-[18px] text-sand-100/70 hover:border-amber-400/60 hover:text-amber-200">
               <input
                 type="file"
                 accept="image/jpeg,image/png,image/webp"
@@ -213,7 +213,7 @@ export function ComplaintForm({
 
       {/* resolution */}
       <fieldset className="mt-2.5">
-        <legend className="mb-1.5 text-[11.5px] text-sand-100/55">আপনি কী চান?</legend>
+        <legend className="mb-1.5 text-[11.5px] text-sand-100/70">আপনি কী চান?</legend>
         <div className="grid gap-1.5 sm:grid-cols-3">
           {RESOLUTIONS.map((r) => (
             <button
@@ -228,7 +228,7 @@ export function ComplaintForm({
               }`}
             >
               <span className="block text-[12px] font-semibold text-sand-50">{r.label}</span>
-              <span className="block text-[10.5px] text-sand-100/45">{r.hint}</span>
+              <span className="block text-[10.5px] text-sand-100/60">{r.hint}</span>
             </button>
           ))}
         </div>
@@ -249,7 +249,7 @@ export function ComplaintForm({
         {busy ? <Spinner /> : null} অভিযোগ জমা দিন
       </button>
 
-      <p className="mt-2 text-[10.5px] leading-4 text-sand-100/35">
+      <p className="mt-2 text-[10.5px] leading-4 text-sand-100/60">
         জমা দেওয়ার পর সেলার ও অ্যাডমিন সাথে সাথে অবহিত হবেন। স্ট্যাটাস: খোলা → পর্যালোচনায় →
         সমাধান / বাতিল।
       </p>

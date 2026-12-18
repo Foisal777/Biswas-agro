@@ -244,7 +244,7 @@ export function ProfileForm({
         <div className="relative overflow-hidden rounded-2xl border border-leaf-500/30 bg-gradient-to-br from-leaf-700/25 via-ink-850 to-ink-900 p-4">
           <button
             onClick={() => setWelcome(false)}
-            className="absolute right-3 top-3 text-sand-100/40 hover:text-sand-100"
+            className="absolute right-3 top-3 text-sand-100/60 hover:text-sand-100"
             aria-label="বন্ধ করুন"
           >
             <X className="h-4 w-4" />
@@ -319,7 +319,7 @@ export function ProfileForm({
                   type="button"
                   onClick={removeAvatar}
                   disabled={uploading}
-                  className="rounded-lg px-2 py-1 text-[11px] text-sand-100/45 transition hover:bg-red-500/10 hover:text-red-300"
+                  className="rounded-lg px-2 py-1 text-[11px] text-sand-100/60 transition hover:bg-red-500/10 hover:text-red-300"
                 >
                   <Trash2 className="mr-1 inline h-3 w-3" />
                   {t("সরান", "Remove")}
@@ -343,7 +343,7 @@ export function ProfileForm({
             ) : null}
           </div>
 
-          <p className="mt-0.5 text-[12px] text-sand-100/45">{session.email}</p>
+          <p className="mt-0.5 text-[12px] text-sand-100/60">{session.email}</p>
 
           {/* premium status line */}
           {premium?.active ? (
@@ -368,7 +368,7 @@ export function ProfileForm({
             </div>
           ) : (
             <div className="mt-3 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2">
-              <p className="text-[12px] text-sand-100/55">
+              <p className="text-[12px] text-sand-100/70">
                 {premium?.trialActive
                   ? `ফ্রি ট্রায়াল চলছে — আর ${premium.trialMinutes} মিনিট`
                   : "লাইভ খামার ক্যামেরা দেখতে প্রিমিয়াম নিন"}
@@ -451,7 +451,7 @@ export function ProfileForm({
 
           <div className="rounded-xl border border-white/10 bg-white/[0.02] p-3">
             <p className="text-[12px] font-semibold">সংরক্ষিত ঠিকানা</p>
-            <p className="mt-0.5 text-[11px] text-sand-100/45">
+            <p className="mt-0.5 text-[11px] text-sand-100/60">
               বিভাগ → জেলা → উপজেলা অনুযায়ী ঠিকানা যোগ করুন
             </p>
             <Link href="/account/addresses" className="btn-ghost mt-2 !px-3 !py-1.5 !text-[11.5px]">
@@ -465,7 +465,7 @@ export function ProfileForm({
           </button>
 
           {completeness < 100 ? (
-            <p className="text-center text-[11px] text-sand-100/40">
+            <p className="text-center text-[11px] text-sand-100/60">
               প্রোফাইল {completeness}% সম্পূর্ণ — ছবি ও ঠিকানা যোগ করলে ১০০% হবে
             </p>
           ) : (
@@ -484,7 +484,7 @@ export function ProfileForm({
               <Globe className="h-4 w-4 text-leaf-300" />
               <h3 className="text-[13.5px] font-semibold">{t("ভাষা", "Language")}</h3>
             </div>
-            <p className="mt-1 text-[11.5px] text-sand-100/45">
+            <p className="mt-1 text-[11.5px] text-sand-100/60">
               সাইটের ভাষা ও প্রোফাইলের ডিফল্ট ভাষা
             </p>
             <div className="mt-3 grid grid-cols-2 gap-2">
@@ -571,7 +571,7 @@ export function ProfileForm({
                 >
                   <span>
                     <span className="block text-[12.5px] font-medium">{row.label}</span>
-                    <span className="block text-[11px] text-sand-100/40">{row.desc}</span>
+                    <span className="block text-[11px] text-sand-100/60">{row.desc}</span>
                   </span>
                   <span
                     className={`relative h-5 w-9 shrink-0 rounded-full transition ${
@@ -659,7 +659,7 @@ function SecurityPanel() {
     <form onSubmit={submit} className="card space-y-4 p-4 sm:p-5">
       <div>
         <h3 className="text-[13.5px] font-semibold">পাসওয়ার্ড পরিবর্তন</h3>
-        <p className="mt-0.5 text-[11.5px] text-sand-100/45">
+        <p className="mt-0.5 text-[11.5px] text-sand-100/60">
           কমপক্ষে ৮ অক্ষর — সংখ্যা ও বড় হাতের অক্ষর মিশিয়ে দিন
         </p>
       </div>
@@ -714,7 +714,7 @@ function SecurityPanel() {
 
       <Link
         href="/account/security"
-        className="block text-center text-[12px] text-sand-100/45 hover:text-leaf-200"
+        className="block text-center text-[12px] text-sand-100/60 hover:text-leaf-200"
       >
         নিরাপত্তা ও সেশন সেটিংস →
       </Link>

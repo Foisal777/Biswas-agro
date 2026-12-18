@@ -76,7 +76,7 @@ export function ChannelLinkTester() {
         <Radio className="h-4 w-4 text-mint" />
         <p className="text-[13px] font-bold text-neu-ink">লিংক পরীক্ষা করুন</p>
       </div>
-      <p className="mt-1 text-[11.5px] leading-relaxed text-sand-100/55">
+      <p className="mt-1 text-[11.5px] leading-relaxed text-sand-100/70">
         চ্যানেল যোগ করার আগে লিংকটি এখানে দিয়ে দেখুন সার্ভার থেকে আদৌ কোনো স্ট্রিম পাওয়া যায় কি না — প্লেয়ারের
         চিরকালীন “লোড হচ্ছে” এর বদলে কোন ধাপে আটকাচ্ছে সেটা দেখা যাবে।
       </p>
@@ -119,7 +119,7 @@ export function ChannelLinkTester() {
           <ol className="space-y-1.5">
             {answer.hops.map((h) => (
               <li key={h.hop} className="rounded-lg border border-white/8 bg-white/[0.03] px-2.5 py-2">
-                <p className="text-[11px] text-sand-100/45">
+                <p className="text-[11px] text-sand-100/60">
                   ধাপ {h.hop} · {h.status ? `HTTP ${h.status}` : "—"} · {h.contentType ?? "—"}
                   {h.bytes ? ` · ${h.bytes} বাইট` : ""}
                 </p>

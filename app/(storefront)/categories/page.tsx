@@ -30,7 +30,7 @@ export default function CategoriesPage() {
      it is sent now and the category grid streams behind it. */
   return (
     <div className="container-x py-8 sm:py-12">
-      <nav aria-label="ব্রেডক্রাম্ব" className="mb-4 text-[12px] text-sand-100/45">
+      <nav aria-label="ব্রেডক্রাম্ব" className="mb-4 text-[12px] text-sand-100/60">
         <Link href="/" className="hover:text-leaf-200">হোম</Link>
         <span className="mx-1.5">/</span>
         <span className="text-sand-100/80">ক্যাটাগরি</span>
@@ -38,7 +38,7 @@ export default function CategoriesPage() {
 
       <header className="mb-8">
         <h1 className="text-[26px] font-bold sm:text-4xl">সব ক্যাটাগরি</h1>
-        <p className="mt-2 max-w-2xl text-[14px] leading-relaxed text-sand-100/55">
+        <p className="mt-2 max-w-2xl text-[14px] leading-relaxed text-sand-100/70">
           আমাদের সম্পূর্ণ সংগ্রহ ক্যাটাগরি অনুযায়ী সাজানো। যেটা দরকার, সেটা বেছে নিন।
         </p>
       </header>
@@ -89,13 +89,13 @@ async function CategoryGrid() {
                     {c.name_en}
                   </p>
                   <h2 className="mt-1 text-[17px] font-bold">{c.name_bn}</h2>
-                  <p className="mt-1 line-clamp-2 text-[12px] text-sand-100/55">{c.description_bn}</p>
+                  <p className="mt-1 line-clamp-2 text-[12px] text-sand-100/70">{c.description_bn}</p>
                 </div>
                 <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-leaf-600/90 text-white transition group-hover:bg-leaf-500">
                   <ArrowRight className="h-4 w-4" />
                 </span>
               </div>
-              <p className="mt-2.5 text-[11.5px] text-sand-100/40">
+              <p className="mt-2.5 text-[11.5px] text-sand-100/60">
                 {counts[c.id] ?? 0} টি পণ্য
               </p>
             </div>

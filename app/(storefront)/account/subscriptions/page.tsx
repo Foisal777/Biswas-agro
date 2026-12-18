@@ -55,7 +55,7 @@ export default async function SubscriptionsPage() {
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
               <p className="text-[14px] font-bold">{sub.package_name}</p>
-              <p className="font-mono text-[10.5px] text-sand-100/40">{sub.sub_no}</p>
+              <p className="font-mono text-[10.5px] text-sand-100/60">{sub.sub_no}</p>
             </div>
             <span
               className={`badge ${
@@ -72,24 +72,24 @@ export default async function SubscriptionsPage() {
 
           <dl className="mt-3 grid grid-cols-2 gap-2 text-[12px] sm:grid-cols-4">
             <div>
-              <dt className="text-[10.5px] uppercase tracking-wider text-sand-100/35">সদস্য</dt>
+              <dt className="text-[10.5px] uppercase tracking-wider text-sand-100/60">সদস্য</dt>
               <dd className="font-medium">{sub.members} জন</dd>
             </div>
             <div>
-              <dt className="text-[10.5px] uppercase tracking-wider text-sand-100/35">ফ্রিকোয়েন্সি</dt>
+              <dt className="text-[10.5px] uppercase tracking-wider text-sand-100/60">ফ্রিকোয়েন্সি</dt>
               <dd className="font-medium">{freqLabels[sub.frequency]}</dd>
             </div>
             <div>
-              <dt className="text-[10.5px] uppercase tracking-wider text-sand-100/35">শুরু</dt>
+              <dt className="text-[10.5px] uppercase tracking-wider text-sand-100/60">শুরু</dt>
               <dd className="font-medium">{formatDateBn(sub.start_date)}</dd>
             </div>
             <div>
-              <dt className="text-[10.5px] uppercase tracking-wider text-sand-100/35">মাসিক পেমেন্ট</dt>
+              <dt className="text-[10.5px] uppercase tracking-wider text-sand-100/60">মাসিক পেমেন্ট</dt>
               <dd className="font-bold text-leaf-200">{money(Number(sub.price_monthly), true)}</dd>
             </div>
           </dl>
 
-          <p className="mt-2.5 text-[11.5px] text-sand-100/45">
+          <p className="mt-2.5 text-[11.5px] text-sand-100/60">
             {sub.address}, {sub.upazila}, {sub.district}
           </p>
 

@@ -50,7 +50,7 @@ export function BlogBody({
   return (
     <div>
       {!isBn && !useEnglish ? (
-        <p className="mb-4 flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 text-[11.5px] text-sand-100/55">
+        <p className="mb-4 flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 text-[11.5px] text-sand-100/70">
           <Languages className="h-3.5 w-3.5 shrink-0" />
           The English version of this article is coming soon — showing the Bangla text.
         </p>

@@ -62,7 +62,7 @@ const STATUS_TONE: Record<string, string> = {
   active: "bg-leaf-600/20 text-leaf-700",
   grace: "bg-amber-500/15 text-amber-300",
   pending: "bg-sky-500/15 text-sky-300",
-  expired: "bg-white/[0.07] text-sand-100/45",
+  expired: "bg-white/[0.07] text-sand-100/60",
   cancelled: "bg-red-500/15 text-red-300",
 };
 
@@ -214,7 +214,7 @@ export function PremiumManager({ initial }: { initial: AdminPremiumSub[] }) {
               filter === t.key ? "ring-2 ring-neu-accent/40" : "hover:ring-1 hover:ring-neu-accent/20"
             }`}
           >
-            <p className="text-[10.5px] uppercase tracking-wide text-sand-100/40">{t.label}</p>
+            <p className="text-[10.5px] uppercase tracking-wide text-sand-100/60">{t.label}</p>
             <p className={`mt-0.5 text-xl font-bold ${t.tone}`}>{toBn(t.value)}</p>
           </button>
         ))}
@@ -222,7 +222,7 @@ export function PremiumManager({ initial }: { initial: AdminPremiumSub[] }) {
 
       <div className="flex flex-wrap items-center gap-2">
         <label className="relative flex-1 min-w-[180px]">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-sand-100/35" />
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-sand-100/60" />
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
@@ -263,7 +263,7 @@ export function PremiumManager({ initial }: { initial: AdminPremiumSub[] }) {
           <p className="mt-2 text-[13px] font-semibold text-neu-ink">
             {filter === "pending" ? "এখন কোনো পেমেন্ট যাচাইয়ের অপেক্ষায় নেই" : "এই তালিকায় কিছু নেই"}
           </p>
-          <p className="mx-auto mt-1 max-w-sm text-[11.5px] leading-relaxed text-sand-100/45">
+          <p className="mx-auto mt-1 max-w-sm text-[11.5px] leading-relaxed text-sand-100/60">
             গ্রাহক প্ল্যান কিনলে, নির্দেশনা অনুযায়ী টাকা পাঠিয়ে TrxID জমা দিলে সেটি এখানে হাজির হবে।
           </p>
         </div>
@@ -281,13 +281,13 @@ export function PremiumManager({ initial }: { initial: AdminPremiumSub[] }) {
                       <button
                         type="button"
                         onClick={() => copy(s.sub_no)}
-                        className="text-sand-100/35 transition hover:text-neu-ink"
+                        className="text-sand-100/60 transition hover:text-neu-ink"
                         aria-label="সাব নং কপি"
                       >
                         <Copy className="h-3 w-3" />
                       </button>
                     </p>
-                    <p className="mt-0.5 text-[11.5px] text-sand-100/55">
+                    <p className="mt-0.5 text-[11.5px] text-sand-100/70">
                       {s.customer_name ?? "—"}
                       {s.customer_phone ? ` · ${s.customer_phone}` : ""}
                     </p>
@@ -323,7 +323,7 @@ export function PremiumManager({ initial }: { initial: AdminPremiumSub[] }) {
                           {trx}
                         </button>
                         {sender ? (
-                          <span className="mt-0.5 block text-[10.5px] text-sand-100/45">
+                          <span className="mt-0.5 block text-[10.5px] text-sand-100/60">
                             প্রেরক: <span className="font-mono">{sender}</span>
                           </span>
                         ) : null}
@@ -337,7 +337,7 @@ export function PremiumManager({ initial }: { initial: AdminPremiumSub[] }) {
                     <span>{formatDateTimeBn(s.created_at)}</span>
                   </div>
                   {s.expires_at ? (
-                    <div className="flex items-center gap-2 text-sand-100/50 sm:col-span-2">
+                    <div className="flex items-center gap-2 text-sand-100/70 sm:col-span-2">
                       <Smartphone className="h-3.5 w-3.5 shrink-0 opacity-60" />
                       <span>
                         মেয়াদ {new Date(s.expires_at).toLocaleDateString("bn-BD")} পর্যন্ত
@@ -385,7 +385,7 @@ export function PremiumManager({ initial }: { initial: AdminPremiumSub[] }) {
       )}
 
       {counts.pending === 0 && filtered.length > 0 ? (
-        <p className="text-center text-[11px] text-sand-100/35">
+        <p className="text-center text-[11px] text-sand-100/60">
           <ChevronDown className="mx-auto mb-1 h-3.5 w-3.5" />
           সক্রিয় ও বাতিল হওয়া পেমেন্টের ইতিহাস উপরে ফিল্টার করে দেখুন
         </p>
@@ -407,7 +407,7 @@ export function PremiumManager({ initial }: { initial: AdminPremiumSub[] }) {
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h2 className="text-[15px] font-bold text-neu-ink">পেমেন্ট যাচাই করে প্ল্যান চালু</h2>
-                <p className="mt-0.5 font-mono text-[11px] text-sand-100/50">{approving.sub_no}</p>
+                <p className="mt-0.5 font-mono text-[11px] text-sand-100/70">{approving.sub_no}</p>
               </div>
               <button type="button" onClick={() => setApproving(null)} className="neu-icon-btn" aria-label="বন্ধ">
                 <X className="h-4 w-4" />
@@ -482,7 +482,7 @@ export function PremiumManager({ initial }: { initial: AdminPremiumSub[] }) {
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h2 className="text-[15px] font-bold text-neu-ink">পেমেন্ট বাতিল — কারণ লিখুন</h2>
-                <p className="mt-0.5 font-mono text-[11px] text-sand-100/50">{rejecting.sub_no}</p>
+                <p className="mt-0.5 font-mono text-[11px] text-sand-100/70">{rejecting.sub_no}</p>
               </div>
               <button type="button" onClick={() => setRejecting(null)} className="neu-icon-btn" aria-label="বন্ধ">
                 <X className="h-4 w-4" />

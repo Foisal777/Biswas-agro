@@ -169,7 +169,7 @@ export default async function SellerReceiptPage({ params }: { params: Promise<{ 
 
       <ReceiptSheet data={data} />
 
-      <p className="mt-4 text-center text-[11.5px] text-sand-100/40 print:hidden">
+      <p className="mt-4 text-center text-[11.5px] text-sand-100/60 print:hidden">
         🖨️ A6 (১০৫×১৪৮মিমি) বা থার্মাল প্রিন্টারে প্রিন্ট করুন · QR-এর চারপাশের সাদা ফাঁক রাখুন
       </p>
 

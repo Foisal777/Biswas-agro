@@ -48,7 +48,7 @@ export function PaymentInstructions({ method }: { method: PaymentMethodRow }) {
     >
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-[10.5px] uppercase tracking-wider text-sand-100/40">{label}</p>
+          <p className="text-[10.5px] uppercase tracking-wider text-sand-100/60">{label}</p>
           <p className="mt-0.5 break-all font-mono text-[18px] font-bold leading-tight text-leaf-200 sm:text-[20px]">
             {number}
           </p>
@@ -61,7 +61,7 @@ export function PaymentInstructions({ method }: { method: PaymentMethodRow }) {
           {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
         </span>
       </div>
-      <p className="mt-2 text-[11px] text-sand-100/40">
+      <p className="mt-2 text-[11px] text-sand-100/60">
         {copied ? "কপি করা হয়েছে — এখন পেমেন্ট অ্যাপে প্যাস্ট করুন" : "টেপ করে নম্বরটি কপি করুন"}
       </p>
     </button>

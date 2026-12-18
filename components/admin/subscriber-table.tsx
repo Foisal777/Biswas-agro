@@ -167,7 +167,7 @@ export function SubscriberTable({ initial, dbReady }: { initial: Subscription[];
     <div className="space-y-4">
       <div>
         <h1 className="text-xl font-bold">সাবস্ক্রিপশন</h1>
-        <p className="text-[12px] text-sand-100/45">
+        <p className="text-[12px] text-sand-100/60">
           {toBn(rows.filter((r) => r.status === "active").length)}টি সক্রিয় · মাসিক আয় {money(mrr, true)}
         </p>
       </div>
@@ -190,7 +190,7 @@ export function SubscriberTable({ initial, dbReady }: { initial: Subscription[];
       <div className="card overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full min-w-[900px] text-left text-[12px]">
-            <thead className="bg-white/[0.02] text-[10.5px] uppercase tracking-wider text-sand-100/40">
+            <thead className="bg-white/[0.02] text-[10.5px] uppercase tracking-wider text-sand-100/60">
               <tr>
                 <th className="px-3 py-2.5 font-medium">সাব নং</th>
                 <th className="px-2 py-2.5 font-medium">কাস্টমার</th>
@@ -253,7 +253,7 @@ export function SubscriberTable({ initial, dbReady }: { initial: Subscription[];
             </tbody>
           </table>
         </div>
-        {!filtered.length ? <p className="py-10 text-center text-[12px] text-sand-100/40">কোনো সাবস্ক্রিপশন নেই</p> : null}
+        {!filtered.length ? <p className="py-10 text-center text-[12px] text-sand-100/60">কোনো সাবস্ক্রিপশন নেই</p> : null}
       </div>
 
       {/* ── edit ─────────────────────────────────────────────────────── */}
@@ -322,7 +322,7 @@ export function SubscriberTable({ initial, dbReady }: { initial: Subscription[];
                 <span className="label">শুরুর তারিখ</span>
                 <input type="date" value={draft.start_date} onChange={(e) => set("start_date", e.target.value)} className="input" />
               </label>
-              <p className="self-end text-[10.5px] leading-relaxed text-sand-100/40">
+              <p className="self-end text-[10.5px] leading-relaxed text-sand-100/60">
                 প্যাকেজ বদলাতে হলে এই সাবস্ক্রিপশনটি বাতিল করে নতুনটি নিন — পুরোনোটির ইতিহাস অক্ষত থাকবে।
               </p>
             </div>

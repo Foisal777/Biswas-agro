@@ -58,7 +58,7 @@ function Value({ children, tone }: { children: string; tone: "old" | "new" | "pl
   const long = isLong(children);
   const toneClass =
     tone === "old"
-      ? "text-sand-100/40 line-through decoration-sand-100/25"
+      ? "text-sand-100/60 line-through decoration-sand-100/25"
       : tone === "new"
         ? "text-leaf-200/90"
         : "text-sand-100/60";
@@ -103,7 +103,7 @@ export function AuditDiff({ diff }: { diff: unknown }) {
       <ul className="mt-1 space-y-1">
         {entries.map(([key, value]) => (
           <li key={key} className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
-            <span className="font-mono text-[10.5px] text-sand-100/50">{key}:</span>
+            <span className="font-mono text-[10.5px] text-sand-100/70">{key}:</span>
             {isChangePair(value) ? (
               <>
                 <Value tone="old">{show(value.from)}</Value>

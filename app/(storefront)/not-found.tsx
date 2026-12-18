@@ -30,7 +30,7 @@ export default async function NotFound() {
         404
       </p>
       <h1 className="mt-2 text-[26px] font-bold sm:text-4xl">পাতাটি খুঁজে পাওয়া যায়নি</h1>
-      <p className="mt-3 max-w-md text-[13.5px] leading-relaxed text-sand-100/55">
+      <p className="mt-3 max-w-md text-[13.5px] leading-relaxed text-sand-100/70">
         আপনি যে পৃষ্ঠাটি খুঁজছেন সেটি সরানো হয়েছে বা ঠিকানাটি ভুল হতে পারে। নিচ থেকে তাজা পণ্য
         দেখে নিন।
       </p>
@@ -69,7 +69,7 @@ export default async function NotFound() {
 
       {categories.length ? (
         <nav aria-label="ক্যাটাগরি" className="mt-8 w-full max-w-2xl">
-          <p className="mb-2.5 text-[11px] uppercase tracking-wide text-sand-100/35">
+          <p className="mb-2.5 text-[11px] uppercase tracking-wide text-sand-100/60">
             অথবা একটি ক্যাটাগরি থেকে শুরু করুন
           </p>
           <ul className="flex flex-wrap justify-center gap-1.5">

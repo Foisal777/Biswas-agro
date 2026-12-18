@@ -35,7 +35,7 @@ export function OrderItemActions({
         </Link>
       </div>
 
-      <p className="mt-2 text-[10.5px] text-sand-100/40">
+      <p className="mt-2 text-[10.5px] text-sand-100/60">
         কোনো পণ্যে সমস্যা? নিচের পণ্যে চাপ দিয়ে জানান —
       </p>
 

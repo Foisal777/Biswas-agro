@@ -157,7 +157,7 @@ export function SellerProductManager({
       {/* Live count: lives here, not in the server-rendered heading, so it
           updates the moment a product is added or deleted. */}
       <div className="mb-3 flex items-center justify-between gap-2">
-        <p className="text-[11.5px] text-sand-100/50">
+        <p className="text-[11.5px] text-sand-100/70">
           {toBn(rows.length)}টি পণ্য{pendingCount ? ` · ${toBn(pendingCount)}টি যাচাইয়ের অপেক্ষায়` : ""}
         </p>
         {canAdd && (
@@ -169,7 +169,7 @@ export function SellerProductManager({
 
       {rows.length === 0 ? (
         <div className="card border-dashed p-8 text-center">
-          <p className="text-[13px] text-sand-100/55">এখনো কোনো পণ্য যোগ করা হয়নি</p>
+          <p className="text-[13px] text-sand-100/70">এখনো কোনো পণ্য যোগ করা হয়নি</p>
           {canAdd && (
             <button type="button" onClick={openNew} className="btn-ghost btn-sm mt-3">
               প্রথম পণ্য যোগ করুন
@@ -208,7 +208,7 @@ export function SellerProductManager({
                     </span>
                   )}
                 </div>
-                <p className="text-[11px] text-sand-100/45">
+                <p className="text-[11px] text-sand-100/60">
                   {money(Number(row.price), true)} / {row.unit} · স্টক {toBn(row.stock)}
                   {row.is_active ? "" : " · নিষ্ক্রিয়"}
                 </p>
@@ -219,14 +219,14 @@ export function SellerProductManager({
                   type="button"
                   onClick={() => toggleActive(row)}
                   disabled={busyId === row.id}
-                  className="rounded-lg px-2 py-1 text-[10.5px] text-sand-100/55 hover:bg-white/6 disabled:opacity-40"
+                  className="rounded-lg px-2 py-1 text-[10.5px] text-sand-100/70 hover:bg-white/6 disabled:opacity-40"
                 >
                   {row.is_active ? "লুকান" : "দেখান"}
                 </button>
                 <button
                   type="button"
                   onClick={() => openEdit(row)}
-                  className="rounded-lg p-1.5 text-sand-100/55 hover:bg-white/6"
+                  className="rounded-lg p-1.5 text-sand-100/70 hover:bg-white/6"
                   aria-label="এডিট"
                 >
                   <Pencil className="h-3.5 w-3.5" />
@@ -256,7 +256,7 @@ export function SellerProductManager({
             <div className="mb-4 flex items-center justify-between">
               <h3 className="text-[15px] font-bold text-neu-ink">{editing ? "পণ্য এডিট" : "নতুন পণ্য"}</h3>
               <button type="button" onClick={() => setOpen(false)} aria-label="বন্ধ">
-                <X className="h-4 w-4 text-sand-100/50" />
+                <X className="h-4 w-4 text-sand-100/70" />
               </button>
             </div>
 
@@ -356,7 +356,7 @@ export function SellerProductManager({
               </div>
             </div>
 
-            <p className="mt-3 text-[10.5px] text-sand-100/35">
+            <p className="mt-3 text-[10.5px] text-sand-100/60">
               নতুন পণ্য ও দাম পরিবর্তন অ্যাডমিন অনুমোদনের পর গ্রাহকের কাছে দেখা যাবে।
             </p>
 
@@ -374,7 +374,7 @@ export function SellerProductManager({
       )}
 
       {!canAdd && (
-        <p className="mt-3 text-[11px] text-sand-100/35">
+        <p className="mt-3 text-[11px] text-sand-100/60">
           অনুমোদনের পর পণ্য যোগ করতে পারবেন।{" "}
           <Link href="/contact" className="text-mint hover:underline">
             সাহায্য দরকার?

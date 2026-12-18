@@ -58,7 +58,7 @@ export default async function MarketPage() {
 
       <div className="mt-10 rounded-2xl border border-neu-accent/20 bg-neu-accent-soft/60 p-6 text-center">
         <p className="text-[14px] font-bold text-neu-ink">আপনার খামারের পণ্য অনলাইনে বিক্রি করতে চান?</p>
-        <p className="mx-auto mt-1.5 max-w-md text-[12.5px] leading-relaxed text-sand-100/55">
+        <p className="mx-auto mt-1.5 max-w-md text-[12.5px] leading-relaxed text-sand-100/70">
           লাইভ ক্যামেরা + QR ট্রেসেবিলিটি সহ আপনার নিজের স্টোর — কমিশন মাত্র ১০%।
         </p>
         <Link href="/seller/apply" className="btn-primary btn-sm mt-4">
@@ -78,7 +78,7 @@ async function MarketSellers() {
           <div className="card border-dashed p-12 text-center">
             <Store className="mx-auto h-8 w-8 text-sand-100/25" />
             <p className="mt-3 text-[14px] font-semibold text-neu-ink">এখনো কোনো বিক্রেতা অনুমোদিত হয়নি</p>
-            <p className="mx-auto mt-1.5 max-w-sm text-[12.5px] leading-relaxed text-sand-100/50">
+            <p className="mx-auto mt-1.5 max-w-sm text-[12.5px] leading-relaxed text-sand-100/70">
               আপনি কি খামারি বা ক্ষুদ্র ব্যবসায়ী? প্রথম ব্যাচের সেলার হিসেবে যোগ দিন — ০% কমিশনে প্রথম ৩ মাস।
             </p>
             <Link href="/seller/apply" className="btn-mint btn-sm mt-5">
@@ -114,7 +114,7 @@ async function MarketSellers() {
                     <h2 className="text-[14.5px] font-bold text-neu-ink">{seller.name_bn}</h2>
                     <BadgeCheck className="h-4 w-4 shrink-0 text-leaf-400" />
                   </div>
-                  <p className="mt-1 flex items-center gap-1 text-[11.5px] text-sand-100/45">
+                  <p className="mt-1 flex items-center gap-1 text-[11.5px] text-sand-100/60">
                     <MapPin className="h-3 w-3" /> {seller.district}
                   </p>
                   <div className="mt-2 flex flex-wrap gap-1">
@@ -125,7 +125,7 @@ async function MarketSellers() {
                     ))}
                   </div>
                   <div className="mt-3 flex items-center justify-between border-t border-white/5 pt-3 text-[11.5px]">
-                    <span className="flex items-center gap-1 text-sand-100/45">
+                    <span className="flex items-center gap-1 text-sand-100/60">
                       <Package className="h-3 w-3" /> {seller.product_count} পণ্য
                     </span>
                     <Link href={`/market/${seller.slug}`} className="font-semibold text-mint hover:underline">

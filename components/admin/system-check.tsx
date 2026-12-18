@@ -94,12 +94,12 @@ export function SystemCheck() {
               className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-semibold ${
                 report.failed
                   ? "border-red-500/30 bg-red-500/10 text-red-200"
-                  : "border-white/10 bg-white/[0.04] text-sand-100/50"
+                  : "border-white/10 bg-white/[0.04] text-sand-100/70"
               }`}
             >
               <XCircle className="h-3.5 w-3.5" /> {report.failed} ব্যর্থ
             </span>
-            <span className="hidden text-[11px] text-sand-100/35 sm:inline">
+            <span className="hidden text-[11px] text-sand-100/60 sm:inline">
               {new Date(report.ranAt).toLocaleTimeString("bn-BD")}
             </span>
           </div>
@@ -139,7 +139,7 @@ export function SystemCheck() {
                     <p className="text-[12.5px] font-medium text-sand-100/90">{row.label}</p>
                     <p
                       className={`mt-0.5 break-words text-[11px] leading-relaxed ${
-                        row.status === "fail" ? "text-red-200/80" : "text-sand-100/40"
+                        row.status === "fail" ? "text-red-200/80" : "text-sand-100/60"
                       }`}
                     >
                       {row.detail}

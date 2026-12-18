@@ -85,7 +85,7 @@ export default async function SubscriptionPage() {
                   <Icon className="h-4 w-4" />
                 </span>
                 <p className="text-[12px] font-semibold leading-snug">{t}</p>
-                <p className="text-[10.5px] leading-relaxed text-sand-100/45">{d}</p>
+                <p className="text-[10.5px] leading-relaxed text-sand-100/60">{d}</p>
               </div>
             ))}
           </div>

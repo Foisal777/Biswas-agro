@@ -81,7 +81,7 @@ export function PaymentSubmitForm({
             <CheckCircle2 className="h-7 w-7 text-leaf-300" />
           </span>
           <h2 className="mt-3 text-[15px] font-bold">TrxID জমা দেওয়া হয়েছে</h2>
-          <p className="mt-1 text-[12.5px] text-sand-100/55">
+          <p className="mt-1 text-[12.5px] text-sand-100/70">
             আপনার পেমেন্ট অ্যাডমিনের কাছে পাঠানো হয়েছে। যাচাই হলে অর্ডার
             পরিশোধিত হিসেবে চিহ্নিত হবে।
           </p>
@@ -92,7 +92,7 @@ export function PaymentSubmitForm({
           ) : null}
         </div>
         <div className="p-4">
-          <p className="flex items-center justify-center gap-1.5 text-[11.5px] text-sand-100/40">
+          <p className="flex items-center justify-center gap-1.5 text-[11.5px] text-sand-100/60">
             <ShieldCheck className="h-3.5 w-3.5 text-leaf-400" />
             অর্ডার স্টেটাস দেখতে <a href={`/track?order=${orderNo}`} className="text-leaf-300 underline">ট্র্যাক পেজ</a> দেখুন
           </p>
@@ -124,7 +124,7 @@ export function PaymentSubmitForm({
             autoComplete="off"
             className="input w-full"
           />
-          <p className="mt-1 text-[10.5px] text-sand-100/40">
+          <p className="mt-1 text-[10.5px] text-sand-100/60">
             ট্রান্সফার শেষে অ্যাপ/SMS-এ প্রাপ্ত TrxID দিন।
           </p>
         </div>
@@ -158,7 +158,7 @@ export function PaymentSubmitForm({
           )}
         </button>
 
-        <p className="flex items-center justify-center gap-1.5 text-[11px] text-sand-100/40">
+        <p className="flex items-center justify-center gap-1.5 text-[11px] text-sand-100/60">
           <ShieldCheck className="h-3 w-3 text-leaf-400" />
           TrxID জমা দিলেই অর্ডার পরিশোধিত হবে না — অ্যাডমিন যাচাই করে চিহ্নিত করবেন
         </p>

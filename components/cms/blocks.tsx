@@ -71,7 +71,7 @@ export function CmsBlocks({ blocks }: { blocks: CmsBlock[] }) {
                   />
                 </div>
                 {block.caption ? (
-                  <figcaption className="text-center text-[12px] text-sand-100/45">{block.caption}</figcaption>
+                  <figcaption className="text-center text-[12px] text-sand-100/60">{block.caption}</figcaption>
                 ) : null}
               </figure>
             );

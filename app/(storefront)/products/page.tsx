@@ -40,7 +40,7 @@ export default async function ProductsPage({
      moves into the grid, which is the only place that knows the count. */
   return (
     <div className="container-x py-8 sm:py-12">
-      <nav aria-label="ব্রেডক্রাম্ব" className="mb-4 text-[12px] text-sand-100/45">
+      <nav aria-label="ব্রেডক্রাম্ব" className="mb-4 text-[12px] text-sand-100/60">
         <Link href="/" className="hover:text-leaf-200">হোম</Link>
         <span className="mx-1.5">/</span>
         <span className="text-sand-100/80">সব পণ্য</span>
@@ -48,7 +48,7 @@ export default async function ProductsPage({
 
       <header className="mb-7">
         <h1 className="text-[26px] font-bold sm:text-4xl">সব পণ্য</h1>
-        <p className="mt-2 max-w-2xl text-[14px] leading-relaxed text-sand-100/55">
+        <p className="mt-2 max-w-2xl text-[14px] leading-relaxed text-sand-100/70">
           খামার থেকে সরাসরি সংগ্রহ করা তাজা পণ্য। প্রতিটি পণ্যের সাথে আছে খামারের নাম ও তোলার তারিখ।
         </p>
       </header>
@@ -82,7 +82,7 @@ async function ProductsBody({ q, category }: { q: string; category: string }) {
           <DemoCatalogNotice />
         </div>
       ) : null}
-      <p className="mb-5 text-[13px] text-sand-100/50">{products.length}টি পণ্য</p>
+      <p className="mb-5 text-[13px] text-sand-100/70">{products.length}টি পণ্য</p>
       <ProductBrowser
         products={products}
         categories={categories}

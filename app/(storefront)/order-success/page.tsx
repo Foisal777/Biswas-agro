@@ -44,15 +44,15 @@ export default async function OrderSuccessPage({
           <div className="card mt-7 p-5 sm:p-6">
             <div className="flex flex-wrap items-start justify-between gap-3 border-b border-white/[0.06] pb-4">
               <div>
-                <p className="text-[10.5px] uppercase tracking-wider text-sand-100/40">অর্ডার নম্বর</p>
+                <p className="text-[10.5px] uppercase tracking-wider text-sand-100/60">অর্ডার নম্বর</p>
                 <p className="mt-0.5 font-mono text-lg font-bold text-leaf-200">{order.order_no}</p>
               </div>
               <div className="text-right">
-                <p className="text-[10.5px] uppercase tracking-wider text-sand-100/40">তারিখ</p>
+                <p className="text-[10.5px] uppercase tracking-wider text-sand-100/60">তারিখ</p>
                 <p className="mt-0.5 text-[13px] font-medium">{formatDateBn(order.created_at)}</p>
               </div>
               <div className="text-right">
-                <p className="text-[10.5px] uppercase tracking-wider text-sand-100/40">মোট</p>
+                <p className="text-[10.5px] uppercase tracking-wider text-sand-100/60">মোট</p>
                 <p className="mt-0.5 text-lg font-bold text-leaf-200">{money(Number(order.total), true)}</p>
               </div>
             </div>
@@ -76,12 +76,12 @@ export default async function OrderSuccessPage({
                       ) : null}
                       <span
                         className={`relative z-10 grid h-7 w-7 place-items-center rounded-full text-[11px] ${
-                          active ? "bg-leaf-500 text-ink-900" : "bg-ink-700 text-sand-100/40"
+                          active ? "bg-leaf-500 text-ink-900" : "bg-ink-700 text-sand-100/60"
                         }`}
                       >
                         {s.icon}
                       </span>
-                      <span className={`mt-1.5 text-[10px] leading-tight ${active ? "text-leaf-200" : "text-sand-100/40"}`}>
+                      <span className={`mt-1.5 text-[10px] leading-tight ${active ? "text-leaf-200" : "text-sand-100/60"}`}>
                         {s.bn}
                       </span>
                     </li>
@@ -100,7 +100,7 @@ export default async function OrderSuccessPage({
                   {order.order_items.map((it) => (
                     <li key={it.id} className="flex items-center justify-between gap-3 text-[12.5px]">
                       <span className="min-w-0 truncate text-sand-100/75">
-                        {it.name_bn} <span className="text-sand-100/40">× {it.quantity}</span>
+                        {it.name_bn} <span className="text-sand-100/60">× {it.quantity}</span>
                       </span>
                       <span className="shrink-0 font-medium">{money(Number(it.price) * it.quantity, true)}</span>
                     </li>
@@ -109,11 +109,11 @@ export default async function OrderSuccessPage({
 
                 <dl className="mt-3 space-y-1.5 border-t border-white/[0.06] pt-3 text-[12.5px]">
                   <div className="flex justify-between">
-                    <dt className="text-sand-100/50">সাবটোটাল</dt>
+                    <dt className="text-sand-100/70">সাবটোটাল</dt>
                     <dd>{money(Number(order.subtotal), true)}</dd>
                   </div>
                   <div className="flex justify-between">
-                    <dt className="text-sand-100/50">ডেলিভারি</dt>
+                    <dt className="text-sand-100/70">ডেলিভারি</dt>
                     <dd>{Number(order.delivery_charge) === 0 ? "ফ্রি" : money(Number(order.delivery_charge), true)}</dd>
                   </div>
                   {Number(order.discount) > 0 ? (
@@ -157,7 +157,7 @@ export default async function OrderSuccessPage({
             </div>
           </div>
         ) : (
-          <div className="card mt-7 p-6 text-center text-[13px] text-sand-100/55">
+          <div className="card mt-7 p-6 text-center text-[13px] text-sand-100/70">
             অর্ডারের বিস্তারিত এখানে দেখানো যাচ্ছে না।{" "}
             <Link href="/track" className="text-leaf-300 hover:underline">ট্র্যাকিং পেজে</Link> অর্ডার নম্বর ও মোবাইল নম্বর দিয়ে খুঁজুন।
           </div>
@@ -175,7 +175,7 @@ export default async function OrderSuccessPage({
           </a>
         </div>
 
-        <p className="mt-6 text-center text-[11.5px] leading-relaxed text-sand-100/40">
+        <p className="mt-6 text-center text-[11.5px] leading-relaxed text-sand-100/60">
           অর্ডার সংক্রান্ত কোনো প্রশ্ন থাকলে {store.phone_display} নম্বরে কল করুন
           ({store.hours_bn})।
         </p>

@@ -100,7 +100,7 @@ export function PlanCheckout({
             />
             <span className="text-sm">{m.icon}</span>
             <span className="flex-1">{m.label}</span>
-            {m.note && <span className="text-[10px] text-sand-100/35">{m.note}</span>}
+            {m.note && <span className="text-[10px] text-sand-100/60">{m.note}</span>}
             <span
               className={`grid h-3.5 w-3.5 place-items-center rounded-full border ${
                 method === m.id ? "border-mint bg-mint" : "border-white/25"
@@ -118,7 +118,7 @@ export function PlanCheckout({
       </button>
 
       {!signedIn && (
-        <p className="text-center text-[10.5px] text-sand-100/40">লগইন করে তারপর পেমেন্ট করবেন</p>
+        <p className="text-center text-[10.5px] text-sand-100/60">লগইন করে তারপর পেমেন্ট করবেন</p>
       )}
     </div>
   );

@@ -42,7 +42,7 @@ export default async function ComplaintsPage() {
       <header className="flex flex-wrap items-end justify-between gap-2">
         <div>
           <h2 className="text-[19px] font-bold text-sand-50">আমার অভিযোগ</h2>
-          <p className="text-[12px] text-sand-100/50">
+          <p className="text-[12px] text-sand-100/70">
             মোট {items.length}টি টিকিট · স্ট্যাটাস ও উত্তর এখানে দেখুন
           </p>
         </div>
@@ -68,7 +68,7 @@ export default async function ComplaintsPage() {
                     <p className="mt-0.5 truncate text-[13.5px] font-semibold text-sand-50">
                       {item.products?.name_bn ?? "পণ্য"}
                     </p>
-                    <p className="mt-0.5 text-[11px] text-sand-100/45">
+                    <p className="mt-0.5 text-[11px] text-sand-100/60">
                       {problemTypeLabelBn(item.problem_type)}
                       {item.sellers?.name_bn ? ` · ${item.sellers.name_bn}` : ""}
                       {" · "}
@@ -78,7 +78,7 @@ export default async function ComplaintsPage() {
                   <Badge tone={label.tone}>{label.bn}</Badge>
                 </div>
 
-                <p className="mt-2 line-clamp-2 text-[12px] leading-5 text-sand-100/55">
+                <p className="mt-2 line-clamp-2 text-[12px] leading-5 text-sand-100/70">
                   {item.description}
                 </p>
               </Link>
@@ -87,7 +87,7 @@ export default async function ComplaintsPage() {
         })}
       </ul>
 
-      <p className="text-[11px] leading-5 text-sand-100/35">
+      <p className="text-[11px] leading-5 text-sand-100/60">
         সমাধান না হলে টিকিটের ভেতরে উত্তর দিন — অ্যাডমিন ও সেলার উভয়েই দেখতে পাবেন।
       </p>
     </div>

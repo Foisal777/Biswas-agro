@@ -49,7 +49,7 @@ export default async function PolicyPage({ params }: { params: Promise<{ slug: s
 
   return (
     <div className="container-x py-8 sm:py-12">
-      <nav aria-label="ব্রেডক্রাম্ব" className="mb-4 text-[12px] text-sand-100/45">
+      <nav aria-label="ব্রেডক্রাম্ব" className="mb-4 text-[12px] text-sand-100/60">
         <Link href="/" className="hover:text-leaf-200">হোম</Link>
         <span className="mx-1.5">/</span>
         <span className="text-sand-100/80">{page.title_bn}</span>
@@ -58,7 +58,7 @@ export default async function PolicyPage({ params }: { params: Promise<{ slug: s
       <div className="grid gap-8 lg:grid-cols-[220px_1fr]">
         <aside className="lg:sticky lg:top-24 lg:self-start">
           <div className="card p-4">
-            <p className="mb-2 flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-wider text-sand-100/40">
+            <p className="mb-2 flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-wider text-sand-100/60">
               <FileText className="h-3 w-3" /> নীতিমালা
             </p>
             <ul className="space-y-1">
@@ -85,7 +85,7 @@ export default async function PolicyPage({ params }: { params: Promise<{ slug: s
             <ShieldCheck className="h-3.5 w-3.5" /> {page.title_en ?? "Legal"}
           </span>
           <h1 className="text-[26px] font-bold sm:text-4xl">{page.title_bn}</h1>
-          <p className="mt-2 text-[12px] text-sand-100/45">
+          <p className="mt-2 text-[12px] text-sand-100/60">
             সর্বশেষ আপডেট: {formatDateBn(page.updated_at)}
           </p>
 

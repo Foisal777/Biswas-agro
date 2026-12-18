@@ -58,7 +58,7 @@ export function SubscriptionControls({ subNo, status }: { subNo: string; status:
             {loading === "cancel" ? <Spinner /> : null}
             {t("নিশ্চিত বাতিল", "Confirm cancel")}
           </button>
-          <button onClick={() => setConfirming(false)} className="text-[11.5px] text-sand-100/50">
+          <button onClick={() => setConfirming(false)} className="text-[11.5px] text-sand-100/70">
             {t("না", "No")}
           </button>
         </div>

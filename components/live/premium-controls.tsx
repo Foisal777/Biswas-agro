@@ -52,7 +52,7 @@ export function PremiumControls({
         <button
           type="button"
           onClick={() => setConfirmed(true)}
-          className="inline-flex items-center gap-1 text-[11px] text-sand-100/40 hover:text-red-300"
+          className="inline-flex items-center gap-1 text-[11px] text-sand-100/60 hover:text-red-300"
         >
           <XCircle className="h-3 w-3" /> সাবস্ক্রিপশন বাতিল করুন
           {autoRenew ? " (অটো-রিনিউ বন্ধ হবে)" : ""}

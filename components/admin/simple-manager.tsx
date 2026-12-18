@@ -78,7 +78,7 @@ export type Column = {
 };
 
 const GREEN = "bg-leaf-600/20 text-leaf-700";
-const MUTED = "bg-white/[0.07] text-sand-100/50";
+const MUTED = "bg-white/[0.07] text-sand-100/70";
 
 function Cell({ row, col }: { row: Record<string, unknown>; col: Column }) {
   const raw = row[col.key];
@@ -106,7 +106,7 @@ function Cell({ row, col }: { row: Record<string, unknown>; col: Column }) {
         <div>
           <p className="line-clamp-1 font-medium">{String(raw ?? "—")}</p>
           {col.subKey ? (
-            <p className="truncate text-[9.5px] text-sand-100/35">
+            <p className="truncate text-[9.5px] text-sand-100/60">
               {col.subPrefix ?? ""}
               {String(row[col.subKey] ?? "")}
             </p>
@@ -128,7 +128,7 @@ function Cell({ row, col }: { row: Record<string, unknown>; col: Column }) {
       return (
         <>
           {toBn(Number(row.used_count ?? 0))}
-          <span className="text-sand-100/35">/{raw ? toBn(Number(raw)) : "∞"}</span>
+          <span className="text-sand-100/60">/{raw ? toBn(Number(raw)) : "∞"}</span>
         </>
       );
 
@@ -204,7 +204,7 @@ function MembersField({
     <div>
       <div className="flex gap-2">
         <label className="flex-1">
-          <span className="mb-1 block text-[10.5px] text-sand-100/40">সর্বনিম্ন সদস্য</span>
+          <span className="mb-1 block text-[10.5px] text-sand-100/60">সর্বনিম্ন সদস্য</span>
           <input
             type="number"
             min={1}
@@ -218,7 +218,7 @@ function MembersField({
           />
         </label>
         <label className="flex-1">
-          <span className="mb-1 block text-[10.5px] text-sand-100/40">সর্বোচ্চ সদস্য</span>
+          <span className="mb-1 block text-[10.5px] text-sand-100/60">সর্বোচ্চ সদস্য</span>
           <input
             type="number"
             min={1}
@@ -257,7 +257,7 @@ function MembersField({
           </button>
         ) : null}
       </div>
-      <p className="mt-1 text-[10.5px] leading-relaxed text-sand-100/40">
+      <p className="mt-1 text-[10.5px] leading-relaxed text-sand-100/60">
         {hint ?? "কাস্টমার এই লেখাটি দেখবে (যেমন “৪-৫ জন”)। সংখ্যা বদলালে লেখাটি নিজেই বদলে যাবে।"}
       </p>
     </div>
@@ -364,7 +364,7 @@ export function SimpleManager({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h1 className="text-xl font-bold">{title}</h1>
-          {subtitle ? <p className="text-[12px] text-sand-100/45">{subtitle}</p> : null}
+          {subtitle ? <p className="text-[12px] text-sand-100/60">{subtitle}</p> : null}
         </div>
         <button onClick={() => open(emptyRow)} className="btn-primary btn-sm" disabled={!dbReady}>
           <Plus className="h-4 w-4" /> নতুন
@@ -382,7 +382,7 @@ export function SimpleManager({
       <div className="card overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-[12px]">
-            <thead className="bg-white/[0.02] text-[10.5px] uppercase tracking-wider text-sand-100/40">
+            <thead className="bg-white/[0.02] text-[10.5px] uppercase tracking-wider text-sand-100/60">
               <tr>
                 {columns.map((c) => (
                   <th key={c.key} className="whitespace-nowrap px-3 py-2.5 font-medium">{c.label}</th>
@@ -400,16 +400,16 @@ export function SimpleManager({
                   ))}
                   <td className="px-3 py-2.5">
                     <div className="flex items-center justify-end gap-1">
-                      <button onClick={() => open(row)} className="rounded-lg p-1.5 text-sand-100/55 hover:bg-white/10" aria-label="এডিট">
+                      <button onClick={() => open(row)} className="rounded-lg p-1.5 text-sand-100/70 hover:bg-white/10" aria-label="এডিট">
                         <Edit3 className="h-3.5 w-3.5" />
                       </button>
                       {confirmId === row.id ? (
                         <span className="flex items-center gap-1">
                           <button onClick={() => remove(String(row.id))} className="rounded-lg bg-red-500/20 px-2 py-1 text-[10px] text-red-200">নিশ্চিত</button>
-                          <button onClick={() => setConfirmId(null)} className="px-1 text-[10px] text-sand-100/50">না</button>
+                          <button onClick={() => setConfirmId(null)} className="px-1 text-[10px] text-sand-100/70">না</button>
                         </span>
                       ) : (
-                        <button onClick={() => setConfirmId(String(row.id))} className="rounded-lg p-1.5 text-sand-100/40 hover:bg-red-500/15 hover:text-red-300" aria-label="মুছুন">
+                        <button onClick={() => setConfirmId(String(row.id))} className="rounded-lg p-1.5 text-sand-100/60 hover:bg-red-500/15 hover:text-red-300" aria-label="মুছুন">
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
                       )}
@@ -420,7 +420,7 @@ export function SimpleManager({
             </tbody>
           </table>
         </div>
-        {!rows.length ? <p className="py-10 text-center text-[12px] text-sand-100/40">কোনো এন্ট্রি নেই</p> : null}
+        {!rows.length ? <p className="py-10 text-center text-[12px] text-sand-100/60">কোনো এন্ট্রি নেই</p> : null}
       </div>
 
       {form ? (
@@ -549,7 +549,7 @@ export function SimpleManager({
                       />
                     )}
                     {f.hint && f.type !== "checkbox" && f.type !== "image" ? (
-                      <p className="mt-1 text-[10.5px] leading-relaxed text-sand-100/40">{f.hint}</p>
+                      <p className="mt-1 text-[10.5px] leading-relaxed text-sand-100/60">{f.hint}</p>
                     ) : null}
                     {errors[f.name] ? <p className="mt-1 text-[11px] text-red-300">{errors[f.name]}</p> : null}
                   </Wrapper>

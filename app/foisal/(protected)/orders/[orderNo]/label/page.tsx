@@ -111,14 +111,14 @@ export default async function LabelPage({ params }: { params: Promise<{ orderNo:
 
       <ReceiptSheet data={data} />
 
-      <p className="mt-4 text-center text-[11.5px] text-sand-100/40 print:hidden">
+      <p className="mt-4 text-center text-[11.5px] text-sand-100/60 print:hidden">
         🖨️ প্রিন্ট করতে Ctrl/Cmd + P · থার্মাল প্রিন্টারে ১০০×১৫০মিমি সিলেক্ট করুন · QR-এর চারপাশের সাদা ফাঁক কেটে ফেলবেন না
       </p>
       <p className="mt-1 break-all text-center text-[10px] text-sand-100/25 print:hidden">{scanUrl}</p>
 
       <div className="mt-5 flex items-center justify-center gap-3 print:hidden">
         <Printer className="h-4 w-4 text-sand-100/30" />
-        <span className="text-[11.5px] text-sand-100/40">
+        <span className="text-[11.5px] text-sand-100/60">
           সেলারের রসিদের সাথে একই ডিজাইন — একই অর্ডারে দুই রকম কাগজ যাবে না।
         </span>
       </div>

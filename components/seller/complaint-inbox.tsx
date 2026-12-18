@@ -87,7 +87,7 @@ export function ComplaintInbox({ initial }: { initial: SellerComplaint[] }) {
 
   if (!rows.length) {
     return (
-      <p className="card p-6 text-center text-[13px] text-sand-100/45">
+      <p className="card p-6 text-center text-[13px] text-sand-100/60">
         কোনো অভিযোগ নেই — চমৎকার! দ্রুত ডেলিভারি ও ভালো প্যাকেজিং ধরে রাখুন।
       </p>
     );
@@ -108,7 +108,7 @@ export function ComplaintInbox({ initial }: { initial: SellerComplaint[] }) {
                 <p className="mt-0.5 truncate text-[13.5px] font-semibold text-sand-50">
                   {row.productNameBn}
                 </p>
-                <p className="mt-0.5 text-[11px] text-sand-100/45">
+                <p className="mt-0.5 text-[11px] text-sand-100/60">
                   {PROBLEM[row.problemType] ?? row.problemType} · {formatDateBn(row.createdAt)} ·{" "}
                   চাওয়া: {RESOLUTION[row.preferredResolution] ?? row.preferredResolution}
                 </p>
@@ -181,7 +181,7 @@ export function ComplaintInbox({ initial }: { initial: SellerComplaint[] }) {
                 ) : null}
               </>
             ) : (
-              <p className="mt-2 text-[11px] text-sand-100/35">এই টিকিটটি বন্ধ হয়েছে।</p>
+              <p className="mt-2 text-[11px] text-sand-100/60">এই টিকিটটি বন্ধ হয়েছে।</p>
             )}
           </li>
         );

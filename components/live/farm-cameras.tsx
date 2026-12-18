@@ -56,7 +56,7 @@ export function FarmCameras({
       <div className="grid place-items-center rounded-2xl border border-dashed border-white/10 bg-white/[0.02] p-10 text-center">
         <Video className="h-7 w-7 text-sand-100/25" />
         <p className="mt-3 text-sm text-sand-100/60">এই খামারে এখনো লাইভ ক্যামেরা নেই</p>
-        <p className="mt-1 text-[11.5px] text-sand-100/35">শীঘ্রই যোগ করা হবে — নোটিফিকেশন চালু রাখুন</p>
+        <p className="mt-1 text-[11.5px] text-sand-100/60">শীঘ্রই যোগ করা হবে — নোটিফিকেশন চালু রাখুন</p>
       </div>
     );
   }
@@ -86,7 +86,7 @@ export function FarmCameras({
           />
         )}
 
-        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px] text-sand-100/45">
+        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px] text-sand-100/60">
           <StatusPill status={active!.status} />
           {isTv ? (
             <span className="rounded-full bg-mint/15 px-2 py-0.5 text-[10.5px] font-semibold text-mint">
@@ -141,7 +141,7 @@ export function FarmCameras({
                 <span className={`block truncate text-[12px] font-semibold ${isActive ? "text-mint" : "text-white/85"}`}>
                   {cam.name_bn}
                 </span>
-                <span className="block text-[10.5px] text-sand-100/40">{cam.zone_bn}</span>
+                <span className="block text-[10.5px] text-sand-100/60">{cam.zone_bn}</span>
               </span>
             </button>
           );

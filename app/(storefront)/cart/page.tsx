@@ -122,7 +122,7 @@ export default function CartPage() {
           </button>
         </div>
       ) : null}
-      <p className="mt-1.5 text-[13px] text-sand-100/50">
+      <p className="mt-1.5 text-[13px] text-sand-100/70">
         {cart.count} {t("টি পণ্য", "items")} · {t("কার্ট স্বয়ংক্রিয়ভাবে সেভ হয়", "Your cart saves automatically")}
       </p>
 
@@ -162,13 +162,13 @@ export default function CartPage() {
                           {t(line.nameBn, line.nameEn)}
                         </Link>
                       </h2>
-                      <p className="mt-0.5 text-[12px] text-sand-100/45">
+                      <p className="mt-0.5 text-[12px] text-sand-100/60">
                         {money(line.price, isBn)} / {line.unit}
                       </p>
                     </div>
                     <button
                       onClick={() => cart.remove(line.id)}
-                      className="rounded-full p-2 text-sand-100/35 transition hover:bg-red-500/15 hover:text-red-300"
+                      className="rounded-full p-2 text-sand-100/60 transition hover:bg-red-500/15 hover:text-red-300"
                       aria-label={t("সরান", "Remove")}
                     >
                       <Trash2 className="h-4 w-4" />
@@ -216,11 +216,11 @@ export default function CartPage() {
 
               <dl className="mt-4 space-y-2.5 text-[13px]">
                 <div className="flex justify-between">
-                  <dt className="text-sand-100/55">{t("সাবটোটাল", "Subtotal")}</dt>
+                  <dt className="text-sand-100/70">{t("সাবটোটাল", "Subtotal")}</dt>
                   <dd className="font-medium">{money(cart.subtotal, isBn)}</dd>
                 </div>
                 <div className="flex justify-between">
-                  <dt className="text-sand-100/55">{t("ডেলিভারি চার্জ", "Delivery")}</dt>
+                  <dt className="text-sand-100/70">{t("ডেলিভারি চার্জ", "Delivery")}</dt>
                   <dd className="font-medium">
                     {delivery === 0 ? (
                       <span className="text-leaf-300">{t("ফ্রি", "Free")}</span>
@@ -251,7 +251,7 @@ export default function CartPage() {
                 {t("চেকআউট করুন", "Checkout")}
                 <ArrowRight className="h-4 w-4" />
               </Link>
-              <Link href="/products" className="mt-2 block text-center text-[12.5px] text-sand-100/50 hover:text-sand-100">
+              <Link href="/products" className="mt-2 block text-center text-[12.5px] text-sand-100/70 hover:text-sand-100">
                 {t("আরও কিনুন", "Continue shopping")}
               </Link>
             </div>

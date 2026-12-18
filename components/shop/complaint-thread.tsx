@@ -71,7 +71,7 @@ export function ComplaintThread({
     <div className="space-y-3">
       <ol className="space-y-2.5">
         {messages.length === 0 ? (
-          <li className="text-[12px] text-sand-100/40">এখনো কোনো বার্তা নেই।</li>
+          <li className="text-[12px] text-sand-100/60">এখনো কোনো বার্তা নেই।</li>
         ) : null}
 
         {messages.map((m) => {
@@ -81,7 +81,7 @@ export function ComplaintThread({
               key={m.id}
               className={`max-w-[92%] rounded-xl border px-3 py-2 sm:max-w-[80%] ${style.bubble}`}
             >
-              <p className="text-[10.5px] font-semibold uppercase tracking-wide text-sand-100/45">
+              <p className="text-[10.5px] font-semibold uppercase tracking-wide text-sand-100/60">
                 {style.name} · {formatDateBn(m.created_at)}
               </p>
               <p className="mt-1 whitespace-pre-wrap text-[12.5px] leading-6 text-sand-100/85">
@@ -93,7 +93,7 @@ export function ComplaintThread({
       </ol>
 
       {closed ? (
-        <p className="rounded-lg bg-white/[0.04] px-3 py-2.5 text-[11.5px] text-sand-100/45">
+        <p className="rounded-lg bg-white/[0.04] px-3 py-2.5 text-[11.5px] text-sand-100/60">
           এই টিকিটটি বন্ধ করা হয়েছে। নতুন সমস্যা হলে অর্ডার থেকে আবার অভিযোগ করুন।
         </p>
       ) : (

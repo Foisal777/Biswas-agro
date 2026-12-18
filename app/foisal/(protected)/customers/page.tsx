@@ -33,7 +33,7 @@ export default async function AdminCustomersPage() {
     <div className="space-y-4">
       <div>
         <h1 className="text-xl font-bold">কাস্টমার</h1>
-        <p className="text-[12px] text-sand-100/45">{customers.length} জন নিবন্ধিত গ্রাহক</p>
+        <p className="text-[12px] text-sand-100/60">{customers.length} জন নিবন্ধিত গ্রাহক</p>
       </div>
 
       {!isDbConfigured() ? (
@@ -45,7 +45,7 @@ export default async function AdminCustomersPage() {
       <div className="card overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-[12px]">
-            <thead className="bg-white/[0.02] text-[10.5px] uppercase tracking-wider text-sand-100/40">
+            <thead className="bg-white/[0.02] text-[10.5px] uppercase tracking-wider text-sand-100/60">
               <tr>
                 <th className="px-3 py-2.5 font-medium">নাম</th>
                 <th className="px-2 py-2.5 font-medium">ফোন</th>
@@ -61,11 +61,11 @@ export default async function AdminCustomersPage() {
                   <td className="px-2 py-2.5 font-mono text-[11px]">{c.phone ?? "—"}</td>
                   <td className="px-2 py-2.5 text-[11px] text-sand-100/60">{c.email ?? "—"}</td>
                   <td className="px-2 py-2.5">
-                    <span className={`badge !text-[9px] ${c.phone_verified ? "bg-leaf-600/20 text-leaf-700" : "bg-white/[0.07] text-sand-100/45"}`}>
+                    <span className={`badge !text-[9px] ${c.phone_verified ? "bg-leaf-600/20 text-leaf-700" : "bg-white/[0.07] text-sand-100/60"}`}>
                       {c.phone_verified ? "হ্যাঁ" : "না"}
                     </span>
                   </td>
-                  <td className="px-3 py-2.5 text-[11px] text-sand-100/50">
+                  <td className="px-3 py-2.5 text-[11px] text-sand-100/70">
                     {new Date(c.created_at).toLocaleDateString("bn-BD")}
                   </td>
                 </tr>
@@ -74,7 +74,7 @@ export default async function AdminCustomersPage() {
           </table>
         </div>
         {!customers.length ? (
-          <p className="py-10 text-center text-[12px] text-sand-100/40">এখনো কোনো কাস্টমার নিবন্ধন করেনি</p>
+          <p className="py-10 text-center text-[12px] text-sand-100/60">এখনো কোনো কাস্টমার নিবন্ধন করেনি</p>
         ) : null}
       </div>
     </div>

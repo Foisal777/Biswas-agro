@@ -98,7 +98,7 @@ export default async function OrderReviewPage({ params }: Ctx) {
 
   return (
     <div className="space-y-5">
-      <nav aria-label="ব্রেডক্রাম্ব" className="text-[11.5px] text-sand-100/40">
+      <nav aria-label="ব্রেডক্রাম্ব" className="text-[11.5px] text-sand-100/60">
         <Link href="/account/orders" className="hover:text-leaf-200">
           অর্ডার
         </Link>
@@ -108,7 +108,7 @@ export default async function OrderReviewPage({ params }: Ctx) {
 
       <header>
         <h2 className="text-[20px] font-bold text-sand-50 sm:text-[22px]">আপনার মতামত দিন</h2>
-        <p className="mt-1 text-[12.5px] leading-6 text-sand-100/55">
+        <p className="mt-1 text-[12.5px] leading-6 text-sand-100/70">
           প্রতিটি সেলার ও পণ্যের জন্য আলাদা রিভিউ দিন।{" "}
           {pending > 0 ? (
             <span className="text-leaf-200">{pending}টি পণ্য বাকি আছে।</span>
@@ -130,7 +130,7 @@ export default async function OrderReviewPage({ params }: Ctx) {
         ))}
       </div>
 
-      <p className="text-[11px] leading-5 text-sand-100/35">
+      <p className="text-[11px] leading-5 text-sand-100/60">
         রিভিউ শুধুমাত্র প্রকৃত ক্রেতারা দিতে পারেন — তাই আপনার রিভিউতে “ভেরিফাইড ক্রয়” ব্যাজ
         যুক্ত হবে। জমা দেওয়ার ৭ দিনের মধ্যে সম্পাদনা করা যাবে; মুছে ফেলা যাবে না।
       </p>

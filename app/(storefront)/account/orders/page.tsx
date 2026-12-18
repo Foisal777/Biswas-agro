@@ -51,12 +51,12 @@ export default async function OrdersPage() {
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div>
                 <p className="font-mono text-[13px] font-bold text-leaf-200">{order.order_no}</p>
-                <p className="text-[11px] text-sand-100/45">{formatDateBn(order.created_at)}</p>
+                <p className="text-[11px] text-sand-100/60">{formatDateBn(order.created_at)}</p>
               </div>
               <span className={`badge ${status.tone}`}>{status.bn}</span>
               <div className="text-right">
                 <p className="text-[14px] font-bold">{money(Number(order.total), true)}</p>
-                <p className="text-[10.5px] text-sand-100/40">
+                <p className="text-[10.5px] text-sand-100/60">
                   {order.payment_method === "cod" ? "ক্যাশ অন ডেলিভারি" : order.payment_method.toUpperCase()}
                   {" · "}
                   {order.payment_status === "paid" ? "পরিশোধিত" : "অপরিশোধিত"}
@@ -72,7 +72,7 @@ export default async function OrdersPage() {
                   </li>
                 ))}
                 {order.order_items.length > 4 ? (
-                  <li className="badge bg-white/[0.04] text-sand-100/40">
+                  <li className="badge bg-white/[0.04] text-sand-100/60">
                     +{order.order_items.length - 4}
                   </li>
                 ) : null}

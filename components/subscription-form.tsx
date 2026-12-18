@@ -87,7 +87,7 @@ export function SubscriptionForm({ packages }: { packages: Package[] }) {
           <br />
           প্যাকেজ: {success.package_name}
         </p>
-        <p className="mt-3 text-[12.5px] text-sand-100/50">
+        <p className="mt-3 text-[12.5px] text-sand-100/70">
           আমাদের প্রতিনিধি ২৪ ঘণ্টার মধ্যে কল করে পেমেন্ট ও প্রথম ডেলিভারি নিশ্চিত করবেন।
         </p>
         <div className="mt-6 flex flex-wrap justify-center gap-3">
@@ -102,7 +102,7 @@ export function SubscriptionForm({ packages }: { packages: Package[] }) {
     <section className="section" aria-labelledby="pkg-select">
       <div className="mb-6 text-center">
         <h2 id="pkg-select" className="text-[22px] font-bold sm:text-3xl">১. প্যাকেজ বেছে নিন</h2>
-        <p className="mt-1.5 text-[13px] text-sand-100/50">আপনার পরিবারের সদস্য সংখ্যা অনুযায়ী</p>
+        <p className="mt-1.5 text-[13px] text-sand-100/70">আপনার পরিবারের সদস্য সংখ্যা অনুযায়ী</p>
       </div>
 
       <div className="grid gap-4 md:grid-cols-3">
@@ -144,7 +144,7 @@ export function SubscriptionForm({ packages }: { packages: Package[] }) {
               <h3 className="mt-1.5 text-lg font-bold">{p.name_bn}</h3>
               <p className="mt-3 flex items-baseline gap-1">
                 <span className="text-2xl font-bold text-leaf-200">{money(p.price_monthly, isBn)}</span>
-                <span className="text-[11px] text-sand-100/45">/ মাস</span>
+                <span className="text-[11px] text-sand-100/60">/ মাস</span>
               </p>
               {p.saving_label ? <p className="mt-0.5 text-[11px] text-amber-300/90">{p.saving_label}</p> : null}
 
@@ -164,7 +164,7 @@ export function SubscriptionForm({ packages }: { packages: Package[] }) {
       <form onSubmit={submit} className="mt-10 grid gap-5 lg:grid-cols-[1.4fr_1fr]">
         <div className="card p-5 sm:p-6">
           <h2 className="text-[18px] font-bold">২. ডেলিভারি ও ব্যক্তিগত তথ্য</h2>
-          <p className="mt-1 text-[12px] text-sand-100/50">সব তথ্য নিরাপদে সংরক্ষিত থাকে</p>
+          <p className="mt-1 text-[12px] text-sand-100/70">সব তথ্য নিরাপদে সংরক্ষিত থাকে</p>
 
           <div className="mt-5 grid gap-3.5 sm:grid-cols-2">
             <label className="sm:col-span-2">
@@ -307,21 +307,21 @@ export function SubscriptionForm({ packages }: { packages: Package[] }) {
 
             <dl className="mt-4 space-y-2.5 text-[12.5px]">
               <div className="flex justify-between gap-3">
-                <dt className="text-sand-100/50">প্যাকেজ</dt>
+                <dt className="text-sand-100/70">প্যাকেজ</dt>
                 <dd className="text-right font-medium">{pkg?.name_bn ?? "—"}</dd>
               </div>
               <div className="flex justify-between gap-3">
-                <dt className="text-sand-100/50">সদস্য</dt>
+                <dt className="text-sand-100/70">সদস্য</dt>
                 <dd className="font-medium">{members} জন</dd>
               </div>
               <div className="flex justify-between gap-3">
-                <dt className="text-sand-100/50">ফ্রিকোয়েন্সি</dt>
+                <dt className="text-sand-100/70">ফ্রিকোয়েন্সি</dt>
                 <dd className="font-medium">
                   {t(frequencies.find((f) => f.value === frequency)?.bn ?? "", frequencies.find((f) => f.value === frequency)?.en)}
                 </dd>
               </div>
               <div className="flex justify-between gap-3">
-                <dt className="flex items-center gap-1.5 text-sand-100/50">
+                <dt className="flex items-center gap-1.5 text-sand-100/70">
                   <CalendarDays className="h-3.5 w-3.5" /> শুরু
                 </dt>
                 <dd className="font-medium">{startDate}</dd>
@@ -334,7 +334,7 @@ export function SubscriptionForm({ packages }: { packages: Package[] }) {
               <span className="text-[13px] font-semibold">মাসিক মূল্য</span>
               <span className="text-xl font-bold text-leaf-200">{money(pkg?.price_monthly ?? 0, isBn)}</span>
             </div>
-            <p className="mt-1 text-[10.5px] text-sand-100/40">
+            <p className="mt-1 text-[10.5px] text-sand-100/60">
               ডেলিভারি চার্জ ফ্রি · যেকোনো সময় পজ/বাতিল
             </p>
 
@@ -343,7 +343,7 @@ export function SubscriptionForm({ packages }: { packages: Package[] }) {
               {t("সাবস্ক্রিপশন শুরু করুন", "Start subscription")}
             </button>
 
-            <p className="mt-3 text-center text-[10.5px] leading-relaxed text-sand-100/35">
+            <p className="mt-3 text-center text-[10.5px] leading-relaxed text-sand-100/60">
               সাবস্ক্রাইব করলে আপনি আমাদের{" "}
               <Link href="/policies/terms" className="text-leaf-300 hover:underline">শর্তাবলী</Link> মেনে নিচ্ছেন।
             </p>

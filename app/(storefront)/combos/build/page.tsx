@@ -32,7 +32,7 @@ export default async function BuildComboPage() {
 
   return (
     <div className="container-x py-8 sm:py-12">
-      <nav aria-label="ব্রেডক্রাম্ব" className="mb-4 text-[12px] text-sand-100/45">
+      <nav aria-label="ব্রেডক্রাম্ব" className="mb-4 text-[12px] text-sand-100/60">
         <Link href="/" className="hover:text-leaf-200">
           হোম
         </Link>
@@ -61,7 +61,7 @@ export default async function BuildComboPage() {
             </span>
             <div>
               <p className="text-[12.5px] font-semibold">{step.t}</p>
-              <p className="text-[11px] text-sand-100/45">{step.d}</p>
+              <p className="text-[11px] text-sand-100/60">{step.d}</p>
             </div>
           </li>
         ))}
@@ -71,7 +71,7 @@ export default async function BuildComboPage() {
         {products.length === 0 ? (
           <div className="card p-8 text-center">
             <p className="text-[15px] font-semibold">এই মুহূর্তে স্টকে কোনো পণ্য নেই</p>
-            <p className="mt-1 text-[12.5px] text-sand-100/50">একটু পরে আবার চেষ্টা করুন, অথবা রেডিমেড কম্বো দেখুন।</p>
+            <p className="mt-1 text-[12.5px] text-sand-100/70">একটু পরে আবার চেষ্টা করুন, অথবা রেডিমেড কম্বো দেখুন।</p>
             <Link href="/combos" className="btn-primary btn-sm mt-4">
               রেডিমেড কম্বো
             </Link>
