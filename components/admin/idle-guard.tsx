@@ -3,14 +3,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Clock, LogOut } from "lucide-react";
+import { ADMIN_LOGIN_PATH } from "@/lib/paths";
 
 /* ==========================================================================
    IdleGuard — automatic logout after inactivity (section D)
    --------------------------------------------------------------------------
    Three independent layers, because any one of them alone is defeatable:
 
-     1. The admin cookie is an HS256 JWT with a hard 12-hour exp. No amount of
-        client activity extends it — that ceiling is the real limit.
+     1. The Supabase session cookie has a hard expiry (its refresh token). No
+        amount of client activity extends it — that ceiling is the real limit.
      2. This component signs out after IDLE_MS of no input. It is a courtesy:
         it clears the device for whoever walks up next, and it warns first.
      3. The server re-checks the role on every request, so a stale tab can
@@ -43,7 +44,9 @@ export function IdleGuard() {
     } catch {
       /* the cookie may already be gone */
     }
-    router.push("/login");
+    /* Back to the PANEL door, not the customer form: the owner was signed in
+       as staff, and /login would offer them a shop account instead. */
+    router.push(`${ADMIN_LOGIN_PATH}?error=session_expired`);
     router.refresh();
   }, [router]);
 

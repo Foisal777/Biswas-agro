@@ -29,6 +29,7 @@ Supabase (Postgres + Auth + Storage).
 
 ## সূচিপত্র (Contents)
 
+0. [🚑 অ্যাডমিন প্যানেলে লগইন হচ্ছে না — সমাধান](#0--অ্যাডমিন-প্যানেলে-লগইন-হচ্ছে-না--সমাধানadmin-login)
 1. [Storefront features](#1-storefront-features-স্টোরফ্রন্ট)
 2. [Admin panel (`/foisal`)](#2-admin-panel-foisal-অ্যাডমিন-প্যানেল)
 3. [Tech stack](#3-tech-stack)
@@ -45,6 +46,171 @@ Supabase (Postgres + Auth + Storage).
 14. [Security notes](#14-security-notes)
 15. [Products not loading after deploy?](#15-products-not-loading-after-deploy-ডিপ্লয়ের-পর-পণ্য-লোড-হচ্ছে-না)
 16. [বাংলা বিস্তারিত গাইড](#বিশ্বাস-এগ্রো-biswas-agro--farm-to-family-1) (full Bangla guide below)
+
+---
+
+## 0. 🚑 অ্যাডমিন প্যানেলে লগইন হচ্ছে না — সমাধান (Admin login)
+
+> এই অংশটা শুধু অ্যাডমিন লগইন নিয়ে। সেটআপ শূন্য থেকে করতে চাইলে
+> [§7](#7-supabase-setup--sql-order) → [§8](#8-admin-account-setup) দেখুন।
+
+### ০.১ — আগে এটা জেনে নিন
+
+| প্রশ্ন | উত্তর |
+|---|---|
+| প্যানেলের ঠিকানা? | `/foisal` — `ADMIN_PATH` + `NEXT_PUBLIC_ADMIN_PATH` দিয়ে বদলানো যায় |
+| `/admin` কেন ৪০৪? | ইচ্ছাকৃত। পুরোনো ঠিকানা কখনো redirect হয় না, নাহলে প্যানেলের অস্তিত্ব ফাঁস হয়ে যায় |
+| ডিফল্ট পাসওয়ার্ড? | **নেই।** অ্যাডমিন = Supabase Auth user + `profiles.role = 'admin'` |
+| প্যানেল কে খুলতে পারে? | `admin` সব; `manager`/`staff` শুধু নিজের permission-এর পাতা (`lib/paths.ts`) |
+| লগইন কোথায় চেক হয়? | ৩ স্তরে — middleware (`middleware.ts`), panel layout (`app/foisal/(protected)/layout.tsx`), প্রতিটি API (`requirePermission`) |
+
+### ০.২ — লক্ষণ দেখে কারণ ধরুন
+
+লগইন পেজ (`/foisal`) যা দেখায় → সেটাই আসল কারণ। নিচের টেবিল ধরে ধরে মিলিয়ে নিন:
+
+| লগইন পেজে যা দেখছেন | আসল কারণ | কোন ধাপ |
+|---|---|---|
+| ফর্ম খোলেই "সার্ভার কনফিগারেশন পাওয়া যাচ্ছে না" | `NEXT_PUBLIC_SUPABASE_URL` / `..._PUBLISHABLE_KEY` নেই, **অথবা** env বসিয়ে redeploy করা হয়নি (`NEXT_PUBLIC_*` build-এ bake হয়) | ০.৩ |
+| "ইমেইল বা পাসওয়ার্ড মিলছে না" | পাসওয়ার্ড ভুল, user-ই তৈরি হয়নি, অথবা **Auto Confirm** টিক দেওয়া হয়নি | ০.৪ |
+| "লগইন হয়েছে, কিন্তু এই অ্যাকাউন্টের রোল … অ্যাডমিন অনুমতি নেই" | `profiles.role` এখনো `customer` — `MAKE_ADMINS.sql` চালানো হয়নি বা **অন্য project**-এ চালানো হয়েছে | ০.৫ |
+| "এই অ্যাকাউন্টটি বন্ধ (`is_active = false`)" | অ্যাকাউন্ট suspend করা আছে | ০.৫ |
+| "সার্ভার আপনার লগইন সেশন যাচাই করতে পারেনি" | Supabase ধীর/নেটওয়ার্ক সমস্যা, অথবা `SUPABASE_SECRET_KEY` ভুল | ০.৩, ০.৭ |
+| লগইন সফল, কিন্তু আবার লগইন পেজে ফিরে আসে | কুকি/সেশন — এই রাউন্ডে কোডে ঠিক করা হয়েছে (০.৮), তারপরও হলে Incognito + কুকি ক্লিয়ার | ০.৭ |
+| `/foisal` খুললেই সাদা ৪০৪ | আপনি `/admin`-এ আছেন, অথবা `ADMIN_PATH` বদলে redeploy করেননি | ০.৬ |
+
+### ০.৩ — ধাপ ১: env vars + **redeploy**
+
+```bash
+# লোকাল
+cp .env.example .env.local
+# ন্যূনতম ৩টি লাইন পূরণ করুন:
+#   NEXT_PUBLIC_SUPABASE_URL=https://<ref>.supabase.co
+#   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
+#   SUPABASE_SECRET_KEY=sb_secret_...          # server-only, কখনো NEXT_PUBLIC_ নয়
+npm run dev
+```
+
+Vercel হলে: **Settings → Environment Variables** → উপরের ৩টি (লোকাল হলে `NEXT_PUBLIC_SITE_URL`-ও)
+→ **Deployments → Redeploy**। শুধু env যোগ করলে কাজ হবে না — `NEXT_PUBLIC_*` build-এর সময়
+বান্ডলে বসে যায়।
+
+কনফিগ ঠিক আছে কি না দেখার দ্রুত উপায় (ডিপ্লয় করা সাইটে):
+
+```bash
+curl -s https://<your-site>/api/auth/admin-check | head -c 400
+# "missingEnv": []  →  env ঠিক আছে
+# "projectRef": "xxxx" →  সাইট যে project-এ কথা বলছে
+```
+
+### ০.৪ — ধাপ ২: Supabase-এ ইউজার তৈরি (Auto Confirm বাধ্যতামূলক)
+
+Supabase Dashboard → **Authentication → Users → Add user → Create new user**
+
+- e-mail: যে ইমেইল দিয়ে লগইন করবেন
+- password: ১২+ অক্ষর
+- ☑ **Auto Confirm User** ← টিক না দিলে Supabase login আটকে দেয়
+  ("Email not confirmed")
+
+ইমেইল যাচাই বন্ধ রাখতে চাইলে: Authentication → Providers → Email → *Confirm email* বন্ধ করুন
+(লোকাল টেস্টে সুবিধা; প্রোডাকশনে চালু রাখাই ভালো)।
+
+### ০.৫ — ধাপ ৩: রোল `admin` বানান (একবার, SQL Editor-এ)
+
+**একই project-এ** (যে `ref` লগইন পেজে দেখাচ্ছে) → SQL Editor:
+
+1. পুরো সেটআপ না থাকলে আগে `supabase/sql/FULL_SETUP_ONE_FILE.sql` চালান (একবার)।
+2. তারপর `supabase/sql/MAKE_ADMINS.sql` — ফাইলের **EDIT HERE** অংশে আপনার ইমেইল বসিয়ে Run।
+
+```sql
+-- MAKE_ADMINS.sql যা করে (আপনার হয়ে):
+--   profiles.role = 'admin', profiles.is_active = true
+--   auth.users.raw_app_meta_data = { role: 'admin' }   -- app-এর fallback
+```
+
+নিচে একটি ছোট টেবিল আসবে। `ADMIN DONE` দেখলেই কাজ শেষ:
+`email | status | role` → `you@gmail.com | ADMIN DONE | admin`
+
+- `NOT FOUND — create user first`: ০.৪ ধাপ করা হয়নি (বা ইমেইল ভুল টাইপ)।
+- `SKIPPED placeholder`: `admin2@example.com` জাতীয় নমুনা লাইন — আসল ইমেইল বসান।
+- যেকোনো সময় আবার চালানো নিরাপদ (duplicate হয় না)।
+
+একজনের জন্য `supabase/sql/12_make_admin.sql`-ও আছে (এতে ইমেইলটা ফাইলের ভেতরে হার্ডকোড করা —
+নিজের ইমেইল না হলে বদলে নিন)।
+
+তারপর `/foisal` → লগইন। রোল মিললে সরাসরি ড্যাশবোর্ড।
+
+### ০.৬ — ধাপ ৪: প্যানেলের ঠিকানা (ঐচ্ছিক)
+
+`ADMIN_PATH` আর `NEXT_PUBLIC_ADMIN_PATH` **দুটোই একই** মানে রাখুন (ডিফল্ট `foisal`), তারপর
+**redeploy**। `next.config.ts` নিজেই `/{ADMIN_PATH}/*` → `/foisal/*` rewrite করে এবং
+middleware দুটো base-ই গার্ড করে — তবু দুটো env আলাদা হলে লিংক আর গার্ড আলাদা পথে যাবে।
+
+### ০.৭ — ধাপ ৫: তবু ঢুকছে না? "লগইন যাচাই" বক্স
+
+লগইন ফর্মের নিচে **সমস্যা যাচাই করুন** চাপুন। সার্ভার যা দেখছে, হুবহু তা-ই দেখাবে:
+
+| দেখাবে | মানে |
+|---|---|
+| `configured: false` / missing env | ০.৩ ধাপ |
+| `সেশন কুকি সার্ভারে পৌঁছেছে: না` | ব্রাউজার কুকি আটকাচ্ছে (Incognito / কুকি ক্লিয়ার / third-party block) |
+| `সার্ভার লগইন দেখতে পাচ্ছে: না` | প্রায়ই env ভুল project বা পুরোনো build |
+| `রোল: customer · is_active: true` | ০.৫ ধাপ (MAKE_ADMINS) |
+| `রোল: … · is_active: false` | অ্যাকাউন্ট suspend — `is_active` ঠিক করুন |
+| `ফলাফল: সব ঠিক আছে` | নিচের **প্যানেলে ঢুকুন** বাটন |
+
+**লগইন ছাড়াই, টার্মিনাল থেকে একই উত্তর** (কোনো key প্রিন্ট হয় না, কিছু লেখাও হয় না):
+
+```bash
+npm run doctor                  # env + project + reachability
+npm run doctor -- you@mail.com  # + আপনার auth user, ইমেইল কনফার্মেশন, role, is_active
+```
+
+সাথে `/foisal/system-check` (অ্যাডমিন হিসেবে ঢোকার পর) ডেটাবেস, স্টোরেজ বাকেট, env নাম —
+সব এক পাতায় যাচাই করে; `supabase/sql/13_verify_setup.sql` ১৭৮টি চেক চালায়।
+
+### ০.৮ — লোকাল ডেভেলপমেন্ট: Supabase ছাড়াই প্যানেল খুলুন
+
+কোনো Supabase project নেই, ইমেইল কনফার্মেশন নেই, পাসওয়ার্ড নেই — তবু প্যানেল নিয়ে কাজ করতে
+হবে? `.env.local`-এ শুধু এই লাইনগুলো দিন:
+
+```bash
+SUPABASE_DEV_USER_ID=11111111-1111-1111-1111-111111111111
+SUPABASE_DEV_USER_ROLE=admin        # admin | manager | staff | seller | premium | customer
+SUPABASE_DEV_USER_EMAIL=dev@local
+SUPABASE_DEV_USER_NAME=ডেভ অ্যাডমিন
+```
+
+`npm run dev` → `http://localhost:3000/foisal` সরাসরি খুলবে (হেডারে **DEV মোড** ব্যাজ)।
+
+- এটা `lib/dev-auth.ts`-এ; `NODE_ENV=production` হলে ফাংশনটি **প্রথম লাইনেই `null`** ফেরত দেয়,
+  তাই Vercel/Railway-তে ভ্যারিয়েবলটা থেকে গেলেও কিছুই খোলে না।
+- বন্ধ করতে: `DEV_AUTH_DISABLED=1` (ভ্যারিয়েবল মুছতে না চাইলে)।
+- ডেটাবেস ছাড়া অনেক পাতা ফাঁকা/ ফলব্যাক দেখাবে — স্বাভাবিক। আসল ডেটার জন্য ধাপ ০.৩ + ০.৫।
+
+### ০.৯ — এই রাউন্ডে লগইন নিয়ে যা ঠিক করা হলো
+
+| সমস্যা | কারণ | ঠিক করা হয়েছে |
+|---|---|---|
+| লগইন সফল, তবু বারবার লগইন পেজে ফেরা / সেশন হারানো | `middleware.ts`-এর প্রতিটি redirect `NextResponse.redirect()` দিয়ে নতুন response বানাত, ফলে `@supabase/ssr`-এর **refresh করা নতুন কুকি** হারিয়ে যেত → পুরোনো (একবার-ব্যবহারযোগ্য) refresh token দিয়ে পরের request → Supabase reject | নতুন `redirectKeepingSession()` — ৯টি গার্ড redirect-ই এখন rotated cookie + session header বহন করে |
+| লোকাল ডেভে প্যানেল কখনো খোলেনি | `SUPABASE_DEV_USER_ID` override `profiles` row খুঁজত, না পেলে role হতো `customer` → `not_admin` | `lib/dev-auth.ts` একটি জায়গায় identity+role দেয়; middleware ও `getSessionUser()` দুটোই সেটা মানে; role ডিফল্ট `admin`; প্রোডাকশনে হার্ড-অফ |
+| DEV সেশন আসল লগইনের মতো দেখাত | কোনো ব্যাজ ছিল না | প্যানেল হেডারে **DEV মোড** ব্যাজ + লগইন পেজে ডেভ-নোট |
+| পাবলিক `/login` বান্ডলে অ্যাডমিন URL | `LoginForm` নিজেই `ADMIN_BASE` import করত | বেসটা এখন প্রপ হিসেবে আসে (`adminBase`), পাবলিক বান্ডলে প্যানেলের পথ যায় না — `npm run security` আবার ০ error |
+| লগআউট/আইডল-লগআউট কাস্টমার `/login`-এ পাঠাত | হার্ডকোড `/login` | `ADMIN_LOGIN_PATH` |
+| custom `ADMIN_PATH`-এ panel noindex হারিয়ে যেত | `next.config.ts`-এ `/foisal` হার্ডকোড | দুটো base-ই `X-Robots-Tag: noindex` পায় |
+| `.env.example` ভুল ফাইল বলত (`supabase/admin.sql`) | ফাইলটাই নেই | `supabase/sql/MAKE_ADMINS.sql` (ও `12_make_admin.sql`) |
+| `npm run budget` dev server চলাকালীন ১৩/১৩ over দেখাত | `.next/` ছিল `next dev`-এর | dev build শনাক্ত করে স্পষ্ট বার্তা দেয় |
+
+নতুন রিগ্রেশন টেস্ট: `npm run test:admin-login` (cookie-preserving redirect, dev role,
+প্রোডাকশন গার্ড, path leak — সব একসাথে)। এটা `npm run verify`-তেও আছে।
+
+### ০.১০ — ডিপ্লয়ের আগে এক কমান্ড
+
+```bash
+npm run verify
+```
+
+`typecheck → lint → ১৩টি SQL/লজিক টেস্ট → security scan → bundle budget` — সব সবুজ হলে তবেই
+ডিপ্লয় করুন। অ্যাডমিন লগইন সংক্রান্ত চেকগুলো আলাদা করে: `npm run test:admin-login`।
 
 ---
 
@@ -342,6 +508,9 @@ launch checklist are in the Bangla guide below (§২).
 
 ## 8. Admin account setup
 
+> লগইন হচ্ছে না? আগে **[§0](#0--অ্যাডমিন-প্যানেলে-লগইন-হচ্ছে-না--সমাধানadmin-login)** দেখুন —
+> সেখানে লক্ষণ ধরে ধরে সমাধান, ডায়াগনস্টিক বক্স আর লোকাল DEV মোডের কথা আছে।
+
 There is no bootstrap endpoint and no default password:
 
 1. Supabase → Authentication → Users → **Add user** (admin email + strong
@@ -433,11 +602,13 @@ falling back to 3000 locally.
 | `npm start` | Production server on `$PORT` (default 3000) |
 | `npm run lint` | ESLint (next lint) |
 | `npm run typecheck` | `tsc --noEmit` |
-| `npm run verify` | Full check suite: typecheck, lint, SQL/chat/column/permission checks, security/order/payment/tracking/stream/slot/seller tests, security scan, bundle budget |
+| `npm run verify` | Full check suite: typecheck, lint, SQL/chat/column/permission checks, security **+ admin-login** + order/payment/tracking/stream/slot/seller tests, security scan, bundle budget (needs a `npm run build` first for the budget step) |
 | `npm run db:types` | Regenerate `lib/database.types.ts` from SQL |
 | `npm run db:check` | Validate SQL files |
 | `npm run db:columns` / `db:permissions` / `db:chat` / `db:stream` | Schema, RLS permission, live-chat, stream checks |
+| `npm run test:admin-login` | Admin door: cookie-preserving redirects, dev-mode role, production guard, no admin-path leak |
 | `npm run test:security` / `test:orders` / `test:payments` / `test:tracking` / `test:stream` / `test:slots` / `test:sellersync` / `test:cctv` | Focused test scripts in `scripts/` |
+| `npm run doctor` / `doctor -- you@mail.com` | Terminal admin-login diagnosis (env, project, auth user, profile role) — read-only |
 | `npm run security` | Security scan |
 | `npm run budget` / `budget:report` | Bundle-size budget check/report |
 | `npm run analyze` | Bundle analysis build |

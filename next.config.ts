@@ -119,6 +119,12 @@ function configuredAdminPath(): string {
 }
 const ADMIN_PATH = configuredAdminPath();
 
+/* Every URL the panel answers on: the configured base and the file-system one
+   (app/foisal). Keeping the file-system base in the list matters because
+   middleware guards BOTH — a noindex header that only knew about "/foisal"
+   would stop applying the day the owner sets ADMIN_PATH=panel. */
+const ADMIN_NOINDEX_SOURCES = Array.from(new Set([`/${ADMIN_PATH}`, "/foisal"]));
+
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
@@ -206,10 +212,10 @@ const nextConfig: NextConfig = {
         source: "/account/:path*",
         headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
       },
-      {
-        source: "/foisal/:path*",
+      ...ADMIN_NOINDEX_SOURCES.map((base) => ({
+        source: `${base}/:path*`,
         headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow, noarchive" }],
-      },
+      })),
       {
         source: "/seller/:path*",
         headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],

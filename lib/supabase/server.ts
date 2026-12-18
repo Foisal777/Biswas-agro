@@ -10,6 +10,7 @@ import {
   isSupabasePublicConfigured,
 } from "@/lib/env";
 import { normalizeRole, type SessionUser } from "@/lib/session";
+import { devAuthIdentity } from "@/lib/dev-auth";
 import type { Database } from "@/lib/database.types";
 import { withDeadline, withDeadlineFallback } from "@/lib/fetch-deadline";
 
@@ -83,23 +84,22 @@ export function supabaseAdmin(): SupabaseClient<Database> {
 
 /** Cached per request: one auth round-trip even if ten components ask. */
 export const getServerUser = cache(async () => {
-  if (!isSupabasePublicConfigured) return null;
-
-  /* Stub-project override — see lib/supabase/middleware.ts. A local harness has
-     no /auth/v1/user, so without this every server component saw "signed out"
-     while middleware saw a user, and the panel bounced back to its login. Unset
-     in production, therefore inert there. */
-  const devUser = process.env.SUPABASE_DEV_USER_ID;
-  if (devUser) {
+  /* Local stand-in session (lib/dev-auth.ts) — see lib/supabase/middleware.ts.
+     It is checked before the configuration guard so a laptop with no Supabase
+     project can still open the panel, and it is inert in production. */
+  const dev = devAuthIdentity();
+  if (dev) {
     return {
-      id: devUser,
-      email: process.env.SUPABASE_DEV_USER_EMAIL ?? "dev@local",
-      app_metadata: {},
-      user_metadata: { full_name: process.env.SUPABASE_DEV_USER_NAME ?? "ডেভ টিম" },
+      id: dev.id,
+      email: dev.email,
+      app_metadata: { role: dev.role },
+      user_metadata: { full_name: dev.name },
       aud: "authenticated",
       created_at: new Date().toISOString(),
     } as unknown as User;
   }
+
+  if (!isSupabasePublicConfigured) return null;
 
   try {
     const supabase = await createServerSupabaseClient();
@@ -139,6 +139,22 @@ type ProfileRow = {
  * this on insert, so this is belt-and-braces only.
  */
 export const getSessionUser = cache(async (): Promise<SessionUser | null> => {
+  /* Dev override: role comes from SUPABASE_DEV_USER_ROLE, not from a profiles
+     row that may not exist. Without this the override always resolved to
+     "customer" and the panel guard answered not_admin even locally. */
+  const dev = devAuthIdentity();
+  if (dev) {
+    return {
+      id: dev.id,
+      name: dev.name,
+      email: dev.email,
+      phone: null,
+      role: dev.role,
+      avatarUrl: null,
+      isSeller: dev.role === "seller",
+    };
+  }
+
   const user = await getServerUser();
   if (!user) return null;
 

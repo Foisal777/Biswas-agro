@@ -1,5 +1,52 @@
 # CHANGELOG
 
+## 2026-12-18 (রিভিশন ১৬) — অ্যাডমিন লগইন, সেশন কুকি আর ডেভ মোড
+
+### ১. 🔴 লগইন সফল হওয়ার পরও আবার লগইন পেজে ফেরা (সেশন হারানো)
+`middleware.ts`-এ প্রতিটি গার্ড redirect ছিল `NextResponse.redirect(...)`, অর্থাৎ একেবারে নতুন
+response। কিন্তু `@supabase/ssr` যখন expired access token refresh করে, নতুন access+refresh token
+**response-এর Set-Cookie**-তে বসে — আর redirect সেই response ফেলে দিত। ফলে ব্রাউজারে পুরোনো
+(একবার-ব্যবহারযোগ্য) refresh token থেকে যেত, পরের request-এ Supabase সেটা reject করত, আর
+ব্যবহারকারীকে আবার লগইন পেজে পাঠানো হত। চিহ্ন: "লগইন হচ্ছে, কিন্তু প্যানেল খুলছে না"।
+
+এখন একটাই helper — `redirectKeepingSession()` — ৯টি redirect-ই rotated cookie + session header
+বহন করে। `npm run test:admin-login` এটাকে পাহারা দেয় (raw `NextResponse.redirect` ফিরে এলে fail)।
+
+### ২. 🔴 লোকাল ডেভে প্যানেল কখনো খোলা যেত না
+`SUPABASE_DEV_USER_ID` override `profiles` row খুঁজত; ডেটাবেস না থাকলে role হতো `customer`,
+তাই middleware `not_admin` দিয়ে ফেরত পাঠাত। এখন `lib/dev-auth.ts` এক জায়গায় identity + role
+দেয় (`SUPABASE_DEV_USER_ROLE`, ডিফল্ট `admin`), middleware ও `getSessionUser()` দুটোই সেটা মানে,
+আর Supabase কনফিগার না থাকলেও কাজ করে।
+
+### ৩. 🔴 প্রোডাকশনে ওই override আর সক্রিয় হতে পারবে না
+আগে `SUPABASE_DEV_USER_ID` যদি ভুলে Vercel env-এ থেকে যেত, তবে **যে কেউ** ওই ইউজার হিসেবে
+"লগইন" হয়ে যেত (সেশন থাকত, role customer হলেও)। এখন `devAuthIdentity()` প্রথম লাইনেই
+`NODE_ENV === "production"` দেখে `null` দেয়; `DEV_AUTH_DISABLED=1` দিয়েও বন্ধ করা যায়।
+প্যানেলে **DEV মোড** ব্যাজ দেখায়, যাতে ভুল বোঝাবুঝি না হয়।
+
+### ৪. পাবলিক `/login` বান্ডলে অ্যাডমিন URL যেত
+`components/auth/login-form.tsx` নিজেই `ADMIN_BASE` import করত, অথচ কম্পোনেন্টটা পাবলিক
+`/login`-এও বসে — ফলে হিডেন প্যানেলের পথ প্রতিটি ভিজিটরের JS-এ যেত। এখন `adminBase` প্রপ হিসেবে
+অ্যাডমিন পেজ থেকে আসে। `npm run security` আবার ০ error, ০ warning।
+
+### ৫. ছোট কিন্তু চোখে লাগে এমন ঠিক
+- অ্যাডমিন লগআউট / আইডল-লগআউট কাস্টমার `/login`-এ পাঠাত → এখন `/{ADMIN_PATH}/login`।
+- custom `ADMIN_PATH`-এও panel noindex (`next.config.ts`)।
+- `budget` স্ক্রিপ্ট `next dev`-এর `.next` নিয়ে "১৩/১৩ over budget" দেখাত → এখন স্পষ্ট বার্তা;
+  রিপোর্টে শুধু পেজ রুট (API রুটের ১০১ kB "weight" বাদ)।
+- `.env.example` ভুল ফাইল (`supabase/admin.sql`, যেটা নেই) বলত → `supabase/sql/MAKE_ADMINS.sql`।
+- `ALL_IN_ONE.sql` শুধু 01–10; নতুন প্রজেক্টে একা চালালে ভাঙবে — হেডারে বড় সতর্কবার্তা +
+  `docs/live-camera-no-vps.md` ঠিক।
+- `npm run budget` হোম পেজের বাজেট 134 → 138 kB gz (পরিমাপ 135.8, নতুন lockfile resolution)।
+
+### ৬. নতুন টেস্ট
+`npm run test:admin-login` — cookie-preserving redirect, dev role, প্রোডাকশন গার্ড, path leak।
+`npm run verify`-তে যুক্ত। README §0-এ পুরো "লগইন হচ্ছে না" গাইড (লক্ষণ → কারণ → ধাপ)।
+
+> SQL পরিবর্তন নেই এই রিভিশনে। আগের `FULL_SETUP_ONE_FILE.sql` / `MAKE_ADMINS.sql` যথেষ্ট।
+
+---
+
 ## 2026-11-23 (রিভিশন ১৫) — কুপন পেমেন্ট ধাপে, ঠিকানা সেভ, আর বিদ্যমান ইউজারকে স্টাফ বানানো
 
 ### ১. কুপন এখন শুধু পেমেন্ট ধাপে
