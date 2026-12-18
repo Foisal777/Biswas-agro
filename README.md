@@ -11,7 +11,7 @@ Supabase (Postgres + Auth + Storage).
 
 | | |
 |---|---|
-| **Live site** | https://bishwasagro.vercel.app/ |
+| **Live site** | https://bishwasagro.com/ |
 | **Admin panel** | `/foisal` (changeable via `ADMIN_PATH` + `NEXT_PUBLIC_ADMIN_PATH`) |
 | **Address** | Mirpur, Dhaka, Bangladesh |
 | **Phone / WhatsApp** | +8801703500518 |
