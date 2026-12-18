@@ -1,28 +1,37 @@
 import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { ArrowLeft, Lock, Sprout } from "lucide-react";
+import { ArrowLeft, BadgeCheck, Lock, ShieldCheck, Sprout, Truck, Undo2 } from "lucide-react";
 import { REMOTE_IMAGES } from "@/lib/remote-images";
 
 /**
- * The one shell every auth screen sits in.
+ * The shell every auth screen sits in.
  *
- *   variant="site"  → /login, /signup, /forgot-password: photo brand panel
- *                     on the left (desktop), form card on the right.
- *   variant="panel" → /foisal/login: an operator screen. No photo, no
- *                     marketing; a dark, quiet frame with an encrypted-connection
- *                     badge and a way back to the storefront.
+ *   variant="site"  → /login, /signup, /forgot-password
+ *                     Immersive photo panel left, form card right. The panel
+ *                     is where the brand does the selling; the card stays quiet
+ *                     so the fields are the only thing competing for attention.
  *
- * The shell owns layout and copy only. Each form is its own file so the
- * customer door and the admin door can be changed independently.
+ *   variant="panel" → /foisal/login
+ *                     An operator screen: no photo, no marketing, a dark frame
+ *                     with the encrypted badge and a way back to the store.
+ *
+ * Layout, copy and motion only — every form lives in its own file, so the
+ * customer door and the admin door can evolve independently.
  */
 
 type Variant = "site" | "panel";
 
-const SITE_POINTS = [
-  "আজ তোলা সবজি, আজই ডেলিভারি",
-  "bKash / নগদ / হাতে হাতে পেমেন্ট",
-  "৬৪ জেলায় হোম ডেলিভারি",
+const PROOF = [
+  { Icon: Truck, label: "৬৪ জেলায় ডেলিভারি" },
+  { Icon: ShieldCheck, label: "নিরাপদ পেমেন্ট" },
+  { Icon: Undo2, label: "সহজ রিটার্ন" },
+];
+
+const STATS = [
+  { value: "৪৭+", label: "খামারি পণ্য" },
+  { value: "৬৪", label: "জেলা" },
+  { value: "২৪–৪৮", label: "ঘণ্টায় ডেলিভারি" },
 ];
 
 export function AuthFrame({
@@ -45,33 +54,42 @@ export function AuthFrame({
   return (
     <div
       className={`relative min-h-dvh overflow-x-clip ${
-        isPanel ? "bg-[#0b1a12] text-[#eef3ec]" : "bg-[#faf6ec] text-[#26301f]"
+        isPanel ? "bg-[#08160f] text-[#eef3ec]" : "bg-[#f7f3e8] text-[#1d2a1f]"
       }`}
     >
-      {/* ambient light — cheap, CSS-only, respects reduced motion via the
-          existing auth-orb keyframes in globals.css */}
+      {/* ── ambience ─────────────────────────────────────────────────────── */}
       <div className="pointer-events-none absolute inset-0" aria-hidden>
         <div
-          className="auth-orb absolute -left-32 -top-40 h-[480px] w-[480px] rounded-full blur-[130px]"
+          className="auth-orb absolute -left-40 -top-48 h-[520px] w-[520px] rounded-full blur-[140px]"
           style={{
-            background: isPanel ? "rgba(31,122,77,.35)" : "rgba(132,204,22,.20)",
-            ["--dur" as string]: "28s",
+            background: isPanel ? "rgba(31,122,77,.40)" : "rgba(163,230,53,.22)",
+            ["--dur" as string]: "30s",
           }}
         />
         <div
-          className="auth-orb absolute -bottom-48 right-[-8%] h-[520px] w-[520px] rounded-full blur-[130px]"
+          className="auth-orb absolute -bottom-56 right-[-10%] h-[560px] w-[560px] rounded-full blur-[140px]"
           style={{
-            background: isPanel ? "rgba(196,99,63,.18)" : "rgba(196,99,63,.15)",
-            ["--dur" as string]: "34s",
-            ["--d" as string]: "-9s",
+            background: isPanel ? "rgba(196,99,63,.20)" : "rgba(196,99,63,.16)",
+            ["--dur" as string]: "36s",
+            ["--d" as string]: "-10s",
           }}
         />
+        {!isPanel ? (
+          <div
+            className="absolute inset-0 opacity-[0.55]"
+            style={{
+              backgroundImage:
+                "radial-gradient(rgba(31,122,77,.10) 1px, transparent 1px)",
+              backgroundSize: "22px 22px",
+              maskImage: "radial-gradient(ellipse at 50% 0%, black 20%, transparent 68%)",
+              WebkitMaskImage: "radial-gradient(ellipse at 50% 0%, black 20%, transparent 68%)",
+            }}
+          />
+        ) : null}
       </div>
 
-      <div
-        className={`relative grid min-h-dvh w-full ${isPanel ? "" : "lg:grid-cols-[1.02fr_0.98fr]"}`}
-      >
-        {/* ── brand panel: photo for customers, a bare wordmark for operators ── */}
+      <div className={`relative grid min-h-dvh w-full ${isPanel ? "" : "lg:grid-cols-[1.04fr_0.96fr]"}`}>
+        {/* ── brand panel ────────────────────────────────────────────────── */}
         {!isPanel ? (
           <aside className="relative hidden overflow-hidden lg:sticky lg:top-0 lg:block lg:h-dvh">
             <Image
@@ -79,46 +97,68 @@ export function AuthFrame({
               alt="বিশ্বাস এগ্রোর খামারে টাটকা শাকসবজি"
               fill
               priority
-              sizes="(min-width: 1024px) 51vw, 100vw"
+              sizes="(min-width: 1024px) 52vw, 100vw"
               className="auth-kenburns object-cover"
             />
-            <div className="absolute inset-0 bg-gradient-to-t from-[#04120a] via-[#04120a]/80 to-[#04120a]/35" />
-            <div className="relative flex h-full flex-col justify-between p-10 xl:p-12">
-              <Link href="/" className="inline-flex items-center gap-2.5 text-white">
-                <span className="grid h-11 w-11 place-items-center rounded-2xl bg-white/15 ring-1 ring-white/25 backdrop-blur">
-                  <Sprout className="h-5 w-5" />
-                </span>
-                <span className="text-[17px] font-bold tracking-tight">বিশ্বাস এগ্রো</span>
-              </Link>
+            {/* three stacked washes: photo → depth → legible white type */}
+            <div className="absolute inset-0 bg-gradient-to-t from-[#03110a] via-[#03110a]/82 to-[#03110a]/38" />
+            <div className="absolute inset-0 bg-[radial-gradient(circle_at_20%_10%,rgba(47,143,102,.45),transparent_60%)]" />
+            <div className="pointer-events-none absolute inset-y-0 -left-1/3 w-1/3 bg-gradient-to-r from-transparent via-white/[0.06] to-transparent auth-sweep" />
 
-              <div>
-                <p className="max-w-[22ch] text-[30px] font-bold leading-[1.35] tracking-tight text-white xl:text-[34px]">
-                  বিশুদ্ধতার আস্থায়,
-                  <br />
-                  খামার থেকে আপনার ঘরে
-                </p>
-                <ul className="mt-6 space-y-2.5">
-                  {SITE_POINTS.map((point) => (
-                    <li key={point} className="flex items-center gap-2 text-[12.5px] text-white/70">
-                      <span className="h-1.5 w-1.5 rounded-full bg-[#a3e635]" aria-hidden />
-                      {point}
-                    </li>
-                  ))}
-                </ul>
+            <div className="relative flex h-full flex-col justify-between p-10 xl:p-14">
+              <div className="flex items-center justify-between">
+                <Link href="/" className="group inline-flex items-center gap-3 text-white">
+                  <span className="grid h-11 w-11 place-items-center rounded-2xl bg-white/12 ring-1 ring-white/25 backdrop-blur transition-transform duration-300 group-hover:-rotate-6">
+                    <Sprout className="h-5 w-5" />
+                  </span>
+                  <span className="text-[17px] font-bold tracking-tight">বিশ্বাস এগ্রো</span>
+                </Link>
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-[10.5px] font-semibold text-white/85 backdrop-blur">
+                  <BadgeCheck className="h-3.5 w-3.5" /> ১০০% খাঁটি
+                </span>
               </div>
 
-              <p className="text-[11px] text-white/45">ঢাকা থেকে সারা বাংলাদেশে · ২৪–৪৮ ঘণ্টায় ডেলিভারি</p>
+              <div className="max-w-[30ch]">
+                <p className="text-[34px] font-bold leading-[1.28] tracking-tight text-white xl:text-[40px]">
+                  খামারের তাজা বাজার,
+                  <br />
+                  আপনার রান্নাঘরে
+                </p>
+                <p className="mt-4 max-w-[36ch] text-[13px] leading-relaxed text-white/65">
+                  সকালে তোলা সবজি, সন্ধ্যায় আপনার হাতে। কোনো গুদাম নেই, কোনো কেমিক্যাল নেই।
+                </p>
+
+                <div className="mt-7 grid grid-cols-3 gap-2.5">
+                  {STATS.map((s) => (
+                    <div
+                      key={s.label}
+                      className="rounded-2xl border border-white/12 bg-white/[0.07] px-3 py-2.5 backdrop-blur"
+                    >
+                      <p className="text-[16px] font-bold leading-none text-white">{s.value}</p>
+                      <p className="mt-1 text-[10px] leading-tight text-white/55">{s.label}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-[11px] text-white/50">
+                {PROOF.map(({ Icon, label }) => (
+                  <span key={label} className="inline-flex items-center gap-1.5">
+                    <Icon className="h-3.5 w-3.5 text-[#a3e635]" /> {label}
+                  </span>
+                ))}
+              </div>
             </div>
           </aside>
         ) : null}
 
-        {/* ── form column ── */}
+        {/* ── form column ────────────────────────────────────────────────── */}
         <section
-          className={`relative flex min-w-0 items-start justify-center px-4 py-7 sm:items-center sm:px-8 sm:py-10 ${
+          className={`relative flex min-w-0 items-start justify-center px-4 pb-[max(1.75rem,env(safe-area-inset-bottom))] pt-[max(1.5rem,env(safe-area-inset-top))] sm:items-center sm:px-8 sm:py-10 ${
             isPanel ? "" : "lg:min-h-dvh"
           }`}
         >
-          <div className="w-full max-w-[440px]">
+          <div className="w-full max-w-[438px]">
             {isPanel ? (
               <div className="mb-4 flex items-center justify-between">
                 <Link
@@ -132,41 +172,56 @@ export function AuthFrame({
                 </span>
               </div>
             ) : (
-              <div className="mb-5 flex items-center lg:hidden">
-                <Link href="/" className="inline-flex items-center gap-2 text-[#26301f]">
-                  <span className="grid h-9 w-9 place-items-center rounded-xl bg-[#1f7a4d] text-white">
-                    <Sprout className="h-4 w-4" />
+              <div className="mb-6 flex items-center justify-between lg:hidden">
+                <Link href="/" className="inline-flex items-center gap-2.5 text-[#1d2a1f]">
+                  <span className="grid h-10 w-10 place-items-center rounded-2xl bg-[#1f7a4d] text-white shadow-sm">
+                    <Sprout className="h-[18px] w-[18px]" />
                   </span>
-                  <span className="text-[15px] font-bold">বিশ্বাস এগ্রো</span>
+                  <span className="text-[16px] font-bold tracking-tight">বিশ্বাস এগ্রো</span>
                 </Link>
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-[#dcd4bd] bg-white/70 px-2.5 py-1 text-[10.5px] font-semibold text-[#5d6b58]">
+                  <ShieldCheck className="h-3 w-3 text-[#1f7a4d]" /> নিরাপদ
+                </span>
               </div>
             )}
 
             <div
-              className={`rounded-[26px] border p-6 shadow-[0_18px_50px_-30px_rgba(15,40,25,.45)] sm:p-7 ${
-                isPanel ? "border-white/12 bg-[#10231a]/90 backdrop-blur" : "border-[#e7dfc8] bg-[#fffdf8]"
+              className={`relative overflow-hidden rounded-[30px] border p-6 sm:p-7 ${
+                isPanel
+                  ? "border-white/12 bg-[#0f231a]/92 shadow-[0_30px_80px_-40px_rgba(0,0,0,.9)] backdrop-blur"
+                  : "border-[#e6dec6] bg-white shadow-[0_1px_0_rgba(255,255,255,.9)_inset,0_28px_60px_-34px_rgba(15,40,25,.35)]"
               }`}
             >
-              <header className="mb-5">
+              {/* hairline highlight across the top edge — reads as glass */}
+              <span
+                aria-hidden
+                className={`pointer-events-none absolute inset-x-0 top-0 h-px ${
+                  isPanel ? "bg-white/20" : "bg-gradient-to-r from-transparent via-[#d8cfb4] to-transparent"
+                }`}
+              />
+
+              <header className="mb-6">
                 {eyebrow ? (
                   <p
-                    className={`mb-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] ${
-                      isPanel ? "text-[#8fd6ac]" : "text-[#1f7a4d]"
+                    className={`mb-2 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10.5px] font-bold uppercase tracking-[0.12em] ${
+                      isPanel
+                        ? "bg-white/10 text-[#9fe0ba]"
+                        : "bg-[#1f7a4d]/[0.08] text-[#1a6b45]"
                     }`}
                   >
                     {eyebrow}
                   </p>
                 ) : null}
                 <h1
-                  className={`text-[22px] font-bold leading-tight tracking-tight ${
-                    isPanel ? "text-white" : "text-[#1d2a1f]"
+                  className={`text-[26px] font-bold leading-[1.2] tracking-tight ${
+                    isPanel ? "text-white" : "text-[#16231a]"
                   }`}
                 >
                   {title}
                 </h1>
                 <p
-                  className={`mt-1.5 text-[12.5px] leading-relaxed ${
-                    isPanel ? "text-white/60" : "text-[#6b7866]"
+                  className={`mt-2 text-[12.5px] leading-relaxed ${
+                    isPanel ? "text-white/60" : "text-[#6d7a68]"
                   }`}
                 >
                   {subtitle}
@@ -176,10 +231,21 @@ export function AuthFrame({
               {children}
             </div>
 
+            {/* trust strip — sits outside the card so the card stays calm */}
+            {!isPanel ? (
+              <div className="mt-4 flex items-center justify-center gap-4 text-[10.5px] text-[#7d8a77]">
+                {PROOF.map(({ Icon, label }) => (
+                  <span key={label} className="inline-flex items-center gap-1.5">
+                    <Icon className="h-3.5 w-3.5 text-[#1f7a4d]/70" /> {label}
+                  </span>
+                ))}
+              </div>
+            ) : null}
+
             {footer ? (
               <div
-                className={`mt-4 text-center text-[11.5px] leading-relaxed ${
-                  isPanel ? "text-white/45" : "text-[#8b9587]"
+                className={`mt-3 text-center text-[11px] leading-relaxed ${
+                  isPanel ? "text-white/40" : "text-[#8b9587]"
                 }`}
               >
                 {footer}
@@ -187,7 +253,7 @@ export function AuthFrame({
             ) : null}
 
             {isPanel ? (
-              <p className="mt-4 text-center text-[11px] text-white/35">
+              <p className="mt-4 text-center text-[10.5px] text-white/30">
                 সব লগইন ও ব্যর্থ চেষ্টা অডিট লগে থাকে
               </p>
             ) : null}

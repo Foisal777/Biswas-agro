@@ -5,6 +5,7 @@ import { getOrdersForUser } from "@/lib/data";
 import { formatDateBn, money } from "@/lib/format";
 import { EmptyState } from "@/components/ui";
 import { OrderItemActions } from "@/components/shop/order-item-actions";
+import { OrderProgress } from "@/components/orders/order-progress";
 import type { Order, OrderItem } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -77,9 +78,19 @@ export default async function OrdersPage() {
               </ul>
             ) : null}
 
+            {/* The whole journey, right here — the customer no longer has to
+                leave this page (or type an order number) to see where the box
+                is. /track stays for guests and for the full history. */}
+            <OrderProgress
+              status={order.status}
+              deliveredAt={order.delivered_at}
+              etaDays={order.eta_days}
+              cancelReason={order.cancel_reason}
+            />
+
             <div className="mt-3 flex flex-wrap gap-2">
               <Link href={`/track?order=${order.order_no}`} className="btn-ghost btn-sm">
-                ট্র্যাক করুন
+                বিস্তারিত ট্র্যাকিং
               </Link>
               {order.status === "delivered" ? (
                 <Link href={`/order-success?order=${order.order_no}`} className="btn-ghost btn-sm">

@@ -1,11 +1,12 @@
 "use client";
 
 /**
- * Shared, deliberately small form primitives for every auth screen.
+ * Shared form primitives for every auth screen.
  *
- * One place for the input / password / button / alert look so /login,
- * /signup, /forgot-password and the admin door can never drift apart.
- * Nothing here talks to Supabase — these are presentation only.
+ * Presentation only — nothing here talks to Supabase. The look is deliberately
+ * quiet and expensive: tall fields, a single green accent, one shadow layer,
+ * and motion that only ever uses transform/opacity so it stays smooth on a
+ * cheap phone and stops under prefers-reduced-motion.
  */
 
 import { useId, useState } from "react";
@@ -13,18 +14,14 @@ import type { InputHTMLAttributes, ReactNode } from "react";
 import { AlertCircle, CheckCircle2, Eye, EyeOff, Info, Loader2 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
-const inputBase =
-  "w-full rounded-xl border bg-white px-3.5 py-2.5 text-[14.5px] text-[#1d2a1f] placeholder:text-[#9aa596] " +
-  "outline-none transition focus:ring-4 disabled:bg-[#f4f1e7] disabled:text-[#8b9587]";
-
 /* ─────────────────────────── alert ─────────────────────────── */
 
 export type AlertTone = "error" | "success" | "info";
 
 const ALERT: Record<AlertTone, { box: string; Icon: LucideIcon }> = {
-  error: { box: "border-[#f0c6bb] bg-[#fdf2ef] text-[#8f2f18]", Icon: AlertCircle },
-  success: { box: "border-[#bfe0cb] bg-[#f0fbf4] text-[#14663f]", Icon: CheckCircle2 },
-  info: { box: "border-[#d9d3bd] bg-[#fbf8ee] text-[#5c5a44]", Icon: Info },
+  error: { box: "border-[#f1c7bc] bg-[#fdf3f0] text-[#8d2d16]", Icon: AlertCircle },
+  success: { box: "border-[#bfe0cb] bg-[#effbf4] text-[#12603c]", Icon: CheckCircle2 },
+  info: { box: "border-[#ddd6bf] bg-[#fbf8ee] text-[#5c5a44]", Icon: Info },
 };
 
 export function Alert({ tone = "error", children }: { tone?: AlertTone; children: ReactNode }) {
@@ -32,7 +29,7 @@ export function Alert({ tone = "error", children }: { tone?: AlertTone; children
   return (
     <div
       role={tone === "error" ? "alert" : "status"}
-      className={`flex items-start gap-2.5 rounded-xl border px-3.5 py-3 text-[12.5px] leading-relaxed ${box}`}
+      className={`flex items-start gap-2.5 rounded-2xl border px-3.5 py-3 text-[12.5px] leading-relaxed ${box}`}
     >
       <Icon className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
       <div className="min-w-0 break-words">{children}</div>
@@ -52,6 +49,11 @@ type FieldShell = {
 
 type TextFieldProps = FieldShell & Omit<InputHTMLAttributes<HTMLInputElement>, "className">;
 
+const INPUT =
+  "peer h-12 w-full rounded-2xl border bg-[#fcfbf6] px-3.5 text-[14.5px] text-[#17251b] " +
+  "placeholder:text-[#a3ad9d] outline-none transition-[border-color,box-shadow,background-color] duration-200 " +
+  "disabled:cursor-not-allowed disabled:bg-[#f4f1e7] disabled:text-[#8b9587]";
+
 export function TextField({ label, hint, error, icon, trailing, id, ...rest }: TextFieldProps) {
   const autoId = useId();
   const fieldId = id ?? autoId;
@@ -61,12 +63,15 @@ export function TextField({ label, hint, error, icon, trailing, id, ...rest }: T
 
   return (
     <div>
-      <label htmlFor={fieldId} className="mb-1.5 block text-[12.5px] font-semibold text-[#41503c]">
+      <label
+        htmlFor={fieldId}
+        className="mb-1.5 block text-[12px] font-semibold tracking-wide text-[#46543f]"
+      >
         {label}
       </label>
       <div className="relative">
         {icon ? (
-          <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#8b9587]">
+          <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#8d9a86] transition-colors peer-focus:text-[#1f7a4d]">
             {icon}
           </span>
         ) : null}
@@ -74,20 +79,25 @@ export function TextField({ label, hint, error, icon, trailing, id, ...rest }: T
           id={fieldId}
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy || undefined}
-          className={`${inputBase} ${icon ? "pl-10" : ""} ${trailing ? "pr-11" : ""} ${
-            error ? "border-[#e0a08e] focus:border-[#c4633f] focus:ring-[#c4633f]/15" : "border-[#dfd8c2] focus:border-[#1f7a4d] focus:ring-[#1f7a4d]/15"
+          className={`${INPUT} ${icon ? "pl-11" : ""} ${trailing ? "pr-12" : ""} ${
+            error
+              ? "border-[#e3a390] bg-[#fdf7f5] focus:border-[#c4633f] focus:ring-4 focus:ring-[#c4633f]/12"
+              : "border-[#e2dbc6] hover:border-[#d3cbb0] focus:border-[#1f7a4d] focus:bg-white focus:ring-4 focus:ring-[#1f7a4d]/12"
           }`}
           {...rest}
         />
         {trailing ? <span className="absolute right-1.5 top-1/2 -translate-y-1/2">{trailing}</span> : null}
       </div>
       {hint && !error ? (
-        <p id={`${fieldId}-hint`} className="mt-1.5 text-[11.5px] text-[#7d8a77]">
+        <p id={`${fieldId}-hint`} className="mt-1.5 text-[11.5px] leading-relaxed text-[#7d8a77]">
           {hint}
         </p>
       ) : null}
       {error ? (
-        <p id={`${fieldId}-error`} className="mt-1.5 flex items-center gap-1 text-[11.5px] font-medium text-[#a33c22]">
+        <p
+          id={`${fieldId}-error`}
+          className="mt-1.5 flex items-center gap-1 text-[11.5px] font-medium text-[#a33c22]"
+        >
           <AlertCircle className="h-3 w-3" aria-hidden /> {error}
         </p>
       ) : null}
@@ -112,7 +122,7 @@ export function PasswordField({ label, hint, icon, ...rest }: PasswordFieldProps
           onClick={() => setShown((v) => !v)}
           aria-label={shown ? "পাসওয়ার্ড লুকান" : "পাসওয়ার্ড দেখুন"}
           aria-pressed={shown}
-          className="grid h-9 w-9 place-items-center rounded-lg text-[#7d8a77] transition hover:bg-[#f3efe2] hover:text-[#26301f]"
+          className="grid h-9 w-9 place-items-center rounded-xl text-[#8d9a86] transition hover:bg-[#f0ece0] hover:text-[#1d2a1f]"
         >
           {shown ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
         </button>
@@ -136,20 +146,25 @@ export function SubmitButton({
     <button
       type="submit"
       disabled={pending}
-      className="group relative inline-flex w-full items-center justify-center gap-2 overflow-hidden rounded-xl bg-[#1f7a4d] px-4 py-3 text-[14.5px] font-semibold text-white shadow-sm transition hover:bg-[#196742] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1f7a4d] disabled:cursor-not-allowed disabled:bg-[#8fb3a1]"
+      className="group relative mt-1 inline-flex h-12 w-full items-center justify-center gap-2 overflow-hidden rounded-2xl bg-gradient-to-b from-[#228755] to-[#1a6b45] px-4 text-[14.5px] font-semibold text-white shadow-[0_10px_24px_-12px_rgba(26,107,69,.75),inset_0_1px_0_rgba(255,255,255,.18)] transition-[transform,box-shadow,filter] duration-200 hover:-translate-y-px hover:shadow-[0_16px_30px_-14px_rgba(26,107,69,.8),inset_0_1px_0_rgba(255,255,255,.22)] active:translate-y-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1f7a4d] disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0"
     >
+      {/* sheen that sweeps on hover — one transform, no layout work */}
+      <span
+        aria-hidden
+        className="pointer-events-none absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/18 to-transparent transition-transform duration-700 group-hover:translate-x-full"
+      />
       {pending ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : null}
-      {pending ? pendingLabel : children}
+      <span className="relative">{pending ? pendingLabel : children}</span>
     </button>
   );
 }
 
 export function FormDivider({ children }: { children: ReactNode }) {
   return (
-    <div className="my-4 flex items-center gap-3 text-[11.5px] font-medium text-[#98a191]">
-      <span className="h-px flex-1 bg-[#e7dfc8]" />
+    <div className="my-5 flex items-center gap-3 text-[11px] font-medium uppercase tracking-wider text-[#9aa791]">
+      <span className="h-px flex-1 bg-gradient-to-r from-transparent to-[#e2dbc6]" />
       {children}
-      <span className="h-px flex-1 bg-[#e7dfc8]" />
+      <span className="h-px flex-1 bg-gradient-to-l from-transparent to-[#e2dbc6]" />
     </div>
   );
 }
@@ -160,7 +175,7 @@ export function GoogleButton({ onClick, disabled }: { onClick: () => void; disab
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className="inline-flex w-full items-center justify-center gap-2.5 rounded-xl border border-[#dfd8c2] bg-white px-4 py-2.5 text-[13.5px] font-semibold text-[#33402f] transition hover:bg-[#fbf8ee] disabled:cursor-not-allowed disabled:opacity-60"
+      className="inline-flex h-12 w-full items-center justify-center gap-2.5 rounded-2xl border border-[#e2dbc6] bg-white px-4 text-[13.5px] font-semibold text-[#2f3d2b] shadow-[0_1px_0_rgba(255,255,255,.9)_inset] transition hover:border-[#d3cbb0] hover:bg-[#fcfbf6] disabled:cursor-not-allowed disabled:opacity-60"
     >
       <svg viewBox="0 0 24 24" className="h-4 w-4" aria-hidden focusable="false">
         <path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5a5.6 5.6 0 0 1-2.4 3.7v3h3.8c2.2-2 3.6-5 3.6-8.9Z" />
