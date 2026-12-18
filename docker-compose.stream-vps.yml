@@ -1,0 +1,203 @@
+# ============================================================================
+#  docker-compose.stream-vps.yml — the live-CCTV stack on its own small VPS
+# ----------------------------------------------------------------------------
+#  WHY THIS IS SEPARATE FROM VERCEL
+#  Vercel runs serverless functions: they cannot hold a socket open, cannot keep
+#  an RTSP connection alive, and have a read-only filesystem. MediaMTX/go2rtc
+#  need all three, so the stream edge lives on a $4–6/month VPS (or a Raspberry
+#  Pi at the farm) and Vercel only ever hands out a signed, 5-minute URL.
+#
+#  Two ways to expose it. Pick ONE.
+#
+#  ── OPTION B: public HTTPS with a real certificate  ✅ RECOMMENDED ────────
+#    1. Point an A record (stream.example.com) at the VPS IP.
+#    2. Open 80 and 443 only.
+#    3. Run:  docker compose -f docker-compose.stream-vps.yml --profile public up -d
+#    Caddy fetches and renews the Let's Encrypt certificate itself.
+#
+#  ── OPTION A: Cloudflare Tunnel (no open ports) ───────────────────────────
+#    Works, but do NOT use it for a commercial video stream on the Free plan:
+#    Cloudflare's Service-Specific Terms (CDN section) restrict continuous
+#    video / large-file delivery over the free CDN, and a public tunnel
+#    hostname counts as CDN traffic. Enforcement is throttling / a notice page,
+#    not an instant ban — but it is the wrong foundation for paid viewing.
+#    Fine if you are on a paid Cloudflare plan, or if the hostname only serves
+#    pages and the token API.
+#    1. Add your domain to Cloudflare.
+#    2. Zero Trust → Networks → Tunnels → Create; copy the token to .env as
+#       CF_TUNNEL_TOKEN.
+#    3. Public Hostname:  stream.example.com  →  http://caddy-proxy:8080
+#    4. Run:  docker compose -f docker-compose.stream-vps.yml --profile tunnel up -d
+#
+#  THEN, in Vercel → Settings → Environment Variables:
+#        STREAM_PROXY_TARGET = https://stream.example.com
+#        GO2RTC_WHEP_URL     = https://stream.example.com/webrtc
+#        STREAM_PROXY_SECRET = <same long random string as below>
+#        STREAM_PUBLIC_BASE  = https://stream.example.com   ← video bypasses Vercel
+#
+#  WHY STREAM_PUBLIC_BASE MATTERS: without it every video byte is billed as
+#  Vercel Fast Data Transfer (Pro: 1 TB included, then ~$0.15/GB). Ten
+#  all-day viewers ≈ 1.5 TB ≈ $73/month of pure camera traffic. With it the
+#  player is handed https://stream.example.com/hls/<key>/index.m3u8?t=<token>,
+#  so the bytes flow VPS → browser and Vercel only serves pages and the token.
+#  middleware.ts adds that origin to connect-src and media-src automatically
+#  from the same env var, so no CSP edit is needed.
+#
+#  VERIFY
+#    curl -s -o /dev/null -w '%{http_code}\n' "https://stream.example.com/live-$STREAM_EDGE_SECRET/hls/test/index.m3u8"
+#    → 401  (no ?t= token: Caddy refused before touching MediaMTX)
+#    → 404 for any path outside /live-<secret>/  (the prefix is the outer lock)
+# ============================================================================
+
+services:
+  mediamtx:
+    image: bluenviron/mediamtx:latest
+    container_name: ba-mediamtx
+    restart: unless-stopped
+    volumes:
+      - ./mediamtx.yml:/mediamtx.yml:ro
+    environment:
+      # ── read + publish authentication (see mediamtx.yml) ──────────────────
+      # Passwords come from .env and are REQUIRED: `:?` makes compose refuse
+      # to start when they are empty. A docker stack that starts without a
+      # camera password is an open camera, so failing loudly is the point.
+      MTX_AUTHMETHOD: internal
+      MTX_AUTHINTERNALUSERS_0_USER: publisher
+      MTX_AUTHINTERNALUSERS_0_PASS: ${MEDIAMTX_PUBLISH_PASS:?set MEDIAMTX_PUBLISH_PASS in .env}
+      MTX_AUTHINTERNALUSERS_1_USER: reader
+      MTX_AUTHINTERNALUSERS_1_PASS: ${MEDIAMTX_READ_PASS:?set MEDIAMTX_READ_PASS in .env}
+      MTX_PROTOCOLS: tcp
+      MTX_HLS: "yes"
+      MTX_HLS_VARIANT: lowLatency
+      MTX_HLS_SEGMENTDURATION: 1s
+      MTX_HLS_SEGMENTCOUNT: 7
+      # MTX_HLS_ALWAYSREMOVESEGMENTS was removed upstream (now hlsMuxerCloseAfter)
+      MTX_HLS_MUXERCLOSEAFTER: 60s
+      MTX_HLS_ALWAYSREMOVESEGMENTS: "yes"   # kept for older images; ignored by new ones
+      # HLS is consumed through the Caddy proxy, never straight from a browser,
+      # so the origin itself does not need a wide CORS policy.
+      # MTX_* lists are comma-separated (env.go splits on "," and then parses
+      # each entry as a URL) — a JSON/Python-style "['a','b']" string is not
+      # parsed, it becomes one literal origin that can never match.
+      MTX_HLS_ALLOWORIGINS: "https://biswas-agro.vercel.app,https://bishwasagro.com"
+      MTX_RTSPTRANSPORTS: tcp
+      # NOTE: authInternalUsers is a LIST, so it cannot be set from a scalar
+      # env var — MTX_AUTHINTERNALUSERS=yes would fail with "unsupported type".
+      # Auth lives in mediamtx.yml (publishUser / publishPass) instead.
+      MTX_HLSDIRECTORY: /tmp/hls
+      MTX_LOGLEVEL: info
+    expose:
+      - "8888"
+      - "8889"
+      - "8554"
+    # RTMP ingest, for a DVR/camera that can PUSH but cannot be reached over
+    # CGNAT. Without this mapping the port exists only inside the compose
+    # network, so a DVR pushing to rtmp://<VPS-IP>:1935/<key> is refused at the
+    # droplet — the whole "no public IP needed" path silently never started.
+    # Publishing still requires publishUser / publishPass from mediamtx.yml.
+    ports:
+      - "1935:1935"
+    # SRT ingest has the same purpose and is UDP. Commented out because a
+    # Droplet's firewall must allow it too; uncomment both when you need it.
+    # - "8890:8890/udp"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8888/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    # NOTE: no network_mode: host — with host networking none of the `expose`
+    # ports exist on the compose bridge and `reverse_proxy mediamtx:8888`
+    # cannot resolve. Cameras are reached by the source URLs you put in
+    # mediamtx.yml (a public IP or a LAN address), which works fine from the
+    # bridge. If a camera is only reachable from the VPS's own loopback, use
+    # `extra_hosts` instead of host networking.
+
+  go2rtc:
+    image: alexxit/go2rtc:latest
+    container_name: ba-go2rtc
+    restart: unless-stopped
+    volumes:
+      - ./go2rtc.yaml:/config/go2rtc.yaml:ro
+    # go2rtc's API has NO authentication and passes localhost requests through
+    # without even a password check — so :1984 is a camera-control back door:
+    # /api/streams lists every camera URL (with RTSP password inside) and
+    # /api/snapshot?src=… returns a still image from any of them.
+    #
+    # Three things keep it off the internet:
+    #   1. it is NOT published to the host (no `ports:` entry for 1984) — only
+    #      reachable from other containers on this compose network;
+    #   2. GO2RTC_API binds it to the container's own interface, so even a
+    #      host-networking variant cannot answer on 0.0.0.0:1984;
+    #   3. Caddy is the only thing that talks to it (/health-<secret>/api/webrtc).
+    # See docker-compose.mediamtx.yml for why rule 1 alone is not enough there.
+    environment:
+      GO2RTC_API: "0.0.0.0:1984"
+    expose:
+      - "1984"
+    ports:
+      - "8555:8555/udp"
+      - "8555:8555/tcp"
+
+  # ── the HTTPS edge (direct-video mode) ───────────────────────────────────
+  caddy:
+    profiles: ["public"]
+    image: caddy:2-alpine
+    container_name: ba-caddy
+    restart: unless-stopped
+    environment:
+      STREAM_PUBLIC_HOST: ${STREAM_PUBLIC_HOST:?set STREAM_PUBLIC_HOST in .env}
+      STREAM_EDGE_SECRET: ${STREAM_EDGE_SECRET:?set STREAM_EDGE_SECRET in .env}
+      ACME_EMAIL: ${ACME_EMAIL:-admin@example.com}
+      # forward_auth target — the app endpoint that verifies ?t= for playlists.
+      # Caddy on the compose bridge can always reach the internet, so this is
+      # the public app URL (or an internal tunnel address if the app is on the
+      # VPS too). It is never the browser's job to call this.
+      APP_INTERNAL_URL: ${APP_INTERNAL_URL:?set APP_INTERNAL_URL in .env — e.g. https://bishwasagro.com}
+      # Basic auth Caddy injects when it reads from MediaMTX. Derived here so
+      # the password exists in exactly one place (.env → MEDIAMTX_READ_PASS).
+      MEDIAMTX_READ_AUTH: ${MEDIAMTX_READ_AUTH:?set MEDIAMTX_READ_AUTH in .env}
+      # Caddy's site block uses this port. 443 on a normal VPS. Set it to 8443
+      # only if another service already owns :443 on the same host — the site
+      # address becomes <host>:8443 and the 443→8443 mapping in `ports` below
+      # still serves the public HTTPS URL unchanged.
+      EDGE_HTTPS_PORT: ${EDGE_HTTPS_PORT:-443}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    ports:
+      - "80:80"
+      - "443:443"
+    depends_on:
+      - mediamtx
+
+  # ── proxy-mode edge (only when STREAM_PUBLIC_BASE is unset) ─────────────
+  caddy-proxy:
+    profiles: ["proxy"]
+    image: caddy:2-alpine
+    container_name: ba-caddy-proxy
+    restart: unless-stopped
+    environment:
+      STREAM_PROXY_SECRET: ${STREAM_PROXY_SECRET:?set STREAM_PROXY_SECRET in .env}
+      MEDIAMTX_READ_AUTH: ${MEDIAMTX_READ_AUTH:?set MEDIAMTX_READ_AUTH in .env}
+    volumes:
+      - ./Caddyfile.proxy:/etc/caddy/Caddyfile:ro
+    expose:
+      - "8080"
+    depends_on:
+      - mediamtx
+
+  cloudflared:
+    profiles: ["tunnel"]
+    image: cloudflare/cloudflared:latest
+    container_name: ba-tunnel
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${CF_TUNNEL_TOKEN:?set CF_TUNNEL_TOKEN in .env}
+    depends_on:
+      - caddy-proxy
+
+volumes:
+  caddy_data:
+  caddy_config:
