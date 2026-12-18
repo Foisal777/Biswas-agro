@@ -8,6 +8,7 @@
 | ১ (বিকল্প) | **`FULL_SETUP_ONE_FILE.sql`** | পুরো ডেটাবেস বানায়/আপডেট করে, ডেটা **রাখে** | ❌ না |
 | ২ | **`MAKE_ADMINS.sql`** | নিজেকে (ও ২–৩ জনকে) **admin** বানায় — শুধু এটাই আলাদা | ❌ না |
 | ৩ (চেক) | `13_verify_setup.sql` | ১৭৮টি চেক — সব `PASS` কি না দেখায় | ❌ না |
+| ১ (শুধু ডেটা) | **`WIPE_DATA_ONLY.sql`** | **শুধু ডেটা** মোছে — টেবিল, ফাংশন, RLS, bucket অক্ষত; `auth.users`-এ হাত দেয় না | ✅ **হ্যাঁ — সব ডেটা (লগইন অ্যাকাউন্ট থাকবে)** |
 
 > `ALL_IN_ONE.sql` = `FULL_SETUP_ONE_FILE.sql`-এর হুবহু কপি (পুরোনো নাম, পুরোনো লিংকের জন্য)।
 > আগে এতে ভুল করে শুধু `01–10` ছিল — এখন সম্পূর্ণ `01–37`।
@@ -29,6 +30,22 @@
 2. MAKE_ADMINS.sql           → নতুন অ্যাডমিন লাগলে
 3. 13_verify_setup.sql       → যাচাই
 ```
+
+## স্কিমা ঠিক আছে, শুধু ডেটা ফ্রেশ চাই
+
+`RESET_AND_FULL_SETUP.sql` টেবিলসহ সব নতুন করে বানায়। টেবিল/ফাংশন/RLS ঠিক থাকলে
+আর শুধু ভেতরের ডেটা মুছতে চাইলে `WIPE_DATA_ONLY.sql` চালান:
+
+```
+1. WIPE_DATA_ONLY.sql        → সব টেবিল খালি (auth.users অক্ষত)
+2. FULL_SETUP_ONE_FILE.sql   → ডেমো ডেটা + সেটিংস আবার বসে
+3. MAKE_ADMINS.sql           → profile-এ admin ফিরে আসে (নইলে প্যানেল খুলবে না)
+4. 13_verify_setup.sql       → ১৭৮ চেক
+```
+
+> `MAKE_ADMINS.sql`-এ এখন আপনার ৩টি আসল e-mail বসানো আছে
+> (`foysaliqbal09@gmail.com`, `bishwasagrobd@gmail.com`, `farukhossain01764@gmail.com`) —
+> reset/wipe-এর পর এডিট না করেই চালাতে পারবেন।
 
 ## admin আলাদা রাখা হলো কেন
 

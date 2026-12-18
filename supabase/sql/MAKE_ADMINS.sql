@@ -19,11 +19,12 @@
 --     • ☑ Auto Confirm User  ← এটা tick দিতেই হবে, নাহলে login হবে না
 --   প্রত্যেক admin-এর জন্য এভাবে আলাদা account বানান।
 --
--- ধাপ ২ / STEP 2 — নিচে "EDIT HERE" অংশে e-mail গুলো বসান
---   admin2@example.com / admin3@example.com বদলে আসল e-mail লিখুন।
---   কারো e-mail না থাকলে ওই লাইনটা মুছে দিন, অথবা রেখে দিলেও ক্ষতি নেই —
---   সেটা SKIPPED দেখাবে, বাকিরা ঠিকই admin হবে।
---   আরও admin চাইলে একইভাবে নতুন লাইন যোগ করুন (কমা দিতে ভুলবেন না)।
+-- ধাপ ২ / STEP 2 — নিচে "EDIT HERE" অংশে e-mail গুলো মিলিয়ে নিন
+--   এখন সেখানে আপনার ৩টি আসল e-mail বসানো আছে (foysaliqbal09,
+--   bishwasagrobd, farukhossain01764)। কারো account না থাকলে ওই লাইনটা
+--   মুছে দিন, অথবা রেখে দিলেও ক্ষতি নেই — সেটা NOT FOUND দেখাবে, বাকিরা
+--   ঠিকই admin হবে। আরও admin চাইলে একইভাবে নতুন লাইন যোগ করুন
+--   (কমা দিতে ভুলবেন না)।
 --
 -- ধাপ ৩ / STEP 3 — পুরো ফাইলটা copy করে Supabase → SQL Editor-এ paste
 --   করে Run চাপুন। একবারই।
@@ -70,11 +71,12 @@ declare
   -- ✏️ EDIT HERE — এখানে admin-দের e-mail বসান / PUT ADMIN E-MAILS HERE
   -- ==========================================================================
   v_emails text[] := array[
-    'foysaliqbal09@gmail.com',   -- admin ১ (আপনি নিজে)
-    'admin2@example.com',         -- admin ২ — বদলে আসল e-mail লিখুন
-    'admin3@example.com'          -- admin ৩ — বদলে আসল e-mail লিখুন
+    'foysaliqbal09@gmail.com',        -- admin ১ (আপনি নিজে)
+    'bishwasagrobd@gmail.com',        -- admin ২
+    'farukhossain01764@gmail.com'     -- admin ৩
     -- আরও admin চাইলে উপরে কমা দিয়ে নতুন লাইন যোগ করুন, যেমন:
     -- , 'admin4@gmail.com'
+    -- কাউকে বাদ দিতে চাইলে ওই লাইনটাই মুছে দিন।
   ];
   -- ==========================================================================
   -- এখান থেকে নিচে আর কিছু বদলাতে হবে না / Nothing below needs editing

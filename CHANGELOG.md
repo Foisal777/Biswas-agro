@@ -1,5 +1,26 @@
 # CHANGELOG
 
+## 2026-12-18 (রিভিশন ২০) — শুধু ডেটা মোছার ফাইল + MAKE_ADMINS-এ আসল ৩ admin
+
+### ১. 🧹 `WIPE_DATA_ONLY.sql` — ডেটা মুছে, স্কিমা রেখে
+`RESET_AND_FULL_SETUP.sql` টেবিলসহ সব নতুন করে বানায়; কিন্তু অনেক সময় দরকার হয়
+**শুধু ডেটা ফ্রেশ করা** — স্কিমা, ফাংশন, RLS, ট্রিগার, storage bucket যেখানে আছে
+সেখানেই থাকবে। নতুন ফাইলটা `public` স্কিমার প্রতিটি টেবিল `truncate ... restart
+identity cascade` করে, `auth.users`-এ হাত দেয় না, আর শেষে টেবিল-ধরে-ধরে
+"আগে কত ছিল / এখন কত" summary দেখায়।
+চালানোর পর ক্রম: `FULL_SETUP_ONE_FILE.sql` → `MAKE_ADMINS.sql` → `13_verify_setup.sql`।
+PGlite-এ যাচাই করা: ৪৭ → ০ → আবার সিড ৪৭ → দ্বিতীয়বার চালিয়েও ০, শেষে
+`13_verify_setup` ঠিকঠাক চলে।
+
+### ২. 👤 `MAKE_ADMINS.sql`-এ এখন আসল ৩টি e-mail বসানো
+`admin2@example.com` / `admin3@example.com` প্লেসহোল্ডার বাদ। এখন ভেতরে
+`foysaliqbal09@gmail.com`, `bishwasagrobd@gmail.com`, `farukhossain01764@gmail.com` —
+অর্থাৎ reset/wipe-এর পর ফাইলটা **এডিট না করেই** চালালে তিনজনই আবার admin।
+যার account নেই সে `NOT FOUND` দেখাবে, বাকিরা ঠিকই admin হবে (আগের মতোই)।
+
+### ৩. 📁 `supabase/sql/README.md` — নতুন ফাইলের সারি যোগ
+"ডেটা রাখব, শুধু ফ্রেশ শুরু" পথটাও এখন টেবিলে লেখা আছে।
+
 ## 2026-12-18 (রিভিশন ১৯) — এক ফাইলে "সব মুছে নতুন সেটআপ" + admin আলাদা
 
 ### ১. 🟢 `RESET_AND_FULL_SETUP.sql` — সব ডেটা মুছে নতুন করে, এক paste
