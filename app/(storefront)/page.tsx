@@ -31,6 +31,8 @@ import {
 import { DEFAULT_SECTIONS, FALLBACK_SLIDES, getHeroSlides, getVisibleSections, sectionConfig } from "@/lib/content";
 import { logHomepage, redact } from "@/lib/log";
 import { SectionBoundary } from "@/components/home/section-boundary";
+import { CategoryRails } from "@/components/home/category-rails";
+import { absoluteUrl, jsonLdScript } from "@/lib/seo";
 import { HeroSlider } from "@/components/home/hero-slider";
 import { NewsletterSignup } from "@/components/newsletter-signup";
 import { DemoCatalogNotice } from "@/components/demo-catalog-notice";
@@ -369,8 +371,24 @@ async function HomeSections() {
     },
   };
 
+  /* Site links: Google reads this list to decide which category shortcuts to
+     print under the result. One ItemList, built from the same rows the shelves
+     above render, so it can never advertise a category the page does not show. */
+  const categoriesLd = jsonLdScript({
+    "@context": "https://schema.org",
+    "@type": "ItemList",
+    name: "বিশ্বাস এগ্রো — ক্যাটাগরি",
+    itemListElement: categories.slice(0, 10).map((category, index) => ({
+      "@type": "ListItem",
+      position: index + 1,
+      name: category.name_bn,
+      url: absoluteUrl(`/categories/${category.slug}`),
+    })),
+  });
+
   return (
     <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: categoriesLd }} />
       {catalogFallbackActive() ? <DemoCatalogNotice /> : null}
       {sections.map((section) => {
         const block = blocks[section.key];
@@ -381,6 +399,10 @@ async function HomeSections() {
           </SectionBoundary>
         );
       })}
+
+      {/* Category-by-category shelves: the owner wanted the home page to show
+          every kind of goods, six at a time, with the rest one tap away. */}
+      <CategoryRails />
 
       {/* The closing CTA used to be a full-screen panel repeating products and
           packages the page had already shown six times. In its place: one slim

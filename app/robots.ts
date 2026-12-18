@@ -33,6 +33,7 @@ export default function robots(): MetadataRoute.Robots {
           "/payment",
           "/payment/",
           "/login",
+          "/signup",
           "/register",
           "/forgot-password",
           "/forbidden",
