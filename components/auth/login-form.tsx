@@ -191,6 +191,56 @@ function strengthOf(password: string) {
 
 const PANEL_ROLES = ["admin", "staff", "manager"] as const;
 
+/**
+ * One Bengali sentence that says what the server actually saw. Every bounce
+ * back to this form ends here, so the reason must be specific: "role could not
+ * be read" and "role is customer" have completely different fixes.
+ */
+function explainVerdict(d: AdminDiagnostic, typedEmail?: string): string {
+  const who = d.email ?? typedEmail ?? "এই অ্যাকাউন্ট";
+  const project = d.projectRef || "?";
+  switch (d.verdict) {
+    case "not_configured":
+      return `সার্ভারে Supabase কনফিগারেশন নেই (${d.missingEnv.join(", ")})। Vercel → Settings → Environment Variables-এ বসিয়ে Redeploy করুন।`;
+    case "no_session_cookie":
+      return "লগইন হয়েছে বলে মনে হচ্ছে, কিন্তু সেশন কুকি সার্ভারে পৌঁছায়নি। ব্রাউজারের কুকি ব্লক (বা Incognito) হলে এমন হয় — কুকি অন করে আবার লগইন করুন।";
+    case "session_rejected":
+      return "সার্ভার সেশনটি গ্রহণ করেনি (মেয়াদ শেষ বা বাতিল হয়েছে)। আবার লগইন করুন; বারবার হলে সাইটের কুকি মুছে দিন।";
+    case "profile_missing":
+      return `লগইন ঠিক হয়েছে (${who}), কিন্তু প্রজেক্ট “${project}”-এ এই ইউজারের profiles row নেই — তাই role পাওয়া যাচ্ছে না। নিচের SQL চালালেই ঠিক হয়ে যাবে।`;
+    case "not_admin":
+      return `লগইন ঠিক হয়েছে (${who}), কিন্তু প্রজেক্ট “${project}”-এ এই অ্যাকাউন্টের role “${d.effectiveRole ?? "নেই"}” — অ্যাডমিন অনুমতি নেই, তাই প্যানেল খুলছে না। নিচের SQL চালিয়ে role = admin করুন।`;
+    case "inactive":
+      return `অ্যাকাউন্টটি বন্ধ করা আছে (is_active = false)। নিচের SQL চালালে আবার চালু হবে।`;
+    default:
+      return `প্যানেল খোলা যায়নি (${d.verdict})। নিচের “সমস্যা যাচাই করুন” চেপে বিস্তারিত দেখুন।`;
+  }
+}
+
+/** The exact repair, filled in with the signed-in e-mail — copy & run in Supabase. */
+function fixSql(email: string | null | undefined): string {
+  const safe = (email ?? "").replace(/'/g, "''").toLowerCase();
+  return `-- ১) profile row নিশ্চিত করুন + role = admin
+insert into public.profiles (id, email, role, is_active)
+select id, email, 'admin', true
+  from auth.users
+ where lower(email) = '${safe}'
+on conflict (id) do update
+   set role = 'admin', is_active = true, updated_at = now();
+
+-- ২) টোকেনেও role বসান (profile পড়া ব্যর্থ হলেও প্যানেল খুলবে)
+update auth.users
+   set raw_app_meta_data = coalesce(raw_app_meta_data, '{}'::jsonb)
+                           || '{"role":"admin"}'::jsonb
+ where lower(email) = '${safe}';
+
+-- ৩) নিশ্চিত করুন (একটা row ফিরবে, role = admin)
+select p.email, p.role, p.is_active
+  from public.profiles p
+  join auth.users u on u.id = p.id
+ where lower(u.email) = '${safe}';`;
+}
+
 /** Shape of GET /api/auth/admin-check (own session only, no secrets). */
 type AdminDiagnostic = {
   /** local stand-in session (lib/dev-auth.ts) — never true in production */
@@ -276,6 +326,7 @@ export function LoginForm({
   const [resetSentTo, setResetSentTo] = useState<string | null>(null);
   const [diagnostic, setDiagnostic] = useState<AdminDiagnostic | null>(null);
   const [diagnosing, setDiagnosing] = useState(false);
+  const [sqlCopied, setSqlCopied] = useState(false);
 
   /* Ask the server what IT sees: session cookie, validated user, profile
      row and role. "Login success but stays on login page" has half a dozen
@@ -293,6 +344,17 @@ export function LoginForm({
       return null;
     } finally {
       setDiagnosing(false);
+    }
+  };
+
+  /** Copy the pre-filled repair SQL (clipboard can be blocked — silent fail). */
+  const copyFixSql = async () => {
+    try {
+      await navigator.clipboard.writeText(fixSql(diagnostic?.email ?? email.trim()));
+      setSqlCopied(true);
+      window.setTimeout(() => setSqlCopied(false), 2500);
+    } catch {
+      /* iOS/old browsers: the code block is selectable, so nothing is lost */
     }
   };
 
@@ -320,7 +382,17 @@ export function LoginForm({
         bn: "সার্ভার আপনার লগইন সেশন যাচাই করতে পারেনি (Supabase ধীরে উত্তর দিচ্ছে বা সংযোগে সমস্যা)। একটু পরে আবার লগইন করুন — নিচের যাচাই বক্সে আসল অবস্থা দেখা যাবে।",
       });
     }
-    if (admin && callbackError) void runDiagnostic();
+    if (admin && callbackError) {
+      /* Ask the server WHICH check failed, then replace the generic "no
+         permission" line with the exact state (role it actually read, whether
+         the profile row exists, which project, which e-mail). The owner
+         otherwise sees the same form again and again with no way to tell a
+         wrong role from a stale deploy. */
+      void runDiagnostic().then((data) => {
+        if (!data || data.verdict === "ok" || data.verdict === "check_failed") return;
+        setError({ bn: explainVerdict(data) });
+      });
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [callbackError, callbackReason]);
 
@@ -517,10 +589,10 @@ export function LoginForm({
             return;
           }
           if (serverCheck.verdict === "profile_missing" || serverCheck.verdict === "not_admin") {
-            await supabase.auth.signOut().catch(() => undefined);
-            setError({
-              bn: `লগইন হয়েছে (${serverCheck.email ?? cleanEmail()}), কিন্তু এই অ্যাকাউন্টের রোল "${serverCheck.effectiveRole ?? "নেই"}" — অ্যাডমিন অনুমতি নেই। Supabase-এর ঠিক এই project-এ (${serverCheck.projectRef}) MAKE_ADMINS.sql চালান ঠিক এই ইমেইল দিয়ে, তারপর আবার লগইন করুন।`,
-            });
+            /* Deliberately NOT signing out: the session is valid, only the
+               role is wrong. Keeping it means the owner can run the SQL and
+               press "প্যানেলে ঢুকুন" without typing the password again. */
+            setError({ bn: explainVerdict(serverCheck, cleanEmail()) });
             return;
           }
           /* verdict "ok" (or an inconclusive check_failed): fall through to
@@ -550,9 +622,8 @@ export function LoginForm({
             row?.is_active === false ||
             !(PANEL_ROLES as readonly string[]).includes(effectiveRole ?? "")
           ) {
-            await supabase.auth.signOut().catch(() => undefined);
             setError({
-              bn: "লগইন হয়েছে, কিন্তু এই অ্যাকাউন্টে অ্যাডমিন অনুমতি নেই — তাই প্যানেল খুলবে না। Supabase SQL Editor-এ MAKE_ADMINS.sql চালান (ঠিক এই লগইন ইমেইল দিয়ে; আগে Authentication → Users-এ Auto Confirm দিয়ে user তৈরি থাকতে হবে), তারপর আবার লগইন করুন।",
+              bn: `লগইন হয়েছে (${data.session.user.email ?? cleanEmail()}), কিন্তু এই অ্যাকাউন্টে অ্যাডমিন অনুমতি নেই (role: ${effectiveRole ?? "নেই"}) — তাই প্যানেল খুলবে না। নিচের “সমস্যা যাচাই করুন” চেপে ঠিক কী সমস্যা দেখুন, অথবা Supabase SQL Editor-এ MAKE_ADMINS.sql চালান।`,
             });
             return;
           }
@@ -1181,6 +1252,37 @@ export function LoginForm({
               >
                 প্যানেলে ঢুকুন
               </button>
+            ) : null}
+
+            {/* The repair itself. The owner does not have to hunt for a file or
+                guess which e-mail to put in: this is the exact SQL for THIS
+                account, in THIS project, ready to paste into the SQL Editor. */}
+            {diagnostic && ["not_admin", "profile_missing", "inactive"].includes(diagnostic.verdict) ? (
+              <div className="mt-2.5 rounded-xl border border-red-500/25 bg-red-500/5 p-2.5">
+                <p className="font-semibold text-[#a33325]">সমাধান — Supabase → SQL Editor-এ নিচের কোডটা চালান</p>
+                <pre className="mt-1.5 max-h-52 overflow-auto rounded-lg bg-[#0f3d22] p-2.5 text-[10.5px] leading-relaxed text-[#d9f0e2]">
+                  <code>{fixSql(diagnostic.email ?? email.trim())}</code>
+                </pre>
+                <button type="button" onClick={() => void copyFixSql()} className="btn-primary mt-2 min-h-[38px] w-full !text-[12.5px]">
+                  {sqlCopied ? "কপি হয়েছে ✓" : "SQL কপি করুন"}
+                </button>
+                <p className="mt-1.5 text-[10.5px] leading-relaxed">
+                  চালানোর পর নিচের বাটনে চাপুন — <strong>আবার লগইন করতে হবে না</strong>, আপনার সেশন ঠিক আছে,
+                  শুধু role-টা বদলাবে।
+                </p>
+                <button
+                  type="button"
+                  onClick={() => void runDiagnostic()}
+                  disabled={diagnosing}
+                  className="btn-ghost mt-1.5 min-h-[38px] w-full !text-[12.5px]"
+                >
+                  {diagnosing ? "যাচাই হচ্ছে…" : "আবার যাচাই করুন"}
+                </button>
+                <p className="mt-1.5 text-[10.5px] leading-relaxed">
+                  আরও সহজ পথ: রিপোর <span className="font-mono">supabase/sql/MAKE_ADMINS.sql</span> ফাইলটা
+                  পুরোটা কপি করে SQL Editor-এ চালান (প্যানেল রিপো-র মধ্যে থাকলে)। ঠিক এই e-mail লিখতে ভুলবেন না।
+                </p>
+              </div>
             ) : null}
           </div>
         ) : null}
