@@ -11,7 +11,7 @@
  */
 
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { AtSign, CheckCircle2, Phone, User, UserPlus } from "lucide-react";
@@ -33,7 +33,6 @@ function explain(message: string): string {
 }
 
 export function SignUpForm() {
-  const router = useRouter();
   const params = useSearchParams();
   const destination = safeNextPath(params.get("next"), "/");
 
@@ -90,8 +89,8 @@ export function SignUpForm() {
          it also returns the *existing* user (identities: []) to avoid leaking
          which addresses are registered — treat that as "check your mail". */
       if (data.session) {
-        router.replace(destination);
-        router.refresh();
+        /* Full load so the new session cookies are on the request. */
+        window.location.assign(destination);
         return;
       }
 

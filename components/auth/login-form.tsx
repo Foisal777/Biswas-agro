@@ -17,7 +17,7 @@
  */
 
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { ArrowRight, AtSign, KeyRound } from "lucide-react";
@@ -51,7 +51,6 @@ export function LoginForm({
   adminBase?: string;
 }) {
   const isPanel = admin;
-  const router = useRouter();
   const params = useSearchParams();
 
   const nextParam = params.get("next");
@@ -67,16 +66,110 @@ export function LoginForm({
 
   /* A guard bounced us back with ?error=callback_failed&reason=… — the email
      link or Google round-trip failed. Say so once, then let the user retry. */
+  const bounced = callbackError === "session_expired" || callbackError === "session_check_failed";
+  const [canRetryPanel, setCanRetryPanel] = useState(false);
+
   useEffect(() => {
     if (!callbackError) return;
-    setError(
-      callbackError === "callback_failed"
-        ? `লিংকটা আর কাজ করছে না (${callbackReason || "অজানা কারণ"})। আবার লগইন করুন অথবা নতুন লিংক নিন।`
-        : `লগইন সম্পন্ন হয়নি (${callbackReason || callbackError})। আবার চেষ্টা করুন।`
-    );
-  }, [callbackError, callbackReason]);
+
+    if (!bounced) {
+      setError(
+        callbackError === "callback_failed"
+          ? `লিংকটা আর কাজ করছে না (${callbackReason || "অজানা কারণ"})। আবার লগইন করুন অথবা নতুন লিংক নিন।`
+          : `লগইন সম্পন্ন হয়নি (${callbackReason || callbackError})। আবার চেষ্টা করুন।`
+      );
+      return;
+    }
+
+    /* The panel guard could not verify the session cookie it received. That is
+       almost always the cookie not having been committed to the request, not a
+       wrong password — so look at the browser's own session first. If one
+       exists, the fix is one click (a full page load), not retyping the
+       password. */
+    let cancelled = false;
+    void (async () => {
+      /* Ask the server itself what it saw (api/auth/admin-check answers for the
+         caller's own session only): cookie received? session rejected? role
+         read? Then say the one thing that is actually wrong instead of a
+         generic "আবার চেষ্টা করুন". */
+      let verdict: string | null = null;
+      let serverRole: string | null = null;
+      try {
+        const res = await fetch("/api/auth/admin-check", { cache: "no-store" });
+        const json = (await res.json()) as {
+          data?: { verdict?: string; effectiveRole?: string | null; authError?: string | null };
+        };
+        verdict = json.data?.verdict ?? null;
+        serverRole = json.data?.effectiveRole ?? null;
+      } catch {
+        /* offline — fall through to the generic message */
+      }
+      if (cancelled) return;
+
+      const hasClientSession = await createClient()
+        .auth.getSession()
+        .then(({ data }) => Boolean(data.session))
+        .catch(() => false);
+      if (cancelled) return;
+
+      if (verdict === "ok") {
+        setCanRetryPanel(true);
+        setError("অ্যাকাউন্ট ঠিক আছে — শুধু সেশনের কুকি সার্ভারে পৌঁছায়নি। নিচের বাটনে চাপুন।");
+        return;
+      }
+      if (verdict === "profile_missing") {
+        setError("লগইন হয়েছে, কিন্তু এই অ্যাকাউন্টের কোনো profile নেই — অ্যাডমিনকে MAKE_ADMINS.sql চালাতে বলুন।");
+        return;
+      }
+      if (verdict === "not_admin") {
+        setError(
+          `এই অ্যাকাউন্টের রোল “${serverRole ?? "অজানা"}” — প্যানেলে ঢুকতে admin/manager/staff দরকার।`
+        );
+        return;
+      }
+      if (verdict === "inactive") {
+        setError("অ্যাকাউন্টটি বন্ধ করা আছে — অ্যাডমিনের সাথে যোগাযোগ করুন।");
+        return;
+      }
+      if (hasClientSession) {
+        setCanRetryPanel(true);
+        setError("সেশন তৈরি হয়েছে, কিন্তু সার্ভার সেটা যাচাই করতে পারেনি। নিচের বাটনে চাপুন।");
+        return;
+      }
+      setError("সেশনের মেয়াদ শেষ — আবার ইমেইল ও পাসওয়ার্ড দিয়ে লগইন করুন।");
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [callbackError, callbackReason, bounced]);
 
   const destination = safeNextPath(nextParam, isPanel ? adminBase : "/");
+
+  /**
+   * The panel guard is a server check. Right after signInWithPassword the
+   * cookie is in document.cookie, but a request can still race it (and a soft
+   * navigation can be answered from the Router Cache with no cookie at all).
+   * Ask the server itself — api/auth/admin-check reports the caller's own
+   * session — until it agrees, then navigate for real.
+   */
+  async function serverSeesSession(): Promise<{ verdict: string | null; role: string | null }> {
+    for (const wait of [0, 250, 500, 900]) {
+      if (wait) await new Promise((resolve) => setTimeout(resolve, wait));
+      try {
+        const res = await fetch("/api/auth/admin-check", { cache: "no-store" });
+        const json = (await res.json()) as {
+          data?: { verdict?: string; effectiveRole?: string | null };
+        };
+        const verdict = json.data?.verdict ?? null;
+        if (verdict === "ok") return { verdict, role: json.data?.effectiveRole ?? null };
+        if (verdict === "profile_missing" || verdict === "not_admin" || verdict === "inactive")
+          return { verdict, role: json.data?.effectiveRole ?? null };
+      } catch {
+        /* network hiccup — try the next attempt */
+      }
+    }
+    return { verdict: null, role: null };
+  }
 
   async function goToPanelIfAllowed(userId: string): Promise<string | null> {
     const supabase = createClient();
@@ -138,10 +231,37 @@ export function LoginForm({
           setError(refusal);
           return;
         }
+
+        /* Wait for the server to actually see the new session before leaving
+           the page — otherwise the guard answers first and bounces us back. */
+        const seen = await serverSeesSession();
+        if (seen.verdict === "profile_missing" || seen.verdict === "not_admin" || seen.verdict === "inactive") {
+          setError(`সার্ভার বলছে: ${
+            seen.verdict === "profile_missing"
+              ? "এই অ্যাকাউন্টের profile নেই — MAKE_ADMINS.sql চালাতে হবে"
+              : seen.verdict === "inactive"
+                ? "অ্যাকাউন্ট বন্ধ আছে"
+                : `রোল “${seen.role ?? "অজানা"}”, প্যানেলের জন্য admin/manager/staff দরকার`
+          }।`);
+          setPending(false);
+          return;
+        }
+        if (!seen.verdict) {
+          /* Server still cannot see it after ~1.6s: keep the session (it is
+             valid), explain, and let the retry button do a hard load. */
+          setCanRetryPanel(true);
+          setError("লগইন হয়েছে, কিন্তু সার্ভার এখনো সেশন দেখতে পাচ্ছে না — নিচের বাটনে চাপুন।");
+          setPending(false);
+          return;
+        }
       }
 
-      router.replace(destination);
-      router.refresh();
+      /* Full page load, not a client-side transition: the session cookies are
+         written with document.cookie by the browser client, and a soft
+         navigation can be served from the Router Cache without them — which
+         lands on the panel guard with no session and bounces straight back
+         here as "session_expired". A real navigation always carries them. */
+      window.location.assign(destination);
     } catch (cause) {
       setError(explain(cause instanceof Error ? cause.message : "অপ্রত্যাশিত সমস্যা হয়েছে।"));
     } finally {
@@ -174,6 +294,19 @@ export function LoginForm({
   return (
     <form onSubmit={onSubmit} className="space-y-3.5" noValidate>
       {error ? <Alert tone="error">{error}</Alert> : null}
+
+      {canRetryPanel ? (
+        <button
+          type="button"
+          onClick={() => {
+            setPending(true);
+            window.location.assign(destination);
+          }}
+          className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-[#1f7a4d]/30 bg-[#1f7a4d]/8 px-4 py-2.5 text-[13.5px] font-semibold text-[#1f7a4d] transition hover:bg-[#1f7a4d]/14"
+        >
+          <ArrowRight className="h-4 w-4" /> প্যানেলে ঢুকুন
+        </button>
+      ) : null}
 
       <TextField
         label="ইমেইল"
