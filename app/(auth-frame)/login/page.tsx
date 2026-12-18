@@ -14,9 +14,9 @@ export const metadata: Metadata = {
 export default function LoginPage() {
   return (
     <AuthFrame
-      eyebrow="স্বাগতম"
-      title="আপনার অ্যাকাউন্টে লগইন"
-      subtitle="অর্ডার হিস্ট্রি, সেভ করা ঠিকানা আর প্রিমিয়াম সুবিধা এক জায়গায়।"
+      eyebrow="লগইন"
+      title="আবার স্বাগতম"
+      subtitle="লগইন করে আপনার অর্ডার, ঠিকানা ও ক্যাশব্যাক এক জায়গায় দেখুন।"
       footer="লগইন করলে আপনার গেস্ট কার্টটা অ্যাকাউন্টে যোগ হয়ে যায়।"
     >
       <Suspense

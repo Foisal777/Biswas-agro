@@ -146,6 +146,10 @@ export type Order = {
   status: OrderStatus;
   cancel_reason?: string | null;
   admin_note?: string | null;
+  /** set when the courier hands the box over — printed on the timeline */
+  delivered_at?: string | null;
+  /** human copy seeded per district ("আজকের মধ্যে", "২–৩ দিন") */
+  eta_days?: string | null;
   created_at: string;
   updated_at: string | null;
   order_items?: OrderItem[];
