@@ -8,6 +8,7 @@ import {
 } from "@/lib/env";
 import { ADMIN_BASE } from "@/lib/paths";
 import { normalizeRole } from "@/lib/session";
+import { devAuthIdentity } from "@/lib/dev-auth";
 import { createServerSupabaseClient, supabaseAdmin } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -70,7 +71,12 @@ export async function GET() {
     .map((c) => c.name)
     .filter((name) => /^sb-.*-auth-token/.test(name));
 
+  /* Local stand-in session (lib/dev-auth.ts). Reported honestly so the
+     diagnostic box on the login page never claims a real Supabase session. */
+  const dev = devAuthIdentity();
+
   const base = {
+    devMode: Boolean(dev),
     configured: isSupabasePublicConfigured,
     secretConfigured: isSupabaseAdminConfigured,
     missingEnv: missingEnvNames("server"),
@@ -80,6 +86,27 @@ export async function GET() {
     sessionCookieReceived: authCookieNames.length > 0,
     sessionCookieCount: authCookieNames.length,
   };
+
+  if (dev) {
+    return NextResponse.json(
+      {
+        ok: true,
+        data: {
+          ...base,
+          serverSession: true,
+          sessionCookieReceived: false,
+          email: dev.email,
+          metadataRole: dev.role,
+          profileAsUser: null,
+          profileAsService: null,
+          effectiveRole: dev.role,
+          isActive: true,
+          verdict: "ok",
+        },
+      },
+      { headers: { "Cache-Control": "no-store" } }
+    );
+  }
 
   if (!isSupabasePublicConfigured) {
     return NextResponse.json(

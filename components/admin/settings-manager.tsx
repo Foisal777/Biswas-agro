@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { AlertTriangle, ArrowUpRight, Loader2, Save, ShieldCheck } from "lucide-react";
 import { useToast } from "@/lib/toast";
+import { adminHref } from "@/lib/paths";
 
 /* ==========================================================================
    components/admin/settings-manager.tsx — সাইট সেটিংস
@@ -139,7 +140,7 @@ const GROUPS: Group[] = [
     /* Same six values, but on a page that shows what they mean in taka and
        how much credit is already outstanding. Linked both ways so neither
        screen can be "the one I couldn't find". */
-    link: { href: "/foisal/wallet-settings", label: "টাকার হিসাবসহ বড় পাতা" },
+    link: { href: adminHref("wallet-settings"), label: "টাকার হিসাবসহ বড় পাতা" },
     fields: [
       {
         path: "referral.enabled",

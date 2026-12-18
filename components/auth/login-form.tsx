@@ -17,7 +17,7 @@ import {
 import { createClient, setRememberSession, supabaseConfigured } from "@/lib/supabase/client";
 import { SUPABASE_PROJECT_REF } from "@/lib/env";
 import { safeNextPath } from "@/lib/session";
-import { ADMIN_BASE, adminBaseOf } from "@/lib/paths";
+import { adminBaseOf } from "@/lib/paths";
 import { useToast } from "@/lib/toast";
 
 /* ==========================================================================
@@ -193,6 +193,8 @@ const PANEL_ROLES = ["admin", "staff", "manager"] as const;
 
 /** Shape of GET /api/auth/admin-check (own session only, no secrets). */
 type AdminDiagnostic = {
+  /** local stand-in session (lib/dev-auth.ts) — never true in production */
+  devMode?: boolean;
   configured: boolean;
   secretConfigured: boolean;
   missingEnv: string[];
@@ -213,7 +215,25 @@ type AdminDiagnostic = {
 
 const BUILD_ID = (process.env.NEXT_PUBLIC_BUILD_ID ?? "dev").slice(0, 12);
 
-export function LoginForm({ admin = false }: { admin?: boolean } = {}) {
+export function LoginForm({
+  admin = false,
+  adminBase = "",
+  devMode = false,
+}: {
+  admin?: boolean;
+  /**
+   * The panel base (`/foisal`, or whatever ADMIN_PATH says) — passed by the
+   * ADMIN page as a prop, NOT imported here on purpose.
+   *
+   * This component is also rendered on the public /login page, so importing
+   * the admin URL would have shipped it inside the storefront bundle for every
+   * visitor — the exact leak scripts/security-scan.mjs §12 exists to prevent.
+   * A server component can pass the string; the public bundle never sees it.
+   */
+  adminBase?: string;
+  /** Local stand-in session is on (lib/dev-auth.ts) — show the dev hint. */
+  devMode?: boolean;
+} = {}) {
   const pathname = usePathname();
   const surface = useRef<HTMLDivElement | null>(null);
   const toast = useToast();
@@ -222,7 +242,8 @@ export function LoginForm({ admin = false }: { admin?: boolean } = {}) {
   /* The base the visitor actually used (/foisal or a custom ADMIN_PATH).
      Every post-login redirect stays on this base — bouncing between bases
      is one of the ways a successful login used to land back on this form. */
-  const visitedAdminBase = admin ? (adminBaseOf(pathname) ?? ADMIN_BASE) : ADMIN_BASE;
+  const visitedAdminBase =
+    (admin ? (adminBaseOf(pathname) ?? adminBase) : adminBase) || "/";
   const next = useMemo(
     () => safeNextPath(params.get("next"), admin ? visitedAdminBase : "/"),
     [params, admin, visitedAdminBase]
@@ -1070,6 +1091,19 @@ export function LoginForm({ admin = false }: { admin?: boolean } = {}) {
               </button>
             </form>
           )
+        ) : null}
+
+        {admin && devMode ? (
+          <div className="mt-4 rounded-2xl border border-amber-500/40 bg-amber-500/10 px-3.5 py-3 text-[11.5px] leading-relaxed text-[#7a4b06]">
+            <strong className="font-bold">ডেভ মোড চালু:</strong> এই সার্ভারে Supabase
+            সেশন ছাড়াই প্যানেল খোলা আছে (
+            <span className="font-mono text-[10.5px]">SUPABASE_DEV_USER_ID</span>)।
+            সরাসরি{" "}
+            <a href={adminBase || "/"} className="font-semibold underline">
+              প্যানেলে যান
+            </a>
+            । প্রোডাকশনে এই সেটিং কাজ করে না।
+          </div>
         ) : null}
 
         {admin ? (

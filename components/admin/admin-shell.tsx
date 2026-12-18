@@ -45,7 +45,7 @@ import { Logo } from "@/components/icon-logo";
 import type { SessionUser } from "@/lib/session";
 import { can, roleLabelBn, type Permission, type RolePermissionOverrides } from "@/lib/permissions";
 import { canOpenPanelPath } from "@/lib/paths";
-import { ADMIN_BASE, adminHref } from "@/lib/paths";
+import { ADMIN_BASE, ADMIN_LOGIN_PATH, adminHref } from "@/lib/paths";
 import { IdleGuard } from "./idle-guard";
 
 type NavItem = {
@@ -171,12 +171,16 @@ const navGroups: { title: string; items: NavItem[] }[] = [
 export function AdminShell({
   user,
   overrides,
+  devMode = false,
   children,
 }: {
   user: SessionUser;
   /** The admin's per-role configuration (migration 30). Only the diff against
    *  the code defaults crosses to the browser; an admin passes null. */
   overrides?: RolePermissionOverrides | null;
+  /** True when the local stand-in session (lib/dev-auth.ts) is in use. Always
+   *  false in production — the layout computes it on the server. */
+  devMode?: boolean;
   children: ReactNode;
 }) {
   const pathname = usePathname();
@@ -200,9 +204,10 @@ export function AdminShell({
   }, [pathname]);
 
   async function signOut() {
-    // Supabase clears its own cookies on the server; then land on the login page.
+    // Supabase clears its own cookies on the server; then land on the panel's
+    // own door — not /login, which is the customer form.
     await fetch("/auth/signout", { method: "POST" });
-    router.push("/login");
+    router.push(ADMIN_LOGIN_PATH);
     router.refresh();
   }
 
@@ -342,6 +347,15 @@ export function AdminShell({
               <Menu className="h-5 w-5" />
             </button>
             <p className="text-[13px] font-semibold text-neu-ink">অ্যাডমিন প্যানেল</p>
+            {/* A local stand-in session must never look like a real login. */}
+            {devMode ? (
+              <span
+                className="badge bg-amber-500/20 text-amber-700"
+                title="SUPABASE_DEV_USER_ID সেট করা আছে — প্রোডাকশনে এই মোড চলে না"
+              >
+                DEV মোড
+              </span>
+            ) : null}
             <span className="badge ml-auto bg-neu-accent-soft text-neu-accent-strong">লাইভ</span>
           </div>
         </header>

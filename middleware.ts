@@ -145,6 +145,46 @@ function noStore(res: NextResponse): NextResponse {
   return res;
 }
 
+/**
+ * Redirect that KEEPS the session cookies `updateSession()` just rotated.
+ *
+ * @supabase/ssr refreshes an expired access token on `auth.getUser()` and
+ * writes the new pair (the refresh token is single-use — the old one is
+ * invalidated server-side the moment it is redeemed). Every Set-Cookie lives on
+ * the NextResponse the helper returned, NOT on the request.
+ *
+ * `NextResponse.redirect()` starts from an empty response, so the old code
+ * threw those rotated cookies away on every guard redirect:
+ *
+ *   1. the browser keeps the OLD refresh token,
+ *   2. the next request presents it,
+ *   3. Supabase rejects it (already redeemed) → getUser() returns null,
+ *   4. the guard redirects to /login again — "logged in, but always back on
+ *      the login page", and on the admin door a sign-in that never sticks.
+ *
+ * Copying the cookies (and the session helper's headers) onto the redirect
+ * makes the refresh survive the bounce. Every redirect after `updateSession()`
+ * in this file must go through here.
+ */
+function redirectKeepingSession(
+  req: NextRequest,
+  target: URL | string,
+  from?: NextResponse
+): NextResponse {
+  const url = typeof target === "string" ? new URL(target, req.url) : target;
+  const res = NextResponse.redirect(url);
+  if (from) {
+    for (const cookie of from.cookies.getAll()) res.cookies.set(cookie);
+    for (const [key, value] of from.headers.entries()) {
+      // Set-Cookie is already re-applied above; copying it again would
+      // duplicate (and could clobber) the same cookie.
+      if (key.toLowerCase() === "set-cookie") continue;
+      res.headers.set(key, value);
+    }
+  }
+  return res;
+}
+
 function randomNonce(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(16));
   let binary = "";
@@ -225,7 +265,7 @@ export async function middleware(req: NextRequest) {
         const requestedNext = safeNextPath(req.nextUrl.searchParams.get("next"), visitedAdminBase);
         const staffRole = role === "staff" || role === "manager";
         if (role === "admin") {
-          return noStore(NextResponse.redirect(new URL(requestedNext, req.url)));
+          return noStore(redirectKeepingSession(req, new URL(requestedNext, req.url), response));
         }
         if (staffRole) {
           const overrides = await getRoleOverrides();
@@ -237,14 +277,14 @@ export async function middleware(req: NextRequest) {
           if (target !== "/forbidden") {
             /* Stay on the base the visitor actually used. */
             target = target.replace(/^\/[^/]+/, visitedAdminBase);
-            return noStore(NextResponse.redirect(new URL(target, req.url)));
+            return noStore(redirectKeepingSession(req, new URL(target, req.url), response));
           }
         }
         if (!req.nextUrl.searchParams.get("error")) {
           const url = new URL(`${visitedAdminBase}/login`, req.url);
           url.searchParams.set("error", "not_admin");
           url.searchParams.set("next", requestedNext);
-          return noStore(NextResponse.redirect(url));
+          return noStore(redirectKeepingSession(req, url, response));
         }
       }
       response.headers.set("Content-Security-Policy", contentSecurityPolicy(nonce, isDev));
@@ -272,7 +312,7 @@ export async function middleware(req: NextRequest) {
          cookies for no reason. */
       if (authError) url.searchParams.set("error", "session_check_failed");
       else if (sentAuthCookie) url.searchParams.set("error", "session_expired");
-      return noStore(NextResponse.redirect(url));
+      return noStore(redirectKeepingSession(req, url, response));
     }
     /* A non-admin may open the pages its own permission set covers — that is
        how a staff account reaches products/media/reviews and a manager reaches
@@ -301,22 +341,22 @@ export async function middleware(req: NextRequest) {
           const url = new URL(`${visitedAdminBase}/login`, req.url);
           url.searchParams.set("error", "not_admin");
           url.searchParams.set("next", `${pathname}${search}`);
-          return noStore(NextResponse.redirect(url));
+          return noStore(redirectKeepingSession(req, url, response));
         }
         let target = firstReachablePanelPath((perm) => canForRole(role, perm, overrides));
         if (target === "/forbidden") {
           const url = new URL(`${visitedAdminBase}/login`, req.url);
           url.searchParams.set("error", "not_admin");
           url.searchParams.set("next", `${pathname}${search}`);
-          return noStore(NextResponse.redirect(url));
+          return noStore(redirectKeepingSession(req, url, response));
         }
         target = target.replace(/^\/[^/]+/, visitedAdminBase);
-        if (target !== pathname) return noStore(NextResponse.redirect(new URL(target, req.url)));
+        if (target !== pathname) return noStore(redirectKeepingSession(req, new URL(target, req.url), response));
       } else if (!(staffRole && canOpenPanelPath(pathname, (perm) => canForRole(role, perm, overrides)))) {
         const url = new URL(`${visitedAdminBase}/login`, req.url);
         url.searchParams.set("error", staffRole ? "no_permission" : "not_admin");
         url.searchParams.set("next", `${pathname}${search}`);
-        return noStore(NextResponse.redirect(url));
+        return noStore(redirectKeepingSession(req, url, response));
       }
     }
 
@@ -333,7 +373,7 @@ export async function middleware(req: NextRequest) {
     if (!user) {
       const url = new URL("/login", req.url);
       url.searchParams.set("next", `${pathname}${search}`);
-      return NextResponse.redirect(url);
+      return redirectKeepingSession(req, url, response);
     }
     response.headers.set("Content-Security-Policy", contentSecurityPolicy(nonce, isDev));
     return response;

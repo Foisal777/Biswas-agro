@@ -4,6 +4,7 @@ import { ADMIN_BASE } from "@/lib/paths";
 import { Suspense } from "react";
 import { ArrowLeft, Lock, ShieldCheck } from "lucide-react";
 import { LoginForm } from "@/components/auth/login-form";
+import { isDevAuthEnabled } from "@/lib/dev-auth";
 
 export const metadata: Metadata = {
   title: "অ্যাডমিন লগইন",
@@ -20,6 +21,9 @@ export const metadata: Metadata = {
  * staggered entrance. No farm photo, no testimonial — an operator screen.
  */
 export default function AdminLoginPage() {
+  /* Local stand-in session (lib/dev-auth.ts). Always false in production. */
+  const devMode = isDevAuthEnabled();
+
   return (
     <div className="relative flex min-h-[100dvh] items-start justify-center overflow-x-clip sm:items-center bg-[#faf6ec] px-4 py-8 text-[#26301f] pb-[max(2rem,env(safe-area-inset-bottom))]">
       <div className="pointer-events-none absolute inset-0" aria-hidden>
@@ -71,7 +75,7 @@ export default function AdminLoginPage() {
           </div>
 
           <Suspense fallback={<div className="h-[320px] w-full animate-pulse rounded-2xl bg-[#efe8d3]" />}>
-            <LoginForm admin />
+            <LoginForm admin adminBase={ADMIN_BASE} devMode={devMode} />
           </Suspense>
         </div>
 

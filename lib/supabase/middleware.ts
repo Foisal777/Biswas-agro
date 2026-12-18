@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import type { SupabaseClient, User } from "@supabase/supabase-js";
 import { SUPABASE_PUBLIC_KEY, SUPABASE_URL, isSupabasePublicConfigured } from "@/lib/env";
 import { normalizeRole } from "@/lib/session";
+import { devAuthIdentity } from "@/lib/dev-auth";
 import { withDeadline } from "@/lib/fetch-deadline";
 import type { UserRole } from "@/lib/types";
 
@@ -49,6 +50,29 @@ export async function updateSession(
   // Supabase rotates a cookie so the new values always land on the response.
   let response = NextResponse.next({ request: { headers: requestHeaders } });
 
+  /* Local stand-in session (lib/dev-auth.ts). Checked BEFORE the configuration
+     guard, because its whole purpose is to work when Supabase is not set up.
+     It is inert in production: devAuthIdentity() returns null there. */
+  const dev = devAuthIdentity();
+  if (dev) {
+    const devUser = {
+      id: dev.id,
+      email: dev.email,
+      app_metadata: { role: dev.role },
+      user_metadata: { full_name: dev.name },
+      aud: "authenticated",
+      created_at: new Date().toISOString(),
+    } as User;
+    return {
+      response,
+      user: devUser,
+      role: options.withRole ? dev.role : null,
+      supabase: null,
+      authError: null,
+      profileError: false,
+    };
+  }
+
   if (!isSupabasePublicConfigured) {
     return { response, user: null, role: null, supabase: null, authError: null, profileError: false };
   }
@@ -78,17 +102,6 @@ export async function updateSession(
 
   let user: User | null = null;
   let authError: SessionResult["authError"] = null;
-  const devUser = process.env.SUPABASE_DEV_USER_ID;
-  if (devUser) {
-    user = {
-      id: devUser,
-      email: process.env.SUPABASE_DEV_USER_EMAIL ?? "dev@local",
-      app_metadata: {},
-      user_metadata: { full_name: process.env.SUPABASE_DEV_USER_NAME ?? "ডেভ টিম" },
-      aud: "authenticated",
-      created_at: new Date().toISOString(),
-    } as User;
-  }
   if (!user) {
     /* One retry on a transport failure when a session cookie was actually
        sent: a single slow /auth/v1/user answer used to bounce a signed-in

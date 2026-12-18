@@ -5,6 +5,7 @@ import { AdminShell } from "@/components/admin/admin-shell";
 import { can, isStaffRole, type Permission as Perm } from "@/lib/permissions";
 import { ADMIN_BASE, adminBaseOf, canOpenPanelPath } from "@/lib/paths";
 import { getRoleOverrides } from "@/lib/role-access";
+import { isDevAuthEnabled } from "@/lib/dev-auth";
 
 /* ==========================================================================
    Admin panel shell — /foisal
@@ -58,7 +59,7 @@ export default async function ProtectedAdminLayout({ children }: { children: Rea
      (or worse, show one that 404s). Only the diff crosses the boundary — the
      defaults stay in code. */
   return (
-    <AdminShell user={user} overrides={overrides}>
+    <AdminShell user={user} overrides={overrides} devMode={isDevAuthEnabled()}>
       {children}
     </AdminShell>
   );

@@ -1,6 +1,15 @@
 -- ============================================================================
--- ALL_IN_ONE.sql  (schema only)
+-- ALL_IN_ONE.sql  (schema only — 01–10 + 25)  ⚠️ NOT ENOUGH ON ITS OWN
 -- ============================================================================
+-- ⚠️ নতুন প্রজেক্টে এটা একা চালাবেন না / DO NOT USE ALONE ON A NEW PROJECT
+--   এই ফাইলে 01–10 আর 25 আছে, কিন্তু 11–24, 26–37 নেই (পেমেন্ট, ক্যামেরা,
+--   কুপন/রেফারেল, RLS hardening, write-lock 36–37 …)। শুধু এটা চালালে সাইট
+--   চলবে, কিন্তু অ্যাডমিন প্যানেলের অনেক অংশ আর পেমেন্ট ফ্লো ভাঙবে।
+--
+--   এটার বদলে চালান:  supabase/sql/FULL_SETUP_ONE_FILE.sql   (01–37 একসাথে)
+--   পুরোনো প্রজেক্টে ALL_IN_ONE আগেই চালানো থাকলে FULL_SETUP পুরোটা চালাতে
+--   পারেন — guarded/idempotent, duplicate হয় না।
+--
 -- WHAT IT DOES
 --   Everything from 01 to 10 in ONE paste: extensions, enums, tables,
 --   functions, triggers, RLS policies, storage buckets, indexes and views.
