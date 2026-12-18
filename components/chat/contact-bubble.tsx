@@ -304,9 +304,9 @@ export function ContactBubble() {
           pos
             ? { left: pos.x, top: pos.y, bottom: "auto" }
             : {
-                left: "1rem",
-                bottom: "calc(1.25rem + env(safe-area-inset-bottom))",
-                paddingLeft: "env(safe-area-inset-left)",
+                right: "0.85rem",
+                bottom: "calc(1rem + env(safe-area-inset-bottom))",
+                paddingRight: "env(safe-area-inset-right)",
               }
         }
       >
@@ -517,7 +517,7 @@ export function ContactBubble() {
             aria-label={t("যোগাযোগ ও লাইভ চ্যাট — টেনে যেকোনো জায়গায় রাখুন", "Contact and live chat — drag to move")}
             aria-expanded={open}
             title={t("টেনে সরাতে পারেন", "Drag to move")}
-            className={`relative grid h-14 w-14 touch-none select-none place-items-center rounded-full text-white ring-1 ring-white/25 transition-transform ${
+            className={`relative grid h-12 w-12 touch-none select-none place-items-center rounded-full text-white ring-1 ring-white/25 transition-transform ${
               open
                 ? "bg-gradient-to-br from-ink-700 to-ink-900"
                 : "bg-gradient-to-br from-[#2ee06f] to-[#0b8f4d] shadow-[0_12px_32px_-10px_rgba(37,211,102,0.85)]"
