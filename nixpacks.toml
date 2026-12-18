@@ -1,0 +1,17 @@
+# Railway / Nixpacks — pin Node.js 22 so @supabase/supabase-js no longer
+# warns (and will not break) on Node 20 and below.
+# See: https://github.com/orgs/supabase/discussions/45715
+[variables]
+NIXPACKS_NODE_VERSION = "22"
+
+[phases.setup]
+nixPkgs = ["nodejs_22"]
+
+[phases.install]
+cmds = ["npm ci --include=dev"]
+
+[phases.build]
+cmds = ["npm run build"]
+
+[start]
+cmd = "npm start"

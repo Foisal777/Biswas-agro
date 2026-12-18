@@ -1,0 +1,5 @@
+# Deploys on both Netlify and Vercel. Netlify runs the real Next.js build;
+# the Next.js runtime adapts the .next output automatically.
+[build]
+  command = "npm run build"
+  publish = ".next"

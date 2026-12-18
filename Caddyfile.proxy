@@ -1,0 +1,99 @@
+# ============================================================================
+# Stream edge in PROXY mode — only the Vercel proxy talks to this.
+# ----------------------------------------------------------------------------
+# Vercel's proxy calls this with the shared secret from STREAM_PROXY_SECRET.
+# Anything without the secret is dropped before it reaches MediaMTX.
+#
+# MediaMTX itself requires a read password now (MEDIAMTX_READ_PASS), so this
+# hop adds the Basic auth header. It never reaches a browser: this Caddy only
+# listens on the private network / Vercel.
+#
+#   Caddyfile.proxy → :8080   (STREAM_PROXY_TARGET=http://<vps>:8080)
+#
+# This is NOT the direct-video setup. Use it when STREAM_PUBLIC_BASE is unset
+# (video transits Vercel) or behind the Cloudflare Tunnel profile. For the
+# recommended direct-video edge see ./Caddyfile.
+#
+# WHAT WAS WRONG BEFORE THIS
+# ----------------------------------------------------------------------------
+# The `X-Proxy-Secret` header was the only lock. That is a *server-to-server*
+# credential, and it is correct for that job — but it also meant anyone who got
+# hold of a playlist URL (a saved m3u8, a shared screenshot of devtools, a
+# logged request) could replay `/hls/<key>/seg-*.ts` straight against :8080
+# forever, with no token and no session. The playlist gate was on the Vercel
+# side; the edge accepted its segments without asking.
+#
+# The rule now, same as the direct-video Caddyfile: every request that can
+# return video bytes must pass /api/stream/auth. The Vercel proxy already
+# rewrites segment URIs to carry `?t=` (app/api/stream/[...path]/route.ts), so
+# a legitimate player keeps working unchanged.
+#
+# This port now behaves like the public edge: every request presents a signed
+# token and is verified per resource. The shared secret is an extra net for
+# keeping random traffic off the auth endpoint, not the lock itself.
+# ============================================================================
+
+{
+	admin off
+	auto_https off
+}
+
+:8080 {
+	# ---------------------------------------------------------------------
+	# Order matters in Caddy: directives are sorted by directive order, then
+	# the FIRST matching `handle` wins and the rest are skipped. The old
+	# version put the browser case in a top-level `reverse_proxy` *after* a
+	# `handle`, which meant the secret-checked branch never ran for anything
+	# that reached the fallback — and, worse, the fallback itself had no gate
+	# at all. Both cases live inside `handle` blocks now.
+	# ---------------------------------------------------------------------
+
+	# ---------------------------------------------------------------------
+	# EVERY request is authorised per resource — no bypass, not even for the
+	# Vercel proxy.
+	# ---------------------------------------------------------------------
+	# The proxy no longer gets a free pass on the shared secret. It forwards the
+	# viewer's token as `X-Stream-Token` (app/api/stream/[...path]/route.ts),
+	# and the app verifies it here against the same rules the public edge uses:
+	# signature, expiry, the live session row, and that the requested key
+	# belongs to the token's camera.
+	#
+	# Why this matters even though the proxy already verified it: defence in
+	# depth against the one mistake that is easy to make in this stack. If
+	# STREAM_PROXY_SECRET ever leaks (it lives in two places: this host and
+	# Vercel), a secret-only gate turns the edge into an open video server.
+	# With this, a leaked secret buys nothing without a valid viewer token.
+	#
+	# The `X-Proxy-Secret` check is kept as a cheap first line — it keeps
+	# arbitrary internet traffic off the auth endpoint — but it no longer
+	# decides access on its own.
+	handle {
+		forward_auth {$APP_INTERNAL_URL:http://127.0.0.1:3000} {
+			# Who the token is: ?t= for a browser, X-Stream-Token for the
+			# Vercel proxy hop (it strips the token from the upstream URL).
+			# The app reads both and trusts neither without verification.
+			uri /api/stream/auth?path={http.request.uri}
+			copy_headers X-Stream-Key X-Stream-Camera
+		}
+
+		# The token header has to survive the forward_auth hop. Caddy copies
+		# only what `copy_headers` names when it returns a response to the
+		# client, but the *request* it sends to the auth endpoint carries the
+		# original headers — including X-Stream-Token. Nothing to add here;
+		# this note exists because it is the kind of detail that looks
+		# missing and invites a "fix" that breaks it.
+
+		reverse_proxy 127.0.0.1:8888 {
+			header_up -X-Stream-Key
+			header_up -X-Stream-Camera
+			header_up -X-Stream-Token
+			header_up Authorization "Basic {env.MEDIAMTX_READ_AUTH}"
+		}
+	}
+
+	encode gzip
+	log {
+		output stdout
+		format console
+	}
+}

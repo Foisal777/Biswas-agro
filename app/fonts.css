@@ -1,0 +1,7 @@
+/* ==========================================================================
+   Remote Bangla + Latin webfonts — clean professional build.
+   Hind Siliguri and Noto Sans Bengali load from Google Fonts, so this
+   repo ships no binary font files. font-display: swap keeps text
+   readable immediately with the system fallback.
+   ========================================================================== */
+@import url("https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Noto+Sans+Bengali:wght@400;600;700&display=swap");
