@@ -22,9 +22,18 @@ import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { ArrowRight, AtSign, KeyRound } from "lucide-react";
 
-import { Alert, FormDivider, GoogleButton, PasswordField, SubmitButton, TextField } from "@/components/auth/auth-ui";
+import {
+  Alert,
+  FacebookButton,
+  FormDivider,
+  GoogleButton,
+  PasswordField,
+  SubmitButton,
+  TextField,
+} from "@/components/auth/auth-ui";
 import { createClient, setRememberSession, supabaseConfigured } from "@/lib/supabase/client";
 import { safeNextPath } from "@/lib/session";
+import { identifierToEmail, isBdMobile } from "@/lib/phone-account";
 
 const PANEL_ROLES = ["admin", "manager", "staff"] as const;
 
@@ -195,11 +204,14 @@ export function LoginForm({
     setError(null);
     setEmailError(null);
 
-    const cleanEmail = email.trim();
-    if (!cleanEmail.includes("@")) {
-      setEmailError("সঠিক ইমেইল লিখুন।");
+    const typed = email.trim();
+    /* The same field takes an e-mail or a mobile number: a number account is
+       stored as 017XXXXXXXX@phone.bishwasagro.local (lib/phone-account.ts). */
+    if (!typed.includes("@") && !isBdMobile(typed)) {
+      setEmailError("সঠিক ইমেইল বা মোবাইল নম্বর লিখুন।");
       return;
     }
+    const cleanEmail = identifierToEmail(typed);
     if (!password) {
       setError("পাসওয়ার্ড লিখুন।");
       return;
@@ -269,7 +281,7 @@ export function LoginForm({
     }
   }
 
-  async function onGoogle() {
+  async function onOAuth(provider: "google" | "facebook") {
     if (!supabaseConfigured) {
       setError("Supabase কনফিগার করা নেই।");
       return;
@@ -280,12 +292,19 @@ export function LoginForm({
       setRememberSession(remember);
       const supabase = createClient();
       const { error: oauthError } = await supabase.auth.signInWithOAuth({
-        provider: "google",
+        provider,
         options: {
           redirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(destination)}`,
         },
       });
-      if (oauthError) setError(explain(oauthError.message));
+      if (oauthError) {
+        /* provider not switched on in Supabase yet — say which one, plainly */
+        setError(
+          oauthError.message.toLowerCase().includes("provider is not enabled")
+            ? `${provider === "facebook" ? "ফেসবুক" : "গুগল"} লগইন এখনো চালু করা হয়নি — Supabase → Authentication → Providers থেকে চালু করুন।`
+            : explain(oauthError.message)
+        );
+      }
     } finally {
       setPending(false);
     }
@@ -309,12 +328,12 @@ export function LoginForm({
       ) : null}
 
       <TextField
-        label="ইমেইল"
+        label="ইমেইল বা মোবাইল নম্বর"
         name="email"
-        type="email"
-        inputMode="email"
-        autoComplete="email"
-        placeholder="you@example.com"
+        type="text"
+        inputMode="text"
+        autoComplete="username"
+        placeholder="you@example.com অথবা 01712345678"
         value={email}
         onChange={(e) => setEmail(e.target.value)}
         icon={<AtSign className="h-4 w-4" />}
@@ -364,7 +383,10 @@ export function LoginForm({
       {!isPanel ? (
         <>
           <FormDivider>অথবা</FormDivider>
-          <GoogleButton onClick={onGoogle} disabled={pending} />
+          <div className="grid grid-cols-2 gap-2.5">
+            <GoogleButton onClick={() => onOAuth("google")} disabled={pending} />
+            <FacebookButton onClick={() => onOAuth("facebook")} disabled={pending} />
+          </div>
           <p className="pt-1 text-center text-[12.5px] text-[#6b7866]">
             অ্যাকাউন্ট নেই?{" "}
             <Link href="/signup" className="font-semibold text-[#1f7a4d] hover:underline">

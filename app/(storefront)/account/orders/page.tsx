@@ -6,6 +6,7 @@ import { formatDateBn, money } from "@/lib/format";
 import { EmptyState } from "@/components/ui";
 import { OrderItemActions } from "@/components/shop/order-item-actions";
 import { OrderProgress } from "@/components/orders/order-progress";
+import { CancelOrderButton } from "@/components/shop/cancel-order-button";
 import type { Order, OrderItem } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -88,10 +89,11 @@ export default async function OrdersPage() {
               cancelReason={order.cancel_reason}
             />
 
-            <div className="mt-3 flex flex-wrap gap-2">
+            <div className="mt-3 flex flex-wrap items-center gap-2">
               <Link href={`/track?order=${order.order_no}`} className="btn-ghost btn-sm">
                 বিস্তারিত ট্র্যাকিং
               </Link>
+              <CancelOrderButton orderNo={order.order_no} status={order.status} />
               {order.status === "delivered" ? (
                 <Link href={`/order-success?order=${order.order_no}`} className="btn-ghost btn-sm">
                   ইনভয়েস দেখুন
