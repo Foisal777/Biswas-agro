@@ -1,0 +1,1732 @@
+/* Map stylesheets are NOT imported here any more. Leaflet + MapLibre CSS is
+   ~82 KB and only the farm map needs it, so it is imported by the map
+   components themselves and code-splits with them (dynamic(..., ssr:false)).
+   Shipping it globally made it render-blocking on every single page.
+   CSS @import must precede every other rule. */
+@import "./fonts.css";
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ==========================================================================
+   JapanLogue · Neumorphism design tokens
+   --------------------------------------------------------------------------
+   One source of truth for the entire application. The neutral / brand scales
+   are exposed as CSS channels so Tailwind's opacity modifiers, gradients,
+   rings and divide utilities all re-theme together.
+   ========================================================================== */
+:root {
+  color-scheme: light;
+
+  /* ── Reference palette — "Farm Paper" (2026 redesign) ───────────────
+     Warm cream paper, deep forest green, lime, terracotta. The old
+     grey-blue neumorphism is gone: surfaces are paper, shadows are warm,
+     and the only dark slab left is the deep-forest footer. */
+  --neu-bg: #faf6ec;
+  --neu-surface: #fffdf6;
+  --neu-raised: #fffdf6;
+  --neu-sunken: #efe8d3;
+  --neu-line: #ddd2b8;
+  --neu-highlight: #ffffff;
+  --neu-ink: #26301f;
+  --neu-muted: #5c6650;
+  --neu-faint: #6f7a63;
+  --neu-accent: #15803d;
+  --neu-accent-strong: #0f3d22;
+  --neu-accent-soft: #e3f2d8;
+
+  /* ── Neumorphic elevation ──────────────────────────────────────────── */
+  --neu-shadow-raised: 10px 10px 24px rgba(120, 100, 60, 0.20), -10px -10px 24px rgba(255, 255, 255, 0.95);
+  --neu-shadow-raised-sm: 6px 6px 14px rgba(120, 100, 60, 0.18), -6px -6px 14px rgba(255, 255, 255, 0.92);
+  --neu-shadow-raised-xs: 3px 3px 8px rgba(120, 100, 60, 0.16), -3px -3px 8px rgba(255, 255, 255, 0.9);
+  --neu-inset: inset 6px 6px 12px rgba(120, 100, 60, 0.16), inset -6px -6px 12px rgba(255, 255, 255, 0.95);
+  --neu-inset-sm: inset 3px 3px 7px rgba(120, 100, 60, 0.14), inset -3px -3px 7px rgba(255, 255, 255, 0.95);
+  --neu-inset-xs: inset 2px 2px 5px rgba(120, 100, 60, 0.12), inset -2px -2px 5px rgba(255, 255, 255, 0.9);
+
+  /* ── Tailwind colour channels (light neumorphic values) ────────────── */
+  --ink-950: 15 61 34;
+  --ink-900: 250 246 236;
+  --ink-850: 255 253 246;
+  --ink-800: 239 232 211;
+  --ink-700: 221 210 184;
+  --ink-600: 150 140 115;
+  --ink: 38 48 31;
+
+  --sand-50: 255 255 255;
+  --sand-100: 38 48 31;
+  --sand-200: 92 102 80;
+  --sand-300: 150 140 115;
+  --sand: 250 246 236;
+
+  --leaf-50: 240 248 235;
+  --leaf-100: 15 61 34;
+  --leaf-200: 21 101 52;
+  --leaf-300: 34 139 60;
+  --leaf-400: 74 180 90;
+  --leaf-500: 132 204 22;
+  --leaf-600: 21 128 61;
+  --leaf-700: 22 101 52;
+  --leaf-800: 20 83 45;
+  --leaf-900: 15 61 34;
+  --leaf: 34 139 60;
+
+  /* status text channels (AA on the soft surface) */
+  --red-100: 192 57 43;
+  --red-200: 192 57 43;
+  --red-300: 192 57 43;
+  --red-400: 220 38 38;
+  --amber-100: 163 92 7;
+  --amber-200: 163 92 7;
+  --amber-300: 163 92 7;
+  --sky-300: 3 105 161;
+  --emerald-300: 3 96 71;
+  --emerald-400: 3 96 71;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    -webkit-text-size-adjust: 100%;
+    /* No background here on purpose: with a transparent root the body's
+       background propagates to the canvas, which keeps `z-index: -10` photo
+       scrims painting *above* the page instead of behind it. iOS still never
+       shows a bare gutter, because the canvas is painted by the body. */
+  }
+
+  body {
+    @apply bg-neu-bg text-neu-ink font-bn antialiased;
+    /* A single wide element must never turn the whole site into a sideways
+       scroll on a phone. `clip` (not `hidden`) keeps `position: sticky` working. */
+    overflow-x: clip;
+    background-image:
+      radial-gradient(60% 45% at 50% -10%, rgba(255, 253, 246, 0.95), rgba(250, 246, 236, 0) 65%),
+      radial-gradient(45% 35% at 100% 0%, rgba(196, 99, 63, 0.07), rgba(250, 246, 236, 0) 60%),
+      radial-gradient(50% 40% at 0% 100%, rgba(132, 204, 22, 0.08), rgba(250, 246, 236, 0) 60%);
+    background-attachment: fixed;
+  }
+
+  ::selection {
+    background: rgba(132, 204, 22, 0.35);
+    color: var(--neu-ink);
+  }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--neu-line);
+    border-radius: 999px;
+    border: 2px solid var(--neu-bg);
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: var(--neu-faint);
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    @apply font-display tracking-tight;
+    /* Colour is inherited, never pinned: headings that sit on a photo scrim,
+       an accent gradient or an inverted chip take the surrounding tone. */
+    text-wrap: balance;
+  }
+
+  :focus-visible {
+    @apply outline-none ring-2 ring-neu-accent/50 ring-offset-2 ring-offset-neu-bg;
+  }
+
+  input,
+  select,
+  textarea {
+    @apply font-bn;
+    /*
+     * iOS Safari zooms the page whenever a focused field is under 16px. Every
+     * text field must therefore render at 16px on phones — the utility sizes
+     * below opt back in from sm: upward, where zoom does not happen.
+     */
+    font-size: 16px;
+    color: var(--neu-ink);
+  }
+
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--neu-faint);
+  }
+
+  /* Native tap highlight looks accidental on a soft surface */
+  a,
+  button,
+  [role="button"],
+  label,
+  summary {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* Number/date inputs: keep spinners from eating the field width on phones */
+  input[type="number"],
+  input[type="date"],
+  input[type="time"] {
+    min-height: 44px;
+  }
+
+  /* iOS renders date inputs as empty boxes without an explicit height */
+  input[type="date"],
+  input[type="datetime-local"] {
+    -webkit-appearance: none;
+    appearance: none;
+    min-width: 0;
+  }
+
+  /* Long unbroken Bangla/English tokens must not blow out a 360px screen */
+  h1,
+  h2,
+  h3,
+  p,
+  li,
+  dd,
+  td,
+  th {
+    overflow-wrap: anywhere;
+  }
+
+  /*
+   * Touch targets: 44px minimum on coarse pointers. Applied to the interactive
+   * primitives rather than every element so dense desktop tables stay compact.
+   */
+  @media (pointer: coarse) {
+    a.btn,
+    button.btn,
+    .btn,
+    .badge[role="button"] {
+      min-height: 44px;
+    }
+  }
+
+  input[type="date"]::-webkit-calendar-picker-indicator {
+    opacity: 0.55;
+  }
+
+  /*
+   * A single-column grid with no explicit template gets an *implicit* track
+   * sized `auto` = max-content of the widest child. One horizontal chip strip
+   * (the account menu) or one wide table then stretches the track past the
+   * viewport and the whole page scrolls sideways on a phone — the header looks
+   * as if it slid over the content while the body is dragged.
+   *
+   * Forcing implicit columns to `minmax(0, 1fr)` below `lg` keeps those grids
+   * exactly as wide as their container; the inner `overflow-x-auto` gets its
+   * own scroll area instead of the page. Explicit `grid-cols-*` templates are
+   * untouched, and any `auto-cols-*` utility still wins (this is the base layer).
+   */
+  @media (max-width: 1023px) {
+    .grid {
+      grid-auto-columns: minmax(0, 1fr);
+    }
+  }
+}
+
+@layer components {
+  /* ------------------------------------------------------------------ */
+  /* Layout                                                              */
+  /* ------------------------------------------------------------------ */
+  .container-x {
+    @apply mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8;
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Surfaces                                                            */
+  /* ------------------------------------------------------------------ */
+  /* WHAT CHANGED AND WHY
+     `.card` used to be the whole neumorphic look in one class: a 24 px
+     radius, a white inner ring, a two-layer drop shadow AND a 145° gradient —
+     on 213 call sites. Every list row, every panel, every summary ended up
+     inside a rounded, elevated, gradient-filled box, which is what made the
+     site feel like a collection of frames instead of pages.
+
+     A card is now a *surface*: flat fill, one hairline, a small 12 px radius.
+     Depth is reserved for things that are actually lifted off the page
+     (dropdowns, drawers, modals, the sticky header), so the eye can still read
+     elevation as meaning something.
+
+     Everything else — spacing, colour tokens, hover transitions — is
+     unchanged, and `.card` keeps its name, so no call site had to move. */
+  .card {
+    border-radius: 1.25rem;
+    border: 1px solid var(--neu-line);
+    background-color: var(--neu-surface);
+    color: var(--neu-ink);
+    box-shadow: 0 1px 2px rgba(120, 100, 60, 0.06);
+  }
+
+  /* Opt-in depth, for the rare card that really is floating (a popover menu,
+     a dragged item). Previously every card got this for free. */
+  .card-lifted {
+    box-shadow: var(--neu-shadow-raised-sm);
+    border-radius: 1rem;
+  }
+
+  .card-hover {
+    transition:
+      transform 0.35s cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 0.35s cubic-bezier(0.22, 1, 0.36, 1),
+      border-color 0.25s ease;
+  }
+
+  @media (hover: hover) {
+    .card-hover:hover {
+      transform: translateY(-3px);
+      border-color: rgba(255, 255, 255, 0.95);
+      box-shadow:
+        16px 16px 36px rgba(163, 177, 198, 0.55),
+        -16px -16px 36px rgba(255, 255, 255, 1),
+        inset 0 1px 0 rgba(255, 255, 255, 0.95);
+    }
+  }
+
+  /* Generic raised surface (no colour assumptions) */
+  .neu-raised {
+    background-image: linear-gradient(145deg, #eef2f8 0%, #e3e8f0 100%);
+    border: 1px solid rgba(255, 255, 255, 0.8);
+    box-shadow: var(--neu-shadow-raised-sm), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  }
+
+  .neu-raised-xs {
+    background-image: linear-gradient(145deg, #f1f4f9 0%, #e6ebf3 100%);
+    border: 1px solid rgba(255, 255, 255, 0.85);
+    box-shadow: var(--neu-shadow-raised-xs), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  }
+
+  .neu-raised-lg {
+    background-image: linear-gradient(145deg, #eef2f8 0%, #e3e8f0 100%);
+    border: 1px solid rgba(255, 255, 255, 0.82);
+    box-shadow: var(--neu-shadow-raised), inset 0 1px 0 rgba(255, 255, 255, 0.92);
+  }
+
+  /* Inset well — inputs, search, progress tracks */
+  .neu-inset {
+    background-color: var(--neu-bg);
+    border: 1px solid rgba(199, 206, 218, 0.55);
+    box-shadow: var(--neu-inset);
+  }
+
+  .neu-inset-sm {
+    background-color: var(--neu-bg);
+    border: 1px solid rgba(199, 206, 218, 0.5);
+    box-shadow: var(--neu-inset-sm);
+  }
+
+  /* Floating navigation bar */
+  .neu-bar {
+    background-image: linear-gradient(145deg, rgba(238, 242, 248, 0.94) 0%, rgba(227, 232, 240, 0.94) 100%);
+    border: 1px solid rgba(255, 255, 255, 0.85);
+    box-shadow:
+      10px 10px 26px rgba(163, 177, 198, 0.45),
+      -10px -10px 26px rgba(255, 255, 255, 0.95),
+      inset 0 1px 0 rgba(255, 255, 255, 0.95);
+    /* No backdrop-filter here on purpose: the bar is 94% opaque so the blur is
+       invisible, but the browser still re-blurs everything behind it on every
+       frame — measurable paint cost on a phone, and it delayed the hero (LCP). */
+  }
+
+  /* Circular raised icon button */
+  .neu-icon-btn {
+    @apply relative grid place-items-center rounded-full text-neu-muted transition-all duration-200;
+    background-image: linear-gradient(145deg, #eef2f8, #e3e8f0);
+    border: 1px solid rgba(255, 255, 255, 0.8);
+    box-shadow: var(--neu-shadow-raised-xs), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  }
+  .neu-icon-btn:hover {
+    color: var(--neu-accent-strong);
+    transform: translateY(-1px);
+    box-shadow: 5px 5px 12px rgba(163, 177, 198, 0.5), -5px -5px 12px rgba(255, 255, 255, 0.95);
+  }
+  .neu-icon-btn:active {
+    transform: scale(0.94);
+    box-shadow: var(--neu-inset-xs);
+  }
+
+  /* Small raised pill used for chips / tags */
+  .neu-pill {
+    @apply inline-flex items-center gap-1.5 rounded-full;
+    background-image: linear-gradient(145deg, #eef2f8, #e3e8f0);
+    border: 1px solid rgba(255, 255, 255, 0.8);
+    box-shadow: var(--neu-shadow-raised-xs), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Buttons                                                             */
+  /* ------------------------------------------------------------------ */
+  .btn {
+    @apply inline-flex select-none items-center justify-center gap-2 rounded-full text-sm font-semibold transition-all duration-200 disabled:pointer-events-none disabled:opacity-50;
+    border: 1px solid transparent;
+  }
+
+  .btn:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+
+  .btn-primary {
+    @apply btn px-5 py-3 text-white;
+    background-image: linear-gradient(145deg, #166534 0%, #0f3d22 100%);
+    border-color: rgba(255, 255, 255, 0.24);
+    box-shadow:
+      7px 7px 16px rgba(163, 177, 198, 0.5),
+      -7px -7px 16px rgba(255, 255, 255, 0.9),
+      inset 0 1px 0 rgba(255, 255, 255, 0.32);
+  }
+
+  @media (hover: hover) {
+    .btn-primary:hover:not(:disabled) {
+      filter: brightness(1.05);
+      transform: translateY(-1px);
+      box-shadow:
+        9px 9px 20px rgba(163, 177, 198, 0.55),
+        -9px -9px 20px rgba(255, 255, 255, 0.95),
+        inset 0 1px 0 rgba(255, 255, 255, 0.38);
+    }
+  }
+
+  .btn-primary:active:not(:disabled) {
+    box-shadow: var(--neu-inset-sm);
+    filter: brightness(0.98);
+  }
+
+  /* Destructive confirm — same neumorphic recipe as primary, red so it can
+     never be confused with the "verify payment" button next to it. */
+  .btn-danger {
+    @apply btn px-5 py-3 text-white;
+    background-image: linear-gradient(145deg, #dd5c5c 0%, #b93838 100%);
+    border-color: rgba(255, 255, 255, 0.24);
+    box-shadow:
+      7px 7px 16px rgba(163, 177, 198, 0.5),
+      -7px -7px 16px rgba(255, 255, 255, 0.9),
+      inset 0 1px 0 rgba(255, 255, 255, 0.32);
+  }
+
+  @media (hover: hover) {
+    .btn-danger:hover:not(:disabled) {
+      filter: brightness(1.05);
+      transform: translateY(-1px);
+      box-shadow:
+        9px 9px 20px rgba(163, 177, 198, 0.55),
+        -9px -9px 20px rgba(255, 255, 255, 0.95),
+        inset 0 1px 0 rgba(255, 255, 255, 0.38);
+    }
+  }
+
+  .btn-danger:active:not(:disabled) {
+    box-shadow: var(--neu-inset-sm);
+    filter: brightness(0.98);
+  }
+
+  .btn-ghost {
+    @apply btn px-5 py-3 text-neu-ink;
+    background-image: linear-gradient(145deg, #eef2f8, #e3e8f0);
+    border-color: rgba(255, 255, 255, 0.78);
+    box-shadow: var(--neu-shadow-raised-sm), inset 0 1px 0 rgba(255, 255, 255, 0.92);
+  }
+
+  @media (hover: hover) {
+    .btn-ghost:hover:not(:disabled) {
+      color: var(--neu-accent-strong);
+      transform: translateY(-1px);
+      box-shadow: 8px 8px 18px rgba(163, 177, 198, 0.5), -8px -8px 18px rgba(255, 255, 255, 0.95);
+    }
+  }
+
+  .btn-ghost:active:not(:disabled) {
+    box-shadow: var(--neu-inset-sm);
+  }
+
+  .btn-mint {
+    @apply btn px-5 py-3;
+    color: #1c6245;
+    background-image: linear-gradient(145deg, #e9f6ef, #dcefe5);
+    border-color: rgba(255, 255, 255, 0.85);
+    box-shadow: var(--neu-shadow-raised-sm), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  }
+
+  @media (hover: hover) {
+    .btn-mint:hover:not(:disabled) {
+      filter: brightness(1.02);
+      transform: translateY(-1px);
+      box-shadow: 8px 8px 18px rgba(163, 177, 198, 0.48), -8px -8px 18px rgba(255, 255, 255, 0.95);
+    }
+  }
+
+  .btn-outline {
+    @apply btn px-5 py-3;
+    color: var(--neu-accent-strong);
+    background-color: rgba(255, 255, 255, 0.32);
+    border-color: rgba(47, 143, 102, 0.32);
+    box-shadow: var(--neu-shadow-raised-xs);
+  }
+
+  @media (hover: hover) {
+    .btn-outline:hover:not(:disabled) {
+      background-color: rgba(47, 143, 102, 0.08);
+      border-color: rgba(47, 143, 102, 0.5);
+      transform: translateY(-1px);
+    }
+  }
+
+  .btn-sm {
+    @apply px-3.5 py-2 text-[13px];
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Forms                                                               */
+  /* ------------------------------------------------------------------ */
+  .input {
+    @apply w-full rounded-2xl px-4 py-3 text-sm text-neu-ink transition placeholder:text-neu-faint;
+    background-color: var(--neu-bg);
+    border: 1px solid rgba(199, 206, 218, 0.55);
+    box-shadow: var(--neu-inset);
+  }
+
+  .input:hover:not(:disabled) {
+    border-color: rgba(152, 163, 179, 0.65);
+  }
+
+  .input:focus {
+    border-color: rgba(47, 143, 102, 0.55);
+    box-shadow: var(--neu-inset), 0 0 0 3px rgba(47, 143, 102, 0.12);
+    outline: none;
+  }
+
+  .input:disabled {
+    opacity: 0.6;
+  }
+
+  .label {
+    @apply mb-1.5 block text-[13px] font-medium text-neu-muted;
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* /login split-screen shell                                           */
+  /* ------------------------------------------------------------------ */
+  .auth-card {
+    @apply relative w-full;
+  }
+
+  .auth-inner {
+    @apply relative w-full;
+  }
+
+  /*
+   * Slow ambient drift behind the login card. Purely decorative, GPU-cheap
+   * (transform only) and switched off for prefers-reduced-motion.
+   */
+  .auth-aurora {
+    animation: auth-drift 22s ease-in-out infinite alternate;
+    will-change: transform;
+  }
+
+  /* Compact variant for dense admin forms (payment methods, slides, layout).
+     Same palette and focus ring as `.input`, just tighter. */
+  .inp {
+    @apply w-full rounded-xl px-3 py-2 text-[12.5px] text-neu-ink placeholder:text-neu-faint transition;
+    background-color: var(--neu-bg);
+    border: 1px solid rgba(199, 206, 218, 0.55);
+    box-shadow: var(--neu-inset-sm);
+  }
+
+  .inp:hover:not(:disabled) {
+    border-color: rgba(152, 163, 179, 0.65);
+  }
+
+  .inp:focus {
+    border-color: rgba(47, 143, 102, 0.55);
+    box-shadow: var(--neu-inset-sm), 0 0 0 3px rgba(47, 143, 102, 0.12);
+    outline: none;
+  }
+
+  .inp:disabled {
+    opacity: 0.6;
+  }
+
+  .inp-select {
+    @apply inp appearance-none pr-8;
+  }
+
+  .chip {
+    @apply inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium text-neu-muted transition-all duration-200;
+    background-image: linear-gradient(145deg, #eef2f8, #e3e8f0);
+    border: 1px solid rgba(255, 255, 255, 0.78);
+    box-shadow: var(--neu-shadow-raised-xs);
+  }
+
+  .chip:hover {
+    color: var(--neu-accent-strong);
+    border-color: rgba(47, 143, 102, 0.28);
+  }
+
+  .chip-active {
+    color: var(--neu-accent-strong);
+    background-color: var(--neu-bg);
+    background-image: none;
+    border-color: rgba(47, 143, 102, 0.4);
+    box-shadow: var(--neu-inset-xs);
+  }
+
+  .badge {
+    @apply inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold;
+    background-color: rgba(48, 57, 67, 0.06);
+    color: var(--neu-muted);
+  }
+
+  .section {
+    @apply py-16 sm:py-24;
+  }
+
+  .eyebrow {
+    @apply inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-[11px] font-semibold uppercase tracking-[0.16em];
+    color: #8a4127;
+    background-image: linear-gradient(145deg, #fdf0e8, #fbe3d3);
+    border: 1px solid rgba(255, 255, 255, 0.85);
+    box-shadow: var(--neu-shadow-raised-xs), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  }
+
+  .h-section {
+    @apply text-[28px] font-extrabold leading-[1.15] tracking-tight text-neu-ink sm:text-[40px];
+  }
+
+  .link-underline {
+    @apply relative after:absolute after:-bottom-0.5 after:left-0 after:h-px after:w-0 after:bg-neu-accent after:transition-all hover:after:w-full;
+  }
+
+  /* Skeletons are the first paint, and a route can hold 20 of them. The old
+     version gave EVERY placeholder its own ::after shimmer — 20 composited
+     layers animating transform at once, on the same main thread that is still
+     parsing the page's JavaScript. That is a self-inflicted delay on a slow
+     phone, and the shimmer was invisible on most of them anyway because the
+     shapes are small.
+
+     Now: one static gradient, no animation, no extra layer. The page still says
+     "content is coming" (role="status" announces it) but stops competing with
+     the work that makes the content arrive. `animate-shimmer` is kept for the
+     handful of places that genuinely want it. */
+  .skeleton {
+    @apply relative overflow-hidden rounded-xl;
+    background-color: var(--neu-sunken);
+  }
+
+  .divider {
+    @apply h-px w-full;
+    background-image: linear-gradient(90deg, transparent, rgba(199, 206, 218, 0.9), transparent);
+  }
+
+  .prose-bn {
+    @apply text-[15px] leading-8 text-neu-muted;
+  }
+  .prose-bn h2 {
+    @apply mt-8 mb-3 text-2xl font-bold text-neu-ink;
+  }
+  .prose-bn h3 {
+    @apply mt-6 mb-2 text-lg font-semibold text-neu-ink;
+  }
+  .prose-bn p {
+    @apply mb-4;
+  }
+  .prose-bn ul {
+    @apply mb-4 list-disc space-y-1.5 pl-5 marker:text-neu-accent;
+  }
+  .prose-bn strong {
+    @apply font-semibold text-neu-accent-strong;
+  }
+}
+
+@layer utilities {
+  .text-balance {
+    text-wrap: balance;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+  .mask-fade-r {
+    mask-image: linear-gradient(to right, black 85%, transparent);
+  }
+
+  /* Full-height sections that actually shrink with the iOS toolbar */
+  .h-viewport {
+    height: 100vh;
+    height: 100dvh;
+  }
+  .min-h-viewport {
+    min-height: 100vh;
+    min-height: 100dvh;
+  }
+
+  /* Safe-area aware padding for the notch / home indicator */
+  .pt-safe {
+    padding-top: env(safe-area-inset-top);
+  }
+  .pb-safe {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .px-safe {
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
+  }
+  /* Sticky bottom bars (cart on mobile) must clear the home indicator */
+  .bottom-safe {
+    bottom: 0;
+    padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+  }
+}
+
+/*
+ * Sticky hover is broken on touch: tapping a tile leaves it "hovered" forever.
+ * Only apply hover styles where a real pointer can hover.
+ */
+@media (hover: none) {
+  .hover-lift:hover,
+  .card-hover:hover {
+    transform: none !important;
+    box-shadow: var(--tw-shadow, none);
+  }
+  .link-underline:hover::after {
+    width: 0;
+  }
+  .neu-icon-btn:hover {
+    transform: none;
+  }
+}
+
+/*
+ * 360px — the smallest Android/iPhone-in-Safari width we support. Tailwind's
+ * default sm: breakpoint is 640px, so phones between 360 and 640 all use the
+ * base styles; these rules tighten the few multi-column grids that would
+ * otherwise squash.
+ */
+@media (max-width: 380px) {
+  .container-x {
+    padding-left: 0.875rem;
+    padding-right: 0.875rem;
+  }
+  .h-section {
+    font-size: 22px;
+  }
+  .card {
+    border-radius: 1.25rem;
+  }
+  /* two-column stat rows become one column on very small phones */
+  .grid-cols-3 > .min-w-0 {
+    min-width: 0;
+  }
+}
+
+/* Tablets — 768px to 1024px gets a little more breathing room than a phone */
+@media (min-width: 768px) and (max-width: 1023px) {
+  .container-x {
+    padding-left: 1.5rem;
+    padding-right: 1.5rem;
+  }
+}
+
+/* Large desktop — do not let text lines run past a comfortable measure */
+@media (min-width: 1536px) {
+  .container-x {
+    max-width: 84rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ==========================================================================
+   Admin panel — denser surface, still the same neumorphic language
+   ========================================================================== */
+.admin-surface {
+  --admin-line: rgba(199, 206, 218, 0.6);
+}
+
+.admin-surface ::selection {
+  background: rgba(47, 143, 102, 0.2);
+}
+
+.admin-surface table th {
+  white-space: nowrap;
+}
+
+/* Every admin table inherits the same soft, inset header + hairline rows */
+.admin-surface table thead th {
+  color: var(--neu-muted);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  font-size: 10.5px;
+  padding: 0.65rem 0.85rem;
+  border-bottom: 1px solid rgba(199, 206, 218, 0.75);
+  background-color: rgba(255, 255, 255, 0.35);
+}
+
+.admin-surface table tbody td {
+  padding: 0.7rem 0.85rem;
+  border-bottom: 1px solid rgba(199, 206, 218, 0.38);
+  color: var(--neu-ink);
+  vertical-align: middle;
+}
+
+.admin-surface table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.admin-surface table tbody tr {
+  transition: background-color 0.18s ease;
+}
+
+.admin-surface table tbody tr:hover {
+  background-color: rgba(255, 255, 255, 0.45);
+}
+
+/* Print: invoices only */
+@media print {
+  body {
+    background: #fff !important;
+    color: #000 !important;
+    background-image: none !important;
+  }
+  header,
+  aside,
+  footer,
+  .print\:hidden {
+    display: none !important;
+  }
+  main {
+    padding: 0 !important;
+  }
+  .card {
+    box-shadow: none !important;
+    border-color: #ddd !important;
+    background: #fff !important;
+  }
+}
+
+/* ==========================================================================
+   Light-theme compatibility remap
+   --------------------------------------------------------------------------
+   The codebase is written against the old dark palette (bg-ink-*, text-sand-*,
+   border-white/*). The token scales above already flip those to light, but a
+   handful of utilities are static white/black and need an explicit light
+   equivalent so hover states and dividers stay visible on the soft surface.
+   ========================================================================== */
+[data-theme="light"] .bg-white\/5,
+[data-theme="light"] .bg-white\/\[0\.02\],
+[data-theme="light"] .bg-white\/\[0\.015\],
+[data-theme="light"] .bg-white\/\[0\.01\] {
+  background-color: rgba(48, 57, 67, 0.03) !important;
+}
+[data-theme="light"] .bg-white\/8,
+[data-theme="light"] .bg-white\/10,
+[data-theme="light"] .bg-white\/\[0\.03\],
+[data-theme="light"] .bg-white\/\[0\.04\],
+[data-theme="light"] .bg-white\/\[0\.045\] {
+  background-color: rgba(48, 57, 67, 0.045) !important;
+}
+[data-theme="light"] .bg-white\/12,
+[data-theme="light"] .bg-white\/15,
+[data-theme="light"] .bg-white\/\[0\.05\],
+[data-theme="light"] .bg-white\/\[0\.06\],
+[data-theme="light"] .bg-white\/\[0\.07\] {
+  background-color: rgba(48, 57, 67, 0.06) !important;
+}
+[data-theme="light"] .bg-white\/20,
+[data-theme="light"] .bg-white\/25,
+[data-theme="light"] .bg-white\/\[0\.08\],
+[data-theme="light"] .bg-white\/\[0\.09\],
+[data-theme="light"] .bg-white\/\[0\.12\] {
+  background-color: rgba(48, 57, 67, 0.08) !important;
+}
+[data-theme="light"] .bg-white\/40 {
+  background-color: rgba(48, 57, 67, 0.12) !important;
+}
+
+/* borders + dividers + rings */
+[data-theme="light"] .border-white\/5,
+[data-theme="light"] .border-white\/8,
+[data-theme="light"] .border-white\/10,
+[data-theme="light"] .border-white\/12,
+[data-theme="light"] .border-white\/15,
+[data-theme="light"] .border-white\/20,
+[data-theme="light"] .border-white\/25,
+[data-theme="light"] .border-white\/\[0\.04\],
+[data-theme="light"] .border-white\/\[0\.05\],
+[data-theme="light"] .border-white\/\[0\.06\],
+[data-theme="light"] .border-white\/\[0\.07\],
+[data-theme="light"] .border-white\/\[0\.08\] {
+  border-color: rgba(199, 206, 218, 0.62) !important;
+}
+[data-theme="light"] .divide-white\/5,
+[data-theme="light"] .divide-white\/10,
+[data-theme="light"] .divide-white\/\[0\.04\],
+[data-theme="light"] .divide-white\/\[0\.05\],
+[data-theme="light"] .divide-white\/\[0\.06\] {
+  border-color: rgba(199, 206, 218, 0.45) !important;
+}
+[data-theme="light"] .ring-white\/10,
+[data-theme="light"] .ring-white\/20,
+[data-theme="light"] .ring-white\/30,
+[data-theme="light"] .ring-white\/\[0\.06\],
+[data-theme="light"] .ring-white\/\[0\.07\] {
+  --tw-ring-color: rgba(199, 206, 218, 0.6) !important;
+}
+
+/* Muted meta text — the alpha steps were tuned for a dark canvas, where a
+   40% ink is perfectly readable. On the soft light surface the same alphas
+   fall to ~2:1, so every step is lifted while keeping the ramp monotonic. */
+[data-theme="light"] .text-sand-100\/25,
+[data-theme="light"] .text-sand-100\/30,
+[data-theme="light"] .text-sand-100\/35 {
+  color: rgba(48, 57, 67, 0.74) !important;
+}
+[data-theme="light"] .text-sand-100\/40,
+[data-theme="light"] .text-sand-100\/45 {
+  color: rgba(48, 57, 67, 0.86) !important;
+}
+[data-theme="light"] .text-sand-100\/50,
+[data-theme="light"] .text-sand-100\/55 {
+  color: rgba(48, 57, 67, 0.78) !important;
+}
+[data-theme="light"] .text-sand-100\/60,
+[data-theme="light"] .text-sand-100\/65 {
+  color: rgba(48, 57, 67, 0.86) !important;
+}
+[data-theme="light"] .text-sand-100\/70,
+[data-theme="light"] .text-sand-100\/75 {
+  color: rgba(48, 57, 67, 0.86) !important;
+}
+[data-theme="light"] .text-sand-100\/80,
+[data-theme="light"] .text-sand-100\/85 {
+  color: rgba(48, 57, 67, 0.9) !important;
+}
+[data-theme="light"] .text-sand-100\/90 {
+  color: rgba(48, 57, 67, 0.94) !important;
+}
+
+/* amber-400 is also a badge background, so its text step is set explicitly */
+[data-theme="light"] .text-amber-400 {
+  color: #a35c07 !important;
+}
+
+/* destructive / warning text used on the light admin surface — the pale steps
+   were tuned for a dark canvas and fall under 3:1 here */
+[data-theme="light"] .text-amber-200 {
+  color: #a35c07 !important;
+}
+[data-theme="light"] .text-red-200 {
+  color: #b42318 !important;
+}
+[data-theme="light"] .text-red-300 {
+  color: #b42318 !important;
+}
+[data-theme="light"] .text-sky-300 {
+  color: #0369a1 !important;
+}
+[data-theme="light"] .text-leaf-50,
+[data-theme="light"] .text-leaf-100 {
+  color: #2f8f66 !important;
+}
+
+/* the darkest neutral is used for text on coloured chips */
+[data-theme="light"] .text-ink-900,
+[data-theme="light"] .text-ink-950,
+[data-theme="light"] .text-sand-50 {
+  color: #303943 !important;
+}
+[data-theme="light"] .bg-sand-100 {
+  background-color: #303943 !important;
+  color: #ffffff;
+}
+
+/* old light-theme leftovers from the previous design */
+[data-theme="light"] header.bg-ink-900\/85 {
+  background-color: rgba(231, 236, 244, 0.85) !important;
+  border-color: rgba(199, 206, 218, 0.5) !important;
+}
+
+/* ==========================================================================
+   Keyframes (outside @layer: Tailwind only emits these from the theme)
+   ========================================================================== */
+@keyframes auth-drift {
+  0% {
+    transform: translate3d(-2%, -1%, 0) scale(1.02);
+  }
+  50% {
+    transform: translate3d(1.5%, 2%, 0) scale(1.06);
+  }
+  100% {
+    transform: translate3d(-1%, 1%, 0) scale(1.03);
+  }
+}
+
+/* ==========================================================================
+   /login · premium motion system (recoloured for the soft light surface)
+   ========================================================================== */
+
+@property --auth-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+/* staggered entrance — set --d on the element to delay it */
+@keyframes auth-rise {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 16px, 0) scale(0.985);
+    filter: blur(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    filter: blur(0);
+  }
+}
+
+.auth-rise {
+  animation: auth-rise 0.72s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: var(--d, 0ms);
+}
+
+/* panel swap when the tab changes */
+@keyframes auth-enter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.auth-enter {
+  animation: auth-enter 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* invalid credentials — a short, physical shake */
+@keyframes auth-shake {
+  10%,
+  90% {
+    transform: translate3d(-1px, 0, 0) rotate(-0.2deg);
+  }
+  20%,
+  80% {
+    transform: translate3d(2px, 0, 0) rotate(0.2deg);
+  }
+  30%,
+  50%,
+  70% {
+    transform: translate3d(-4px, 0, 0);
+  }
+  40%,
+  60% {
+    transform: translate3d(4px, 0, 0);
+  }
+}
+
+.auth-shake {
+  animation: auth-shake 0.5s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+/* light sweep across a button on hover */
+@keyframes auth-sheen {
+  from {
+    transform: translateX(-130%) skewX(-14deg);
+  }
+  to {
+    transform: translateX(240%) skewX(-14deg);
+  }
+}
+
+.btn-sheen {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.btn-sheen::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: linear-gradient(100deg, transparent 18%, rgba(255, 255, 255, 0.3) 45%, transparent 72%);
+  transform: translateX(-130%) skewX(-14deg);
+  pointer-events: none;
+}
+
+.btn-sheen:hover::after,
+.btn-sheen:focus-visible::after {
+  animation: auth-sheen 0.95s ease;
+}
+
+/* the farm photo breathes instead of sitting still */
+@keyframes auth-kenburns {
+  0% {
+    transform: scale(1.04) translate3d(0, 0, 0);
+  }
+  50% {
+    transform: scale(1.13) translate3d(-1.6%, -1.4%, 0);
+  }
+  100% {
+    transform: scale(1.07) translate3d(1.2%, 0.8%, 0);
+  }
+}
+
+.auth-kenburns {
+  animation: auth-kenburns 28s ease-in-out infinite alternate;
+}
+
+/* slow travelling highlight over the hero */
+@keyframes auth-sweep {
+  0% {
+    transform: translateX(-70%) skewX(-12deg);
+    opacity: 0;
+  }
+  30% {
+    opacity: 0.45;
+  }
+  100% {
+    transform: translateX(180%) skewX(-12deg);
+    opacity: 0;
+  }
+}
+
+.auth-sweep {
+  animation: auth-sweep 9s ease-in-out infinite;
+}
+
+/* drifting background orbs */
+@keyframes auth-orb {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  33% {
+    transform: translate3d(3%, -4%, 0) scale(1.08);
+  }
+  66% {
+    transform: translate3d(-3%, 3%, 0) scale(0.96);
+  }
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.auth-orb {
+  animation: auth-orb var(--dur, 26s) ease-in-out infinite;
+  animation-delay: var(--d, 0s);
+  will-change: transform;
+}
+
+/* floating leaves */
+@keyframes auth-leaf {
+  0% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+    opacity: 0;
+  }
+  12% {
+    opacity: var(--o, 0.5);
+  }
+  100% {
+    transform: translate3d(var(--dx, 20px), -140px, 0) rotate(var(--rot, 120deg));
+    opacity: 0;
+  }
+}
+
+.auth-leaf {
+  animation: auth-leaf var(--dur, 16s) linear infinite;
+  animation-delay: var(--d, 0s);
+}
+
+/* soft halo that repeats around a status dot */
+@keyframes auth-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(47, 143, 102, 0.35);
+  }
+  70% {
+    box-shadow: 0 0 0 10px rgba(47, 143, 102, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(47, 143, 102, 0);
+  }
+}
+
+.auth-pulse {
+  animation: auth-pulse 2.4s ease-out infinite;
+}
+
+/* success tick draws itself */
+@keyframes auth-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.auth-draw {
+  stroke-dasharray: 48;
+  stroke-dashoffset: 48;
+  animation: auth-draw 0.55s 0.12s cubic-bezier(0.65, 0, 0.35, 1) forwards;
+}
+
+/* password-strength bars grow from the left */
+@keyframes auth-bar {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.auth-bar {
+  transform-origin: left center;
+  animation: auth-bar 0.4s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* rotating conic edge on the form card */
+@keyframes auth-border {
+  to {
+    --auth-angle: 360deg;
+  }
+}
+
+.auth-frame {
+  position: relative;
+}
+
+.auth-frame::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  z-index: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: conic-gradient(
+    from var(--auth-angle),
+    rgba(47, 143, 102, 0.4),
+    rgba(47, 143, 102, 0) 26%,
+    rgba(47, 143, 102, 0.18) 52%,
+    rgba(47, 143, 102, 0) 78%,
+    rgba(47, 143, 102, 0.4)
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  animation: auth-border 11s linear infinite;
+  pointer-events: none;
+}
+
+/* capability grid shimmer used behind the stats strip */
+@keyframes auth-shine {
+  from {
+    background-position: -120% 0;
+  }
+  to {
+    background-position: 220% 0;
+  }
+}
+
+.auth-shine {
+  background-image: linear-gradient(100deg, transparent 35%, rgba(47, 143, 102, 0.12) 50%, transparent 65%);
+  background-size: 220% 100%;
+  animation: auth-shine 6.5s ease-in-out infinite;
+}
+
+/* pointer spotlight on the form card — fine pointers only */
+.auth-spot {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.45s ease;
+  background: radial-gradient(
+    240px circle at var(--auth-mx, 50%) var(--auth-my, 0%),
+    rgba(47, 143, 102, 0.1),
+    transparent 72%
+  );
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .auth-spot-host:hover .auth-spot {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-rise,
+  .auth-enter,
+  .auth-shake,
+  .auth-kenburns,
+  .auth-sweep,
+  .auth-orb,
+  .auth-leaf,
+  .auth-pulse,
+  .auth-shine,
+  .auth-bar,
+  .auth-pulse-ring,
+  .btn-sheen::after,
+  .auth-frame::before {
+    animation: none !important;
+  }
+
+  .auth-draw {
+    animation: none !important;
+    stroke-dashoffset: 0;
+  }
+
+  .auth-leaf {
+    display: none;
+  }
+}
+
+/* ==========================================================================
+   Mobile menu drawer
+   ========================================================================== */
+
+@keyframes mob-drawer-in {
+  from {
+    transform: translate3d(-102%, 0, 0);
+  }
+  to {
+    transform: none;
+  }
+}
+
+.mob-drawer {
+  animation: mob-drawer-in 0.44s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes mob-item-in {
+  from {
+    opacity: 0;
+    transform: translate3d(-12px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.mob-item {
+  animation: mob-item-in 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: var(--d, 0ms);
+}
+
+@keyframes mob-scrim-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.mob-scrim {
+  animation: mob-scrim-in 0.28s ease both;
+}
+
+/* accordion that animates its own height (0fr → 1fr), no JS measuring */
+.mob-collapse {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.mob-collapse[data-open="true"] {
+  grid-template-rows: 1fr;
+}
+
+.mob-collapse > * {
+  overflow: hidden;
+}
+
+/* no visible scrollbar in the drawer — the fade at the footer hints at more */
+.mob-scroll {
+  scrollbar-width: none;
+}
+
+.mob-scroll::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mob-drawer,
+  .mob-item,
+  .mob-scrim {
+    animation: none !important;
+  }
+
+  .mob-collapse {
+    transition: none;
+  }
+}
+
+/* ==========================================================================
+   "Farm Paper" 3D system (2026 redesign) — CSS 3D only, no libraries
+   --------------------------------------------------------------------------
+   .tilt-scene / .tilt-card  — mouse-move tilt (see components/3d/tilt-card)
+   .hero-scene / .hero-ring  — rotating produce ring + floating depth cards
+   .reveal                   — IntersectionObserver scroll reveal
+   All motion is transform/opacity only, and every animation is switched
+   off under prefers-reduced-motion (see the block at the end).
+   ========================================================================== */
+
+/* --- tilt card --- */
+.tilt-scene {
+  perspective: 900px;
+  height: 100%;
+}
+.tilt-card {
+  position: relative;
+  height: 100%;
+  transform-style: preserve-3d;
+  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+.tilt-card > .tilt-glare {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  border-radius: inherit;
+  opacity: 0;
+  transition: opacity 0.35s ease;
+  pointer-events: none;
+}
+
+/* --- scroll reveal --- */
+.reveal {
+  opacity: 0;
+  transform: translateY(26px);
+  transition:
+    opacity 0.7s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: opacity, transform;
+}
+.reveal-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* --- hero 3D scene --- */
+.hero-scene {
+  position: relative;
+  --px: 0;
+  --py: 0;
+}
+.leaf-canvas {
+  pointer-events: none;
+  position: absolute;
+  z-index: 1;
+}
+.hero-scene-stage {
+  position: relative;
+  height: 460px;
+  perspective: 1100px;
+  perspective-origin: 50% 42%;
+}
+.hero-parallax {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  transform:
+    rotateX(calc(var(--py) * -4deg))
+    rotateY(calc(var(--px) * 6deg));
+  transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+.hero-float-card {
+  position: absolute;
+  overflow: hidden;
+  border-radius: 1.25rem;
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  box-shadow: 0 24px 48px -18px rgba(38, 48, 31, 0.35);
+  background: #fffdf6;
+}
+.hero-float-card span {
+  position: absolute;
+  left: 0.75rem;
+  bottom: 0.6rem;
+  border-radius: 999px;
+  background: rgba(15, 61, 34, 0.88);
+  color: #f0f7e8;
+  padding: 0.3rem 0.7rem;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+.hero-float-a {
+  width: 250px;
+  height: 180px;
+  left: 2%;
+  top: 4%;
+  transform: translateZ(90px);
+  animation: hero-float 6s ease-in-out infinite;
+}
+.hero-float-b {
+  width: 210px;
+  height: 150px;
+  right: 0;
+  top: 22%;
+  transform: translateZ(50px);
+  animation: hero-float 7s ease-in-out 0.9s infinite;
+}
+.hero-float-c {
+  width: 190px;
+  height: auto;
+  left: 12%;
+  bottom: 6%;
+  padding: 0.9rem 1rem;
+  transform: translateZ(120px);
+  background: #c4633f;
+  color: #fff7ef;
+  animation: hero-float 5.5s ease-in-out 0.4s infinite;
+}
+.hero-float-c span {
+  position: static;
+  background: transparent;
+  color: inherit;
+  padding: 0;
+  display: block;
+  font-size: 12px;
+  font-weight: 500;
+}
+.hero-float-c-num {
+  display: block;
+  font-size: 26px;
+  font-weight: 800;
+  line-height: 1.1;
+}
+.hero-ring {
+  position: absolute;
+  left: 50%;
+  top: 52%;
+  width: 0;
+  height: 0;
+  transform-style: preserve-3d;
+  animation: hero-ring-spin 36s linear infinite;
+}
+.hero-scene-stage:hover .hero-ring,
+.hero-scene-stage:focus-within .hero-ring {
+  animation-play-state: paused;
+}
+.hero-ring-card {
+  position: absolute;
+  width: 168px;
+  height: 128px;
+  margin: -64px 0 0 -84px;
+  overflow: hidden;
+  border-radius: 1.1rem;
+  border: 2px solid rgba(255, 253, 246, 0.9);
+  box-shadow: 0 18px 36px -12px rgba(38, 48, 31, 0.45);
+  transform:
+    rotateY(calc(var(--i) * (360deg / var(--n))))
+    translateZ(300px);
+  backface-visibility: hidden;
+}
+.hero-ring-card span {
+  position: absolute;
+  left: 0.6rem;
+  bottom: 0.55rem;
+  border-radius: 999px;
+  background: rgba(15, 61, 34, 0.88);
+  color: #f0f7e8;
+  padding: 0.25rem 0.65rem;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.hero-scene-hint {
+  position: absolute;
+  left: 50%;
+  bottom: -0.25rem;
+  transform: translateX(-50%);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: #5c6650;
+  white-space: nowrap;
+}
+/* compact ring used inside the admin hero slider (desktop only) */
+.hero-scene-compact {
+  position: absolute;
+  right: 2.5rem;
+  bottom: 3.5rem;
+  z-index: 5;
+  width: 260px;
+  height: 170px;
+  perspective: 900px;
+  pointer-events: none;
+}
+.hero-ring-compact {
+  left: 50%;
+  top: 50%;
+  animation-duration: 28s;
+}
+.hero-ring-compact .hero-ring-card {
+  width: 150px;
+  height: 110px;
+  margin: -55px 0 0 -75px;
+  transform:
+    rotateY(calc(var(--i) * (360deg / var(--n))))
+    translateZ(210px);
+  pointer-events: auto;
+}
+
+@keyframes hero-ring-spin {
+  from { transform: rotateY(0deg); }
+  to { transform: rotateY(360deg); }
+}
+@keyframes hero-float {
+  0%, 100% { translate: 0 0; }
+  50% { translate: 0 -10px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-ring,
+  .hero-ring-compact,
+  .hero-float-a,
+  .hero-float-b,
+  .hero-float-c {
+    animation: none !important;
+  }
+  .hero-parallax {
+    transform: none !important;
+  }
+  .reveal {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+  .tilt-card {
+    transition: none;
+  }
+  .leaf-canvas {
+    display: none;
+  }
+}
+
+/* ==========================================================================
+   All-device pass — mobile / iPhone / tablet / laptop / desktop
+   --------------------------------------------------------------------------
+   The layout was already breakpoint-driven; this block closes the gaps that
+   only show up on real hardware:
+     • iOS Safari dynamic toolbars (dvh instead of vh)
+     • notch / home-indicator safe areas (needs viewport-fit=cover)
+     • iOS focus zoom on small inputs
+     • admin tables scrolling inside their card, never the page
+     • media that can never exceed its column
+   ========================================================================== */
+html,
+body {
+  max-width: 100%;
+}
+
+img,
+video,
+canvas,
+svg {
+  max-width: 100%;
+}
+
+@supports (height: 100dvh) {
+  .h-screen {
+    height: 100dvh;
+  }
+  .min-h-screen {
+    min-height: 100dvh;
+  }
+  .max-h-screen {
+    max-height: 100dvh;
+  }
+}
+
+/* Momentum scrolling + contained overscroll for drawers and chip strips */
+.overflow-y-auto,
+.overflow-x-auto {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+}
+
+/* Any table scrolls within its own wrapper on small screens */
+.table-scroll {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  max-width: 100%;
+}
+/* Admin tables already sit in overflow-x-auto wrappers; the wrapper must
+   never exceed its card on a phone. */
+@media (max-width: 1023px) {
+  .overflow-x-auto > table {
+    min-width: 560px;
+  }
+}
+
+/* iOS Safari zooms into any focused field under 16px. Utility text sizes on
+   inputs (text-[12px] etc.) must not win on phones. */
+@media (max-width: 767px) {
+  input,
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
+
+/* Comfortable touch targets on coarse pointers (phones/tablets), without
+   inflating dense desktop admin tables. */
+@media (pointer: coarse) {
+  button,
+  [role="button"],
+  input[type="checkbox"],
+  input[type="radio"] {
+    min-height: 44px;
+  }
+  input[type="checkbox"],
+  input[type="radio"] {
+    min-width: 20px;
+  }
+}
+
+/* Fixed bottom bars / drawers clear the iPhone home indicator */
+.safe-bottom {
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+}
+.safe-top {
+  padding-top: max(0.75rem, env(safe-area-inset-top));
+}
+
+/* Very small phones (360px and below): keep two product columns readable */
+@media (max-width: 380px) {
+  .container-x {
+    padding-left: 0.75rem;
+    padding-right: 0.75rem;
+  }
+}
+
+/* Large desktop: stop content stretching edge to edge on ultrawide */
+@media (min-width: 1600px) {
+  .container-x {
+    max-width: 88rem;
+  }
+}
