@@ -986,7 +986,7 @@ export function CheckoutFlow({
                 ) : (
                   <p className="mt-1 text-[11px] leading-relaxed text-neu-muted">
                     {t(
-                      "বন্ধুকে রেফার করলে বা অর্ডারে কমিশন পেলে এখানে জমা হবে। /account/wallet দেখুন।",
+                      "পরিবার বা বন্ধুকে রেফার করলে, অথবা অর্ডারে কমিশন পেলে এখানে জমা হবে। /account/wallet দেখুন।",
                       "Earn credit by referring friends — it collects here. See /account/wallet."
                     )}
                   </p>

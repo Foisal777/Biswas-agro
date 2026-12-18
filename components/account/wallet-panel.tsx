@@ -97,7 +97,7 @@ export function WalletPanel({
       } else {
         toast.success(
           "রেফারেল যুক্ত হয়েছে",
-          "বন্ধুর প্রতিটি অর্ডার ডেলিভারি হলে কমিশন জমা হবে"
+          "আত্মীয়, বন্ধু বা পরিচিত কেউ আপনার লিংক দিয়ে অর্ডার করলে কমিশন জমা হবে"
         );
       }
       setReferred(true);
@@ -144,7 +144,7 @@ export function WalletPanel({
           <div className="space-y-3 px-4 py-4">
             <div className="flex items-center gap-2">
               <Gift className="h-4 w-4 text-leaf-400" />
-              <h2 className="text-[13.5px] font-bold">বন্ধুকে রেফার করুন</h2>
+              <h2 className="text-[13.5px] font-bold">পরিবার ও বন্ধুদের সঙ্গে শেয়ার করুন</h2>
             </div>
             <p className="text-[11.5px] leading-relaxed text-sand-100/50">
               আপনার কোড বা লিংক দিয়ে কেউ অ্যাকাউন্ট খুললে (প্রোডাক্ট শেয়ার
@@ -226,7 +226,7 @@ export function WalletPanel({
                   value={codeInput}
                   onChange={(e) => setCodeInput(e.target.value.toUpperCase())}
                   className="input flex-1 font-mono tracking-widest"
-                  placeholder="বন্ধুর কোড বা ইনফ্লুয়েন্সার কুপন"
+                  placeholder="পরিচিত কারো কোড বা ইনফ্লুয়েন্সার কুপন"
                   maxLength={16}
                 />
                 <button type="submit" className="btn-primary btn-sm" disabled={claiming}>
@@ -235,7 +235,7 @@ export function WalletPanel({
               </form>
             ) : (
               <p className="border-t border-white/[0.06] pt-3 text-[11px] text-sand-100/40">
-                ✓ আপনি ইতিমধ্যে একজন বন্ধুর রেফারেল কোড ব্যবহার করেছেন।
+                ✓ আপনি ইতিমধ্যে পরিচিত কারো রেফারেল কোড ব্যবহার করেছেন।
               </p>
             )}
           </div>
@@ -251,7 +251,7 @@ export function WalletPanel({
 
         {!ledger.length ? (
           <p className="py-10 text-center text-[12px] text-sand-100/40">
-            এখনো কোনো লেনদেন নেই — বন্ধুকে রেফার করলে এখানে জমা দেখবেন।
+            এখনো কোনো লেনদেন নেই — আত্মীয় বা বন্ধুকে রেফার করলে এখানে জমা দেখবেন।
           </p>
         ) : (
           <ul className="divide-y divide-white/[0.06]">
