@@ -1,0 +1,97 @@
+"use client";
+
+import Link from "next/link";
+import { useRef } from "react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { useLocale } from "@/lib/locale";
+
+/**
+ * components/home/category-strip.tsx
+ * --------------------------------------------------------------------------
+ * The owner asked for the categories to be visible right under the hero banner,
+ * every logo at once, and swipeable both ways. This is that strip: a single row
+ * of category tiles that scrolls by finger, trackpad, or the two arrows, with
+ * scroll-snap so a tile always lands square under the thumb.
+ *
+ * It is deliberately NOT the big "আপনার রান্নাঘরের সব কিছু" block — that one now
+ * lives further down the page. This is the shortcut row: logo, name, tap.
+ */
+type StripCategory = {
+  slug: string;
+  name_bn: string;
+  name_en: string | null;
+  icon: string | null;
+  image: string | null;
+};
+
+export function CategoryStrip({ categories }: { categories: StripCategory[] }) {
+  const { t } = useLocale();
+  const rail = useRef<HTMLDivElement>(null);
+
+  if (!categories.length) return null;
+
+  const nudge = (direction: 1 | -1) => {
+    const el = rail.current;
+    if (!el) return;
+    el.scrollBy({ left: direction * Math.max(240, el.clientWidth * 0.8), behavior: "smooth" });
+  };
+
+  return (
+    <section aria-label={t("ক্যাটাগরি শর্টকাট", "Category shortcuts")} className="container-x pt-4 sm:pt-6">
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-sand-100/60">
+          {t("ক্যাটাগরি ধরে দেখুন", "Browse by category")}
+        </p>
+        <div className="flex gap-1.5">
+          <button
+            type="button"
+            onClick={() => nudge(-1)}
+            aria-label={t("বামে সরান", "Scroll left")}
+            className="grid h-7 w-7 place-items-center rounded-full border border-white/10 bg-white/[0.06] text-sand-100/70 transition hover:bg-white/10"
+          >
+            <ChevronLeft className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
+            onClick={() => nudge(1)}
+            aria-label={t("ডানে সরান", "Scroll right")}
+            className="grid h-7 w-7 place-items-center rounded-full border border-white/10 bg-white/[0.06] text-sand-100/70 transition hover:bg-white/10"
+          >
+            <ChevronRight className="h-4 w-4" />
+          </button>
+        </div>
+      </div>
+
+      <div
+        ref={rail}
+        className="mt-2.5 flex snap-x snap-mandatory gap-2.5 overflow-x-auto pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      >
+        {categories.map((c) => (
+          <Link
+            key={c.slug}
+            href={`/categories/${c.slug}`}
+            className="group flex w-[92px] shrink-0 snap-start flex-col items-center gap-1.5 rounded-2xl border border-white/[0.07] bg-white/[0.04] px-2 py-2.5 text-center transition hover:border-leaf-500/40 hover:bg-white/[0.07]"
+          >
+            <span className="grid h-11 w-11 place-items-center overflow-hidden rounded-full bg-ink-800 text-lg ring-1 ring-white/10">
+              {c.image ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={c.image}
+                  alt=""
+                  loading="lazy"
+                  decoding="async"
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                (c.icon ?? "🌿")
+              )}
+            </span>
+            <span className="line-clamp-2 text-[11px] font-semibold leading-tight text-sand-100/85">
+              {t(c.name_bn, c.name_en ?? undefined)}
+            </span>
+          </Link>
+        ))}
+      </div>
+    </section>
+  );
+}

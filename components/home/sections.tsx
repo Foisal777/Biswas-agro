@@ -153,15 +153,27 @@ export function FeaturedProducts({
     <Reveal><section className="section container-x" aria-labelledby="featured-heading">
       <SectionHeader
         eyebrow="আজকের সেরা"
-        title={<span id="featured-heading">{headingBn}</span>}
-        subtitle="আমাদের গ্রাহকদের সবচেয়ে পছন্দের পণ্যগুলো — সীমিত স্টক, তাই দ্রুত অর্ডার করুন।"
+        title={
+          <span id="featured-heading">
+            <LocalizedText bn={headingBn} en="Today's picks" />
+          </span>
+        }
+        subtitle={
+          <LocalizedText
+            bn="আমাদের গ্রাহকদের সবচেয়ে পছন্দের পণ্যগুলো — সীমিত স্টক, তাই দ্রুত অর্ডার করুন।"
+            en="The products our customers reach for most — limited stock, so order early."
+          />
+        }
         action={<ViewAll href="/products" label="সব পণ্য" />}
       />
       {products.length ? (
         <ProductGrid products={products} />
       ) : (
         <p className="rounded-xl border border-dashed border-neu-line/70 p-8 text-center text-[13.5px] text-sand-100/55">
-          পণ্যের তালিকা এখন লোড হচ্ছে না — কয়েক সেকেন্ড পর আবার দেখা হবে।
+          <LocalizedText
+            bn="পণ্যের তালিকা এখন লোড হচ্ছে না — কয়েক সেকেন্ড পর আবার দেখা হবে।"
+            en="The product list is loading — please check again in a moment."
+          />
         </p>
       )}
     </section></Reveal>

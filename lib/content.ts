@@ -248,17 +248,17 @@ const DEFAULT_LAYOUT: Omit<HomepageSection, "id" | "updated_at">[] = [
   { key: "trust_strip", label_bn: "বিশ্বাসের স্ট্রিপ", is_visible: true, sort_order: 20, config: {} },
   { key: "featured_products", label_bn: "ফিচার্ড পণ্য", is_visible: true, sort_order: 30, config: { limit: 8, mode: "featured", heading_bn: "আজকের বাছাই" } },
   { key: "text_block", label_bn: "টেক্সট ব্লক", is_visible: true, sort_order: 40, config: { heading_bn: "আমরা কেন আলাদা", body_bn: "" } },
-  { key: "categories", label_bn: "ক্যাটাগরি", is_visible: true, sort_order: 50, config: {} },
-  { key: "combos", label_bn: "কম্বো বক্স", is_visible: true, sort_order: 60, config: {} },
-  { key: "live_farms", label_bn: "লাইভ খামার", is_visible: true, sort_order: 70, config: {} },
-  { key: "premium_plans", label_bn: "প্রিমিয়াম প্ল্যান", is_visible: true, sort_order: 80, config: {} },
+  { key: "categories", label_bn: "ক্যাটাগরি", is_visible: true, sort_order: 100, config: {} },
+  { key: "combos", label_bn: "কম্বো বক্স", is_visible: true, sort_order: 50, config: {} },
+  { key: "live_farms", label_bn: "লাইভ খামার", is_visible: true, sort_order: 60, config: {} },
+  { key: "premium_plans", label_bn: "প্রিমিয়াম প্ল্যান", is_visible: true, sort_order: 70, config: {} },
   /* The product ring sits directly under the monthly food-subscription block,
      which is where the owner asked for it. Visible by default: an existing
      database already has its 12 rows, and getHomeLayout() merges in whatever
      is missing — so this section appears on deploy with NO SQL. */
   { key: "product_ring", label_bn: "ঘোরানো পণ্যের চাকা", is_visible: true, sort_order: 85, config: { heading_bn: "চাকা ঘুরিয়ে আজকের বাজার দেখুন", limit: 12 } },
-  { key: "why_choose_us", label_bn: "কেন আমরা", is_visible: true, sort_order: 90, config: {} },
-  { key: "reviews", label_bn: "রিভিউ", is_visible: true, sort_order: 100, config: { limit: 6 } },
+  { key: "why_choose_us", label_bn: "কেন আমরা", is_visible: true, sort_order: 80, config: {} },
+  { key: "reviews", label_bn: "রিভিউ", is_visible: true, sort_order: 90, config: { limit: 6 } },
   { key: "blog", label_bn: "ব্লগ", is_visible: true, sort_order: 110, config: { limit: 3 } },
   { key: "faq", label_bn: "প্রশ্ন-উত্তর", is_visible: true, sort_order: 120, config: { limit: 5 } },
 ];
