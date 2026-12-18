@@ -4,7 +4,7 @@ import { SiteHeader } from "@/components/site-header";
 import { AnnouncementMarquee } from "@/components/announcement-marquee";
 import { SiteFooter, type FooterPaymentMethod } from "@/components/site-footer";
 import { SocialLinks } from "@/components/social-links";
-import { ContactBubble } from "@/components/chat/contact-bubble";
+import { ContactBubbleMount } from "@/components/chat/contact-bubble-mount";
 import { currentUser } from "@/lib/api";
 import { getProfileByLegacyId } from "@/lib/profile";
 import { resolvePremiumState } from "@/lib/premium";
@@ -109,7 +109,7 @@ export default async function StorefrontLayout({ children }: { children: React.R
         paymentMethods={paymentMethods}
         socials={<SocialLinks placement="footer" className="mt-5" />}
       />
-      <ContactBubble />
+      <ContactBubbleMount />
     </AuthProvider>
     </StoreInfoProvider>
   );

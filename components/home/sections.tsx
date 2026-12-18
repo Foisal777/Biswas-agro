@@ -7,7 +7,6 @@ import { SectionHeader, ViewAll } from "@/components/ui";
 import dynamic from "next/dynamic";
 import { TrustStrip } from "@/components/home/trust-strip";
 import { Reveal } from "@/components/3d/reveal";
-import { TiltCard } from "@/components/3d/tilt-card";
 import { LiveFarmsStrip } from "@/components/home/live-farms";
 
 /* Blocks that sit below the fold are code-split: they still render on the
@@ -83,8 +82,7 @@ export function CategoryGrid({ categories }: { categories: Category[] }) {
       ) : (
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-5">
         {categories.map((c, i) => (
-          <TiltCard key={c.id} className="h-full" maxTilt={8}>
-          <Link
+          <Link key={c.id}
             href={`/categories/${c.slug}`}
             className="card card-hover group relative block h-full overflow-hidden"
             style={{ animationDelay: `${i * 40}ms` }}
@@ -120,7 +118,6 @@ export function CategoryGrid({ categories }: { categories: Category[] }) {
               </span>
             </div>
           </Link>
-          </TiltCard>
         ))}
       </div>
       )}
