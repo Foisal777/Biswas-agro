@@ -1,0 +1,237 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
+import {
+  ChevronDown,
+  Globe,
+  Heart,
+  Menu,
+  Search,
+  ShoppingBag,
+} from "lucide-react";
+import { useCart } from "@/lib/cart";
+import { useLocale } from "@/lib/locale";
+import { nav, site } from "@/lib/site";
+import { CartDrawer } from "./cart-drawer";
+import { UserMenu } from "./account/user-menu";
+import { SearchBox } from "./shop/search-box";
+import { MobileNav } from "./mobile-nav";
+
+type Cat = { slug: string; name_bn: string; name_en: string; icon: string | null };
+
+export function SiteHeader({
+  categories,
+  user,
+}: {
+  categories: Cat[];
+  user: { name: string | null; role?: string; avatar?: string | null; premium?: boolean } | null;
+}) {
+  const { t, toggle, locale } = useLocale();
+  const cart = useCart();
+  const pathname = usePathname();
+
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [cartOpen, setCartOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [catOpen, setCatOpen] = useState(false);
+
+  useEffect(() => {
+    setMenuOpen(false);
+    setCatOpen(false);
+    setSearchOpen(false);
+  }, [pathname]);
+
+  return (
+    <>
+      {/* ── Header — flat, hairline-bordered. It used to be a floating
+             neumorphic pill with a rounded-2xl border and a two-layer
+             shadow, which read as a "frame" pasted over every page. The bar is
+             now just the page's top edge: solid backdrop, one hairline, no
+             radius, no shadow. Same sticky behaviour, so nothing moves. */}
+      <header
+        className="sticky top-0 z-50 border-b border-forest-900/10 bg-[#faf6ec]/90 shadow-[0_1px_0_rgba(196,99,63,0.25)] backdrop-blur-md"
+        style={{ paddingTop: "env(safe-area-inset-top)" }}
+      >
+        <div className="container-x">
+          <div className="flex h-[62px] items-center gap-1.5 px-0 min-[400px]:gap-2 sm:h-[66px] sm:gap-3">
+            {/* Mobile menu button */}
+            <button
+              onClick={() => setMenuOpen(true)}
+              className="neu-icon-btn h-11 w-11 shrink-0 lg:hidden"
+              aria-label={t("মেনু খুলুন", "Open menu")}
+              aria-expanded={menuOpen}
+            >
+              <Menu className="h-5 w-5" />
+            </button>
+
+            {/* Wordmark instead of the emblem + wordmark lockup. The emblem is a
+                detailed illustration; at 44 px beside a busy nav it competed
+                with the category chips and read as a sticker rather than a
+                brand mark. Type scales cleanly from 320 px up and needs no
+                image request on the LCP path. */}
+            <Link
+              href="/"
+              className="min-w-0 shrink rounded-lg px-1 py-1 transition-colors hover:text-neu-accent-strong"
+              aria-label={`${site.nameBn} — হোম`}
+            >
+              <span className="flex min-w-0 items-baseline gap-1.5">
+                <span className="truncate text-[17px] font-extrabold leading-none tracking-tight text-forest-900 sm:text-[19px]">
+                  বিশ্বাস <span className="text-forest-700">এগ্রো</span>
+                  <span className="ml-1 inline-block h-2 w-2 rounded-full bg-limeleaf align-middle" aria-hidden />
+                </span>
+                <span className="hidden text-[10px] font-bold uppercase tracking-[0.18em] text-neu-muted sm:inline">
+                  Bishwas Agro
+                </span>
+              </span>
+            </Link>
+
+            {/* Social icons live in the footer only (owner request) — the
+                header stays for shopping: nav, search, account, cart. */}
+
+            {/* Desktop nav */}
+            <nav className="ml-1 hidden items-center gap-0.5 lg:flex" aria-label={t("প্রধান মেনু", "Main navigation")}>
+              <div className="relative">
+                <button
+                  onClick={() => setCatOpen((v) => !v)}
+                  onBlur={() => window.setTimeout(() => setCatOpen(false), 150)}
+                  className="flex items-center gap-1 rounded-full px-3.5 py-2 text-[13.5px] font-medium text-neu-muted transition hover:text-neu-ink"
+                  aria-expanded={catOpen}
+                >
+                  {t("ক্যাটাগরি", "Categories")}
+                  <ChevronDown className={`h-3.5 w-3.5 transition ${catOpen ? "rotate-180" : ""}`} />
+                </button>
+                {catOpen ? (
+                  <div className="absolute left-0 top-full z-50 mt-3 grid w-[520px] grid-cols-2 gap-0.5 rounded-2xl border border-white/80 bg-neu-surface p-2 shadow-neu animate-pop">
+                    {categories.map((c) => (
+                      <Link
+                        key={c.slug}
+                        href={`/categories/${c.slug}`}
+                        className="flex items-center gap-2.5 rounded-2xl px-3 py-2.5 text-[13px] text-neu-ink transition hover:bg-white/70 hover:text-neu-accent-strong"
+                      >
+                        <span className="text-base" aria-hidden>{c.icon ?? "🌿"}</span>
+                        <span className="font-medium">{t(c.name_bn, c.name_en)}</span>
+                      </Link>
+                    ))}
+                    <Link
+                      href="/categories"
+                      className="col-span-2 mt-1 rounded-2xl bg-neu-accent-soft px-3 py-2.5 text-center text-[12.5px] font-semibold text-neu-accent-strong transition hover:bg-neu-accent hover:text-white"
+                    >
+                      {t("সব ক্যাটাগরি দেখুন →", "View all categories →")}
+                    </Link>
+                  </div>
+                ) : null}
+              </div>
+
+                          {/* The dropdown above IS the category entry — nav also lists
+                /categories first, which showed ক্যাটাগরি twice on desktop. */}
+              {nav.filter((item) => item.href !== "/categories").slice(0, 5).map((item) => {
+                const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    className={`rounded-full px-3.5 py-2 text-[13.5px] font-medium transition ${
+                      active
+                        ? "bg-forest-900 text-white shadow-sm"
+                        : "text-neu-muted hover:bg-white/70 hover:text-forest-900"
+                    }`}
+                  >
+                    {t(item.labelBn, item.labelEn)}
+                  </Link>
+                );
+              })}
+            </nav>
+
+            {/* Desktop search — with live suggestions (see components/shop/search-box) */}
+            <div className="ml-auto hidden min-w-0 max-w-sm flex-1 xl:block">
+              <SearchBox />
+            </div>
+
+            {/* Actions */}
+            <div className="ml-auto flex shrink-0 items-center gap-1 xl:ml-0">
+              <button
+                onClick={() => setSearchOpen((v) => !v)}
+                className="neu-icon-btn h-10 w-10 xl:hidden"
+                aria-label={t("খুঁজুন", "Search")}
+                aria-expanded={searchOpen}
+              >
+                <Search className="h-[18px] w-[18px]" />
+              </button>
+
+              {/* The language switch belongs in the open, next to the other
+                  controls, not at the bottom of a scrolling drawer. From 390 px
+                  (where the bar has room left over for the wordmark) it is a
+                  globe here; from sm up it carries its label. The label names
+                  the language you would switch TO — "English" while the page is
+                  in Bangla is the word a stranded visitor is scanning for.
+                  Phones narrower than 390 px get exactly this switch, with the
+                  label always visible, at the top of the drawer (see
+                  components/mobile-nav.tsx). */}
+              <button
+                onClick={toggle}
+                className="hidden w-9 shrink-0 items-center justify-center gap-1.5 rounded-full py-2 text-[12px] font-semibold text-neu-muted transition hover:text-neu-ink min-[390px]:flex sm:w-auto sm:px-2.5"
+                aria-label={
+                  locale === "bn"
+                    ? "ভাষা পরিবর্তন করুন — English"
+                    : "Change language — বাংলা"
+                }
+              >
+                <Globe className="h-[17px] w-[17px] shrink-0" />
+                <span className="hidden sm:inline">{locale === "bn" ? "English" : "বাংলা"}</span>
+              </button>
+
+              {/* prefetch={false}: this route redirects to /login for a guest, so
+                  prefetching it on every page cost a redirect round-trip and a
+                  console error for a page the visitor may never open. */}
+              <Link
+                href="/account/wishlist"
+                prefetch={false}
+                className="neu-icon-btn hidden h-10 w-10 sm:grid"
+                aria-label={t("পছন্দের তালিকা", "Wishlist")}
+              >
+                <Heart className="h-[18px] w-[18px]" />
+              </Link>
+
+              {/* Identity comes from AuthProvider (Supabase session); the server
+                  prop only carries the premium badge. */}
+              <UserMenu premium={user?.premium ?? false} />
+
+              <button
+                onClick={() => setCartOpen(true)}
+                className="neu-icon-btn relative h-10 w-10"
+                aria-label={t(`কার্ট, ${cart.count}টি পণ্য`, `Cart, ${cart.count} items`)}
+              >
+                <ShoppingBag className="h-[18px] w-[18px]" />
+                {cart.count > 0 ? (
+                  <span className="absolute -right-0.5 -top-0.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-neu-accent px-1 text-[10px] font-bold text-white shadow-neu-xs">
+                    {cart.count}
+                  </span>
+                ) : null}
+              </button>
+            </div>
+          </div>
+
+          {/* Mobile / tablet search row — same component, so the suggestions
+              and the keyboard behaviour are identical on every screen size. */}
+          {searchOpen ? (
+            <div className="animate-fade-in px-1 pb-1 pt-2 xl:hidden">
+              <SearchBox autoFocus onSubmitted={() => setSearchOpen(false)} />
+            </div>
+          ) : null}
+        </div>
+      </header>
+
+      <MobileNav
+        open={menuOpen}
+        onClose={() => setMenuOpen(false)}
+        onOpenCart={() => setCartOpen(true)}
+        categories={categories}
+        user={user ? { name: user.name } : null}
+      />
+
+      <CartDrawer open={cartOpen} onClose={() => setCartOpen(false)} />
+    </>
+  );
+}
