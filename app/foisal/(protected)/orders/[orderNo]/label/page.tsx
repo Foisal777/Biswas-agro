@@ -16,6 +16,12 @@ export const dynamic = "force-dynamic";
 
 export const metadata = { title: "অর্ডার রসিদ", robots: { index: false } };
 
+/** BA-261218-0001 → INV-261218-0001: a document number the customer can quote
+    that is never confused with the order number printed right beside it. */
+function invoiceNo(orderNo: string): string {
+  return orderNo.replace(/^BA-/i, "INV-");
+}
+
 /**
  * The admin's receipt for one order — the SAME sheet the seller prints
  * (components/receipt/receipt-sheet.tsx), so the box never carries two
@@ -54,6 +60,7 @@ export default async function LabelPage({ params }: { params: Promise<{ orderNo:
     brand: { nameBn: store.name, nameEn: store.name_en, tagline: site.taglineBn, domain: site.domain },
     vendor,
     meta: [
+      { label: "ইনভয়েস নম্বর", value: invoiceNo(parcel.order_no), mono: true },
       { label: "অর্ডার নম্বর", value: parcel.order_no, mono: true },
       { label: "তারিখ", value: formatDateBn(parcel.created_at) },
       { label: "স্টেটাস", value: orderStatusLabelBn[parcel.status] ?? parcel.status },
