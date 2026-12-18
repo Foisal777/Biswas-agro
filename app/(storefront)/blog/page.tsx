@@ -67,7 +67,28 @@ export default async function BlogPage() {
         </Link>
       ) : null}
 
-      <SectionHeader title="সব লেখা" subtitle={`${posts.length}টি লেখা`} />
+      {posts.length ? (
+        <SectionHeader title="সব লেখা" subtitle={`${posts.length}টি লেখা`} />
+      ) : (
+        /* An empty blog used to render a heading over a blank grid — it read as
+           a broken page. Say what is happening and give the visitor somewhere
+           to go instead. */
+        <div className="card p-8 text-center">
+          <p className="text-[15px] font-bold">এখনো কোনো লেখা প্রকাশিত হয়নি</p>
+          <p className="mx-auto mt-2 max-w-md text-[12.5px] leading-relaxed text-sand-100/55">
+            ব্লগের লেখা এখনো যোগ করা হয়নি। ততক্ষণ তাজা সবজি ও খামারের পণ্য দেখে আসুন —
+            প্রতি পণ্যের পাশে খামারি ও সংগ্রহের তারিখ দেওয়া থাকে।
+          </p>
+          <div className="mt-4 flex flex-wrap justify-center gap-2">
+            <Link href="/products" className="btn-primary btn-sm">
+              পণ্য দেখুন
+            </Link>
+            <Link href="/contact" className="btn-ghost btn-sm">
+              যোগাযোগ করুন
+            </Link>
+          </div>
+        </div>
+      )}
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {rest.map((post) => (

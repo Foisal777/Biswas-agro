@@ -2,7 +2,8 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { CreditCard, MonitorSmartphone, Video } from "lucide-react";
 import { currentUser } from "@/lib/api";
-import { db } from "@/lib/db";
+import { DbUnavailable } from "@/components/account/db-unavailable";
+import { db, isDbConfigured } from "@/lib/db";
 import { resolvePremiumState, premiumStatusLabelBn, tierLabelBn } from "@/lib/premium";
 import { PushOptIn } from "@/components/push-opt-in";
 import { PremiumControls } from "@/components/live/premium-controls";
@@ -12,6 +13,9 @@ export const dynamic = "force-dynamic";
 export const metadata = { title: "প্রিমিয়াম সাবস্ক্রিপশন", robots: { index: false } };
 
 export default async function AccountPremiumPage() {
+  /* No database → do not crash; the panel explains why. */
+  if (!isDbConfigured()) return <DbUnavailable />;
+
   const user = await currentUser().catch(() => null);
   if (!user) redirect("/login?next=/account/premium");
 

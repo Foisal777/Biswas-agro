@@ -1,29 +1,37 @@
 import { db, isDbConfigured } from "@/lib/db";
 import { getCategories } from "@/lib/data";
 import { SimpleManager } from "@/components/admin/simple-manager";
+import { DemoCatalogueBanner } from "@/components/admin/demo-catalogue-banner";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminCategoriesPage() {
+  const dbReady = isDbConfigured();
   const cats = await getCategories(false);
   let rows: Record<string, unknown>[] = cats as unknown as Record<string, unknown>[];
+  let stored = 0;
 
-  if (isDbConfigured()) {
+  if (dbReady) {
     try {
-      const { data } = await db().from("categories").select("*").order("sort_order");
-      if (data?.length) rows = data;
+      const { data, count } = await db()
+        .from("categories")
+        .select("*", { count: "exact" })
+        .order("sort_order");
+      stored = count ?? data?.length ?? 0;
+      if (data?.length) rows = data as Record<string, unknown>[];
     } catch {
-      /* fall back */
+      /* fall back to the demo categories already in `rows` */
     }
   }
 
   return (
     <SimpleManager
       title="ক্যাটাগরি"
-      subtitle={`${rows.length}টি ক্যাটাগরি`}
+      subtitle={`${rows.length}টি ক্যাটাগরি${stored ? "" : " (ডেমো)"}`}
       resource="categories"
       initial={rows}
-      dbReady={isDbConfigured()}
+      dbReady={dbReady}
+      notice={dbReady && !stored ? <DemoCatalogueBanner rows={rows.length} what="ক্যাটাগরি" /> : null}
       emptyRow={{ slug: "", name_bn: "", name_en: "", description_bn: "", icon: "🌿", sort_order: 0, is_active: true }}
       columns={[
         { key: "icon", label: "আইকন", format: "icon" },

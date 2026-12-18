@@ -2,7 +2,8 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Layers, Plus } from "lucide-react";
 import { currentUser } from "@/lib/api";
-import { db } from "@/lib/db";
+import { DbUnavailable } from "@/components/account/db-unavailable";
+import { db, isDbConfigured } from "@/lib/db";
 import { SavedCombos } from "@/components/saved-combos";
 
 export const dynamic = "force-dynamic";
@@ -10,6 +11,9 @@ export const dynamic = "force-dynamic";
 export const metadata = { title: "আমার কম্বো", robots: { index: false } };
 
 export default async function SavedCombosPage() {
+  /* No database → do not crash; the panel explains why. */
+  if (!isDbConfigured()) return <DbUnavailable />;
+
   const user = await currentUser().catch(() => null);
   if (!user) redirect("/login?next=/account/combos");
 

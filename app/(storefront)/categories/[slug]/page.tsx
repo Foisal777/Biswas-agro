@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { ChevronRight } from "lucide-react";
 import { decodeRouteParam } from "@/lib/format";
-import { getCategories, getProducts, lookupCategoryBySlug } from "@/lib/data";
+import { getCategories, getProducts, lookupCategoryBySlug, resolveCategoryAlias } from "@/lib/data";
 import { ProductBrowser } from "@/components/shop/product-browser";
 import { breadcrumbLd, dynamicAlternates, jsonLdScript } from "@/lib/seo";
 import { BackLink } from "@/components/back-link";
@@ -56,7 +56,14 @@ export default async function CategoryPage({ params }: { params: Promise<{ slug:
     throw new Error(`category lookup failed for "${slug}" — retry instead of 404`);
   }
   const category = found.value;
-  if (!category) notFound();
+  if (!category) {
+    /* The hero links use readable English slugs ("vegetables"); the catalogue
+       uses its own slugs. A permanent redirect keeps those links working —
+       and keeps the search engines pointed at the canonical URL. */
+    const alias = await resolveCategoryAlias(slug);
+    if (alias) permanentRedirect(`/categories/${alias}`);
+    notFound();
+  }
 
   const [products, categories] = await Promise.all([
     getProducts({ categorySlug: slug }),

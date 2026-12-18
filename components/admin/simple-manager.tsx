@@ -277,6 +277,7 @@ export function SimpleManager({
   fields,
   emptyRow,
   dbReady = true,
+  notice,
 }: {
   title: string;
   subtitle?: string;
@@ -286,6 +287,8 @@ export function SimpleManager({
   fields: Field[];
   emptyRow: Record<string, unknown>;
   dbReady?: boolean;
+  /** Optional strip under the header (the demo-catalogue import banner). */
+  notice?: React.ReactNode;
 }) {
   const router = useRouter();
   const toast = useToast();
@@ -295,6 +298,11 @@ export function SimpleManager({
   const [saving, setSaving] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [confirmId, setConfirmId] = useState<string | null>(null);
+
+  /* Demo rows (lib/fallback-catalog.ts) have ids like "fallback-palong-shak".
+     They are not database rows, so PATCH/DELETE would fail with a confusing
+     server error — say why instead. */
+  const isDemoRow = (id: unknown) => typeof id === "string" && id.startsWith("fallback-");
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
@@ -325,6 +333,10 @@ export function SimpleManager({
   }
 
   async function remove(id: string) {
+    if (isDemoRow(id)) {
+      toast.error("এটি ডেমো সারি", "আগে ডেমো ক্যাটালগ ডেটাবেসে আনুন।");
+      return;
+    }
     try {
       const res = await fetch(`/api/foisal/${resource}?id=${id}`, { method: "DELETE" });
       const json = await res.json();
@@ -339,6 +351,10 @@ export function SimpleManager({
   }
 
   function open(row: Record<string, unknown>) {
+    if (isDemoRow(row.id)) {
+      toast.error("এটি ডেমো সারি", "আগে ডেমো ক্যাটালগ ডেটাবেসে আনুন — তারপর এডিট করা যাবে।");
+      return;
+    }
     setForm(structuredClone(row));
     setErrors({});
   }
@@ -360,6 +376,8 @@ export function SimpleManager({
           ডেটাবেস সংযুক্ত নেই — শুধুমাত্র পড়া যাচ্ছে।
         </p>
       ) : null}
+
+      {notice}
 
       <div className="card overflow-hidden">
         <div className="overflow-x-auto">

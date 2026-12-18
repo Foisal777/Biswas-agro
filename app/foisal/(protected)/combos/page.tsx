@@ -1,5 +1,7 @@
 import { db, isDbConfigured } from "@/lib/db";
+import { FALLBACK_COMBOS } from "@/lib/fallback-catalog";
 import { SimpleManager } from "@/components/admin/simple-manager";
+import { DemoCatalogueBanner } from "@/components/admin/demo-catalogue-banner";
 
 export const dynamic = "force-dynamic";
 
@@ -11,28 +13,36 @@ export const dynamic = "force-dynamic";
  * resource route), so a change shows on the next visit instead of minutes later.
  */
 export default async function AdminCombosPage() {
+  const dbReady = isDbConfigured();
   let rows: Record<string, unknown>[] = [];
+  let stored = 0;
 
-  if (isDbConfigured()) {
+  if (dbReady) {
     try {
-      const { data } = await db()
+      const { data, count } = await db()
         .from("combos")
-        .select("*")
+        .select("*", { count: "exact" })
         .order("sort_order", { ascending: true })
         .order("created_at", { ascending: false });
-      rows = data ?? [];
+      rows = (data ?? []) as Record<string, unknown>[];
+      stored = count ?? rows.length;
     } catch {
       rows = [];
     }
   }
 
+  /* Never show an empty screen when the storefront is showing demo combos:
+     list the demo rows (read-only) with the one-click import banner. */
+  if (!stored) rows = FALLBACK_COMBOS as unknown as Record<string, unknown>[];
+
   return (
     <SimpleManager
       title="কম্বো বক্স"
-      subtitle={`${rows.length}টি কম্বো · স্টোরফ্রন্টের /combos পেজে সক্রিয়গুলো দেখায়`}
+      subtitle={`${rows.length}টি কম্বো${!stored ? " (ডেমো)" : ""} · স্টোরফ্রন্টের /combos পেজে সক্রিয়গুলো দেখায়`}
       resource="combos"
       initial={rows}
-      dbReady={isDbConfigured()}
+      dbReady={dbReady}
+      notice={dbReady && !stored ? <DemoCatalogueBanner rows={rows.length} what="কম্বো বক্স" /> : null}
       emptyRow={{
         name_bn: "",
         name_en: "",

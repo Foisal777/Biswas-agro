@@ -7,6 +7,7 @@ import { Edit3, ImagePlus, Plus, Search, Trash2, X } from "lucide-react";
 import { useToast } from "@/lib/toast";
 import { money, toBn } from "@/lib/format";
 import { Spinner } from "@/components/ui";
+import { DemoCatalogueBanner } from "@/components/admin/demo-catalogue-banner";
 import type { Product } from "@/lib/types";
 
 type CategoryRef = { id: string; name_bn: string };
@@ -37,10 +38,13 @@ export function ProductManager({
   initial,
   categories,
   dbReady,
+  stored,
 }: {
   initial: Product[];
   categories: CategoryRef[];
   dbReady: boolean;
+  /** How many products are really in the database (0 = the list is demo data). */
+  stored: number;
 }) {
   const router = useRouter();
   const toast = useToast();
@@ -53,6 +57,22 @@ export function ProductManager({
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
 
+  /* Demo rows come from lib/fallback-catalog.ts, not the database: their ids
+     start with "fallback-". They can be listed and previewed, but there is no
+     row to UPDATE — so editing one is refused with a reason instead of a
+     confusing "সংরক্ষণ ব্যর্থ" from the API. */
+  const isDemoRow = (id: string) => id.startsWith("fallback-");
+
+  /* Only a real (UUID) category can be attached to a new product. While the
+     database is empty every category is a demo row with a slug id, so "নতুন
+     পণ্য" would open a form whose category can never validate — send the owner
+     to the import button instead. */
+  const realCategories = categories.filter((c) =>
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(c.id)
+  );
+  const demoRows = products.filter((p) => isDemoRow(p.id)).length;
+  const canImportDemo = dbReady && stored === 0 && demoRows > 0;
+
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return products;
@@ -62,11 +82,25 @@ export function ProductManager({
   }, [products, query]);
 
   function openNew() {
-    setEditing({ ...emptyForm, category_id: categories[0]?.id ?? "" });
+    if (!realCategories.length) {
+      toast.error(
+        "ক্যাটাগরি এখনো ডেটাবেসে নেই",
+        "আগে “ডেমো ক্যাটালগ ডেটাবেসে আনুন” চাপুন — তারপর নতুন পণ্য যোগ করা যাবে।"
+      );
+      return;
+    }
+    setEditing({ ...emptyForm, category_id: realCategories[0].id });
     setErrors({});
   }
 
   function openEdit(p: Product) {
+    if (isDemoRow(p.id)) {
+      toast.error(
+        "এটি ডেমো পণ্য",
+        "আগে উপরের \"ডেটাবেসে আনুন\" বাটনে চাপ দিন — তারপর এডিট করা যাবে।"
+      );
+      return;
+    }
     setEditing({
       id: p.id,
       slug: p.slug,
@@ -170,6 +204,17 @@ export function ProductManager({
         </p>
       ) : null}
 
+      {/* The list below may be the built-in demo catalogue (ids "fallback-*"):
+          one click writes it into the database, then every row is editable. */}
+      {canImportDemo ? <DemoCatalogueBanner rows={demoRows} what="পণ্য" /> : null}
+
+      {dbReady && stored === 0 && !demoRows ? (
+        <p className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-[11.5px] text-sand-100/55">
+          ডেটাবেসে কোনো পণ্য নেই — <strong>নতুন পণ্য</strong> দিয়ে শুরু করুন, অথবা
+          Supabase SQL Editor-এ <span className="font-mono">supabase/sql/11_seed_sample_data.sql</span> চালান।
+        </p>
+      ) : null}
+
       <label className="relative block max-w-sm">
         <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-sand-100/30" />
         <input
@@ -221,14 +266,26 @@ export function ProductManager({
                         {p.is_active ? "সক্রিয়" : "নিষ্ক্রিয়"}
                       </span>
                       {p.is_featured ? <span className="badge !text-[9px] bg-amber-500/15 text-amber-300">ফিচার্ড</span> : null}
+                      {isDemoRow(p.id) ? (
+                        <span className="badge !text-[9px] bg-sky-500/15 text-sky-300" title="ডেমো ক্যাটালগ — ডেটাবেসে নেই">
+                          ডেমো
+                        </span>
+                      ) : null}
                     </div>
                   </td>
                   <td className="px-3 py-2">
                     <div className="flex items-center justify-end gap-1">
-                      <button onClick={() => openEdit(p)} className="rounded-lg p-1.5 text-sand-100/55 hover:bg-white/10 hover:text-sand-100" aria-label="এডিট">
+                      <button
+                        onClick={() => openEdit(p)}
+                        className={`rounded-lg p-1.5 hover:bg-white/10 hover:text-sand-100 ${
+                          isDemoRow(p.id) ? "text-sand-100/25" : "text-sand-100/55"
+                        }`}
+                        aria-label={isDemoRow(p.id) ? "ডেমো সারি — আগে ডেটাবেসে আনুন" : "এডিট"}
+                        title={isDemoRow(p.id) ? "ডেমো সারি — আগে ডেটাবেসে আনুন" : "এডিট"}
+                      >
                         <Edit3 className="h-3.5 w-3.5" />
                       </button>
-                      {confirmDelete === p.id ? (
+                      {isDemoRow(p.id) ? null : confirmDelete === p.id ? (
                         <span className="flex items-center gap-1">
                           <button onClick={() => remove(p.id)} className="rounded-lg bg-red-500/20 px-2 py-1 text-[10px] text-red-200">নিশ্চিত</button>
                           <button onClick={() => setConfirmDelete(null)} className="rounded-lg px-1.5 py-1 text-[10px] text-sand-100/50">না</button>
@@ -287,7 +344,7 @@ export function ProductManager({
                 <span className="label">ক্যাটাগরি *</span>
                 <select required value={editing.category_id} onChange={(e) => setEditing({ ...editing, category_id: e.target.value })} className="input">
                   <option value="">নির্বাচন করুন</option>
-                  {categories.map((c) => (
+                  {realCategories.map((c) => (
                     <option key={c.id} value={c.id} className="bg-ink-800">{c.name_bn}</option>
                   ))}
                 </select>

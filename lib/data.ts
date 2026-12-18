@@ -267,6 +267,17 @@ async function lookup<T>(fn: (signal: AbortSignal) => Promise<T>, key = "row"): 
   return { state: "error", error: new DataUnavailableError(key) };
 }
 
+/**
+ * No database configured at all (local demo mode, first deploy before the env
+ * vars are set): the built-in demo catalogue IS the entire catalogue. So a slug
+ * that is not in it is a genuine 404 — not an outage. Without this branch every
+ * unknown /products/<slug>, /combos/<slug>, /categories/<slug> and /blog/<slug>
+ * answered 500 instead of the not-found page the caller renders.
+ */
+function offlineLookup<T>(value: T): Lookup<T> {
+  return { state: "ok", value };
+}
+
 /* --------------------------------------------------------------- categories */
 export async function getCategories(activeOnly = true): Promise<Category[]> {
   const outcome = await safeOutcome(
@@ -358,6 +369,7 @@ export async function lookupProductBySlug(slug: string): Promise<Lookup<Product 
   if (fallback && (result.state === "error" || (await dbCatalogueEmpty()))) {
     return { state: "ok", value: serveFallback(fallback) };
   }
+  if (result.state === "error" && !isDbConfigured()) return offlineLookup(null);
   return result;
 }
 
@@ -368,6 +380,7 @@ export async function lookupComboBySlug(slug: string): Promise<Lookup<Combo | nu
   if (fallback && (result.state === "error" || (await dbCatalogueEmpty()))) {
     return { state: "ok", value: serveFallback(fallback) };
   }
+  if (result.state === "error" && !isDbConfigured()) return offlineLookup(null);
   return result;
 }
 
@@ -378,11 +391,56 @@ export async function lookupCategoryBySlug(slug: string): Promise<Lookup<Categor
   if (fallback && (result.state === "error" || (await dbCatalogueEmpty()))) {
     return { state: "ok", value: serveFallback(fallback) };
   }
+  if (result.state === "error" && !isDbConfigured()) return offlineLookup(null);
   return result;
 }
 
-export function lookupBlogPost(slug: string): Promise<Lookup<BlogPost | null>> {
-  return lookup((signal) => q.getBlogPost(slug, signal), "post");
+/* ==========================================================================
+   Category aliases — English "shop" slugs used by the marketing components
+   --------------------------------------------------------------------------
+   The hero ring and the /live/dairy CTA link to /categories/vegetables,
+   /categories/fruits, … — readable URLs that were hard-coded before the
+   catalogue existed. The catalogue itself uses transliterated Bengali slugs
+   (shakshobji, folmul, dudh-dudhgiyo, deshi-dim, mach, modhu-organic …), so
+   those links answered 404 on every visit.
+
+   The alias table is the bridge, and it is checked LAST — an owner who has a
+   real category called "vegetables" keeps it, because the normal slug lookup
+   runs first. Unknown aliases still 404.
+
+   Adding a category with a new English slug? Add one line here.
+   ========================================================================== */
+const CATEGORY_ALIASES: Record<string, string[]> = {
+  vegetables: ["shakshobji", "sobji"],
+  fruits: ["folmul", "fol"],
+  dairy: ["dudh-dudhgiyo", "dudh"],
+  eggs: ["deshi-dim", "dim"],
+  fish: ["mach"],
+  meat: ["mangsho"],
+  honey: ["modhu-organic", "modhu"],
+  organic: ["modhu-organic"],
+  staples: ["chal-dal-mosla"],
+  agri: ["krishi-upokoron"],
+};
+
+/**
+ * Resolve an English alias to a slug that really exists in the catalogue.
+ * Returns null when the alias is unknown or its target is not in the catalogue.
+ */
+export async function resolveCategoryAlias(slug: string): Promise<string | null> {
+  const candidates = CATEGORY_ALIASES[slug.toLowerCase()];
+  if (!candidates?.length) return null;
+  const categories = await getCategories(false);
+  const known = new Set(categories.map((c) => c.slug));
+  return candidates.find((candidate) => known.has(candidate)) ?? null;
+}
+
+export async function lookupBlogPost(slug: string): Promise<Lookup<BlogPost | null>> {
+  const result = await lookup((signal) => q.getBlogPost(slug, signal), "post");
+  /* No DB at all → the post does not exist (there is no demo blog), so the
+     page can render its not-found state instead of a 500. */
+  if (result.state === "error" && !isDbConfigured()) return offlineLookup(null);
+  return result;
 }
 
 export async function getRelatedProducts(product: Product, limit = 4): Promise<Product[]> {
