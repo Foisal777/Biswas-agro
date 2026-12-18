@@ -359,7 +359,8 @@ components/         UI: home, shop, cart, checkout, admin, seller, live,
 lib/                Data layer: queries, orders, payments, premium, wallet,
                     referral, coupons, delivery, SEO, Supabase clients,
                     remote-images, bd-locations, validation, permissions…
-supabase/sql/       FULL_SETUP_ONE_FILE.sql (01–37 এক ফাইলে, §7) + 00–37 numbered files + ALL_IN_ONE.sql (01–10)
+supabase/sql/       RESET_AND_FULL_SETUP.sql (§7, সব মুছে নতুন) + FULL_SETUP_ONE_FILE.sql
+                    (01–37 এক ফাইলে) + MAKE_ADMINS.sql (admin, আলাদা) + 00–37 নাম্বার করা ফাইল
 scripts/            Type generator, SQL/column/permission checkers, security
                     scan, bundle budget, payment/order/tracking tests
 docs/               Live-camera guides, security/audit/deploy notes
@@ -493,15 +494,19 @@ Not used by this app — do **not** add: `JWT_SECRET`, `ADMIN_EMAIL`,
    `v_email` বদলে নিন), শক্ত password, ☑ **Auto Confirm User**।
 2. SQL Editor-এ পুরো `FULL_SETUP_ONE_FILE.sql` paste করে **Run** চাপুন — একবারই।
 3. শেষে **"FULL SETUP DONE"** দেখলেই হয়ে গেছে। তারপর site redeploy করুন।
-আগেই `ALL_IN_ONE.sql` (01–10) চালিয়ে থাকলেও এই ফাইল পুরোটা চালানো
+আগে শুধু `ALL_IN_ONE.sql` (পুরোনো, 01–10) চালিয়ে থাকলেও এই ফাইল পুরোটা চালানো
 নিরাপদ — guarded/idempotent, duplicate হবে না।
+
+**সব মুছে একেবারে নতুন করে শুরু করতে চান?** → `RESET_AND_FULL_SETUP.sql`
+(ওই একটাই ফাইল: প্রথমে 00 রিসেট, তারপর 01–37)। ⚠️ এতে সব অর্ডার/পেমেন্ট/পণ্য মুছে যাবে,
+আগে Backup নিন। admin আলাদাই: `MAKE_ADMINS.sql`।
 
 **Alternative — numbered path:**
 1. Create a project at https://supabase.com/dashboard (region:
    Southeast Asia / Singapore is closest to Bangladesh).
 2. SQL Editor → run the files in `supabase/sql/` **in number order**.
-   `ALL_IN_ONE.sql` combines only 01–10 (schema) — after it you still
-   need 11–37. `FULL_SETUP_ONE_FILE.sql` above does everything at once.
+   `FULL_SETUP_ONE_FILE.sql` (and its identical copy `ALL_IN_ONE.sql`) does
+   everything at once; `RESET_AND_FULL_SETUP.sql` wipes first and then rebuilds.
 3. Create the admin user, then run `12_make_admin.sql` (§8).
 4. Authentication → URL Configuration: Site URL
    `https://bishwasagro.vercel.app`, Redirect URLs
@@ -826,7 +831,11 @@ components/          UI (admin/, shop/, live/, payments/, home/, account/)
 নাহলে যেকোনো লগইন করা গ্রাহক ব্রাউজারের key দিয়ে সব চ্যাট, স্টাফদের ফোন/ইমেইল আর
 নিজের ট্রায়ালের মেয়াদ পর্যন্ত পড়তে/লিখতে পারবে। বিস্তারিত ওই ফাইলের মাথায়।
 
-**⭐ সবচেয়ে সহজ:** `FULL_SETUP_ONE_FILE.sql` = `01`–`37` সব এক ফাইলে (সিড/অ্যাডমিন/পেমেন্ট/সিকিউরিটি লক সহ, শুধু 00 রিসেট ছাড়া) — একবার paste করে Run। `ALL_IN_ONE.sql` = শুধু `01`–`10`।
+**⭐ সবচেয়ে সহজ (৩টি ফাইল, সবই `supabase/sql/`-এ):**
+`RESET_AND_FULL_SETUP.sql` = প্রথমে সব মুছে ফেলে, তারপর `01`–`37` পুরোটা বানায় (এক ফাইল, এক paste);
+`FULL_SETUP_ONE_FILE.sql` = একই জিনিস কিন্তু **ডেটা মোছে না** (`ALL_IN_ONE.sql` এখন এটারই হুবহু কপি);
+`MAKE_ADMINS.sql` = শুধু admin বানানোর আলাদা ফাইল (আপনার e-mail বসিয়ে যতবার খুশি চালান)।
+বিস্তারিত: `supabase/sql/README.md`।
 SQL Editor-এ একবারে পেস্ট করা যায়; কিন্তু কোনো ফাইলে এরর হলে খুঁজে পাওয়া কঠিন —
 তাই প্রথমবার আলাদা আলাদা চালানোই ভালো।
 
