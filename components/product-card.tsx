@@ -63,7 +63,7 @@ export function ProductCard({ product, priority = false }: { product: Product; p
             }}
             alt={t(product.name_bn, product.name_en)}
             fill
-            sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
+            sizes="(max-width: 640px) 46vw, (max-width: 1024px) 31vw, 24vw"
             priority={priority}
             className="object-cover transition-transform duration-500 group-hover:scale-105"
           />
@@ -137,7 +137,10 @@ export function ProductCard({ product, priority = false }: { product: Product; p
             </div>
 
             {qty > 0 ? (
-              <div className="neu-inset-xs flex shrink-0 items-center gap-1 rounded-full p-0.5">
+              <div className="neu-inset-xs mt-1.5 flex w-full shrink-0 items-center justify-between gap-1 rounded-full p-0.5 sm:mt-0 sm:w-auto sm:justify-start">
+                {/* full-width on phones: − on the left, qty in the middle, + on the
+                    right. The minus used to be clipped by the card edge, so the
+                    owner could not tell the stepper existed at all. */}
                 <button
                   type="button"
                   onClick={() => cart.setQty(product.id, qty - 1)}
