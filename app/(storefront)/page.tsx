@@ -67,7 +67,7 @@ import { withSeo } from "@/lib/seo-db";
    the whole home page on the server. The catalogue does not change second to
    second, so the page is now statically cached and rebuilt every two minutes —
    the single biggest win in perceived load speed. */
-export const dynamic = "force-static";
+export const dynamic = "force-dynamic";
 export const revalidate = 120;
 
 /* The home page carries the money keywords, so its title/description live in

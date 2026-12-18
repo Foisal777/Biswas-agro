@@ -13,7 +13,6 @@ import { withSeo } from "@/lib/seo-db";
    let the CDN serve it. Without this, the catalogue reads below (which
    carry their own fetch) made the route dynamic and every visit paid for
    a full server render. */
-export const dynamic = "force-static";
 
 export const revalidate = 600;
 
