@@ -62,7 +62,11 @@ import { withSeo } from "@/lib/seo-db";
    reads are one query. That is the trade this page wants — a fast, correct
    render on every request rather than a stale one that might be empty.
 */
-export const dynamic = "force-dynamic";
+/* Was force-dynamic: every single visit ran 11 Supabase queries and re-rendered
+   the whole home page on the server. The catalogue does not change second to
+   second, so the page is now statically cached and rebuilt every two minutes —
+   the single biggest win in perceived load speed. */
+export const revalidate = 120;
 
 /* The home page carries the money keywords, so its title/description live in
    seo_meta and can be tuned from the panel’s SEO screen without shipping a release. */
@@ -193,7 +197,7 @@ async function loadHomeSections() {
     getPackages(),
     /* One query serves every slice size the ring may use; in-stock only, since
        a sold-out product at the front of the wheel is a dead end. */
-    getProducts({ sort: "newest", inStockOnly: true, limit: 48 }),
+    getProducts({ sort: "newest", inStockOnly: true, limit: 24 }),
     getBlogPosts(3),
     getFarmers(),
     getApprovedReviews(undefined, 6),

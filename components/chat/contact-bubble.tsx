@@ -54,6 +54,16 @@ type ChatState = {
 };
 
 const GUEST_KEY_STORE = "ba_chat_guest";
+/* Where the owner last parked the bubble. Stored as x/y in CSS pixels, clamped
+   to the viewport on load so a smaller window can never push it off-screen. */
+const BUBBLE_POS_KEY = "ba_bubble_pos";
+
+function clampBubble(x: number, y: number, size = 56) {
+  const pad = 8;
+  const maxX = Math.max(pad, window.innerWidth - size - pad);
+  const maxY = Math.max(pad, window.innerHeight - size - pad);
+  return { x: Math.min(Math.max(pad, x), maxX), y: Math.min(Math.max(pad, y), maxY) };
+}
 
 /** A stable browser key for a visitor who is not signed in. */
 function guestKey(): string {
@@ -74,6 +84,59 @@ export function ContactBubble() {
   const { t } = useLocale();
   const store = useStoreInfo();
   const [open, setOpen] = useState(false);
+
+  /* Drag anywhere, and stay there -----------------------------------------
+     A support button parked under the thumb is worth more than one the owner
+     cannot move. The bubble is draggable by pointer (mouse and finger); a
+     travel of more than 6 px counts as a drag and suppresses the click, so
+     pulling it never opens the panel by accident. */
+  const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
+  const [dragging, setDragging] = useState(false);
+  const movedRef = useRef(false);
+  const dragStart = useRef<{ dx: number; dy: number; x: number; y: number } | null>(null);
+
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(BUBBLE_POS_KEY);
+      if (!raw) return;
+      const saved = JSON.parse(raw) as { x?: number; y?: number };
+      if (typeof saved.x === "number" && typeof saved.y === "number") {
+        setPos(clampBubble(saved.x, saved.y));
+      }
+    } catch {
+      /* a corrupt entry is not worth an error screen */
+    }
+  }, []);
+
+  const onBubblePointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
+    const box = e.currentTarget.getBoundingClientRect();
+    dragStart.current = { dx: e.clientX - box.left, dy: e.clientY - box.top, x: e.clientX, y: e.clientY };
+    movedRef.current = false;
+    e.currentTarget.setPointerCapture(e.pointerId);
+  };
+
+  const onBubblePointerMove = (e: React.PointerEvent<HTMLButtonElement>) => {
+    const start = dragStart.current;
+    if (!start) return;
+    if (!movedRef.current) {
+      if (Math.hypot(e.clientX - start.x, e.clientY - start.y) < 6) return;
+      movedRef.current = true;
+      setDragging(true);
+    }
+    setPos(clampBubble(e.clientX - start.dx, e.clientY - start.dy));
+  };
+
+  const onBubblePointerUp = () => {
+    if (movedRef.current && pos) {
+      try {
+        localStorage.setItem(BUBBLE_POS_KEY, JSON.stringify(pos));
+      } catch {
+        /* private mode: the position simply will not persist */
+      }
+    }
+    dragStart.current = null;
+    setDragging(false);
+  };
   const [chat, setChat] = useState<ChatState | null>(null);
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
@@ -236,11 +299,16 @@ export function ContactBubble() {
       <BackToTop />
 
       <div
-        className="print:hidden fixed left-4 z-40 flex flex-col items-start gap-2 sm:left-6"
-        style={{
-          bottom: "calc(1.25rem + env(safe-area-inset-bottom))",
-          paddingLeft: "env(safe-area-inset-left)",
-        }}
+        className="print:hidden fixed z-40 flex flex-col items-start gap-2"
+        style={
+          pos
+            ? { left: pos.x, top: pos.y, bottom: "auto" }
+            : {
+                left: "1rem",
+                bottom: "calc(1.25rem + env(safe-area-inset-bottom))",
+                paddingLeft: "env(safe-area-inset-left)",
+              }
+        }
       >
         {open ? (
           <div className="animate-fade-up w-[min(calc(100vw-2rem),22rem)] overflow-hidden rounded-2xl border border-neu-line/70 bg-neu-bg shadow-2xl">
@@ -401,14 +469,37 @@ export function ContactBubble() {
           </div>
         ) : null}
 
-        <button
-          onClick={() => setOpen((v) => !v)}
-          aria-label={t("যোগাযোগ ও লাইভ চ্যাট", "Contact and live chat")}
-          aria-expanded={open}
-          className="neu-icon-btn h-12 w-12 !text-[#25D366]"
-        >
-          {open ? <X className="h-5 w-5" /> : <MessageCircle className="h-5 w-5" />}
-        </button>
+        <div className="flex items-center gap-2">
+          {!open ? (
+            <span className="pointer-events-none hidden rounded-full border border-neu-line/70 bg-neu-bg/95 px-3 py-1.5 text-[11px] font-semibold text-neu-ink shadow-lg backdrop-blur sm:block">
+              {t("সাপোর্ট", "Support")}
+            </span>
+          ) : null}
+          <button
+            type="button"
+            onPointerDown={onBubblePointerDown}
+            onPointerMove={onBubblePointerMove}
+            onPointerUp={onBubblePointerUp}
+            onPointerCancel={onBubblePointerUp}
+            onClick={() => {
+              if (movedRef.current) return;
+              setOpen((v) => !v);
+            }}
+            aria-label={t("যোগাযোগ ও লাইভ চ্যাট — টেনে যেকোনো জায়গায় রাখুন", "Contact and live chat — drag to move")}
+            aria-expanded={open}
+            title={t("টেনে সরাতে পারেন", "Drag to move")}
+            className={`relative grid h-14 w-14 touch-none select-none place-items-center rounded-full text-white ring-1 ring-white/25 transition-transform ${
+              open
+                ? "bg-gradient-to-br from-ink-700 to-ink-900"
+                : "bg-gradient-to-br from-[#2ee06f] to-[#0b8f4d] shadow-[0_12px_32px_-10px_rgba(37,211,102,0.85)]"
+            } ${dragging ? "scale-95 cursor-grabbing" : "cursor-grab hover:scale-105"}`}
+          >
+            {!open ? (
+              <span aria-hidden className="absolute inset-0 rounded-full ring-2 ring-[#25D366]/40 animate-ping" />
+            ) : null}
+            {open ? <X className="h-5 w-5" /> : <Headset className="h-6 w-6" />}
+          </button>
+        </div>
       </div>
     </>
   );
