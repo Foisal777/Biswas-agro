@@ -10,6 +10,12 @@ import { policies } from "@/lib/policies";
 import { site } from "@/lib/site";
 import { dynamicAlternates } from "@/lib/seo";
 
+/* Public page: the HTML is the same for every visitor, so build it once and
+   let the CDN serve it. Without this, the catalogue reads below (which
+   carry their own fetch) made the route dynamic and every visit paid for
+   a full server render. */
+export const dynamic = "force-static";
+
 /* Content now comes from `cms_pages` (migration 0007) so the legal copy is
    editable at the panel’s pages screen. lib/cms.ts falls back to lib/policies.ts when the
    table is empty, which is why this page still prerenders without a database. */

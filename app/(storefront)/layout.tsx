@@ -5,9 +5,6 @@ import { AnnouncementMarquee } from "@/components/announcement-marquee";
 import { SiteFooter, type FooterPaymentMethod } from "@/components/site-footer";
 import { SocialLinks } from "@/components/social-links";
 import { ContactBubbleMount } from "@/components/chat/contact-bubble-mount";
-import { currentUser } from "@/lib/api";
-import { getProfileByLegacyId } from "@/lib/profile";
-import { resolvePremiumState } from "@/lib/premium";
 import { getCategories } from "@/lib/data";
 import { isDbConfigured } from "@/lib/db";
 import { withShellDeadline } from "@/lib/fetch-deadline";
@@ -33,10 +30,14 @@ export default async function StorefrontLayout({ children }: { children: React.R
      client deadline (`SHELL_TIMEOUT_MS`, 2 s): on a healthy database it costs
      one warm round-trip and no fallback is ever seen; on a sick one the chrome
      degrades to sensible defaults and the page streams immediately. */
-  const [categories, user, announcement, store, methods] = await withShellDeadline(
+  /* No `currentUser()` here. Reading the session cookie in the layout made every
+     storefront route dynamic — the home page could never be cached at the edge,
+     and each visit paid for 11 Supabase queries plus a full render. Identity now
+     arrives in the browser (AuthProvider), which is where the header's avatar and
+     menu are drawn anyway. The page itself is the same HTML for everybody. */
+  const [categories, announcement, store, methods] = await withShellDeadline(
     Promise.all([
       getCategories().catch(() => []),
-      currentUser().catch(() => null),
       getAnnouncementSettings().catch(() => null),
       getStoreSettings().catch(() => defaultStoreSettings),
       // the footer's payment tiles: active + show_on_checkout, in the admin's
@@ -44,7 +45,7 @@ export default async function StorefrontLayout({ children }: { children: React.R
       // add/remove/reorder/hide is live without a redeploy
       isDbConfigured() ? getFooterPaymentMethods().catch(() => []) : Promise.resolve([]),
     ]),
-    [[] as Awaited<ReturnType<typeof getCategories>>, null, null, defaultStoreSettings, []] as const,
+    [[] as Awaited<ReturnType<typeof getCategories>>, null, defaultStoreSettings, []] as const,
   );
 
   const paymentMethods: FooterPaymentMethod[] = methods.map((m) => ({
@@ -66,16 +67,6 @@ export default async function StorefrontLayout({ children }: { children: React.R
      exactly the kind of variable latency that turns into "sometimes the site
      hangs". Past two seconds the avatar and the premium badge fall back and the
      page renders; the session itself was already established above. */
-  const [profile, premium] = user
-    ? await withShellDeadline(
-        Promise.all([
-          getProfileByLegacyId(user.id).catch(() => null),
-          resolvePremiumState(user.id, user.role).catch(() => null),
-        ]),
-        [null, null] as const,
-      )
-    : [null, null];
-
   const navCats = categories.map((c) => ({
     slug: c.slug,
     name_bn: c.name_bn,
@@ -85,22 +76,10 @@ export default async function StorefrontLayout({ children }: { children: React.R
 
   return (
     <StoreInfoProvider value={store}>
-    <AuthProvider initialUser={user}>
+    <AuthProvider initialUser={null}>
       <CartSync />
       {announcement ? <AnnouncementMarquee settings={announcement} /> : null}
-      <SiteHeader
-        categories={navCats}
-        user={
-          user
-            ? {
-                name: user.name,
-                role: user.role,
-                avatar: profile?.avatar_url ?? null,
-                premium: premium?.canWatch ?? false,
-              }
-            : null
-        }
-      />
+      <SiteHeader categories={navCats} user={null} />
       <main id="main" className="min-h-[60vh]">
         {children}
       </main>
