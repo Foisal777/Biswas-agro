@@ -396,13 +396,13 @@ async function HomeSections() {
         return (
           <SectionBoundary key={section.id} name={section.key}>
             {block()}
+            {/* The owner wanted the category shelves straight after আজকের বাছাই,
+                not at the bottom: a visitor meets "the best today", then the
+                shelves by kind, then the rest of the story. */}
+            {section.key === "featured_products" ? <CategoryRails /> : null}
           </SectionBoundary>
         );
       })}
-
-      {/* Category-by-category shelves: the owner wanted the home page to show
-          every kind of goods, six at a time, with the rest one tap away. */}
-      <CategoryRails />
 
       {/* The closing CTA used to be a full-screen panel repeating products and
           packages the page had already shown six times. In its place: one slim
