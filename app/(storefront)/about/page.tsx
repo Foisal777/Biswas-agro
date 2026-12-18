@@ -13,7 +13,6 @@ import { withSeo } from "@/lib/seo-db";
    without a deploy (migration 0006). */
 /* Public, identical for everyone — cache it at the edge instead of
    re-rendering per visit. */
-export const dynamic = "force-static";
 export const revalidate = 300;
 
 export async function generateMetadata(): Promise<Metadata> {

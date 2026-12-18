@@ -14,7 +14,6 @@ import { dynamicAlternates } from "@/lib/seo";
    let the CDN serve it. Without this, the catalogue reads below (which
    carry their own fetch) made the route dynamic and every visit paid for
    a full server render. */
-export const dynamic = "force-static";
 
 /* Content now comes from `cms_pages` (migration 0007) so the legal copy is
    editable at the panel’s pages screen. lib/cms.ts falls back to lib/policies.ts when the

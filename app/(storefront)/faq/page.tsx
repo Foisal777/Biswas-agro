@@ -11,7 +11,6 @@ import { getFaqGroups } from "@/lib/cms";
    let the CDN serve it. Without this, the catalogue reads below (which
    carry their own fetch) made the route dynamic and every visit paid for
    a full server render. */
-export const dynamic = "force-static";
 
 /* Built-in copy is the fallback; the panel’s SEO screen can override it per route
    without a deploy (migration 0006). */
