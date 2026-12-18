@@ -2620,7 +2620,6 @@ create policy "owners and admins delete images" on storage.objects
     and (owner = auth.uid() or public.is_admin())
   );
 
-
 -- ############################################################################
 -- ## SECTION 10 — 10_indexes_and_views.sql
 -- ############################################################################
@@ -3717,7 +3716,7 @@ where not exists (select 1 from public.banners b where b.title_bn = '১২০�
 commit;
 
 -- ############################################################################
--- ## SECTION 12 — 12_make_admin.sql
+-- ## SECTION 12 — 12_make_admin.sql  ·  admin role
 -- ############################################################################
 
 -- ============================================================================
@@ -3799,7 +3798,7 @@ left join public.profiles p on p.id = u.id
 where lower(u.email) = lower('foysaliqbal09@gmail.com');
 
 -- ############################################################################
--- ## SECTION 13 — 13_verify_setup.sql
+-- ## SECTION 13 — 13_verify_setup.sql  ·  read-only যাচাই
 -- ############################################################################
 
 -- ============================================================================
@@ -4167,7 +4166,6 @@ create policy "sellers manage own media" on storage.objects
         and (storage.foldername(name))[1] = s.id::text
     )
   );
-
 
 -- ############################################################################
 -- ## SECTION 15 — 15_seller_applications_and_panel_path.sql
@@ -9570,7 +9568,7 @@ create trigger trg_order_items_approved
 --    where c.cloud_provider = 'tv';
 
 -- ############################################################################
--- ## শেষ / END — FULL_SETUP_ONE_FILE.sql
+-- ## DONE — পুরো ডেটাবেস তৈরি (ডেটা মোছা হয়নি) ✅
 -- ############################################################################
-
-select 'FULL SETUP DONE — 01 theke 37 porjonto sob cholese. Ekhon site redeploy kore /foisal-e login kore dekhen.' as biswas_agro_setup;
+-- এরপর: MAKE_ADMINS.sql (admin) → 13_verify_setup.sql (যাচাই) → /foisal/login
+-- ============================================================================

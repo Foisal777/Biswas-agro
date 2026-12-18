@@ -1,37 +1,19 @@
 -- ============================================================================
--- ALL_IN_ONE.sql  (schema only — 01–10 + 25)  ⚠️ NOT ENOUGH ON ITS OWN
+-- ALL_IN_ONE.sql — পুরো সেটআপ (FULL_SETUP_ONE_FILE.sql-এর হুবহু একই কপি)
 -- ============================================================================
--- ⚠️ নতুন প্রজেক্টে এটা একা চালাবেন না / DO NOT USE ALONE ON A NEW PROJECT
---   এই ফাইলে 01–10 আর 25 আছে, কিন্তু 11–24, 26–37 নেই (পেমেন্ট, ক্যামেরা,
---   কুপন/রেফারেল, RLS hardening, write-lock 36–37 …)। শুধু এটা চালালে সাইট
---   চলবে, কিন্তু অ্যাডমিন প্যানেলের অনেক অংশ আর পেমেন্ট ফ্লো ভাঙবে।
+-- পুরোনো লিংক/নোটে এই নামটা আছে, তাই ফাইলটা রাখা হলো — কিন্তু বিষয়বস্তু
+-- এখন সম্পূর্ণ: 01–37 (আগে ভুল করে শুধু 01–10 ছিল, তাই নতুন প্রজেক্ট
+-- অর্ধেক তৈরি হতো)।
 --
---   এটার বদলে চালান:  supabase/sql/FULL_SETUP_ONE_FILE.sql   (01–37 একসাথে)
---   পুরোনো প্রজেক্টে ALL_IN_ONE আগেই চালানো থাকলে FULL_SETUP পুরোটা চালাতে
---   পারেন — guarded/idempotent, duplicate হয় না।
---
--- WHAT IT DOES
---   Everything from 01 to 10 in ONE paste: extensions, enums, tables,
---   functions, triggers, RLS policies, storage buckets, indexes and views.
---
---   It does NOT contain:
---     • 00_RESET_ALL_DANGEROUS.sql  (destructive — run that separately)
---     • 11_seed_sample_data.sql     (optional demo data — run separately)
---     • 12_make_admin.sql           (needs your admin user to exist first)
---     • 13_verify_setup.sql         (run it after this to confirm)
---
--- WHEN TO RUN
---   On a brand-new project, instead of running 01–10 one by one.
---   Afterwards run 12 and 13 as usual.
---
--- WHAT YOU SHOULD SEE
---   "Success. No rows returned"
---
--- SAFE TO RUN TWICE: yes (every statement is guarded).
+-- ডেটা মুছবে না। সব মুছে নতুন করে শুরু করতে: RESET_AND_FULL_SETUP.sql
+-- admin বানাতে: MAKE_ADMINS.sql (আলাদা ফাইল)
 -- ============================================================================
+
+
 -- ############################################################################
--- ##  01_extensions_and_enums.sql
+-- ## SECTION 01 — 01_extensions_and_enums.sql
 -- ############################################################################
+
 -- ============================================================================
 -- 01_extensions_and_enums.sql
 -- ============================================================================
@@ -165,8 +147,9 @@ $$;
 comment on function public.set_updated_at() is 'BEFORE UPDATE trigger that stamps updated_at = now().';
 
 -- ############################################################################
--- ##  02_core_tables.sql
+-- ## SECTION 02 — 02_core_tables.sql
 -- ############################################################################
+
 -- ============================================================================
 -- 02_core_tables.sql
 -- ============================================================================
@@ -377,8 +360,9 @@ create table if not exists public.login_attempts (
 );
 
 -- ############################################################################
--- ##  03_catalog_tables.sql
+-- ## SECTION 03 — 03_catalog_tables.sql
 -- ############################################################################
+
 -- ============================================================================
 -- 03_catalog_tables.sql
 -- ============================================================================
@@ -465,6 +449,7 @@ create table if not exists public.cameras (
   stream_url      text,
   -- cloud-bridge playback (migration 24): the seller's own camera app keeps the
   -- device reachable, so no VPS / tunnel is needed. 'none' = the RTSP path.
+  -- 'tv' (migration 34) = a free live TV channel on a pasted .m3u8, not a camera
   cloud_provider  text not null default 'none' check (cloud_provider in ('none', 'hls', 'tv', 'imou', 'ezviz')),
   cloud_serial    text,
   cloud_channel   integer not null default 0,
@@ -648,8 +633,9 @@ create table if not exists public.delivery_charges (
 comment on table public.delivery_charges is 'Per-district delivery price. Replaces the old delivery_zones table.';
 
 -- ############################################################################
--- ##  04_orders_payments_tables.sql
+-- ## SECTION 04 — 04_orders_payments_tables.sql
 -- ############################################################################
+
 -- ============================================================================
 -- 04_orders_payments_tables.sql
 -- ============================================================================
@@ -881,8 +867,9 @@ create table if not exists public.custom_combos (
 );
 
 -- ############################################################################
--- ##  05_premium_reviews_tables.sql
+-- ## SECTION 05 — 05_premium_reviews_tables.sql
 -- ############################################################################
+
 -- ============================================================================
 -- 05_premium_reviews_tables.sql
 -- ============================================================================
@@ -1158,8 +1145,9 @@ begin
 end $$;
 
 -- ############################################################################
--- ##  06_homepage_cms_tables.sql
+-- ## SECTION 06 — 06_homepage_cms_tables.sql
 -- ############################################################################
+
 -- ============================================================================
 -- 06_homepage_cms_tables.sql
 -- ============================================================================
@@ -1289,8 +1277,9 @@ create table if not exists public.faq_items (
 );
 
 -- ############################################################################
--- ##  07_functions_and_triggers.sql
+-- ## SECTION 07 — 07_functions_and_triggers.sql
 -- ############################################################################
+
 -- ============================================================================
 -- 07_functions_and_triggers.sql
 -- ============================================================================
@@ -2021,8 +2010,9 @@ revoke all on function public.login_help(text) from public, anon;
 grant execute on function public.login_help(text) to service_role;
 
 -- ############################################################################
--- ##  08_rls_policies.sql
+-- ## SECTION 08 — 08_rls_policies.sql
 -- ############################################################################
+
 -- ============================================================================
 -- 08_rls_policies.sql
 -- ============================================================================
@@ -2471,8 +2461,9 @@ alter default privileges in schema public grant all on tables to service_role;
 alter default privileges in schema public grant usage, select on sequences to authenticated, service_role;
 
 -- ############################################################################
--- ##  09_storage_buckets_and_policies.sql
+-- ## SECTION 09 — 09_storage_buckets_and_policies.sql
 -- ############################################################################
+
 -- ============================================================================
 -- 09_storage_buckets_and_policies.sql
 -- ============================================================================
@@ -2566,8 +2557,9 @@ create policy "owners and admins delete images" on storage.objects
   );
 
 -- ############################################################################
--- ##  10_indexes_and_views.sql
+-- ## SECTION 10 — 10_indexes_and_views.sql
 -- ############################################################################
+
 -- ============================================================================
 -- 10_indexes_and_views.sql
 -- ============================================================================
@@ -2918,19 +2910,1588 @@ grant select on public.v_team_members, public.v_product_rating_breakdown,
                 public.v_seller_leaderboard
   to authenticated, service_role;
 
+-- ############################################################################
+-- ## SECTION 11 — 11_seed_sample_data.sql
+-- ############################################################################
 
 -- ============================================================================
--- ALL_IN_ONE complete. Next: 11_seed_sample_data.sql (optional), 12_make_admin.sql,
--- then 13_verify_setup.sql.
+-- 11_seed_sample_data.sql  (OPTIONAL)
+-- ============================================================================
+-- WHAT IT DOES
+--   Fills an empty store with demo content so every public page and every
+--   /foisal screen has something to show:
+--     9 categories · 5 farms · 10 cameras · 3 seller placeholders ·
+--     47 Bangla products · 4 combos · 3 subscription plans · 11 delivery rates ·
+--     4 payment methods (bKash/Nagad/Rocket/COD placeholders) · 3 premium plans ·
+--     default site settings · 1 sample coupon · 12 homepage sections ·
+--     3 hero slides (text only, no images) · FAQ · menus · 3 policy pages ·
+--     6 blog posts · review tags
+--
+-- WHEN TO RUN
+--   Optional. After 10_indexes_and_views.sql, before 12_make_admin.sql.
+--   Skip it for a clean production launch and add your own products instead.
+--
+-- WHAT YOU SHOULD SEE AFTER RUNNING
+--   "Success. No rows returned"
+--   Then: products = 47, categories = 9, farms = 5, cameras = 10,
+--   payment_methods = 4, plans = 3, homepage_sections = 12, hero_slides = 3
+--   (13_verify_setup.sql prints these counts for you).
+--
+-- IMPORTANT
+--   • Every payment receiving number below is a PLACEHOLDER (01XXXXXXXXX).
+--     Replace it in /foisal → পেমেন্ট মাধ্যম before taking a real order.
+--   • The seller rows have user_id = NULL on purpose: they are demo stores.
+--   • Re-running is safe: inserts are guarded by slug/code/key.
 -- ============================================================================
 
+begin;
+
+-- ------------------------------------------------------------ site settings --
+insert into public.site_settings (key, value) values
+  ('store', '{"name_bn":"বিশ্বাস এগ্রো","name_en":"Biswas Agro","tagline_bn":"বিশুদ্ধতার আস্থায়, খামার থেকে আপনার ঘরে","phone":"01700000000","whatsapp":"01700000000","email":"hello@bishwasagro.com","address_bn":"ঢাকা, বাংলাদেশ","logo_url":"","favicon_url":"/favicon.svg","currency":"BDT","primary_color":"#1f7a4d"}'::jsonb),
+  ('delivery', '{"inside_dhaka":60,"outside_dhaka":120,"free_over":1200,"combo_free_delivery":true}'::jsonb),
+  ('seller', '{"auto_approve":false,"default_commission_percent":10}'::jsonb),
+  ('reviews', '{"max_photos":3,"edit_window_days":7,"low_rating_threshold":2}'::jsonb),
+  ('premium', '{"trial_minutes":10,"grace_days":3,"default_device_limit":2,"max_viewers_per_camera":50}'::jsonb),
+  ('announcement', '{"text_bn":"সকাল ১০টার আগে অর্ডার করলে আজই ডেলিভারি — ঢাকার ভেতরে ফ্রি ডেলিভারি ১২০০৳+ অর্ডারে","is_active":true}'::jsonb)
+on conflict (key) do nothing;
+
+-- ------------------------------------------------------------- 9 categories --
+insert into public.categories (slug, name_bn, name_en, icon, image, sort_order, is_active) values
+  ('shakshobji', 'তাজা শাকসবজি', 'Fresh Vegetables', '🥬', '/images/cat/vegetables.jpg', 1, true),
+  ('folmul', 'ফলমূল', 'Fruits', '🥭', '/images/cat/fruits.jpg', 2, true),
+  ('deshi-dim', 'দেশি ডিম', 'Eggs', '🥚', '/images/cat/eggs.jpg', 3, true),
+  ('mangsho', 'মাংস ও পোল্ট্রি', 'Meat & Poultry', '🥩', '/images/cat/meat.jpg', 4, true),
+  ('mach', 'মাছ', 'Fish', '🐟', '/images/cat/fish.jpg', 5, true),
+  ('dudh-dudhgiyo', 'দুধ ও দুগ্ধজাত পণ্য', 'Milk & Dairy', '🥛', '/images/cat/dairy.jpg', 6, true),
+  ('chal-dal-mosla', 'চাল, ডাল, তেল ও মসলা', 'Rice, Lentils, Oil & Spices', '🌾', '/images/cat/staples.jpg', 7, true),
+  ('modhu-organic', 'মধু ও অর্গানিক পণ্য', 'Honey & Organic', '🍯', '/images/cat/honey.jpg', 8, true),
+  ('krishi-upokoron', 'কৃষি উপকরণ', 'Agri Inputs', '🌱', '/images/cat/agri.jpg', 9, true)
+on conflict (slug) do nothing;
+
+-- ----------------------------------------------------------------- 5 farms --
+insert into public.farms (
+  slug, name_bn, name_en, type, owner_name_bn, owner_phone, owner_bio_bn,
+  division, district, upazila, address_bn, lat, lng, description_bn, story_bn,
+  cover, images, established_year, certifications, is_active, is_premium, sort_order
+) values
+  ('savar-greens', 'সাভার গ্রিনস', 'Savar Greens', 'vegetables', 'মোঃ রহিম উদ্দিন', '01700000001',
+   'তিন প্রজন্ম ধরে সাভারে শাক চাষ করছেন রহিম ভাই।', 'ঢাকা', 'ঢাকা', 'সাভার', 'সাভার, ঢাকা',
+   23.8583, 90.2667, 'জৈব পদ্ধতিতে চাষ করা তাজা শাকসবজির খামার।',
+   'প্রতিদিন ভোর ৫টায় সবজি তোলা হয় — কোনো গুদাম নেই।',
+   '/images/hero/farm.jpg', array['/images/cat/vegetables.jpg','/images/hero/farm.jpg'],
+   2003, array['জৈব সার','বালাইনাশ ছাড়া'], true, true, 1),
+  ('tangail-dairy', 'টাঙ্গাইল ডেইরি', 'Tangail Dairy', 'dairy', 'আব্দুল করিম', '01700000002',
+   '৩৫টি দেশি গরুর খামার, প্রতিদিন সকালে দুধ দোয়ানো হয়।', 'ঢাকা', 'টাঙ্গাইল', 'মধুপুর', 'মধুপুর, টাঙ্গাইল',
+   24.2500, 90.0500, 'খাঁটি দেশি গরুর দুধ ও ঘি।', 'কোনো প্যাকেট দুধ নয় — দোয়ানোর ৩ ঘণ্টার মধ্যে ডেলিভারি।',
+   '/images/cat/dairy.jpg', array['/images/cat/dairy.jpg'], 1998, array['লাইসেন্সড ডেইরি'], true, true, 2),
+  ('rajshahi-mango', 'রাজশাহী আমবাগান', 'Rajshahi Mango Orchard', 'fruits', 'শাহিদুল ইসলাম', '01700000003',
+   'চাঁপাইনবাবগঞ্জের আমবাগানের মালিক।', 'রাজশাহী', 'চাঁপাইনবাবগঞ্জ', 'শিবগঞ্জ', 'শিবগঞ্জ, চাঁপাইনবাবগঞ্জ',
+   24.9500, 88.2500, 'গাছপাকা আম ও ফল।', 'কার্বাইড ছাড়া, গাছেই পাকা আম।',
+   '/images/cat/fruits.jpg', array['/images/cat/fruits.jpg'], 2010, array['জিআই আম'], true, true, 3),
+  ('jashore-vegetables', 'যশোর ফ্রেশ', 'Jashore Fresh', 'vegetables', 'ফাতেমা বেগম', '01700000004',
+   'নারী উদ্যোক্তা, ৩৫ কৃষক পরিবারের সমবায়।', 'খুলনা', 'যশোর', 'সদর', 'যশোর সদর, খুলনা',
+   23.1667, 89.2167, 'সমবায়ভিত্তিক সবজি খামার।', 'ক্ষুদ্র কৃষকদের ফসল সরাসরি আপনার রান্নাঘরে।',
+   '/images/cat/vegetables.jpg', array['/images/cat/vegetables.jpg'], 2015, array['সমবায়'], true, true, 4),
+  ('gazipur-poultry', 'গাজীপুর পোল্ট্রি', 'Gazipur Poultry', 'poultry', 'মোছাঃ নাসরিন আক্তার', '01700000005',
+   'দেশি মুরগি ও ডিমের খামার।', 'ঢাকা', 'গাজীপুর', 'সদর', 'গাজীপুর সদর, ঢাকা',
+   24.0000, 90.4200, 'দেশি মুরগি, ডিম ও হাঁস।', 'মুক্তভাবে ঘুরে বেড়ানো মুরগি — অ্যান্টিবায়োটিক ছাড়া।',
+   '/images/cat/eggs.jpg', array['/images/cat/eggs.jpg'], 2012, array['ফ্রি রেঞ্জ'], true, true, 5)
+on conflict (slug) do nothing;
+
+-- ------------------------------------------------- 3 seller stores (demo) ----
+insert into public.sellers (
+  slug, farm_id, name_bn, phone, email, farm_address_bn, division, district,
+  product_types, payout_method, payout_number, commission_percent, status, approved_at
+) values
+  ('savar-organic', (select id from public.farms where slug = 'savar-greens'), 'সাভার অর্গানিক', '01700000001',
+   'savar@example.com', 'সাভার, ঢাকা', 'ঢাকা', 'ঢাকা', array['সবজি','শাক'], 'bkash', '01700000001', 10, 'approved', now()),
+  ('tangail-dairy-farm', (select id from public.farms where slug = 'tangail-dairy'), 'টাঙ্গাইল ডেইরি ফার্ম', '01700000002',
+   'tangail@example.com', 'মধুপুর, টাঙ্গাইল', 'ঢাকা', 'টাঙ্গাইল', array['দুধ','ঘি','ডিম'], 'bkash', '01700000002', 12, 'approved', now()),
+  ('jashore-fresh', (select id from public.farms where slug = 'jashore-vegetables'), 'যশোর ফ্রেশ', '01700000004',
+   'jashore@example.com', 'যশোর সদর, খুলনা', 'খুলনা', 'যশোর', array['সবজি','ফল'], 'nagad', '01700000004', 10, 'approved', now())
+on conflict (slug) do nothing;
+
+-- --------------------------------------------- 10 cameras (2 per farm) ------
+insert into public.cameras (farm_id, name_bn, zone_bn, protocol, status, is_active, is_premium, max_viewers, sort_order)
+select f.id, v.name_bn, v.zone_bn, 'hls'::public.camera_protocol, 'offline'::public.camera_status, true, true, 50, v.sort_order
+from (values
+  ('savar-greens', 'সবজি মাঠ — ক্যামেরা ১', 'মাঠ', 1),
+  ('savar-greens', 'প্যাকিং শেড — ক্যামেরা ২', 'প্যাকিং', 2),
+  ('tangail-dairy', 'গোশালা — ক্যামেরা ১', 'গোশালা', 1),
+  ('tangail-dairy', 'দুধ ঘর — ক্যামেরা ২', 'দুগ্ধ ঘর', 2),
+  ('rajshahi-mango', 'আমবাগান — ক্যামেরা ১', 'বাগান', 1),
+  ('rajshahi-mango', 'প্যাকিং পয়েন্ট — ক্যামেরা ২', 'প্যাকিং', 2),
+  ('jashore-vegetables', 'সবজি খেত — ক্যামেরা ১', 'খেত', 1),
+  ('jashore-vegetables', 'সংগ্রহ কেন্দ্র — ক্যামেরা ২', 'সংগ্রহ', 2),
+  ('gazipur-poultry', 'মুরগির শেড — ক্যামেরা ১', 'শেড', 1),
+  ('gazipur-poultry', 'ডিম ঘর — ক্যামেরা ২', 'ডিম ঘর', 2)
+) as v(farm_slug, name_bn, zone_bn, sort_order)
+join public.farms f on f.slug = v.farm_slug
+where not exists (
+  select 1 from public.cameras c where c.farm_id = f.id and c.name_bn = v.name_bn
+);
+
+-- ------------------------------------------------------- 47 demo products ---
+insert into public.products (
+  slug, category_id, seller_id, farm_id, name_bn, name_en, description_bn, unit, unit_en,
+  price, compare_price, stock, image, farm_source_bn, badge_bn, is_featured, is_active,
+  approval_status, rating, review_count, sort_order
+) values
+  ('palong-shak', (select id from public.categories where slug = 'shakshobji'),
+   (select id from public.sellers where slug = 'savar-organic'),
+   (select id from public.farms where slug = 'savar-greens'),
+   'পালং শাক', 'Spinach Bundle', 'ভোর ৫টায় সাভারের মাঠ থেকে তোলা কচি পালং শাক। আঁশ ও লোহার ভালো উৎস, রক্তশূন্যতায় উপকারী।', 'আঁটি', 'bunch',
+   25, 30, 120, '/images/cat/vegetables.jpg',
+   'সাভার, ঢাকা', 'সকালে তোলা', true, true, 'approved',
+   4.0, 20, 1),
+  ('lal-shak', (select id from public.categories where slug = 'shakshobji'),
+   (select id from public.sellers where slug = 'tangail-dairy-farm'),
+   (select id from public.farms where slug = 'savar-greens'),
+   'লাল শাক', 'Red Amaranth', 'লাল শাক ভিটামিন এ, সি ও লৌহে সমৃদ্ধ। প্রতিদিনের বাড়ির রান্নার জন্য টাটকা আঁটি।', 'আঁটি', 'bunch',
+   30, 35, 90, '/images/cat/vegetables.jpg',
+   'মধুপুর, টাঙ্গাইল', null, false, true, 'approved',
+   4.1, 21, 2),
+  ('korola', (select id from public.categories where slug = 'shakshobji'),
+   (select id from public.sellers where slug = 'jashore-fresh'),
+   (select id from public.farms where slug = 'savar-greens'),
+   'করলা', 'Bitter Gourd', 'রক্তে সুগারের মাত্রা নিয়ন্ত্রণে সহায়ক করলা। ছোট, কচি ও কাঁচের মতো সবুজ।', 'কেজি', 'kg',
+   80, 95, 45, '/images/cat/vegetables.jpg',
+   'গাজীপুর সদর', 'অর্গানিক', false, true, 'approved',
+   4.2, 22, 3),
+  ('potol', (select id from public.categories where slug = 'shakshobji'),
+   (select id from public.sellers where slug = 'savar-organic'),
+   (select id from public.farms where slug = 'savar-greens'),
+   'পটল', 'Pointed Gourd', 'হালকা সবুজ-সাদা ডোরাকাটা পটল, ভাজি ও ঝোলের জন্য আদর্শ।', 'কেজি', 'kg',
+   60, 70, 60, '/images/cat/vegetables.jpg',
+   'যশোর সদর', null, false, true, 'approved',
+   4.3, 23, 4),
+  ('dherosh', (select id from public.categories where slug = 'shakshobji'),
+   (select id from public.sellers where slug = 'tangail-dairy-farm'),
+   (select id from public.farms where slug = 'savar-greens'),
+   'ঢেঁড়স', 'Okra', 'কচি ঢেঁড়স, ভেতরে নরম বিচি — ভুনা ও ভাজি দুইয়ের জন্যই সেরা।', 'কেজি', 'kg',
+   65, 75, 55, '/images/cat/vegetables.jpg',
+   'নরসিংদী সদর', null, false, true, 'approved',
+   4.4, 24, 5),
+  ('begun', (select id from public.categories where slug = 'shakshobji'),
+   (select id from public.sellers where slug = 'jashore-fresh'),
+   (select id from public.farms where slug = 'savar-greens'),
+   'বেগুন', 'Brinjal (Eggplant)', 'চিকন বেগুন ও গোল বেগুনের মিশ্রণ। ফুলকপির মতো ভেতরে নরম, ভর্তায় দুর্দান্ত।', 'কেজি', 'kg',
+   55, 65, 80, '/images/cat/vegetables.jpg',
+   'যশোর সদর', 'তাজা', true, true, 'approved',
+   4.5, 25, 6),
+  ('tokori', (select id from public.categories where slug = 'shakshobji'),
+   (select id from public.sellers where slug = 'savar-organic'),
+   (select id from public.farms where slug = 'savar-greens'),
+   'কাঁচা মরিচ', 'Green Chilli', 'ঝাঁঝালো কাঁচা মরিচ — বাজারের থেকে তাজা ও পরিষ্কার।', '১০০ গ্রাম', 'piece',
+   15, 20, 200, '/images/cat/vegetables.jpg',
+   'সাভার, ঢাকা', null, false, true, 'approved',
+   4.6, 26, 7),
+  ('kacha-tomato', (select id from public.categories where slug = 'shakshobji'),
+   (select id from public.sellers where slug = 'tangail-dairy-farm'),
+   (select id from public.farms where slug = 'savar-greens'),
+   'টমেটো', 'Tomato', 'পাকা টমেটো, সালাদ ও সসের জন্য। রসালো ও মিষ্টি স্বাদ।', 'কেজি', 'kg',
+   70, 85, 0, '/images/cat/vegetables.jpg',
+   'রাজশাহী সদর', 'শেষ হচ্ছে', false, true, 'approved',
+   4.7, 27, 8),
+  ('kumra', (select id from public.categories where slug = 'shakshobji'),
+   (select id from public.sellers where slug = 'jashore-fresh'),
+   (select id from public.farms where slug = 'savar-greens'),
+   'মিষ্টি কুমড়া', 'Sweet Pumpkin', 'মিষ্টি স্বাদের দেশি কুমড়া — ভর্তা, চচ্চড়ি ও পায়েসে দুর্দান্ত।', 'কেজি', 'kg',
+   40, null, 35, '/images/cat/vegetables.jpg',
+   'মুন্সিগঞ্জ সদর', null, false, true, 'approved',
+   4.8, 28, 9),
+  ('mula', (select id from public.categories where slug = 'shakshobji'),
+   (select id from public.sellers where slug = 'savar-organic'),
+   (select id from public.farms where slug = 'savar-greens'),
+   'মূলা', 'Radish', 'শীতের কচি মূলা, ঝালি-সালাদের জন্য নরম ও রসালো।', 'কেজি', 'kg',
+   35, 45, 70, '/images/cat/vegetables.jpg',
+   'শ্রীপুর, গাজীপুর', null, false, true, 'approved',
+   4.9, 29, 10),
+  ('fulkopi', (select id from public.categories where slug = 'shakshobji'),
+   (select id from public.sellers where slug = 'tangail-dairy-farm'),
+   (select id from public.farms where slug = 'savar-greens'),
+   'ফুলকপি', 'Cauliflower', 'সাদা ফুলকপি, ঘরে তুলে আনা — তরকারি ও রোস্টের জন্য সেরা।', 'পিস', 'pc',
+   50, 60, 40, '/images/cat/vegetables.jpg',
+   'যশোর সদর', null, false, true, 'approved',
+   4.0, 30, 11),
+  ('bashor-alu', (select id from public.categories where slug = 'shakshobji'),
+   (select id from public.sellers where slug = 'jashore-fresh'),
+   (select id from public.farms where slug = 'savar-greens'),
+   'আলু', 'Potato', 'দেশি জাতের আলু — রান্নায় মিষ্টি স্বাদ ও কম ভাঙে।', 'কেজি', 'kg',
+   30, 35, 300, '/images/cat/vegetables.jpg',
+   'মুন্সিগঞ্জ সদর', null, false, true, 'approved',
+   4.1, 31, 12),
+  ('himsagar-aam', (select id from public.categories where slug = 'folmul'),
+   (select id from public.sellers where slug = 'savar-organic'),
+   (select id from public.farms where slug = 'rajshahi-mango'),
+   'হিমসাগর আম', 'Himsagar Mango', 'চাঁপাইনবাবগঞ্জ-সাতক্ষীরার বিখ্যাত হিমসাগর আম — আঁশহীন, মিষ্টি ও সুগন্ধি। বিছানায় রেখে ২ দিন পাক করুন।', 'কেজি', 'kg',
+   120, 150, 60, '/images/cat/fruits.jpg',
+   'সাতক্ষীরা সদর', 'মৌসুমি', true, true, 'approved',
+   4.2, 32, 13),
+  ('litchu', (select id from public.categories where slug = 'folmul'),
+   (select id from public.sellers where slug = 'tangail-dairy-farm'),
+   (select id from public.farms where slug = 'rajshahi-mango'),
+   'লিচু', 'Litchi', 'দিনাজপুরের রসালো লিচু — ছোট বিচি, পাতলা খোসা, অত্যন্ত মিষ্টি।', '১০০ পিস', 'piece',
+   180, 220, 25, '/images/cat/fruits.jpg',
+   'দিনাজপুর সদর', 'সীমিত', true, true, 'approved',
+   4.3, 33, 14),
+  ('deshi-kola', (select id from public.categories where slug = 'folmul'),
+   (select id from public.sellers where slug = 'jashore-fresh'),
+   (select id from public.farms where slug = 'rajshahi-mango'),
+   'সবরি দেশি কলা', 'Sabri Banana', 'দেশি সবরি কলা — প্রাকৃতিকভাবে সিরা, কোনো রাসায়নিক ক্যালসিয়াম কার্বাইড নয়।', 'ডজন', 'dozen',
+   60, 75, 90, '/images/cat/fruits.jpg',
+   'যশোর সদর', null, false, true, 'approved',
+   4.4, 34, 15),
+  ('peyara', (select id from public.categories where slug = 'folmul'),
+   (select id from public.sellers where slug = 'savar-organic'),
+   (select id from public.farms where slug = 'rajshahi-mango'),
+   'পেয়ারা', 'Guava', 'ভিটামিন সি সমৃদ্ধ রসালো পেয়ারা, খেতে মিষ্টি ও সুগন্ধি।', 'কেজি', 'kg',
+   90, 110, 45, '/images/cat/fruits.jpg',
+   'বরিশাল সদর', null, false, true, 'approved',
+   4.5, 35, 16),
+  ('papaya', (select id from public.categories where slug = 'folmul'),
+   (select id from public.sellers where slug = 'tangail-dairy-farm'),
+   (select id from public.farms where slug = 'rajshahi-mango'),
+   'পেঁপে', 'Papaya', 'হলুদ-লাল শাঁসের পাকা পেঁপে — হজমে সহায়ক ও স্কিনের জন্য ভালো।', 'কেজি', 'kg',
+   45, 55, 50, '/images/cat/fruits.jpg',
+   'গাজীপুর সদর', null, false, true, 'approved',
+   4.6, 36, 17),
+  ('anarosh', (select id from public.categories where slug = 'folmul'),
+   (select id from public.sellers where slug = 'jashore-fresh'),
+   (select id from public.farms where slug = 'rajshahi-mango'),
+   'আনারস', 'Pineapple', 'মধুপুরের জাম্বুরা-মিষ্টি আনারস, সুবাসে ভরপুর।', 'পিস', 'pc',
+   80, 95, 30, '/images/cat/fruits.jpg',
+   'মধুপুর, টাঙ্গাইল', null, false, true, 'approved',
+   4.7, 37, 18),
+  ('deshi-murgir-dim', (select id from public.categories where slug = 'deshi-dim'),
+   (select id from public.sellers where slug = 'savar-organic'),
+   (select id from public.farms where slug = 'gazipur-poultry'),
+   'দেশি মুরগির ডিম', 'Free-range Country Eggs', 'মুক্ত চারণে বেড়ে ওঠা মুরগির ডিম — গাঢ় কমলা কুসুম, ঘন শাঁস, দুর্গন্ধহীন।', 'ডজন', 'dozen',
+   180, 200, 100, '/images/cat/eggs.jpg',
+   'টাঙ্গাইল সদর', 'বেস্ট সেলার', true, true, 'approved',
+   4.8, 38, 19),
+  ('hasher-dim', (select id from public.categories where slug = 'deshi-dim'),
+   (select id from public.sellers where slug = 'tangail-dairy-farm'),
+   (select id from public.farms where slug = 'gazipur-poultry'),
+   'হাঁসের ডিম', 'Duck Eggs', 'বড় আকারের হাঁসের ডিম — কেক, পিঠা ও নাস্তায় দুর্দান্ত।', 'ডজন', 'dozen',
+   210, 230, 55, '/images/cat/eggs.jpg',
+   'বরিশাল সদর', null, false, true, 'approved',
+   4.9, 39, 20),
+  ('broiler-dim', (select id from public.categories where slug = 'deshi-dim'),
+   (select id from public.sellers where slug = 'jashore-fresh'),
+   (select id from public.farms where slug = 'gazipur-poultry'),
+   'ফার্মের ডিম', 'Farm Eggs', 'দৈনন্দিন রান্নার জন্য সাশ্রয়ী ফার্ম ডিম, প্রতিদিন তাজা সংগ্রহ।', 'ডজন', 'dozen',
+   130, 145, 200, '/images/cat/eggs.jpg',
+   'গাজীপুর সদর', null, false, true, 'approved',
+   4.0, 40, 21),
+  ('koli-dim', (select id from public.categories where slug = 'deshi-dim'),
+   (select id from public.sellers where slug = 'savar-organic'),
+   (select id from public.farms where slug = 'gazipur-poultry'),
+   'কোলি মুরগির ডিম', 'Quail Eggs', 'ছোট কিন্তু পুষ্টিগুণে ভরপুর কোয়েল (কোলি) ডিম।', '৩০ পিস', 'piece',
+   120, 140, 40, '/images/cat/eggs.jpg',
+   'নরসিংদী সদর', 'নতুন', false, true, 'approved',
+   4.1, 41, 22),
+  ('deshi-murgi-full', (select id from public.categories where slug = 'mangsho'),
+   (select id from public.sellers where slug = 'tangail-dairy-farm'),
+   (select id from public.farms where slug = 'rajshahi-mango'),
+   'দেশি মুরগি (কাটা)', 'Country Chicken (cut)', 'দেশি জাতের মুরগি, অর্ডার পাওয়ার পর জবাই করে কাটা হয়। কোনো অ্যান্টিবায়োটিক নেই।', 'কেজি', 'kg',
+   520, 560, 20, '/images/cat/meat.jpg',
+   'কিশোরগঞ্জ সদর', 'হালাল', true, true, 'approved',
+   4.2, 42, 23),
+  ('broiler-murgi', (select id from public.categories where slug = 'mangsho'),
+   (select id from public.sellers where slug = 'jashore-fresh'),
+   (select id from public.farms where slug = 'jashore-vegetables'),
+   'ব্রয়লার মুরগি (কাটা)', 'Broiler Chicken (cut)', 'টাটকা ব্রয়লার মাংস, পরিষ্কার কাটা ও আইস প্যাকে ডেলিভারি।', 'কেজি', 'kg',
+   190, 210, 35, '/images/cat/meat.jpg',
+   'গাজীপুর সদর', null, false, true, 'approved',
+   4.3, 43, 24),
+  ('gorur-mangsho', (select id from public.categories where slug = 'mangsho'),
+   (select id from public.sellers where slug = 'savar-organic'),
+   (select id from public.farms where slug = 'gazipur-poultry'),
+   'গরুর মাংস (বোনলেস)', 'Beef Boneless', 'দেশি গরুর বোনলেস মাংস, মাংসের রঙ লাল ও চর্বি কম। ২ কেজি অর্ডারে ফ্রি হাড়।', 'কেজি', 'kg',
+   820, 880, 15, '/images/cat/meat.jpg',
+   'সিরাজগঞ্জ সদর', 'প্রিমিয়াম', true, true, 'approved',
+   4.4, 44, 25),
+  ('chagol-mangsho', (select id from public.categories where slug = 'mangsho'),
+   (select id from public.sellers where slug = 'tangail-dairy-farm'),
+   (select id from public.farms where slug = 'savar-greens'),
+   'খাসির মাংস', 'Mutton (Goat)', 'ছোট খাসির মাংস — নরম, কম গন্ধ, কোরবানির মতো স্বাদ সারা বছর।', 'কেজি', 'kg',
+   1150, 1250, 10, '/images/cat/meat.jpg',
+   'রাজবাড়ী সদর', 'হালাল', false, true, 'approved',
+   4.5, 45, 26),
+  ('murgir-buk', (select id from public.categories where slug = 'mangsho'),
+   (select id from public.sellers where slug = 'jashore-fresh'),
+   (select id from public.farms where slug = 'tangail-dairy'),
+   'মুরগির বুকের মাংস', 'Chicken Breast', 'চর্বিহীন বুকের মাংস — জিম ও প্রোটিন ডায়েটের জন্য আদর্শ।', '৫০০ গ্রাম', 'piece',
+   240, 270, 25, '/images/cat/meat.jpg',
+   'গাজীপুর সদর', null, false, true, 'approved',
+   4.6, 46, 27),
+  ('rui-mach', (select id from public.categories where slug = 'mach'),
+   (select id from public.sellers where slug = 'savar-organic'),
+   (select id from public.farms where slug = 'rajshahi-mango'),
+   'রুই মাছ', 'Rohu Fish', 'পদ্মার টাটকা রুই মাছ, পরিষ্কার করে কেটে আইস প্যাকে ডেলিভারি।', 'কেজি', 'kg',
+   320, 360, 25, '/images/cat/fish.jpg',
+   'চাঁদপুর সদর', 'পদ্মার', true, true, 'approved',
+   4.7, 47, 28),
+  ('ilish', (select id from public.categories where slug = 'mach'),
+   (select id from public.sellers where slug = 'tangail-dairy-farm'),
+   (select id from public.farms where slug = 'jashore-vegetables'),
+   'ইলিশ মাছ', 'Hilsa Fish', 'পদ্মা-মেঘনার ইলিশ — ৮০০ গ্রাম+ সাইজ, বরফে সংরক্ষিত, সরাসরি জেলে থেকে।', 'কেজি', 'kg',
+   1450, 1600, 8, '/images/cat/fish.jpg',
+   'ভোলা সদর', 'মৌসুমি', true, true, 'approved',
+   4.8, 48, 29),
+  ('tilapia', (select id from public.categories where slug = 'mach'),
+   (select id from public.sellers where slug = 'jashore-fresh'),
+   (select id from public.farms where slug = 'gazipur-poultry'),
+   'তেলাপিয়া', 'Tilapia', 'ফার্মে চাষ করা তেলাপিয়া, কাঁটাযুক্ত কিন্তু মাংস নরম।', 'কেজি', 'kg',
+   190, 210, 30, '/images/cat/fish.jpg',
+   'ময়মনসিংহ সদর', null, false, true, 'approved',
+   4.9, 49, 30),
+  ('chingri', (select id from public.categories where slug = 'mach'),
+   (select id from public.sellers where slug = 'savar-organic'),
+   (select id from public.farms where slug = 'savar-greens'),
+   'বাগদা চিংড়ি', 'Tiger Prawn', 'খুলনার বাগদা চিংড়ি — বড় সাইজ, মাথা পরিষ্কার, রান্নায় দ্রুত নরম হয়।', '৫০০ গ্রাম', 'piece',
+   680, 750, 12, '/images/cat/fish.jpg',
+   'খুলনা সদর', 'রপ্তানি কোয়ালিটি', false, true, 'approved',
+   4.0, 20, 31),
+  ('koi-mach', (select id from public.categories where slug = 'mach'),
+   (select id from public.sellers where slug = 'tangail-dairy-farm'),
+   (select id from public.farms where slug = 'tangail-dairy'),
+   'কৈ মাছ', 'Climbing Perch', 'ছোট কৈ মাছ — দুর্বল রোগীর পথ্য, ঝোল করে খেতে দুর্দান্ত।', 'কেজি', 'kg',
+   380, 420, 18, '/images/cat/fish.jpg',
+   'জামালপুর সদর', null, false, true, 'approved',
+   4.1, 21, 32),
+  ('khanti-gorur-dudh', (select id from public.categories where slug = 'dudh-dudhgiyo'),
+   (select id from public.sellers where slug = 'jashore-fresh'),
+   (select id from public.farms where slug = 'tangail-dairy'),
+   'খাঁটি গরুর দুধ', 'Pure Cow Milk', 'সকালে দোহন করা খাঁটি গরুর দুধ, কোনো পাউডার বা পানি মেশানো নেই।', 'লিটার', 'litre',
+   130, 150, 40, '/images/cat/dairy.jpg',
+   'সিরাজগঞ্জ সদর', 'সকালের দুধ', true, true, 'approved',
+   4.2, 22, 33),
+  ('deshi-ghi', (select id from public.categories where slug = 'dudh-dudhgiyo'),
+   (select id from public.sellers where slug = 'savar-organic'),
+   (select id from public.farms where slug = 'tangail-dairy'),
+   'দেশি ঘি', 'Desi Ghee', 'ঘি তৈরি করা হয় মাখন থেকে, ধীরে জ্বাল দিয়ে — ঘরোয়া ঘ্রাণ ও দানাদার।', '৫০০ গ্রাম', 'piece',
+   750, 850, 15, '/images/cat/dairy.jpg',
+   'পাবনা সদর', 'অর্গানিক', true, true, 'approved',
+   4.3, 23, 34),
+  ('doi', (select id from public.categories where slug = 'dudh-dudhgiyo'),
+   (select id from public.sellers where slug = 'tangail-dairy-farm'),
+   (select id from public.farms where slug = 'tangail-dairy'),
+   'মিষ্টি দই', 'Sweet Yogurt', 'বগুড়ার বিখ্যাত মিষ্টি দই, মাটির ভাঁড়ে প্যাক করা।', '৫০০ গ্রাম', 'piece',
+   150, 170, 25, '/images/cat/dairy.jpg',
+   'বগুড়া সদর', null, false, true, 'approved',
+   4.4, 24, 35),
+  ('chana', (select id from public.categories where slug = 'dudh-dudhgiyo'),
+   (select id from public.sellers where slug = 'jashore-fresh'),
+   (select id from public.farms where slug = 'tangail-dairy'),
+   'ঘন ছানা', 'Fresh Chhana', 'মিষ্টি তৈরির জন্য ঘন ছানা, ঘরে বানানো — ফরমালিন মুক্ত।', '৫০০ গ্রাম', 'piece',
+   260, 280, 20, '/images/cat/dairy.jpg',
+   'সিরাজগঞ্জ সদর', null, false, true, 'approved',
+   4.5, 25, 36),
+  ('miniket-chal', (select id from public.categories where slug = 'chal-dal-mosla'),
+   (select id from public.sellers where slug = 'savar-organic'),
+   (select id from public.farms where slug = 'tangail-dairy'),
+   'মিনিকেট চাল', 'Miniket Rice', 'দেশি মিনিকেট চাল, পলিশ কম — রান্নায় ঝরঝরে ভাত।', '৫ কেজি', 'piece',
+   400, 440, 80, '/images/cat/staples.jpg',
+   'দিনাজপুর সদর', null, true, true, 'approved',
+   4.6, 26, 37),
+  ('chinigura-chal', (select id from public.categories where slug = 'chal-dal-mosla'),
+   (select id from public.sellers where slug = 'tangail-dairy-farm'),
+   (select id from public.farms where slug = 'rajshahi-mango'),
+   'চিনিগুঁড়া চাল', 'Chinigura Rice', 'পোলাও-বিরিয়ানির জন্য স্পেশাল চিনিগুঁড়া চাল, সুগন্ধি ও নরম।', '২ কেজি', 'piece',
+   320, 350, 45, '/images/cat/staples.jpg',
+   'নওগাঁ সদর', 'পোলাও', false, true, 'approved',
+   4.7, 27, 38),
+  ('masoor-dal', (select id from public.categories where slug = 'chal-dal-mosla'),
+   (select id from public.sellers where slug = 'jashore-fresh'),
+   (select id from public.farms where slug = 'jashore-vegetables'),
+   'মসুর ডাল', 'Red Lentil', 'দেশি মসুর ডাল, ছোট দানা ও দ্রুত সিদ্ধ হয়।', 'কেজি', 'kg',
+   165, 180, 60, '/images/cat/staples.jpg',
+   'রাজশাহী সদর', null, false, true, 'approved',
+   4.8, 28, 39),
+  ('sorisar-tel', (select id from public.categories where slug = 'chal-dal-mosla'),
+   (select id from public.sellers where slug = 'savar-organic'),
+   (select id from public.farms where slug = 'gazipur-poultry'),
+   'সরিষার তেল', 'Mustard Oil', 'কাঠের ঘানিতে ভাঙা খাঁটি সরিষার তেল — ঝাঁঝালো ঘ্রাণ ও স্বাদ।', '১ লিটার', 'piece',
+   280, 310, 50, '/images/cat/staples.jpg',
+   'পাবনা সদর', 'কোল্ড প্রেস', true, true, 'approved',
+   4.9, 29, 40),
+  ('holud-gura', (select id from public.categories where slug = 'chal-dal-mosla'),
+   (select id from public.sellers where slug = 'tangail-dairy-farm'),
+   (select id from public.farms where slug = 'savar-greens'),
+   'হলুদ গুঁড়া', 'Turmeric Powder', 'বান্দরবানের পাহাড়ি হলুদ, রোদে শুকিয়ে ভাঙা — রঙে ভরপুর।', '২৫০ গ্রাম', 'piece',
+   90, 100, 120, '/images/cat/staples.jpg',
+   'বান্দরবান সদর', null, false, true, 'approved',
+   4.0, 30, 41),
+  ('lanka-gura', (select id from public.categories where slug = 'chal-dal-mosla'),
+   (select id from public.sellers where slug = 'jashore-fresh'),
+   (select id from public.farms where slug = 'tangail-dairy'),
+   'মরিচ গুঁড়া', 'Chilli Powder', 'তেজা শুকনো লঙ্কা ভাঙা, কোনো কৃত্রিম রং নেই।', '২৫০ গ্রাম', 'piece',
+   110, 125, 95, '/images/cat/staples.jpg',
+   'বগুড়া সদর', 'ঝাল', false, true, 'approved',
+   4.1, 31, 42),
+  ('sundarban-modhu', (select id from public.categories where slug = 'modhu-organic'),
+   (select id from public.sellers where slug = 'savar-organic'),
+   (select id from public.farms where slug = 'rajshahi-mango'),
+   'সুন্দরবনের মধু', 'Sundarban Honey', 'সুন্দরবনের খলিশা ফুলের মধু, জেলে-মৌয়ালদের কাছ থেকে সরাসরি। কোনো চিনি বা ভেজাল নেই।', '৫০০ গ্রাম', 'piece',
+   620, 700, 30, '/images/cat/honey.jpg',
+   'মোংলা, বাগেরহাট', 'খাঁটি', true, true, 'approved',
+   4.2, 32, 43),
+  ('litchu-modhu', (select id from public.categories where slug = 'modhu-organic'),
+   (select id from public.sellers where slug = 'tangail-dairy-farm'),
+   (select id from public.farms where slug = 'jashore-vegetables'),
+   'লিচু ফুলের মধু', 'Litchi Blossom Honey', 'দিনাজপুরের লিচু বাগানের মৌসুমি মধু, হালকা মিষ্টি সুগন্ধ।', '৫০০ গ্রাম', 'piece',
+   550, 600, 22, '/images/cat/honey.jpg',
+   'দিনাজপুর সদর', null, false, true, 'approved',
+   4.3, 33, 44),
+  ('organic-gur', (select id from public.categories where slug = 'modhu-organic'),
+   (select id from public.sellers where slug = 'jashore-fresh'),
+   (select id from public.farms where slug = 'gazipur-poultry'),
+   'অর্গানিক খেজুর গুড়', 'Organic Date Jaggery', 'খেজুর গাছের রস থেকে প্রাকৃতিকভাবে তৈরি গুড় — পিঠা ও পায়েসের জন্য।', '৫০০ গ্রাম', 'piece',
+   240, 270, 18, '/images/cat/honey.jpg',
+   'ঝিনাইদহ সদর', 'শীতে সীমিত', false, true, 'approved',
+   4.4, 34, 45),
+  ('jobic-sar', (select id from public.categories where slug = 'krishi-upokoron'),
+   (select id from public.sellers where slug = 'savar-organic'),
+   (select id from public.farms where slug = 'savar-greens'),
+   'জৈব কম্পোস্ট সার', 'Organic Compost', 'গোবর ও কেঁচোর সার মিশিয়ে তৈরি জৈব কম্পোস্ট - বাগান ও ছাদবাগানের জন্য সেরা।', '৫ কেজি', 'piece',
+   180, 200, 40, '/images/cat/agri.jpg',
+   'সাভার, ঢাকা', null, false, true, 'approved',
+   4.5, 35, 46),
+  ('touta-beej', (select id from public.categories where slug = 'krishi-upokoron'),
+   (select id from public.sellers where slug = 'tangail-dairy-farm'),
+   (select id from public.farms where slug = 'tangail-dairy'),
+   'টমেটো বীজ প্যাকেট', 'Tomato Seed Packet', 'উচ্চ ফলের জন্য হাইব্রিড টমেটো বীজ — ছাদবাগানে চাষের উপযোগী।', 'প্যাকেট', 'piece',
+   60, 75, 100, '/images/cat/agri.jpg',
+   'বগুড়া সদর', 'ছাদবাগান', false, true, 'approved',
+   4.6, 36, 47)
+on conflict (slug) do nothing;
+
+-- ----------------------------------------------------------------- 4 combos --
+insert into public.combos (slug, name_bn, name_en, description_bn, kind, price, original_price, contents, image, sort_order) values
+  ('daily-combo-small', 'ডেইলি সবজি কম্বো (ছোট পরিবার)', 'Daily Veggie Combo — Small', '২–৩ জনের এক বেলার রান্নার জন্য প্রয়োজনীয় সবজির সেট, প্রতিদিন সকালে প্যাক করা।', 'daily', 249, 320, '[{"name":"পালং শাক","qty":"১ আঁটি"},{"name":"ঢেঁড়স","qty":"২৫০ গ্রাম"},{"name":"বেগুন","qty":"২৫০ গ্রাম"},{"name":"কাঁচা মরিচ","qty":"৫০ গ্রাম"},{"name":"আলু","qty":"৫০০ গ্রাম"}]'::jsonb, '/images/cat/vegetables.jpg', 1),
+  ('daily-combo-family', 'ডেইলি সবজি কম্বো (বড় পরিবার)', 'Daily Veggie Combo — Family', '৪–৬ জনের দুবেলার রান্নার সবজি — মিশ্র সবজি, শাক এবং মসলা সবজি।', 'daily', 449, 560, '[{"name":"পালং শাক","qty":"১ আঁটি"},{"name":"লাল শাক","qty":"১ আঁটি"},{"name":"বেগুন","qty":"৫০০ গ্রাম"},{"name":"পটল","qty":"৪০০ গ্রাম"},{"name":"মিষ্টি কুমড়া","qty":"৫০০ গ্রাম"},{"name":"টমেটো","qty":"৩০০ গ্রাম"},{"name":"কাঁচা মরিচ","qty":"১০০ গ্রাম"},{"name":"আলু","qty":"১ কেজি"}]'::jsonb, '/images/cat/vegetables.jpg', 2),
+  ('weekly-combo-veg', 'উইকলি সবজি বক্স', 'Weekly Veggie Box', 'সপ্তাহের ৭ দিনের সবজি একবারে — সোমবার সকালে ডেলিভারি।', 'weekly', 1290, 1560, '[{"name":"মিশ্র সবজি","qty":"১.৫ কেজি"},{"name":"শাক (৩ ধরনের)","qty":"৩ আঁটি"},{"name":"আলু","qty":"২ কেজি"},{"name":"দেশি পেঁয়াজ","qty":"১ কেজি"},{"name":"কাঁচা মরিচ","qty":"২০০ গ্রাম"},{"name":"টমেটো","qty":"৫০০ গ্রাম"}]'::jsonb, '/images/cat/vegetables.jpg', 3),
+  ('weekly-family-combo', 'উইকলি ফ্যামিলি কম্বো', 'Weekly Family Combo', 'সবজি + ডিম + মাছের সাপ্তাহিক প্যাক — সপ্তাহের বাজার এক কলেই।', 'weekly', 2100, 2450, '[{"name":"উইকলি সবজি বক্স","qty":"১টি"},{"name":"দেশি ডিম","qty":"১ ডজন"},{"name":"রুই মাছ","qty":"১ কেজি"},{"name":"সরিষার তেল","qty":"১ লিটার"}]'::jsonb, '/images/cat/fish.jpg', 4)
+on conflict (slug) do nothing;
+
+-- --------------------------------------------------- 3 subscription plans ---
+insert into public.subscription_plans (
+  slug, name_bn, name_en, members_label, members_min, members_max, price_monthly,
+  saving_label, features, image, is_popular, sort_order
+) values
+  ('family-2-3', 'স্টার্টার ফ্যামিলি', 'Starter Family', '২–৩ জনের পরিবার', 2, 3, 3200, 'মাসে ৮০০৳ সাশ্রয়', '{"সপ্তাহে ২ দিন তাজা সবজি ডেলিভারি","মাসে ২ ডজন দেশি ডিম","১ লিটার খাঁটি দুধ (সাপ্তাহিক)","যেকোনো সময় পজ/রিসুম","ফ্রি হোম ডেলিভারি"}'::text[], '/images/cat/vegetables.jpg', false, 1),
+  ('family-4-5', 'ফ্যামিলি প্লাস', 'Family Plus', '৪–৫ জনের পরিবার', 4, 5, 4800, 'সবচেয়ে জনপ্রিয়', '{"সপ্তাহে ৩ দিন তাজা সবজি ডেলিভারি","মাসে ৩ ডজন দেশি ডিম","মাসে ২ কেজি মাছ","১ লিটার দেশি ঘি (মাসিক)","যেকোনো সময় পজ/রিসুম + ফ্রি হোম ডেলিভারি"}'::text[], '/images/cat/fruits.jpg', true, 2),
+  ('family-6-plus', 'জয়েন্ট ফ্যামিলি', 'Joint Family', '৬+ জনের পরিবার', 6, 20, 6900, 'সর্বোচ্চ সাশ্রয়', '{"সপ্তাহে ৩ দিন বড় সবজি বক্স","মাসে ৪ ডজন দেশি ডিম","মাসে ৩ কেজি মাছ বা মুরগি","২ লিটার খাঁটি দুধ (সাপ্তাহিক)","ডেডিকেটেড অ্যাকাউন্ট ম্যানেজার"}'::text[], '/images/cat/honey.jpg', false, 3)
+on conflict (slug) do nothing;
+
+-- ------------------------------------------- 11 delivery charges (Dhaka +) --
+insert into public.delivery_charges (district, district_en, division, scope, charge, free_over, eta_days, sort_order) values
+  ('ঢাকা', 'Dhaka', 'ঢাকা', 'inside_dhaka', 60, 1200, 'আজকের মধ্যে', 1),
+  ('গাজীপুর', 'Gazipur', 'ঢাকা', 'inside_dhaka', 80, 1500, '১ দিন', 2),
+  ('নারায়ণগঞ্জ', 'Narayanganj', 'ঢাকা', 'inside_dhaka', 80, 1500, '১ দিন', 3),
+  ('সাভার', 'Savar', 'ঢাকা', 'inside_dhaka', 80, 1500, '১ দিন', 4),
+  ('চট্টগ্রাম', 'Chattogram', 'চট্টগ্রাম', 'outside_dhaka', 150, 2500, '২ দিন', 5),
+  ('সিলেট', 'Sylhet', 'সিলেট', 'outside_dhaka', 160, 2500, '২–৩ দিন', 6),
+  ('খুলনা', 'Khulna', 'খুলনা', 'outside_dhaka', 150, 2500, '২–৩ দিন', 7),
+  ('রাজশাহী', 'Rajshahi', 'রাজশাহী', 'outside_dhaka', 150, 2500, '২–৩ দিন', 8),
+  ('বরিশাল', 'Barishal', 'বরিশাল', 'outside_dhaka', 160, 2500, '৩ দিন', 9),
+  ('রংপুর', 'Rangpur', 'রংপুর', 'outside_dhaka', 170, 3000, '৩ দিন', 10),
+  ('ময়মনসিংহ', 'Mymensingh', 'ময়মনসিংহ', 'outside_dhaka', 140, 2500, '২ দিন', 11)
+on conflict (district) do nothing;
+
+-- --------------------------------------------------------- 3 sample coupons -
+insert into public.coupons (code, type, value, min_order, max_discount, usage_limit, expires_at, is_active)
+select v.code, v.type::public.coupon_type, v.value, v.min_order, v.max_discount, v.usage_limit, v.expires_at::timestamptz, true
+from (values
+  ('BISWAS10', 'percent', 10, 500, 200, 500, null, true),
+  ('FRESH100', 'fixed', 100, 900, null, 300, null, true),
+  ('NEW200', 'fixed', 200, 1500, null, 100, null, true)
+) as v(code, type, value, min_order, max_discount, usage_limit, expires_at)
+where not exists (select 1 from public.coupons c where upper(c.code) = upper(v.code));
+
+-- ----------------------------------- 4 payment methods (PLACEHOLDER numbers) -
+insert into public.payment_methods (
+  code, name_bn, name_en, kind, account_type, account_number, account_name,
+  instruction_bn, min_amount, max_amount, trx_pattern, requires_trx, requires_sender,
+  is_active, sort_order
+) values
+  ('bkash', 'বিকাশ', 'bKash', 'mfs', 'personal', '01XXXXXXXXX', 'বিশ্বাস এগ্রো',
+   'বিকাশ অ্যাপ → Send Money → উপরের নম্বরে টাকা পাঠান → TrxID লিখুন।', 1, 50000,
+   '^[A-Z0-9]{8,12}$', true, true, true, 1),
+  ('nagad', 'নগদ', 'Nagad', 'mfs', 'personal', '01XXXXXXXXX', 'বিশ্বাস এগ্রো',
+   'নগদ অ্যাপ → Send Money → উপরের নম্বরে টাকা পাঠান → TrxID লিখুন।', 1, 50000,
+   '^[A-Z0-9]{8,12}$', true, true, true, 2),
+  ('rocket', 'রকেট', 'Rocket', 'mfs', 'personal', '01XXXXXXXXX-1', 'বিশ্বাস এগ্রো',
+   'রকেট (DBBL) → Send Money → উপরের নম্বরে টাকা পাঠান → TrxID লিখুন।', 1, 50000,
+   '^[A-Z0-9]{8,14}$', true, true, true, 3),
+  ('cod', 'ক্যাশ অন ডেলিভারি', 'Cash on Delivery', 'cod', null, null, null,
+   'পণ্য হাতে পেয়ে ডেলিভারি ম্যানকে টাকা দিন।', 0, 20000, null, false, false, true, 4)
+on conflict (code) do nothing;
+
+-- -------------------------------------------------------- 3 premium plans ---
+insert into public.plans (slug, name_bn, name_en, tier, interval, price, compare_price, duration_days, max_devices, features, is_active, is_popular, sort_order) values
+  ('premium-monthly', 'প্রিমিয়াম মাসিক', 'Premium Monthly', 'full', 'monthly', 199, 299, 30, 2,
+   array['সব খামারের লাইভ ক্যামেরা','HD স্ট্রিম','২টি ডিভাইস','কোনো বিজ্ঞাপন নেই'], true, false, 1),
+  ('premium-half-year', 'প্রিমিয়াম ৬ মাস', 'Premium 6 Months', 'full', 'half_yearly', 999, 1794, 180, 3,
+   array['সব খামারের লাইভ ক্যামেরা','HD স্ট্রিম','৩টি ডিভাইস','প্রিমিয়াম সাপোর্ট'], true, true, 2),
+  ('premium-yearly', 'প্রিমিয়াম বাৎসরিক', 'Premium Yearly', 'full', 'yearly', 1799, 3588, 365, 4,
+   array['সব খামারের লাইভ ক্যামেরা','HD স্ট্রিম','৪টি ডিভাইস','প্রিমিয়াম সাপোর্ট','বছরে ২টি ফ্রি কম্বো'], true, false, 3)
+on conflict (slug) do nothing;
+
+-- ------------------------------------------------------- 12 homepage rows ---
+insert into public.homepage_sections (key, label_bn, is_visible, sort_order, config) values
+  ('hero_slider', 'হিরো স্লাইডার', true, 10, '{"autoplay_ms":6000,"show_arrows":true,"show_dots":true}'::jsonb),
+  ('trust_strip', 'বিশ্বাসের স্ট্রিপ', true, 20, '{}'::jsonb),
+  ('featured_products', 'ফিচার্ড পণ্য', true, 30, '{"limit":8,"mode":"featured","heading_bn":"আজকের বাছাই"}'::jsonb),
+  ('text_block', 'টেক্সট ব্লক', true, 40, '{"heading_bn":"আমরা কেন আলাদা","body_bn":""}'::jsonb),
+  ('categories', 'ক্যাটাগরি', true, 50, '{}'::jsonb),
+  ('combos', 'কম্বো বক্স', true, 60, '{}'::jsonb),
+  ('live_farms', 'লাইভ খামার', true, 70, '{}'::jsonb),
+  ('premium_plans', 'প্রিমিয়াম প্ল্যান', true, 80, '{}'::jsonb),
+  ('why_choose_us', 'কেন আমরা', true, 90, '{}'::jsonb),
+  ('reviews', 'রিভিউ', true, 100, '{"limit":6}'::jsonb),
+  ('blog', 'ব্লগ', true, 110, '{"limit":3}'::jsonb),
+  ('faq', 'প্রশ্ন-উত্তর', true, 120, '{"limit":5}'::jsonb)
+on conflict (key) do nothing;
+
+-- ------------------------------------------------ 3 hero slides (no image) --
+insert into public.hero_slides (
+  title_bn, subtitle_bn, cta_label_bn, cta_href, secondary_label_bn, secondary_href,
+  text_position, text_tone, overlay_opacity, sort_order, is_active
+)
+select v.title_bn, v.subtitle_bn, v.cta_label_bn, v.cta_href, v.secondary_label_bn, v.secondary_href,
+       'left', 'light', 52, v.sort_order, true
+from (values
+  ('খামার থেকে সোজা আপনার রান্নাঘরে', 'আজ তোলা সবজি, আজই ডেলিভারি। কোনো গুদাম নেই, কোনো কেমিক্যাল নেই।', 'এখনই অর্ডার করুন', '/products', 'ক্যাটাগরি দেখুন', '/categories', 10),
+  ('লাইভ দেখুন, তারপর কিনুন', 'প্রতিটি খামারের ক্যামেরা লাইভ — পণ্য আসে কোথা থেকে, নিজেই দেখুন।', 'লাইভ খামার', '/live', 'প্রিমিয়াম প্ল্যান', '/live/plans', 20),
+  ('পরিবারের জন্য মাসিক প্যাকেজ', 'মাসে একবার পেমেন্ট, সপ্তাহে তাজা সবজি — যেকোনো সময় পজ করুন।', 'প্যাকেজ দেখুন', '/subscription', 'কম্বো বক্স', '/combos', 30)
+) as v(title_bn, subtitle_bn, cta_label_bn, cta_href, secondary_label_bn, secondary_href, sort_order)
+where not exists (select 1 from public.hero_slides h where h.title_bn = v.title_bn);
+
+-- ---------------------------------------------------------- 6 FAQ items ----
+insert into public.faq_items (group_bn, question_bn, answer_bn, sort_order, is_active)
+select v.group_bn, v.question_bn, v.answer_bn, v.sort_order, true
+from (values
+  ('ডেলিভারি', 'ডেলিভারি চার্জ কত?', 'ঢাকার ভেতরে ৬০৳, ঢাকার বাইরে ১২০৳। ১২০০৳+ অর্ডারে ডেলিভারি ফ্রি।', 1),
+  ('ডেলিভারি', 'কত সময়ে পৌঁছাবে?', 'ঢাকার ভেতরে একই দিনে, ঢাকার বাইরে ২-৩ দিনে।', 2),
+  ('পেমেন্ট', 'কীভাবে টাকা দেব?', 'বিকাশ, নগদ, রকেট (ম্যানুয়াল ভেরিফিকেশন) অথবা ক্যাশ অন ডেলিভারি।', 3),
+  ('পেমেন্ট', 'পেমেন্ট ভেরিফাই হতে কত সময় লাগে?', 'সাধারণত ১০-৩০ মিনিট, কাজের সময়ে সর্বোচ্চ ২ ঘণ্টা।', 4),
+  ('পণ্য', 'পণ্য পছন্দ না হলে?', 'ডেলিভারির ২৪ ঘণ্টার মধ্যে অর্ডার থেকে অভিযোগ করুন — রিফান্ড বা রিপ্লেসমেন্ট।', 5),
+  ('প্রিমিয়াম', 'লাইভ ক্যামেরা কি ফ্রি?', '১০ মিনিটের ফ্রি ট্রায়াল আছে, এরপর প্রিমিয়াম প্ল্যান নিতে হবে।', 6)
+) as v(group_bn, question_bn, answer_bn, sort_order)
+where not exists (select 1 from public.faq_items f where f.question_bn = v.question_bn);
+
+-- ------------------------------------------------------------ review tags --
+insert into public.review_tags (slug, label_bn, label_en, sentiment, sort_order) values
+  ('fresh', 'টাটকা', 'Fresh', 'positive', 1),
+  ('good-weight', 'ওজন ঠিক', 'Right weight', 'positive', 2),
+  ('fast-delivery', 'দ্রুত ডেলিভারি', 'Fast delivery', 'positive', 3),
+  ('good-packaging', 'ভালো প্যাকিং', 'Good packaging', 'positive', 4),
+  ('value-for-money', 'দামে সাশ্রয়', 'Value for money', 'positive', 5),
+  ('spoiled', 'নষ্ট ছিল', 'Spoiled', 'negative', 6),
+  ('short-weight', 'ওজন কম', 'Short weight', 'negative', 7),
+  ('late', 'দেরি হয়েছে', 'Late delivery', 'negative', 8)
+on conflict (slug) do nothing;
+
+-- ------------------------------------------------------ menus + menu items --
+insert into public.menus (key, label_bn, is_active) values
+  ('header', 'প্রধান মেনু', true),
+  ('footer', 'ফুটার মেনু', true)
+on conflict (key) do nothing;
+
+insert into public.menu_items (menu_id, label_bn, href, sort_order, is_active)
+select m.id, v.label_bn, v.href, v.sort_order, true
+from (values
+  ('header', 'পণ্য', '/products', 1),
+  ('header', 'ক্যাটাগরি', '/categories', 2),
+  ('header', 'কম্বো', '/combos', 3),
+  ('header', 'লাইভ খামার', '/live', 4),
+  ('header', 'মার্কেট', '/market', 5),
+  ('header', 'ব্লগ', '/blog', 6),
+  ('footer', 'আমাদের সম্পর্কে', '/about', 1),
+  ('footer', 'যোগাযোগ', '/contact', 2),
+  ('footer', 'প্রশ্ন-উত্তর', '/faq', 3),
+  ('footer', 'প্রাইভেসি পলিসি', '/policies/privacy', 4),
+  ('footer', 'রিটার্ন ও রিফান্ড', '/policies/refund', 5)
+) as v(menu_key, label_bn, href, sort_order)
+join public.menus m on m.key = v.menu_key
+where not exists (
+  select 1 from public.menu_items mi where mi.menu_id = m.id and mi.label_bn = v.label_bn
+);
+
+-- ---------------------------------------------------------- 3 static pages --
+insert into public.static_pages (slug, title_bn, title_en, blocks, seo_title, seo_description, is_published, show_in_footer, sort_order) values
+  ('privacy', 'প্রাইভেসি পলিসি', 'Privacy Policy', '[{"type":"heading","text":"আপনার তথ্য আমরা কীভাবে ব্যবহার করি"},{"type":"text","body":"আমরা শুধু অর্ডার ডেলিভারি ও সাপোর্টের জন্য নাম, মোবাইল নম্বর ও ঠিকানা সংগ্রহ করি। কোনো তৃতীয় পক্ষের কাছে তথ্য বিক্রি করা হয় না।"},{"type":"text","body":"পেমেন্টের স্ক্রিনশট শুধু অ্যাডমিন দেখতে পারেন এবং ভেরিফিকেশনের পর সংরক্ষিত থাকে।"}]'::jsonb, 'প্রাইভেসি পলিসি — বিশ্বাস এগ্রো', 'আপনার তথ্য কীভাবে সংগ্রহ ও ব্যবহার করা হয়।', true, true, 1),
+  ('terms', 'শর্তাবলী', 'Terms of Service', '[{"type":"heading","text":"অর্ডার ও ডেলিভারি"},{"type":"text","body":"অর্ডার কনফার্ম হলে আমরা ফোনে যাচাই করতে পারি। স্টক শেষ হলে অর্ডার বাতিল বা বিকল্প দেওয়া হতে পারে।"},{"type":"text","body":"ডেলিভারি সময় আবহাওয়া ও রাস্তার অবস্থার উপর নির্ভর করে।"}]'::jsonb, 'শর্তাবলী — বিশ্বাস এগ্রো', 'অর্ডার, ডেলিভারি ও পেমেন্টের শর্ত।', true, true, 2),
+  ('refund', 'রিটার্ন ও রিফান্ড', 'Return & Refund', '[{"type":"heading","text":"২৪ ঘণ্টার মধ্যে অভিযোগ"},{"type":"text","body":"পণ্য নষ্ট, ওজন কম বা ভুল পণ্য পেলে ডেলিভারির ২৪ ঘণ্টার মধ্যে অর্ডার থেকে অভিযোগ করুন। ছবি দিলে দ্রুত সমাধান হয়।"},{"type":"text","body":"যাচাইয়ের পর রিফান্ড ৩-৭ কর্মদিবসে বিকাশ/নগদে ফেরত দেওয়া হয়।"}]'::jsonb, 'রিটার্ন ও রিফান্ড — বিশ্বাস এগ্রো', 'নষ্ট বা ভুল পণ্যের রিফান্ড নীতি।', true, true, 3)
+on conflict (slug) do nothing;
+
+-- ------------------------------------------------------------- 6 blog posts -
+insert into public.blog_posts (slug, title_bn, excerpt_bn, content_bn, cover, author_bn, tag_bn, read_minutes, published_at, is_active) values
+  ('shiter-taja-sabji-kothay-pabem', 'শীতে কোন সবজি সবচেয়ে পুষ্টিকর?', 'শীতের বাজারে কোন সবজি কিনবেন এবং কীভাবে বুঝবেন সবজি সত্যিই তাজা? জানুন ৫টি সহজ নিয়ম।', '## শীতের সবজির সেরা সময়
+শীতে আমাদের দেশে সবজির বৈচিত্র্য সবচেয়ে বেশি। ফুলকপি, বাঁধাকপি, গাজর, মুলা, শালগম — প্রতিটিই শীতে সবচেয়ে মিষ্টি ও পুষ্টিকর হয়, কারণ দিনের তাপমাত্রা কমলে সবজিতে চিনির পরিমাণ বাড়ে এবং আঁশ নরম হয়।
+
+### তাজা সবজি চেনার ৫টি নিয়ম
+- **শক্ত কাণ্ড**: শাকের কাণ্ড ভাঙলে ফাঁপা শব্দ হলে বুঝবেন ভেতরে পানি কম — ফ্রেশ নয়।
+- **পাতার রঙ**: গাঢ় সবুজ পাতা মানে বেশি ক্লোরোফিল, তবে সাদা দাগ বা হলদে ছোপ থাকলে এড়িয়ে চলুন।
+- **ওজন**: একই আকারের সবজির মধ্যে ভারীটি কিনুন, বেশি রস মানে বেশি ফ্রেশনেস।
+- **ঘ্রাণ**: কাঁচা মরিচ বা ঢেঁড়সের তাজা ঘ্রাণ — সস্তা বাঁচাতে পরে কেমিক্যাল দিয়ে ধরা বোঝায়।
+- **কাটা দাগ**: বেগুন বা কুমড়ার কাটা অংশ শুকিয়ে গেলে বুঝবেন ২৪ ঘণ্টার বেশি পুরোনো।
+
+### কেন মৌসুমি সবজি কিনবেন
+অফ-সিজনে সবজি চাষে বেশি সার ও বালাইনাশ ব্যবহার হয়। মৌসুমে সবজি কম স্প্রে করেই ভালো জন্মে, দামও কম। বিশ্বাস এগ্রোতে আমরা প্রতি সপ্তাহে মৌসুম অনুযায়ী বক্স তৈরি করি — তাই আপনার ঘরে পৌঁছায় সবচেয়ে তাজা, সবচেয়ে কম রাসায়নিকের সবজি।', '/images/cat/vegetables.jpg', 'বিশ্বাস এগ্রো টিম', 'মৌসুমি সবজি', 5, '2026-11-23T10:09:32.887Z', true),
+  ('khanti-modhu-chenar-upay', 'খাঁটি মধু চেনার ৭টি ঘরোয়া পরীক্ষা', 'বাজারে ভেজাল মধু ঠেকাতে ঘরে বসেই কিছু সহজ পরীক্ষা করে দেখতে পারেন। কোনগুলো সত্যিই কাজ করে?', '## মধু কেন ভেজাল হয়
+মধু সারা বছর চাহিদা থাকলেও ফুলের মৌসুম নির্দিষ্ট। তাই কেউ কেউ বেশি লাভের জন্য চিনির সিরাপ মিশিয়ে দিতে পারে। নিচের পরীক্ষাগুলো সবসময় ল্যাব-টেস্টের বিকল্প নয়, তবে প্রথম ধারণা দিতে পারে।
+
+### ১. পানি পরীক্ষা
+এক গ্লাস পানিতে এক চামচ মধু ছাড়ুন। খাঁটি মধু অনেক ধীরে নিচে জমে যায়, ভেজাল মধু সাথে সাথে মিশে যায়।
+
+### ২. অঙ্গুলি পরীক্ষা
+আঙুলে এক ফোঁটা মধু নিয়ে দেখুন — খাঁটি মধু ফোঁটা ফোঁটা পড়ে না, একটি সূক্ষ্ম ডোরার মতো টানে।
+
+### ৩. কাগজে ছড়ান
+মধু কাগজে ছড়িয়ে দেখুন — পুরোপুরি শুষে নিলে পানির পরিমাণ বেশি।
+
+### ৪. ঠান্ডায় জমা
+ফ্রিজে রাখলে খাঁটি মধু গ্লুকোজের কারণে জমে যায়; তবে সব মধু একই হারে জমে না।
+
+### ৫. ভিনেগার + বেকিং সোডা
+মধুর সাথে সামান্য ভিনেগার দিলে ফেনা (মিথ্যা/অনেক হলে) বুঝায় ভেজাল।
+
+### ৬. রঙ ও খোলস
+খাঁটি মধুর রঙ ফুলের উপর নির্ভর করে, তাই রঙ দিয়ে বিচার আন্দাজের।
+
+### ৭. প্রতিষ্ঠানের ট্রেসেবিলিটি
+সবচেয়ে নির্ভরযোগ্য — কোন মৌসুমে, কোন ফুল থেকে, কোন মৌয়াল সংগ্রহ করেছেন তার তথ্য আছে কীনা দেখুন। বিশ্বাস এগ্রোর প্রতিটি মধুর বোতলে সংগ্রহকারীর নাম ও মৌসুম লেখা থাকে।', '/images/cat/honey.jpg', 'বিশ্বাস এগ্রো টিম', 'অর্গানিক', 6, '2026-11-23T10:09:32.887Z', true),
+  ('shorir-shustho-thakte-sokaler-khabar', 'সকালের নাস্তায় বাংলার ৫টি স্বাস্থ্যকর খাবার', 'জলখাবার কেন সবচেয়ে ভালো — রুটি, ডিংড়ি, দই আর দেশি ডিম দিয়ে সহজ কিছু রেসিপি।', '## দিনের শুরুটা গুরুত্বপূর্ণ
+সকালের নাস্তা কোষ্ঠকাঠিন্য, শক্তির মাত্রা আর দিনভর খাওয়ার চাহিদা — তিনটিই প্রভাবিত করে। বাংলাদেশে সহজলভ্য কিছু খাবারই হতে পারে দুর্দান্ত নাস্তা।
+
+### ১. আটার রুটি + দেশি ডিম
+দেশি ডিমে ওমেগা-৩ ও প্রোটিন বেশি। দিনে একটি তো বাদ দেবেন না।
+
+### ২. চিড়া (ধানের গুঁড়া)
+ভিটামিন B সমৃদ্ধ, আঁশ আছে, আয়রনও। পানিতে ভিজিয়ে দই বা কলা দিয়ে খান।
+
+### ৩. টক দই
+প্রোবায়োটিক — পেটের ব্যাকটেরিয়া স্বাস্থ্য ভালো রাখে। চিনি না দিয়ে মিষ্টি দই খান।
+
+### ৪. দেশি কলা
+প্রাকৃতিক শর্করা ও পটাশিয়াম। ক্লান্ত পেশিতে ভালো।
+
+### ৫. ঘি ও বাদাম
+এক চামচ দেশি ঘি রুটিতে মাখিয়ে খান — ভালো চর্বি শক্তি দেয় এবং ভিটামিন D শোষণে সাহায্য করে।', '/images/cat/eggs.jpg', 'বিশ্বাস এগ্রো টিম', 'স্বাস্থ্য টিপস', 4, '2026-11-23T10:09:32.887Z', true),
+  ('jibon-theke-golpo-ek-krishoker', 'খামার থেকে টেবিল: রহিম ভাইয়ের একদিন', 'ভোর ৫টা থেকে আপনার দরজায় সবজি পৌঁছানো পর্যন্ত — খামার থেকে টেবিলের পুরো যাত্রাটা চোখে দেখুন।', '## ভোর ৫:০০ — মাঠে
+সাভার, ঢাকা। শিশিরভেজা সবজির মাঠে বাঁশের ঝুড়ি হাতে হাঁটছেন মোঃ রহিম উদ্দিন। কচি পালং শাক পাতা বেছে তুলছেন — যেগুলো একটুও ফ্যাকাশে নয়।
+
+## সকাল ৭:৩০ — সংগ্রহ কেন্দ্র
+সবজি জমা হয় বিশ্বাস এগ্রোর সংগ্রহ কেন্দ্রে। ওজন মাপা হয়, প্রতিটি কৃষকের নামে ট্যাগ লাগানো হয়। এই ট্যাগটাই পরে আপনার বক্সে স্টিকার হয়ে যায়।
+
+## সকাল ৯:০০ — র‍্যাবিট রেসিডিউ টেস্ট
+প্রতিটি ব্যাচ থেকে নমুনা নেওয়া হয়। নতুন ব্যাচ হলে বারবি টেস্ট — ফেল করলে পুরো ব্যাচ ফেরত।
+
+## বেলা ১১:০০ — প্যাকিং
+বাঁশের ঝুড়ি ও কাগজের বক্সে প্যাকিং হয়, ঠান্ডা ঘরে রাখা হয়। এক ঘণ্টার মধ্যে কুরিয়ারে।
+
+## সন্ধ্যা ৭:০০ — আপনার দরজায়
+আপনার বক্সে লেবেল — খামারের নাম, তোলার তারিখ, প্যাকিং তারিখ।', '/images/cat/fruits.jpg', 'বিশ্বাস এগ্রো টিম', 'খামার', 7, '2026-11-23T10:09:32.887Z', true),
+  ('jal-er-gune-bhater-taste', 'দেশি চালে ফিরুন: মিনিকেট বনাম চিনিগুঁড়া', 'কোন চাল দৈনিক ভাতে আর কোনটি পোলাওতে ভালো? কেমন চাল কেনা উচিত — পুরো গাইড।', '## চালের ধরন
+বাংলাদেশের বাজারে সবচেয়ে প্রচলিত চালগুলো — মিনিকেট, নাজিরশাইল, চিনিগুঁড়া, কাটারিভোগ, ব্রাউন রাইস। প্রতিটির ব্যবহার আলাদা।
+
+### মিনিকেট
+দৈনিক ভাতের জন্য সেরা। পলিশ বেশি হওয়ায় পুষ্টি কিছুটা কম, তবে রান্নায় ঝরঝরে।
+
+### চিনিগুঁড়া
+পোলাও, বিরিয়ানি। আঠালো ও সুগন্ধি।
+
+### নাজিরশাইল
+মাঝারি সাইজ, কম রান্না লাগে।
+
+### ব্রাউন / রেড রাইস
+আঁশ ও ভিটামিন বেশি। রক্তে গ্লুকোজ ধীরে বাড়ায় — ডায়াবেটিস রোগীদের জন্য ভালো।
+
+### কীভাবে চাল কিনবেন
+- দানা দেখুন: ভাঙা দানা কম হলে ভালো।
+- গন্ধ: পুরোনো বা ভেজা চালে টক গন্ধ হয়।
+- পানি: এক মুঠো চাল পানিতে ভিজিয়ে দেখুন পানি মেঘলা হলে পলিশ বেশি।
+
+বিশ্বাস এগ্রোতে চাল আসে দিনাজপুর ও নওগাঁর কৃষকের কাছ থেকে সরাসরি, পলিশ কমিয়ে।', '/images/cat/staples.jpg', 'বিশ্বাস এগ্রো টিম', 'স্বাস্থ্য টিপস', 5, '2026-11-23T10:09:32.887Z', true),
+  ('macher-pusti-gun', 'মাছের পুষ্টিগুণ: কোন মাছ কেন খাবেন?', 'ইলিশ, রুই, কৈ, তেলাপিয়া — কোন মাছে কী পাবেন এবং কাদের বেশি খাওয়া দরকার।', '## বাংলার মাছ = বাংলার পুষ্টি
+মাছে আছে ওমেগা-৩ ফ্যাটি অ্যাসিড, প্রোটিন, ভিটামিন D, ক্যালসিয়াম ও আয়োডিন।
+
+### ইলিশ
+ওমেগা-৩ সবচেয়ে বেশি। হৃদরোগ প্রতিরোধে ভালো। সিজন মৌসুমে।
+
+### রুই / কাতলা
+প্রোটিন ও ভিটামিন A। সস্তা ও সহজলভ্য।
+
+### কৈ
+সহজে হজম, দুর্বল রোগী ও শিশুর জন্য।
+
+### তেলাপিয়া
+কম দামে বেশি প্রোটিন, তবে ওমেগা-৩ কম।
+
+### চিংড়ি
+উচ্চ প্রোটিন, কম চর্বি। অ্যালার্জি থাকলে এড়িয়ে চলুন।
+
+**কেনা ও খাওয়ার টিপস**
+- মাছের চোখ পরিষ্কার ও বেরিয়ে থাকা মানে ফ্রেশ
+- ফুলকা লাল হলে ফ্রেশ, বাদামি হলে নয়
+- মাছ ধরার পর বরফে রাখলে ২৪-৪৮ ঘণ্টা ভালো থাকে
+
+বিশ্বাস এগ্রো থেকে অর্ডার করলে মাছ পরিষ্কার করে আইস প্যাকে পৌঁছানো হয়।', '/images/cat/fish.jpg', 'বিশ্বাস এগ্রো টিম', 'স্বাস্থ্য টিপস', 4, '2026-11-23T10:09:32.887Z', true)
+on conflict (slug) do nothing;
+
+-- ------------------------------------------------------------- 1 banner ----
+insert into public.banners (title_bn, subtitle_bn, link, placement, is_active, sort_order)
+select '১২০০৳+ অর্ডারে ফ্রি ডেলিভারি', 'ঢাকার ভেতরে আজই ডেলিভারি', '/products', 'home_strip', true, 1
+where not exists (select 1 from public.banners b where b.title_bn = '১২০০৳+ অর্ডারে ফ্রি ডেলিভারি');
+
+commit;
+
+-- ############################################################################
+-- ## SECTION 14 — 14_storage_fix.sql
+-- ############################################################################
+
 -- ============================================================================
--- 25 — কুপন (প্রতি অ্যাকাউন্টে একবার), ইনফ্লুয়েন্সার কুপন, রেফারেল ও ওয়ালেট
--- ----------------------------------------------------------------------------
--- এই অংশটি `25_coupons_referrals_wallet.sql`-এর হুবহু কপি। নতুন প্রজেক্টে
--- শুধু ALL_IN_ONE চালালেই পুরো স্কিমা — কুপন/রেফারেল/ওয়ালেটসহ — তৈরি হয়ে যাবে।
--- পুরোনো প্রজেক্টে শুধু `25_...sql` ফাইলটি একবার চালালেই হবে।
+-- 14_storage_fix.sql
 -- ============================================================================
+-- WHAT IT DOES
+--   Fixes "Bucket not found" and storage permission errors by ensuring all 10
+--   Supabase Storage buckets exist with proper public flags, size limits, and
+--   MIME types, and sets up idempotent RLS policies on storage.objects:
+--     • Public read for public buckets (logos, product-images, farm-images, etc.)
+--     • Admin full manage via public.is_admin()
+--     • Sellers can upload/update/delete in product-images/{seller_id}/... and
+--       farm-images/{seller_id}/...
+--     • Users can upload/update/delete their own avatars, review-photos and
+--       complaint-photos
+--
+-- WHEN TO RUN
+--   After 13_verify_setup.sql (or anytime "Bucket not found" occurs).
+--
+-- WHAT YOU SHOULD SEE AFTER RUNNING
+--   "Success. No rows returned"
+--   Storage → Buckets shows all 10 buckets, and Admin → System Check is green.
+--
+-- SAFE TO RUN TWICE
+--   Yes — uses ON CONFLICT DO UPDATE and DROP POLICY IF EXISTS.
+-- ============================================================================
+
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values
+  ('avatars',          'avatars',          true,  3145728,  array['image/jpeg','image/png','image/webp','image/avif']),
+  ('product-images',   'product-images',   true,  6291456,  array['image/jpeg','image/png','image/webp','image/avif']),
+  ('category-images',  'category-images',  true,  3145728,  array['image/jpeg','image/png','image/webp','image/avif']),
+  ('farm-images',      'farm-images',      true,  6291456,  array['image/jpeg','image/png','image/webp','image/avif']),
+  ('logos',            'logos',            true,  2097152,  array['image/jpeg','image/png','image/webp','image/avif','image/svg+xml']),
+  ('slides',           'slides',           true,  8388608,  array['image/jpeg','image/png','image/webp','image/avif']),
+  ('team',             'team',             true,  3145728,  array['image/jpeg','image/png','image/webp','image/avif']),
+  ('review-photos',    'review-photos',    true,  6291456,  array['image/jpeg','image/png','image/webp','image/avif']),
+  ('complaint-photos', 'complaint-photos', true,  6291456,  array['image/jpeg','image/png','image/webp','image/avif']),
+  ('blog-images',      'blog-images',      true,  6291456,  array['image/jpeg','image/png','image/webp','image/avif'])
+on conflict (id) do update
+  set public             = excluded.public,
+      file_size_limit    = excluded.file_size_limit,
+      allowed_mime_types = excluded.allowed_mime_types;
+
+-- Public read for public buckets
+drop policy if exists "public image read" on storage.objects;
+create policy "public image read" on storage.objects
+  for select to anon, authenticated
+  using (
+    bucket_id in (
+      'avatars', 'product-images', 'category-images', 'farm-images', 'logos',
+      'slides', 'team', 'review-photos', 'complaint-photos', 'blog-images'
+    )
+  );
+
+-- Admin full access on all buckets
+drop policy if exists "admin manage all storage" on storage.objects;
+create policy "admin manage all storage" on storage.objects
+  for all to authenticated
+  using (public.is_admin())
+  with check (public.is_admin());
+
+-- Users manage their own avatars, review-photos, complaint-photos
+drop policy if exists "users upload own public images" on storage.objects;
+create policy "users upload own public images" on storage.objects
+  for insert to authenticated
+  with check (
+    bucket_id in ('avatars', 'review-photos', 'complaint-photos')
+    and (storage.foldername(name))[1] = auth.uid()::text
+  );
+
+drop policy if exists "users update own public images" on storage.objects;
+create policy "users update own public images" on storage.objects
+  for update to authenticated
+  using (
+    bucket_id in ('avatars', 'review-photos', 'complaint-photos')
+    and (storage.foldername(name))[1] = auth.uid()::text
+  );
+
+drop policy if exists "users delete own public images" on storage.objects;
+create policy "users delete own public images" on storage.objects
+  for delete to authenticated
+  using (
+    bucket_id in ('avatars', 'review-photos', 'complaint-photos')
+    and (storage.foldername(name))[1] = auth.uid()::text
+  );
+
+-- Sellers manage their own product-images/{seller_id}/... and farm-images/{seller_id}/...
+drop policy if exists "sellers manage own media" on storage.objects;
+create policy "sellers manage own media" on storage.objects
+  for all to authenticated
+  using (
+    bucket_id in ('product-images', 'farm-images')
+    and exists (
+      select 1 from public.sellers s
+      where s.user_id = auth.uid()
+        and (storage.foldername(name))[1] = s.id::text
+    )
+  )
+  with check (
+    bucket_id in ('product-images', 'farm-images')
+    and exists (
+      select 1 from public.sellers s
+      where s.user_id = auth.uid()
+        and (storage.foldername(name))[1] = s.id::text
+    )
+  );
+
+-- ############################################################################
+-- ## SECTION 15 — 15_seller_applications_and_panel_path.sql
+-- ############################################################################
+
+-- ============================================================================
+-- 15_seller_applications_and_panel_path.sql
+-- ============================================================================
+-- WHAT IT DOES
+--   1. Adds `seller_panel_path` to `site_settings` (default 'seller') and
+--      `panel_path` + `auto_approve_products` to `sellers`.
+--   2. Creates `public.seller_applications` table with RLS (applicant + admin).
+--   3. Enables Supabase Realtime on `public.notifications` (idempotent).
+--   4. Adds `AFTER INSERT` triggers on `orders` and `sub_orders` so both
+--      admins and every involved seller receive an in-app notification inside
+--      the same transaction.
+--
+-- WHEN TO RUN
+--   After 14_storage_fix.sql.
+--
+-- WHAT YOU SHOULD SEE AFTER RUNNING
+--   "Success. No rows returned"
+--
+-- SAFE TO RUN TWICE
+--   Yes — uses IF NOT EXISTS, DROP POLICY IF EXISTS, and CREATE OR REPLACE.
+-- ============================================================================
+
+-- 1. Seller panel path columns
+alter table public.site_settings
+  add column if not exists seller_panel_path text not null default 'seller';
+
+alter table public.sellers
+  add column if not exists panel_path text,
+  add column if not exists auto_approve_products boolean not null default false;
+
+create unique index if not exists idx_sellers_panel_path_unique
+  on public.sellers (lower(panel_path))
+  where panel_path is not null;
+
+-- 2. Seller applications table
+create table if not exists public.seller_applications (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  shop_name text not null,
+  phone text not null,
+  address text not null,
+  farm_photos text[] not null default '{}',
+  product_types text not null default '',
+  nid_number text not null,
+  payout_details text not null,
+  status text not null default 'pending' check (status in ('pending', 'approved', 'rejected')),
+  rejection_reason text,
+  reviewed_by uuid references public.profiles(id),
+  reviewed_at timestamptz,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists idx_seller_applications_user_id on public.seller_applications (user_id);
+create index if not exists idx_seller_applications_status on public.seller_applications (status);
+
+alter table public.seller_applications enable row level security;
+
+drop policy if exists "seller_applications_own_read" on public.seller_applications;
+create policy "seller_applications_own_read" on public.seller_applications
+  for select to authenticated
+  using (user_id = auth.uid() or public.is_admin());
+
+drop policy if exists "seller_applications_own_insert" on public.seller_applications;
+create policy "seller_applications_own_insert" on public.seller_applications
+  for insert to authenticated
+  with check (user_id = auth.uid());
+
+drop policy if exists "seller_applications_admin_all" on public.seller_applications;
+create policy "seller_applications_admin_all" on public.seller_applications
+  for all to authenticated
+  using (public.is_admin())
+  with check (public.is_admin());
+
+-- 3. Enable Realtime on notifications (idempotent)
+do $$
+begin
+  alter publication supabase_realtime add table public.notifications;
+exception
+  when duplicate_object then null;
+  when undefined_object then null;
+end $$;
+
+-- 4. Order & Sub-order instant notification triggers
+create or replace function public.notify_admins_on_new_order()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  admin_rec record;
+begin
+  for admin_rec in
+    select id from public.profiles where role = 'admin'
+  loop
+    insert into public.notifications (user_id, title, body, link, kind, meta)
+    values (
+      admin_rec.id,
+      'নতুন অর্ডার এসেছে!',
+      format('অর্ডার #%s — মোট ৳%s', coalesce(new.order_number, left(new.id::text, 8)), coalesce(new.total::text, '0')),
+      '/foisal/orders',
+      'order',
+      jsonb_build_object('order_id', new.id, 'order_number', new.order_number)
+    );
+  end loop;
+  return new;
+exception when others then
+  -- Never block order creation if notification fails
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_notify_admins_on_new_order on public.orders;
+create trigger trg_notify_admins_on_new_order
+  after insert on public.orders
+  for each row
+  execute function public.notify_admins_on_new_order();
+
+create or replace function public.notify_seller_on_new_sub_order()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  seller_uid uuid;
+  seller_path text;
+  default_path text;
+begin
+  select user_id, panel_path into seller_uid, seller_path
+    from public.sellers
+   where id = new.seller_id;
+
+  if seller_uid is null then
+    return new;
+  end if;
+
+  select coalesce(nullif(seller_panel_path, ''), 'seller') into default_path
+    from public.site_settings
+   limit 1;
+
+  insert into public.notifications (user_id, title, body, link, kind, meta)
+  values (
+    seller_uid,
+    'নতুন বিক্রয় অর্ডার!',
+    format('সাব-অর্ডার #%s — ৳%s', left(new.id::text, 8), coalesce(new.subtotal::text, '0')),
+    '/' || coalesce(nullif(seller_path, ''), default_path, 'seller') || '/orders',
+    'order',
+    jsonb_build_object('order_id', new.order_id, 'sub_order_id', new.id)
+  );
+  return new;
+exception when others then
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_notify_seller_on_new_sub_order on public.sub_orders;
+create trigger trg_notify_seller_on_new_sub_order
+  after insert on public.sub_orders
+  for each row
+  execute function public.notify_seller_on_new_sub_order();
+
+-- ############################################################################
+-- ## SECTION 16 — 16_verify_seller_rls_and_storage.sql
+-- ############################################################################
+
+-- ============================================================================
+-- 16_verify_seller_rls_and_storage.sql
+-- ============================================================================
+-- WHAT IT DOES
+--   Verifies that all storage buckets, seller_applications table, panel_path
+--   columns, realtime publication, and RLS policies are properly configured.
+--
+-- WHEN TO RUN
+--   After 15_seller_applications_and_panel_path.sql.
+--
+-- WHAT YOU SHOULD SEE AFTER RUNNING
+--   All checks return 'PASS'.
+-- ============================================================================
+
+select 'storage_buckets' as check_name,
+       case when count(*) >= 10 then 'PASS' else 'FAIL (' || count(*) || '/10)' end as status
+  from storage.buckets
+ where id in (
+   'avatars', 'product-images', 'category-images', 'farm-images', 'logos',
+   'slides', 'team', 'review-photos', 'complaint-photos', 'blog-images'
+ );
+
+select 'seller_applications_table' as check_name,
+       case when to_regclass('public.seller_applications') is not null then 'PASS' else 'FAIL' end as status;
+
+select 'seller_panel_path_columns' as check_name,
+       case when exists (
+         select 1 from information_schema.columns
+          where table_schema = 'public' and table_name = 'sellers' and column_name = 'panel_path'
+       ) and exists (
+         select 1 from information_schema.columns
+          where table_schema = 'public' and table_name = 'site_settings' and column_name = 'seller_panel_path'
+       ) then 'PASS' else 'FAIL' end as status;
+
+select 'notifications_realtime' as check_name,
+       case when exists (
+         select 1 from pg_publication_tables
+          where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'notifications'
+       ) then 'PASS' else 'FAIL' end as status;
+
+-- ############################################################################
+-- ## SECTION 17 — 17_payments_reset.sql
+-- ############################################################################
+
+-- ============================================================================
+-- 17_payments_reset.sql
+-- ============================================================================
+-- ███ DELETES OLD PAYMENT DATA ONLY ███
+-- Does NOT touch: orders, order_items, sub_orders, products, auth.users,
+-- profiles, payment_methods.
+--
+-- WHAT IT DOES
+--   Drops the old manual-verification payment system (the `payments` and
+--   `payment_logs` tables, the submit_payment / review_payment / cancel_unpaid_
+--   orders RPCs, the public_payment_methods view and the payment-proofs
+--   storage policies) so the new, simpler payment setup can run cleanly.
+--   The new system keeps only `payment_methods` (admin-managed receiving
+--   numbers) plus the `payment_method` / `payment_status` columns on orders.
+--
+-- WHEN TO RUN
+--   First in the new payment setup (before 18_payments_schema.sql), and only
+--   on a database that still has the old payment system. On a fresh project
+--   the drops are harmless no-ops.
+--
+-- WHAT YOU SHOULD SEE AFTER RUNNING
+--   "Success. No rows returned"
+-- ============================================================================
+
+-- Old storage policies for the payment-proofs bucket (gone with the old system).
+drop policy if exists "payment proof owner read" on storage.objects;
+drop policy if exists "payment proof owner upload" on storage.objects;
+drop policy if exists "payment proof admin manage" on storage.objects;
+
+-- Old public view over the payment methods table (the new app reads the table
+-- directly through the API, no view needed).
+drop view if exists public.public_payment_methods cascade;
+
+-- Old RPCs from the manual-verification engine.
+drop function if exists public.submit_payment(uuid, uuid, text, text, numeric, text, text, text) cascade;
+drop function if exists public.review_payment(uuid, text, text, text) cascade;
+drop function if exists public.cancel_unpaid_orders() cascade;
+
+-- Old payment tables.
+drop table if exists public.payment_logs cascade;
+drop table if exists public.payments cascade;
+drop table if exists public.payment_settings cascade;
+
+-- NOTE: the payment-proofs bucket itself is intentionally left in place.
+-- Supabase forbids direct deletion from storage tables
+-- (storage.protect_delete() raises 42501: "Direct deletion from storage
+-- tables is not allowed. Use the Storage API instead."), so a
+-- `delete from storage.buckets ...` here would abort the whole script.
+-- Its policies are dropped above, so the bucket is inert. To remove it,
+-- delete it manually via Dashboard → Storage → payment-proofs.
+
+-- ############################################################################
+-- ## SECTION 18 — 18_payments_schema.sql
+-- ############################################################################
+
+-- ============================================================================
+-- 18_payments_schema.sql
+-- ============================================================================
+-- WHAT IT DOES
+--   Re-asserts the clean, admin-controllable payment schema. The
+--   `payment_methods` table itself is created by 04_orders_payments_tables.sql
+--   (this file keeps the payment setup self-contained so 17–21 can also be
+--   run against a database that only has the new tables).
+--
+--   There is deliberately NO `payments` or `payment_logs` table: orders carry
+--   only `payment_method` (the method code) and `payment_status`
+--   (pending → paid). The owner marks an order paid from the admin panel —
+--   there is no customer-side TrxID verification engine.
+--
+-- WHEN TO RUN
+--   After 17_payments_reset.sql.
+--
+-- WHAT YOU SHOULD SEE AFTER RUNNING
+--   "Success. No rows returned"
+-- ============================================================================
+
+-- The payment_methods table (identical to 04 — safe to run twice).
+create table if not exists public.payment_methods (
+  id              uuid primary key default gen_random_uuid(),
+  code            text not null unique,
+  name_bn         text not null,
+  name_en         text,
+  kind            public.payment_method_kind not null default 'mfs',
+  logo_url        text,
+  account_type    public.payment_account_type,
+  account_number  text,
+  account_name    text,
+  bank_name       text,
+  branch_name     text,
+  routing_number  text,
+  instruction_bn  text,
+  min_amount      numeric(10, 2) not null default 1,
+  max_amount      numeric(12, 2),
+  trx_pattern     text,
+  requires_trx    boolean not null default true,
+  requires_sender boolean not null default true,
+  is_active       boolean not null default true,
+  sort_order      integer not null default 0,
+  created_at      timestamptz not null default now(),
+  updated_at      timestamptz not null default now()
+);
+
+-- Human-readable code fallback: if a row somehow has no code, use the id.
+-- (code is NOT NULL UNIQUE, so this is only a documentation guard.)
+comment on table public.payment_methods is
+  'Admin-managed payment receiving methods. Each row is one way to pay '
+  '(bKash, Nagad, Rocket, Upay, bank account, cash on delivery) with the '
+  'receiving number and Bangla instructions. Orders reference only code.';
+
+-- ############################################################################
+-- ## SECTION 19 — 19_payments_functions.sql
+-- ############################################################################
+
+-- ============================================================================
+-- 19_payments_functions.sql
+-- ============================================================================
+-- WHAT IT DOES
+--   The new payment system has NO payment RPCs: there is no submit_payment()
+--   or review_payment() to write, because there is no customer-side TrxID
+--   verification engine. Orders are created by place_order() (07), which
+--   validates the chosen method against `payment_methods` and stores only the
+--   method code + `payment_status` on the order. The owner marks an order paid
+--   from the admin panel with a plain UPDATE on `orders`.
+--
+--   What remains here is the updated_at trigger on payment_methods, kept as a
+--   standalone re-assert so the payment setup (17–21) is self-contained.
+--
+-- WHEN TO RUN
+--   After 18_payments_schema.sql.
+--
+-- WHAT YOU SHOULD SEE AFTER RUNNING
+--   "Success. No rows returned"
+-- ============================================================================
+
+create or replace function public.touch_updated_at()
+returns trigger
+language plpgsql
+as $$
+begin
+  new.updated_at = now();
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_payment_methods_updated_at on public.payment_methods;
+create trigger trg_payment_methods_updated_at
+  before update on public.payment_methods
+  for each row execute function public.touch_updated_at();
+
+comment on function public.touch_updated_at() is
+  'Sets updated_at = now() on update. Applied to payment_methods by this file '
+  'and to every other table by 07_functions_and_triggers.sql.';
+
+-- ############################################################################
+-- ## SECTION 20 — 20_payments_rls_storage.sql
+-- ############################################################################
+
+-- ============================================================================
+-- 20_payments_rls_storage.sql
+-- ============================================================================
+-- WHAT IT DOES
+--   Re-asserts RLS on payment_methods and enables Realtime for it:
+--     • anon / authenticated can READ active methods (checkout needs this),
+--     • only admins can write (add / edit / delete receiving numbers),
+--     • payment_methods is added to the supabase_realtime publication.
+--
+--   Logo storage: the admin panel uploads payment-method logos through
+--   /api/foisal/media, which maps the virtual "payment-logos" bucket to the
+--   physical `logos` bucket under a `payment-methods/` folder (see
+--   app/api/foisal/media/route.ts). No separate bucket is created here —
+--   the `logos` bucket already exists from 09_storage_buckets_and_policies.sql.
+--
+-- WHEN TO RUN
+--   After 19_payments_functions.sql.
+--
+-- WHAT YOU SHOULD SEE AFTER RUNNING
+--   "Success. No rows returned"
+-- ============================================================================
+
+alter table public.payment_methods enable row level security;
+
+-- payment_methods: public reads active methods; admin manages everything.
+-- (Re-asserted here so the payment setup is self-contained — 08 also has it.)
+drop policy if exists "payment_methods_public_read" on public.payment_methods;
+create policy "payment_methods_public_read" on public.payment_methods
+  for select to anon, authenticated
+  using (is_active = true);
+
+drop policy if exists "payment_methods_admin_all" on public.payment_methods;
+create policy "payment_methods_admin_all" on public.payment_methods
+  for all to authenticated
+  using (public.is_admin())
+  with check (public.is_admin());
+
+-- Enable Realtime on payment_methods (admin UI subscribes to live changes).
+do $$
+begin
+  alter publication supabase_realtime add table public.payment_methods;
+exception
+  when duplicate_object then null;
+  when undefined_object then null;
+end $$;
+
+-- ############################################################################
+-- ## SECTION 21 — 21_payments_seed.sql
+-- ############################################################################
+
+-- ============================================================================
+-- 21_payments_seed.sql
+-- ============================================================================
+-- WHAT IT DOES
+--   Seeds default payment methods (bKash, Nagad, Rocket, Upay, Bank Transfer,
+--   Cash on Delivery) with PLACEHOLDER receiving numbers and Bangla
+--   instructions. All methods start with is_active = false until the admin
+--   sets real numbers and enables them in /foisal → মাধ্যম ও নম্বর
+--   (payment methods).
+--
+-- WHEN TO RUN
+--   After 20_payments_rls_storage.sql.
+--
+-- WHAT YOU SHOULD SEE AFTER RUNNING
+--   "Success. No rows returned"
+-- ============================================================================
+
+insert into public.payment_methods (
+  code, name_bn, name_en, kind, account_type, account_number, account_name,
+  bank_name, branch_name, instruction_bn, min_amount, max_amount,
+  trx_pattern, requires_trx, requires_sender, is_active, sort_order
+)
+values
+  (
+    'bkash', 'বিকাশ', 'bKash', 'mfs', 'personal', '01700-000000', null,
+    null, null,
+    E'১. *247# ডায়াল করুন অথবা bKash অ্যাপ খুলুন।\n' ||
+    E'২. Send Money-তে গিয়ে উপরের নম্বরে টাকা পাঠান।\n' ||
+    E'৩. লেনদেন শেষে প্রাপ্ত TrxID ও আপনার নম্বর নিচে দিন।',
+    10, 50000, '^[A-Za-z0-9]{8,12}$', true, true, false, 10
+  ),
+  (
+    'nagad', 'নগদ', 'Nagad', 'mfs', 'personal', '01700-000000', null,
+    null, null,
+    E'১. *167# ডায়াল করুন অথবা Nagad অ্যাপ খুলুন।\n' ||
+    E'২. Send Money-তে গিয়ে উপরের নম্বরে টাকা পাঠান।\n' ||
+    E'৩. লেনদেন শেষে প্রাপ্ত TrxID নিচে দিন।',
+    10, 50000, '^[A-Za-z0-9]{8,12}$', true, true, false, 20
+  ),
+  (
+    'rocket', 'রকেট', 'Rocket', 'mfs', 'personal', '01700-000000', null,
+    null, null,
+    E'১. *322# ডায়াল করুন অথবা Rocket অ্যাপ খুলুন।\n' ||
+    E'২. Send Money-তে গিয়ে উপরের নম্বরে টাকা পাঠান।\n' ||
+    E'৩. TrxID নিচে দিন।',
+    10, 50000, '^[A-Za-z0-9]{8,14}$', true, true, false, 30
+  ),
+  (
+    'upay', 'উপায়', 'Upay', 'mfs', 'personal', '01700-000000', null,
+    null, null,
+    E'১. Upay অ্যাপ বা *268# থেকে উপরের নম্বরে Send Money করুন।\n' ||
+    E'২. TrxID নিচে দিন।',
+    10, 50000, '^[A-Za-z0-9]{8,14}$', true, true, false, 40
+  ),
+  (
+    'bank', 'ব্যাংক ট্রান্সফার', 'Bank Transfer', 'bank', 'account', null, null,
+    'Your Bank Name', 'Your Branch',
+    E'উপরের ব্যাংক অ্যাকাউন্টে টাকা পাঠিয়ে রেফারেন্স নম্বর দিন।',
+    100, 500000, '^[A-Za-z0-9-]{4,30}$', true, false, false, 50
+  ),
+  (
+    'cod', 'ক্যাশ অন ডেলিভারি', 'Cash on Delivery', 'cod', 'personal', null, null,
+    null, null,
+    E'পণ্য হাতে পেয়ে ডেলিভারি ম্যানকে টাকা দিন।',
+    100, 10000, null, false, false, false, 60
+  )
+on conflict (code) do update set
+  name_bn         = excluded.name_bn,
+  name_en         = excluded.name_en,
+  kind            = excluded.kind,
+  account_type    = excluded.account_type,
+  account_number  = excluded.account_number,
+  account_name    = excluded.account_name,
+  bank_name       = excluded.bank_name,
+  branch_name     = excluded.branch_name,
+  instruction_bn  = excluded.instruction_bn,
+  min_amount      = excluded.min_amount,
+  max_amount      = excluded.max_amount,
+  trx_pattern     = excluded.trx_pattern,
+  requires_trx    = excluded.requires_trx,
+  requires_sender = excluded.requires_sender,
+  sort_order      = excluded.sort_order;
+
+-- ############################################################################
+-- ## SECTION 22 — 22_seller_logo_banner.sql
+-- ############################################################################
+
+-- ============================================================================
+-- 22_seller_logo_banner.sql
+-- ============================================================================
+-- WHAT IT DOES
+--   1. Adds `logo` and `banner` to public.sellers — the store's own brand
+--      images. The seller uploads them from the dashboard (/seller → স্টোরের
+--      লোগো ও ব্যানার) straight from the phone gallery / camera / desktop;
+--      the app writes the public URL of the stored file here.
+--   2. Recreates the public_sellers view so the storefront (market page,
+--      marketplace cards) reads the two columns too. The view is dropped and
+--      recreated because CREATE OR REPLACE cannot add columns in the middle.
+--
+--   No storage change: uploads go through /api/upload (service role) into the
+--   public buckets `logos` and `farm-images` that already exist.
+--
+-- WHEN TO RUN
+--   After 21_payments_seed.sql — or any time. Idempotent.
+--
+-- WHAT YOU SHOULD SEE AFTER RUNNING
+--   "Success. No rows returned"
+--
+-- SAFE TO RUN TWICE
+--   Yes — add column if not exists, drop view if exists, create or replace.
+-- ============================================================================
+
+-- 1. Store brand columns
+alter table public.sellers
+  add column if not exists logo   text,
+  add column if not exists banner text;
+
+-- 2. Storefront view (NEVER exposes nid, payout_number, bank_*)
+drop view if exists public.public_sellers;
+
+create view public.public_sellers
+with (security_invoker = false) as
+select
+  s.id,
+  s.slug,
+  s.name_bn,
+  s.farm_id,
+  s.division,
+  s.district,
+  s.farm_address_bn,
+  s.farm_photos,
+  s.product_types,
+  s.logo,
+  s.banner,
+  s.commission_percent,
+  s.status,
+  s.approved_at,
+  s.created_at,
+  f.slug        as farm_slug,
+  f.name_bn     as farm_name_bn,
+  f.cover       as farm_cover,
+  f.certifications
+from public.sellers s
+left join public.farms f on f.id = s.farm_id
+where s.status = 'approved';
+
+grant select on public.public_sellers to anon, authenticated;
+
+-- ############################################################################
+-- ## SECTION 23 — 23_premium_payment_approval.sql
+-- ############################################################################
+
+-- ============================================================================
+-- 23_premium_payment_approval.sql
+-- ============================================================================
+-- WHAT IT DOES
+--   1. Adds `cancel_reason` to public.user_subscriptions — the note the owner
+--      writes when a premium payment is rejected, so the customer reads WHY
+--      instead of just seeing "বাতিল".
+--   2. Adds `reviewed_at` / `reviewed_by` so every approve/cancel carries who
+--      decided and when (the audit log keeps the full diff; these two are the
+--      fast read for the account page).
+--   3. Index on (status, created_at) — the admin panel's "waiting for
+--      approval" queue reads exactly that slice on every page load.
+--
+--   Nothing else changes: a subscription is still created as `pending` by
+--   POST /api/premium/subscribe and only an admin action moves it to
+--   `active` (approve) or `cancelled` (reject with a reason).
+--
+-- WHEN TO RUN
+--   After 22_seller_logo_banner.sql — or any time. Idempotent.
+--
+-- WHAT YOU SHOULD SEE AFTER RUNNING
+--   "Success. No rows returned"
+--
+-- SAFE TO RUN TWICE
+--   Yes — add column if not exists / create index if not exists.
+-- ============================================================================
+
+alter table public.user_subscriptions
+  add column if not exists cancel_reason text,
+  add column if not exists reviewed_at    timestamptz,
+  add column if not exists reviewed_by    uuid references public.profiles (id) on delete set null;
+
+comment on column public.user_subscriptions.cancel_reason is
+  'Why an admin rejected this premium payment (or why the owner cancelled). Shown to the customer.';
+comment on column public.user_subscriptions.reviewed_at is
+  'When an admin approved (status=active) or rejected (status=cancelled) the payment.';
+comment on column public.user_subscriptions.reviewed_by is
+  'Which admin/staff member made the approve/reject decision.';
+
+create index if not exists user_subscriptions_status_created_idx
+  on public.user_subscriptions (status, created_at desc);
+
+-- The queue badge on the dashboard counts pending premium payments.
+create index if not exists user_subscriptions_pending_idx
+  on public.user_subscriptions (created_at desc)
+  where status = 'pending';
+
+-- ############################################################################
+-- ## SECTION 24 — 24_camera_cloud_bridge.sql
+-- ############################################################################
+
+-- ============================================================================
+-- 24_camera_cloud_bridge.sql
+-- ============================================================================
+-- WHAT IT DOES
+--   Lets the website play a seller's camera WITHOUT a VPS, a laptop at the
+--   farm, or an open port on the router — by talking to the camera maker's own
+--   cloud API (Imou Life / EZVIZ / any plain HLS URL).
+--
+--   The seller installs the camera with the phone app it ships with (Imou Life,
+--   EZVIZ, etc.) and that app already keeps the camera reachable from the
+--   internet. We reuse that same connection: the server asks the cloud for a
+--   short-lived playback URL and proxies it through /api/cam/live/<cameraId>.
+--
+--   Two new columns on public.cameras:
+--
+--     cloud_provider   'none' | 'hls' | 'imou' | 'ezviz'
+--                      'none' → the old MediaMTX/RTSP path (needs a VPS)
+--                      'hls'  → cloud_url is played directly
+--                      'imou' / 'ezviz' → cloud_serial + credentials
+--
+--     cloud_serial     the serial number / device id
+--                        Imou  : the deviceId from the Imou Life share link
+--                        EZVIZ : the 9-char device serial (e.g. F00497273)
+--                        hls   : unused
+--
+--     cloud_channel    channel number — 0 for a single Imou camera,
+--                      1..16 for a Dahua/Hikvision DVR channel
+--
+--   cloud_serial and cloud_channel are NOT secrets (the seller can see them in
+--   their own app) but they are only read server-side, never sent to a browser.
+--   The API credentials (Imou AppId/AppSecret, EZVIZ appKey/secret) are Vercel
+--   environment variables, NOT database columns, so a leaked database row never
+--   grants camera access.
+--
+-- WHEN TO RUN
+--   After 23_premium_payment_approval.sql — or any time. Idempotent.
+--
+-- WHAT YOU SHOULD SEE AFTER RUNNING
+--   "Success. No rows returned"
+--
+-- SAFE TO RUN TWICE
+--   Yes — add column if not exists, and the enum widening is guarded.
+-- ============================================================================
+
+-- 1. Widening the protocol enum is the only way a browser player can be told
+--    "this camera is cloud-hosted". 'hls' and 'webrtc' keep working as before.
+do $$
+begin
+  if not exists (
+    select 1
+      from pg_enum e
+      join pg_type t on t.oid = e.enumtypid
+      join pg_namespace n on n.oid = t.typnamespace
+     where n.nspname = 'public'
+       and t.typname = 'camera_protocol'
+       and e.enumlabel = 'cloud'
+  ) then
+    alter type public.camera_protocol add value 'cloud';
+  end if;
+end $$;
+
+-- 2. Where the picture comes from.
+alter table public.cameras
+  add column if not exists cloud_provider text not null default 'none',
+  add column if not exists cloud_serial   text,
+  add column if not exists cloud_channel  integer not null default 0;
+
+-- 3. A row may only ask for a provider we know how to talk to. Written as a
+--    named constraint so re-running does not stack duplicates.
+do $$
+begin
+  if not exists (
+    select 1 from pg_constraint
+     where conname = 'cameras_cloud_provider_allowed'
+       and conrelid = 'public.cameras'::regclass
+  ) then
+    alter table public.cameras
+      add constraint cameras_cloud_provider_allowed
+      check (cloud_provider in ('none', 'hls', 'imou', 'ezviz'));
+  end if;
+
+  if not exists (
+    select 1 from pg_constraint
+     where conname = 'cameras_cloud_provider_serial'
+       and conrelid = 'public.cameras'::regclass
+  ) then
+    -- imou / ezviz need a serial; 'hls' needs stream_url (already a column).
+    alter table public.cameras
+      add constraint cameras_cloud_provider_serial
+      check (cloud_provider = 'none' or cloud_provider = 'hls' or cloud_serial is not null);
+  end if;
+end $$;
+
+-- 4. The storefront lists "which farms have a live camera" constantly; a partial
+--    index keeps that cheap once sellers start adding cloud cameras.
+create index if not exists idx_cameras_cloud_live
+  on public.cameras (farm_id, cloud_provider)
+  where is_active = true and cloud_provider <> 'none';
+
+-- 5. The admin list filters by provider — cheap, small table.
+create index if not exists idx_cameras_cloud_provider
+  on public.cameras (cloud_provider);
+
+-- ############################################################################
+-- ## SECTION 25 — 25_coupons_referrals_wallet.sql
+-- ############################################################################
 
 -- ============================================================================
 -- 25_coupons_referrals_wallet.sql
@@ -4077,9 +5638,38 @@ create policy wallet_transactions_own on public.wallet_transactions
 --    where audience = 'influencer' and share_token is not null;
 -- ============================================================================
 
+-- ############################################################################
+-- ## SECTION 26 — 26_footer_payments.sql
+-- ############################################################################
+
 -- ============================================================================
--- 26. FOOTER PAYMENT ROW (from 26_footer_payments.sql)
+-- 26_footer_payments.sql
 -- ============================================================================
+-- WHAT IT DOES
+--   Gives the storefront footer/checkout a way to say "show this method in the
+--   payment row" separately from "this method can take an order", and gives the
+--   admin panel a real reorder action (not a number the owner types by hand).
+--
+--   1. payment_methods.show_on_checkout
+--        true  → the method is one of the tiles the footer shows
+--        false → still usable at checkout (customers can pay with it) but the
+--                footer leaves its logo off the row
+--      Default true, so nothing disappears the moment this file is run.
+--
+--   2. move_payment_method(p_id, p_direction)
+--        Swaps sort_order with the previous/next row in ONE transaction, so
+--        two quick clicks can never leave two methods with the same position.
+--        The footer reads the table on every request, so the new order is live
+--        on the next page load — no deploy.
+--
+--   3. A one-time cleanup: methods that share a sort_order are spread out, so
+--      "first in admin order" always means exactly one method.
+--
+--   SAFE TO RE-RUN: add column if not exists / create or replace / the reorder
+--   function is idempotent. Run it AFTER 25_coupons_referrals_wallet.sql.
+-- ============================================================================
+
+-- ------------------------------------------------- 1. the footer switch -----
 alter table public.payment_methods
   add column if not exists show_on_checkout boolean not null default true;
 
@@ -4087,8 +5677,13 @@ comment on column public.payment_methods.show_on_checkout is
   'Footer/checkout payment row: true = show this method''s tile. false = the '
   'method still works for orders but its logo stays out of the footer row.';
 
+-- ---------------------------------------------------- 2. stable order --------
+-- Rows seeded by older scripts may all carry sort_order = 0; the footer's
+-- "first N" logic would then be decided by chance. Give every remaining tie a
+-- distinct position, keeping the current order (code) as the tie-breaker.
 with ranked as (
-  select id, row_number() over (order by sort_order, code) - 1 as new_order
+  select id,
+         row_number() over (order by sort_order, code) - 1 as new_order
     from public.payment_methods
 )
 update public.payment_methods m
@@ -4097,6 +5692,11 @@ update public.payment_methods m
  where m.id = r.id
    and m.sort_order is distinct from r.new_order;
 
+-- -------------------------------------------------------- 3. reorder RPC ----
+-- p_direction: -1 moves the method one step earlier (up, closer to the front
+-- of the footer row), +1 one step later. A method already at the end simply
+-- stays there. Returns the two rows that changed, so the panel can update its
+-- list without a full reload.
 create or replace function public.move_payment_method(p_id uuid, p_direction integer)
 returns jsonb
 language plpgsql
@@ -4130,6 +5730,7 @@ begin
      limit 1;
   end if;
 
+  -- already first / already last: nothing to swap, not an error
   if not found then
     return jsonb_build_object('moved', false, 'id', v_me.id);
   end if;
@@ -4149,5 +5750,3419 @@ begin
 end;
 $$;
 
+-- The admin panel calls this with the owner's own session, so `authenticated`
+-- needs the grant; the service role (server routes) as well.
 grant execute on function public.move_payment_method(uuid, integer)
   to authenticated, service_role;
+
+-- ============================================================================
+-- VERIFY (run afterwards; both lines should answer true)
+-- ----------------------------------------------------------------------------
+--   select count(*) filter (where show_on_checkout) > 0 as has_footer_tiles
+--     from public.payment_methods where is_active;
+--   select count(*) = count(distinct sort_order) as order_is_unique
+--     from public.payment_methods;
+-- ============================================================================
+
+-- ############################################################################
+-- ## SECTION 27 — 27_live_chat.sql
+-- ############################################################################
+
+-- ============================================================================
+-- 27_live_chat.sql
+-- ============================================================================
+-- WHAT IT DOES
+--   Turns "customer has a question" into a real one-to-one chat with the
+--   store, instead of a phone number the visitor has to dial at 9 am.
+--
+--     1. support_chats      one row per conversation
+--     2. support_messages   the transcript (customer + staff, append-only)
+--     3. chat_claim()       "আমি উত্তর দিচ্ছি" — atomic, exactly one staff
+--     4. chat_close()       close a chat (customer / staff / auto-sweep)
+--     5. chat_sweep()       closes chats nobody answered in time
+--     6. realtime           both tables added to the publication, so the
+--                           customer sees a reply without refreshing
+--
+--   THE RULES THE OWNER ASKED FOR
+--     • a new chat is visible to EVERY staff/admin — nobody has to be
+--       "assigned" it before they can see it arrive
+--     • exactly ONE staff member may type into it: whoever claims it first
+--     • everyone else still SEES the chat and its transcript, read-only, and
+--       sees who claimed it ("ফয়সাল উত্তর দিচ্ছেন")
+--     • if no staff replies within N minutes the chat closes itself — the
+--       customer stops waiting, the queue stops growing
+--
+-- WHEN TO RUN
+--   After 26_footer_payments.sql. Safe to re-run.
+--
+-- WHAT YOU SHOULD SEE AFTER RUNNING
+--   "Success. No rows returned"
+--
+-- AFTER RUNNING
+--   Open the panel → যোগাযোগ → লাইভ চ্যাট. A customer chat appears there the
+--   moment it is opened (realtime, no refresh).
+-- ============================================================================
+
+-- ---------------------------------------------------------------- 1. chats --
+create table if not exists public.support_chats (
+  id               uuid primary key default gen_random_uuid(),
+  /** Signed-in customer. Null for a visitor who is browsing without an account. */
+  user_id          uuid references public.profiles (id) on delete set null,
+  /** Browser-scoped key for a guest, so their own chat survives a reload. */
+  guest_key        text,
+  /** Snapshot of who is asking — the transcript must stay readable even if the
+   *  customer later changes their name or deletes the account. */
+  customer_name    text,
+  customer_phone   text,
+  customer_email   text,
+  /** Where the chat was opened from: /checkout, /products/:slug, / … */
+  page_path        text,
+  /** The first thing they typed, shown as the preview in the admin list. */
+  subject          text,
+  status           text not null default 'open'
+                     check (status in ('open', 'claimed', 'closed')),
+  /** Exactly one staff member. Enforced by chat_claim() below. */
+  claimed_by       uuid references public.profiles (id) on delete set null,
+  claimed_at       timestamptz,
+  closed_by        uuid references public.profiles (id) on delete set null,
+  closed_at        timestamptz,
+  /** 'customer' | 'staff' | 'timeout' | 'sweep' — why the chat ended. */
+  closed_reason    text,
+  /** Last message by each side. The auto-close sweep reads last_customer_at. */
+  last_customer_at timestamptz not null default now(),
+  last_staff_at    timestamptz,
+  /** Minutes the store is allowed to stay silent before the chat auto-closes.
+   *  Set on the row (not only in code) so the owner can watch a live chat and
+   *  know exactly when it will time out. */
+  reply_window_min integer not null default 15 check (reply_window_min between 5 and 180),
+  message_count    integer not null default 0,
+  created_at       timestamptz not null default now(),
+  updated_at       timestamptz not null default now(),
+  /** A visitor has at most one live chat: never two half-open tabs. */
+  constraint support_chats_identity check (user_id is not null or guest_key is not null)
+);
+
+comment on table public.support_chats is
+  'One live-chat conversation. status=open → nobody answering yet; claimed → '
+  'one staff member owns it; closed → read-only transcript.';
+
+-- One open chat per customer / per guest browser. `status <> 'closed'` is what
+-- makes re-opening the widget rejoin the same conversation instead of spamming
+-- the panel with duplicates.
+create unique index if not exists support_chats_one_live_user
+  on public.support_chats (user_id)
+  where status <> 'closed' and user_id is not null;
+
+create unique index if not exists support_chats_one_live_guest
+  on public.support_chats (guest_key)
+  where status <> 'closed' and guest_key is not null;
+
+create index if not exists support_chats_queue_idx
+  on public.support_chats (status, last_customer_at desc);
+
+create index if not exists support_chats_claimed_idx
+  on public.support_chats (claimed_by, status);
+
+-- ------------------------------------------------------------- 2. messages --
+create table if not exists public.support_messages (
+  id          uuid primary key default gen_random_uuid(),
+  chat_id     uuid not null references public.support_chats (id) on delete cascade,
+  author_role text not null default 'customer' check (author_role in ('customer', 'staff')),
+  author_id   uuid references public.profiles (id) on delete set null,
+  /** Display name frozen at send time — "ফয়সাল" stays "ফয়সাল" in the history. */
+  author_name text,
+  body        text not null check (length(btrim(body)) between 1 and 4000),
+  /** System lines ("ফয়সাল যোগ দিয়েছেন") are rendered as centred notes, not bubbles. */
+  is_system   boolean not null default false,
+  created_at  timestamptz not null default now()
+);
+
+create index if not exists support_messages_chat_idx
+  on public.support_messages (chat_id, created_at);
+
+comment on table public.support_messages is
+  'Append-only transcript of a live chat. is_system rows are the "X joined" notes.';
+
+-- ------------------------------------------------ 3. bookkeeping triggers --
+create or replace function public.support_touch_chat()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if new.author_role = 'customer' then
+    update public.support_chats
+       set last_customer_at = new.created_at,
+           message_count    = message_count + 1,
+           updated_at       = now(),
+           /* A customer replying to a chat that already timed out re-opens the
+              thread rather than writing into a closed transcript nobody reads. */
+           status           = case when status = 'closed' and closed_reason in ('timeout', 'sweep')
+                                   then 'open' else status end,
+           closed_at        = case when status = 'closed' and closed_reason in ('timeout', 'sweep')
+                                   then null else closed_at end,
+           closed_by        = case when status = 'closed' and closed_reason in ('timeout', 'sweep')
+                                   then null else closed_by end,
+           closed_reason    = case when status = 'closed' and closed_reason in ('timeout', 'sweep')
+                                   then null else closed_reason end,
+           claimed_by       = case when status = 'closed' and closed_reason in ('timeout', 'sweep')
+                                   then null else claimed_by end,
+           claimed_at       = case when status = 'closed' and closed_reason in ('timeout', 'sweep')
+                                   then null else claimed_at end
+     where id = new.chat_id;
+  elsif new.author_role = 'staff' and not new.is_system then
+    update public.support_chats
+       set last_staff_at = new.created_at,
+           message_count = message_count + 1,
+           updated_at    = now()
+     where id = new.chat_id;
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists support_messages_touch on public.support_messages;
+create trigger support_messages_touch
+  after insert on public.support_messages
+  for each row execute function public.support_touch_chat();
+
+-- -------------------------------------------------------------- 4. claim ----
+-- The important one. A single UPDATE … WHERE claimed_by IS NULL is atomic in
+-- Postgres: two staff clicking at the same instant means one gets the row and
+-- the other gets zero rows back. No locks, no "who was first" race in JS.
+create or replace function public.chat_claim(p_chat uuid)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid    uuid := auth.uid();
+  v_role   text;
+  v_name   text;
+  v_chat   public.support_chats;
+begin
+  if v_uid is null then
+    return jsonb_build_object('ok', false, 'reason', 'unauthenticated');
+  end if;
+
+  select p.role,
+         coalesce(nullif(btrim(p.full_name), ''), split_part(coalesce(p.email, ''), '@', 1))
+    into v_role, v_name
+    from public.profiles p
+   where p.id = v_uid;
+
+  if v_role is null or v_role not in ('staff', 'manager', 'admin') then
+    return jsonb_build_object('ok', false, 'reason', 'forbidden');
+  end if;
+
+  update public.support_chats c
+     set claimed_by = v_uid,
+         claimed_at = now(),
+         status     = 'claimed',
+         updated_at = now()
+   where c.id = p_chat
+     and c.status <> 'closed'
+     and c.claimed_by is null;
+
+  if not found then
+    select * into v_chat from public.support_chats where id = p_chat;
+    return jsonb_build_object(
+      'ok', false,
+      'reason', case
+                  when v_chat.id is null then 'not_found'
+                  when v_chat.status = 'closed' then 'closed'
+                  else 'taken'
+                end,
+      'claimed_by', v_chat.claimed_by,
+      'claimed_by_name', (
+        select coalesce(nullif(btrim(p.full_name), ''), split_part(coalesce(p.email, ''), '@', 1))
+          from public.profiles p where p.id = v_chat.claimed_by
+      )
+    );
+  end if;
+
+  -- A visible note in the transcript: the customer must SEE that a human has
+  -- picked the chat up, not just watch a spinner stop.
+  insert into public.support_messages (chat_id, author_role, author_id, author_name, body, is_system)
+  values (p_chat, 'staff', v_uid, v_name,
+          coalesce(v_name, 'বিশ্বাস এগ্রো টিম') || ' আপনার চ্যাটটি নিয়েছেন — এখনই উত্তর দিচ্ছেন।',
+          true);
+
+  return jsonb_build_object('ok', true, 'claimed_by', v_uid, 'claimed_by_name', v_name);
+end;
+$$;
+
+comment on function public.chat_claim(uuid) is
+  'Claim a live chat for the calling staff member. Returns ok=false + reason '
+  '(taken/closed/forbidden/unauthenticated) when someone else got there first.';
+
+-- -------------------------------------------------------------- 5. close ----
+create or replace function public.chat_close(p_chat uuid, p_reason text default 'staff')
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid  uuid := auth.uid();
+  v_role text;
+  v_chat public.support_chats;
+begin
+  select * into v_chat from public.support_chats where id = p_chat;
+  if v_chat.id is null then
+    return jsonb_build_object('ok', false, 'reason', 'not_found');
+  end if;
+  if v_chat.status = 'closed' then
+    return jsonb_build_object('ok', true, 'already', true);
+  end if;
+
+  select p.role into v_role from public.profiles p where p.id = v_uid;
+
+  /* A customer may always end their own chat. Staff may end a chat they own,
+     and an admin/manager may end any chat (someone leaving at 6 pm must not
+     leave a customer waiting on a claim that will never answer). */
+  if v_chat.user_id is distinct from v_uid
+     and not (
+       v_role in ('admin', 'manager')
+       or (v_role = 'staff' and v_chat.claimed_by = v_uid)
+     ) then
+    return jsonb_build_object('ok', false, 'reason', 'forbidden');
+  end if;
+
+  update public.support_chats
+     set status        = 'closed',
+         closed_at     = now(),
+         closed_by     = v_uid,
+         closed_reason = p_reason,
+         updated_at    = now()
+   where id = p_chat;
+
+  insert into public.support_messages (chat_id, author_role, author_id, body, is_system)
+  values (p_chat, 'staff', v_uid,
+          case p_reason
+            when 'customer' then 'কাস্টমার চ্যাটটি শেষ করেছেন।'
+            when 'timeout'  then 'নির্ধারিত সময়ে উত্তর পাওয়া যায়নি — চ্যাটটি স্বয়ংক্রিয়ভাবে বন্ধ হয়েছে।'
+            else 'চ্যাটটি বন্ধ করা হয়েছে।'
+          end,
+          true);
+
+  return jsonb_build_object('ok', true);
+end;
+$$;
+
+-- --------------------------------------------------------------- 6. sweep ---
+-- Called by the customer widget on a timer and by the panel when it loads.
+-- Closing is a data change with no side effects, so running it from more than
+-- one place is harmless — the UPDATE is idempotent.
+create or replace function public.chat_sweep()
+returns jsonb
+language sql
+security definer
+set search_path = public
+as $$
+  with timed_out as (
+    update public.support_chats c
+       set status        = 'closed',
+           closed_at     = now(),
+           closed_reason = 'timeout',
+           updated_at    = now()
+     where c.status in ('open', 'claimed')
+       and c.last_customer_at < now() - make_interval(mins => c.reply_window_min)
+       and coalesce(c.last_staff_at, c.created_at) < now() - make_interval(mins => c.reply_window_min)
+    returning c.id
+  ),
+  notes as (
+    insert into public.support_messages (chat_id, author_role, body, is_system)
+    select id, 'staff',
+           'নির্ধারিত সময়ের মধ্যে উত্তর দেওয়া হয়নি — চ্যাটটি স্বয়ংক্রিয়ভাবে বন্ধ হয়েছে। আপনি চাইলে আবার লিখতে পারেন।',
+           true
+      from timed_out
+    returning chat_id
+  )
+  select jsonb_build_object('closed', (select count(*) from timed_out));
+$$;
+
+comment on function public.chat_sweep() is
+  'Auto-close chats where neither side has spoken for reply_window_min minutes. '
+  'Idempotent — safe to call from the widget and the panel.';
+
+-- ----------------------------------------------------------- 7. realtime ----
+-- Realtime delivery is what makes this feel like a chat instead of a form. The
+-- publication may already list these tables on a re-run; the guard keeps the
+-- script safe to run twice.
+do $$
+begin
+  /* `supabase_realtime` is created by Supabase, not by these SQL files, so on a
+     plain Postgres (the db:check harness, a scratch database) it is absent and
+     `alter publication` would abort the whole script. Skip quietly when it does
+     not exist; create it if it exists but is missing a table. */
+  if exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
+    begin
+      alter publication supabase_realtime add table public.support_chats;
+    exception when duplicate_object then null;
+    end;
+    begin
+      alter publication supabase_realtime add table public.support_messages;
+    exception when duplicate_object then null;
+    end;
+  else
+    raise notice 'supabase_realtime publication not found — skipping (create it in the Supabase dashboard, Realtime → Publications, and add support_chats + support_messages).';
+  end if;
+end $$;
+
+-- Realtime sends the full row on UPDATE so the panel can show "claimed by"
+-- without a follow-up read.
+alter table public.support_chats replica identity full;
+alter table public.support_messages replica identity full;
+
+-- ----------------------------------------------------------------- 8. RLS ---
+-- The API routes use the service role and do their own permission checks, so
+-- RLS here exists for the browser Realtime socket and for anyone who ever calls
+-- PostgREST directly. Default deny; three narrow policies.
+alter table public.support_chats    enable row level security;
+alter table public.support_messages enable row level security;
+
+drop policy if exists "support_chats owner or staff" on public.support_chats;
+create policy "support_chats owner or staff" on public.support_chats
+  for select using (
+    user_id = auth.uid()
+    or exists (
+      select 1 from public.profiles p
+       where p.id = auth.uid() and p.role in ('staff', 'manager', 'admin')
+    )
+  );
+
+drop policy if exists "support_messages owner or staff" on public.support_messages;
+create policy "support_messages owner or staff" on public.support_messages
+  for select using (
+    exists (
+      select 1 from public.support_chats c
+       where c.id = support_messages.chat_id
+         and (
+           c.user_id = auth.uid()
+           or exists (
+             select 1 from public.profiles p
+              where p.id = auth.uid() and p.role in ('staff', 'manager', 'admin')
+           )
+         )
+    )
+  );
+
+-- Guests are not authenticated, so the widget for a guest reads through the API
+-- route (service role, guest_key check) rather than PostgREST.
+
+-- --------------------------------------------------------------- 9. grants --
+grant select on public.support_chats    to authenticated;
+grant select on public.support_messages to authenticated;
+grant execute on function public.chat_claim(uuid)        to authenticated, service_role;
+grant execute on function public.chat_close(uuid, text)  to authenticated, service_role;
+grant execute on function public.chat_sweep()            to authenticated, service_role;
+
+-- ============================================================================
+-- DONE. Next: open the panel → যোগাযোগ → লাইভ চ্যাট.
+-- ============================================================================
+
+-- ############################################################################
+-- ## SECTION 28 — 28_security_hardening.sql
+-- ############################################################################
+
+-- ============================================================================
+-- 28_security_hardening.sql — চারটি থোক-থোক দরজা বন্ধ করা
+-- ----------------------------------------------------------------------------
+-- 27_live_chat.sql-এর পরে চালান। অন্যান্য ফাইলের মতোই ইডেমপোটেন্ট — দুবার
+-- চালালেও কিছু ভাঙে না।
+--
+-- WHAT THIS FILE DOES (এবং আর কিছু নয়)
+--   1. চ্যাট: সবার চ্যাট/ফোন/ইমেইল ক্লায়েন্ট থেকে পড়া বন্ধ। লগইন করা গ্রাহক
+--      এখন শুধু **নিজের** চ্যাটের মেসেজ রিয়েলটাইমে পায় — সেটুকুই অ্যাপের দরকার।
+--      বাকি সব রুটিং /api দিয়ে, service key-তে।
+--   2. ট্রায়াল: ক্লায়েন্ট আর trials টেবিলে হাত দিতে পারবে না (INSERT সহ)।
+--      আগে anon key দিয়ে নিজের সারি বানিয়ে expires_at = 2099 বসানো যেত।
+--   3. ভিউ: v_team_members-এ `to authenticated` গ্রান্ট থাকায় যে কেউ লগইন করে
+--      স্টাফদের ইমেইল/ফোন পড়তে পারত। এখন শুধু service_role।
+--   4. অডিট: audit_log অ্যাপেন্ড-অনলি।
+--   5. প্রোফাইলের অসম্পূর্ণ সারি: পুরোনো অ্যাকাউন্টের প্রোফাইলে ইমেইল/ফোন বসানো
+--      হয় (auth.users থেকে, শুধু খালি কলামে) — নইলে /foisal/team-এর
+--      "বিদ্যমান ব্যবহারকারী" সার্চে সেই লোককে খুঁজেই পাওয়া যেত না।
+--
+-- WHAT IT DELIBERATELY DOES *NOT* DO
+--   * সেলার পণ্যের অটো-অ্যাপ্রুভাল (auto_approve_products), products-এর RLS বা
+--     পাবলিক পঠন — ছোঁয়া হয়নি।
+--   * নতুন টেবিল নেই, তাই 00_RESET_ALL_DANGEROUS.sql আপডেট লাগবে না।
+--
+-- AFTER RUNNING: "Success. No rows returned".
+-- ============================================================================
+
+-- ============================================================ 1. live chat ==
+--
+-- 27_live_chat.sql শেষে দিয়েছিল:
+--     grant select on public.support_chats, public.support_messages to authenticated;
+-- আর RLS পলিসি ছিল ("open or claimed" সবাই পড়তে পারে)। ফল: যেকোনো লগইন করা
+-- গ্রাহক ব্রাউজারের publishable key দিয়ে `GET /rest/v1/support_chats` ডেকে
+-- **সব গ্রাহকের নাম, ফোন, ইমেইল** পড়তে পারত।
+--
+-- অ্যাপের আসল পথ: /api/foisal/chats (স্টাফ) আর /api/support/chats (গ্রাহক) —
+-- দুটোই service key + নিজের অনুমতি-যাচাই। একমাত্র ব্যতিক্রম: চ্যাট প্যানেলের
+-- রিয়েলটাইম, যেটা ব্রাউজার থেকে support_messages সাবস্ক্রাইব করে এবং নিজের
+-- চ্যাটের মেসেজ পায়। তাই ওই একটাই জিনিস রাখা হলো।
+
+revoke all on public.support_chats    from anon, authenticated;
+revoke all on public.support_messages from anon, authenticated;
+
+grant select on public.support_messages to authenticated;   -- RLS নিচে own-row
+grant all    on public.support_chats    to service_role;
+grant all    on public.support_messages to service_role;
+
+alter table public.support_chats    enable row level security;
+alter table public.support_messages enable row level security;
+
+-- পুরোনো too-open পলিসি: "open or claimed" — মুছে দিলাম।
+drop policy if exists "staff read all chats"    on public.support_chats;
+drop policy if exists "staff read all messages" on public.support_messages;
+drop policy if exists "chat participants"       on public.support_chats;
+drop policy if exists "message participants"    on public.support_messages;
+
+/* একমাত্র রাখা পলিসি — চ্যাট প্যানেলের রিয়েলটাইমের জন্য।
+   গ্রাহক শুধু সেই মেসেজ পায় যেগুলো তার নিজের চ্যাটের (অথবা সে স্টাফ হলে সব)।
+   স্টাফরা GET /rest/v1/support_messages দিয়ে সব পড়তে পারবে — কিন্তু সেটা
+   দরকার নেই, স্টাফের প্যানেলও /api দিয়েই পড়ে; তবু পলিসিটা স্টাফকে রাখে,
+   কারণ ভবিষ্যতে কোনো স্টাফ-স্ক্রিন সোজা সাবস্ক্রাইব করলে ভাঙবে না। */
+drop policy if exists "messages own chat read" on public.support_messages;
+create policy "messages own chat read" on public.support_messages
+  for select to authenticated
+  using (
+    exists (
+      select 1 from public.support_chats c
+       where c.id = support_messages.chat_id
+         and (
+           c.user_id = auth.uid()
+           or exists (
+             select 1 from public.profiles p
+              where p.id = auth.uid() and p.role in ('staff', 'manager', 'admin')
+           )
+         )
+    )
+  );
+
+-- ⚠️ Postgres ফাংশনে ডিফল্টেই PUBLIC-কে EXECUTE দেয়, তাই শুধু
+-- `revoke … from authenticated` **যথেষ্ট নয়** — PUBLIC থেকেও বাতিল করতে হয়।
+-- ক্লায়েন্টের সরাসরি RPC নিষিদ্ধ; সব এখন /api দিয়ে, যেখানে সেশন ও রোল যাচাই হয়।
+
+-- chat_claim() / chat_close() SECURITY DEFINER আর auth.uid() পড়ে। কিন্তু API
+-- service key দিয়ে ডাকে, আর service key-এর সাথে কোনো JWT যায় না — তাই
+-- auth.uid() = NULL, ফলে chat_claim() **সবসময় 'unauthenticated'** ফিরিয়ে দিত
+-- এবং "গ্রহণ করুন" বোতামটা কখনো কাজ করত না।
+--
+-- সমাধান: actor আর auth.uid() থেকে নয়, **এক্সপ্লিসিট প্যারামিটার** থেকে আসে —
+--   chat_claim(p_chat uuid, p_actor uuid)
+--   chat_close(p_chat uuid, p_reason text, p_actor uuid)
+-- রুট নিজেই p_actor পাস করে (requirePermission("chats.handle") পাস করার পরে),
+-- আর ক্লায়েন্টের EXECUTE নেই — তাই কেউ নিজেই নিজেকে actor বানিয়ে ডাকতে পারে না।
+-- p_actor বাদ দিলে (পুরোনো কল) আচরণ আগের মতোই — auth.uid(), অর্থাৎ ব্যর্থ।
+--
+-- chat_sweep()-এর actor লাগে না: সে শুধু সময় পার হওয়া চ্যাট বন্ধ করে, এবং একমাত্র
+-- service_role ডাকতে পারে (কাস্টমার ওয়াজেট DELETE /api/support/chat দিয়ে ডাকে,
+-- যেটা নিজেই একটি রুট)।
+
+create or replace function public.chat_claim(p_chat uuid, p_actor uuid default null)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid    uuid := coalesce(p_actor, auth.uid());
+  v_role   text;
+  v_name   text;
+  v_chat   public.support_chats;
+begin
+  if v_uid is null then
+    return jsonb_build_object('ok', false, 'reason', 'unauthenticated');
+  end if;
+
+  /* v_name is what the CUSTOMER is told, so it must never be an email handle.
+     It used to fall back to split_part(email,'@',1), which is exactly how
+     "foysaliqbal09" appeared in the customer's chat panel. A staff member with
+     no saved name now appears as "টিম সদস্য"; the owner fixes it by naming the
+     account in /foisal/team. */
+  select p.role,
+         coalesce(nullif(btrim(p.full_name), ''), 'টিম সদস্য'::text)
+    into v_role, v_name
+    from public.profiles p
+   where p.id = v_uid;
+
+  if v_role is null or v_role not in ('staff', 'manager', 'admin') then
+    return jsonb_build_object('ok', false, 'reason', 'forbidden');
+  end if;
+
+  update public.support_chats c
+     set claimed_by = v_uid,
+         claimed_at = now(),
+         status     = 'claimed',
+         updated_at = now()
+   where c.id = p_chat
+     and c.status <> 'closed'
+     and c.claimed_by is null;
+
+  if not found then
+    select * into v_chat from public.support_chats where id = p_chat;
+    return jsonb_build_object(
+      'ok', false,
+      'reason', case
+                  when v_chat.id is null then 'not_found'
+                  when v_chat.status = 'closed' then 'closed'
+                  else 'taken'
+                end,
+      'claimed_by', v_chat.claimed_by,
+      'claimed_by_name', (
+        select coalesce(nullif(btrim(p.full_name), ''), 'টিম সদস্য'::text)
+          from public.profiles p where p.id = v_chat.claimed_by
+      )
+    );
+  end if;
+
+  insert into public.support_messages (chat_id, author_role, author_id, author_name, body, is_system)
+  values (p_chat, 'staff', v_uid, v_name,
+          coalesce(v_name, 'বিশ্বাস এগ্রো টিম') || ' আপনার চ্যাটটি নিয়েছেন — এখনই উত্তর দিচ্ছেন।',
+          true);
+
+  return jsonb_build_object('ok', true, 'claimed_by', v_uid, 'claimed_by_name', v_name);
+end;
+$$;
+
+create or replace function public.chat_close(p_chat uuid, p_reason text default 'staff', p_actor uuid default null)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid  uuid := coalesce(p_actor, auth.uid());
+  v_role text;
+  v_chat public.support_chats;
+begin
+  select * into v_chat from public.support_chats where id = p_chat;
+  if v_chat.id is null then
+    return jsonb_build_object('ok', false, 'reason', 'not_found');
+  end if;
+  if v_chat.status = 'closed' then
+    return jsonb_build_object('ok', true, 'already', true);
+  end if;
+
+  select p.role into v_role from public.profiles p where p.id = v_uid;
+
+  /* A customer may always end their own chat. Staff may end a chat they own,
+     and an admin/manager may end any chat. */
+  if v_chat.user_id is distinct from v_uid
+     and not (
+       v_role in ('admin', 'manager')
+       or (v_role = 'staff' and v_chat.claimed_by = v_uid)
+     ) then
+    return jsonb_build_object('ok', false, 'reason', 'forbidden');
+  end if;
+
+  update public.support_chats
+     set status        = 'closed',
+         closed_at     = now(),
+         closed_by     = v_uid,
+         closed_reason = p_reason,
+         updated_at    = now()
+   where id = p_chat;
+
+  insert into public.support_messages (chat_id, author_role, author_id, body, is_system)
+  values (p_chat, 'staff', v_uid,
+          case p_reason
+            when 'customer' then 'কাস্টমার চ্যাটটি শেষ করেছেন।'
+            when 'timeout'  then 'নির্ধারিত সময়ে উত্তর পাওয়া যায়নি — চ্যাটটি স্বয়ংক্রিয়ভাবে বন্ধ হয়েছে।'
+            else 'চ্যাটটি বন্ধ করা হয়েছে।'
+          end,
+          true);
+
+  return jsonb_build_object('ok', true);
+end;
+$$;
+
+-- পুরোনো এক-আর্গুমেন্ট সিগনেচার রেখে দিলে PostgREST `p_chat` দিয়ে দুইটা
+-- ওভারলোড খুঁজে পায় আর "could not choose the best candidate" দেয়। তাই
+-- পুরোনোটা সরিয়ে দিলাম; নতুনটার ডিফল্ট থাকায় `{p_chat}` কল এখনো চলে।
+drop function if exists public.chat_claim(uuid);
+drop function if exists public.chat_close(uuid, text);
+
+revoke execute on function public.chat_claim(uuid, uuid)          from public, anon, authenticated;
+revoke execute on function public.chat_close(uuid, text, uuid)    from public, anon, authenticated;
+revoke execute on function public.chat_sweep()                    from public, anon, authenticated;
+
+grant execute on function public.chat_claim(uuid, uuid)       to service_role;
+grant execute on function public.chat_close(uuid, text, uuid) to service_role;
+grant execute on function public.chat_sweep()                 to service_role;
+
+-- ==================================================== 2. one chat per head ==
+--
+-- পুরোনো unique index: `where status <> 'closed' and user_id is not null`।
+-- মানে চ্যাট বন্ধ হওয়ার পরে আবার খুললে নতুন সারি — ঠিকই আছে। কিন্তু
+-- draft/claimed অবস্থায় দুটো খোলা চ্যাট থাকতে পারত না, সেটাই রাখা হলো।
+--
+-- (এখানে নতুন কিছু নেই — ইচ্ছাকৃতভাবে, যাতে 27-এর আচরণ অপরিবর্তিত থাকে।)
+
+-- ================================================================ 3. trials ==
+--
+-- 05_premium_reviews_tables.sql-এ trials-এর RLS পলিসি + 08-এর blanket grant-এ
+-- SELECT/INSERT/UPDATE/DELETE — অর্থাৎ ব্রাউজার থেকে পুরো টেবিল খোলা। যে কেউ
+-- নিজের সারি বানিয়ে expires_at বসাতে পারত, অথবা অন্যেরটা মুছে দিয়ে "আবার
+-- ট্রায়াল" নিতে পারত। ট্রায়াল ১০০% সার্ভার-মালিকানা।
+
+revoke all on public.trials from anon, authenticated;
+grant all  on public.trials to service_role;
+
+alter table public.trials enable row level security;
+drop policy if exists "trials_own_read"  on public.trials;
+drop policy if exists "trials insert own" on public.trials;
+drop policy if exists "own trial"         on public.trials;
+
+-- হিন্ট বাদ দেওয়ার পরে ডিভাইস আর অ্যাকাউন্ট আলাদা করে রাখা দরকার, যাতে
+-- "এক অ্যাকাউন্টে এক ট্রায়াল" আর "এক ডিভাইসে এক ট্রায়াল" দুটোই করা যায়।
+alter table public.trials add column if not exists device_hash text;
+
+comment on column public.trials.device_hash is
+  'Server-side hash of (IP + User-Agent + Accept-Language). No client-supplied component.';
+comment on column public.trials.fingerprint is
+  'Legacy identifier kept for old rows; new rows use device_hash.';
+
+create index if not exists trials_user_idx   on public.trials (user_id);
+create index if not exists trials_device_idx on public.trials (device_hash);
+
+-- ================================================================ 4. views ==
+--
+-- 10_indexes_and_views.sql-এর ভিউগুলো `security_invoker = false` — ভেতরের
+-- টেবিলের RLS বাইপাস হয়, "কে পড়তে পারবে" ঠিক হয় শুধুই GRANT-এ। আর ১০-এর
+-- শেষে ছিল:
+--     grant select on public.v_team_members, … to authenticated, service_role;
+-- অর্থাৎ **যেকোনো লগইন করা গ্রাহক** স্টাফ/ম্যানেজার/অ্যাডমিনের নাম, ইমেইল আর
+-- ফোন পড়তে পারত। অথচ অ্যাপের একমাত্র ব্যবহারকারী পেজ (app/foisal/(protected)/team)
+-- service key দিয়ে পড়ে।
+--
+-- ▶ যদি পরে কোনো ক্লায়েন্ট কম্পোনেন্ট এন্ট্রি থেকে এই ভিউটা পড়তে চায়, তবে
+--   `revoke` লাইনটা মুছে ওই ভিউয়ের `grant select … to authenticated` ফিরিয়ে
+--   দিন — তবে authenticatd মানে "যে কেউ লগইন করেছে", শুধু স্টাফ নয়।
+
+revoke all on public.v_team_members from anon, authenticated;
+grant select on public.v_team_members to service_role;
+
+-- ইন্টারনাল রিপোর্টিং ভিউ — কোনো ক্লায়েন্ট call site নেই (সব lib/db.ts)।
+revoke all on public.v_premium_revenue          from anon, authenticated;
+revoke all on public.v_seller_leaderboard       from anon, authenticated;
+revoke all on public.v_product_rating_breakdown from anon, authenticated;
+revoke all on public.v_supplier_quality         from anon, authenticated;
+revoke all on public.v_product_supplier         from anon, authenticated;
+revoke all on public.v_farm_stats               from anon, authenticated;
+
+grant select on public.v_premium_revenue, public.v_seller_leaderboard,
+                public.v_product_rating_breakdown, public.v_supplier_quality,
+                public.v_product_supplier, public.v_farm_stats
+  to service_role;
+
+-- public_sellers / public_cameras ইচ্ছাকৃতভাবে anon-পাঠযোগ্য (শুধু দেখানোর
+-- কলাম) — হাত দেওয়া হয়নি।
+
+-- ================================================================ 5. audit ==
+-- অ্যাপেন্ড-অনলি। সব লেখা সার্ভারের, তাই ক্লায়েন্টের INSERT-ও বাতিল।
+revoke insert, update, delete, truncate on public.audit_log from anon, authenticated;
+
+-- ============================================ 6. profile rows that are ghosts ==
+--
+-- /foisal/team → "বিদ্যমান ব্যবহারকারী" searches public.profiles by
+-- name/email/phone. It cannot read auth.users, so a profile row with a NULL
+-- email is *invisible* — the owner types the person's address, gets "কেউ পাওয়া
+-- যায়নি", and concludes the search is broken.
+--
+-- That is exactly what happens to accounts created before handle_new_user()
+-- existed: the auth.users row has the address, the profile row never got it.
+-- (handle_new_user only fills the row on INSERT — there is no backfill.)
+--
+-- So: copy the authoritative address/phone down from auth.users, but ONLY into
+-- a NULL/empty column. A value the customer edited on their own profile is
+-- never overwritten.
+--
+-- auth.users is not reachable from the API at all (no PostgREST exposure), which
+-- is why this is a one-time SQL step and not a route.
+update public.profiles p
+   set email = nullif(btrim(u.email), ''),
+       updated_at = now()
+  from auth.users u
+ where u.id = p.id
+   and (p.email is null or btrim(p.email) = '')
+   and nullif(btrim(u.email), '') is not null;
+
+update public.profiles p
+   set phone = nullif(btrim(u.phone), ''),
+       updated_at = now()
+  from auth.users u
+ where u.id = p.id
+   and (p.phone is null or btrim(p.phone) = '')
+   and nullif(btrim(u.phone), '') is not null;
+
+-- Same gap, going forward: a profile row created by anything other than the
+-- signup trigger (a manual "Add user" in the dashboard, an old import) still
+-- needs its address. This is handle_new_user's body, unchanged, plus one more
+-- pass after INSERT … ON CONFLICT — the conflict branch only fills a column
+-- that is still empty, so an edited address survives.
+create or replace function public.handle_new_user()
+returns trigger
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+begin
+  begin
+    insert into public.profiles (id, full_name, email, phone, avatar_url)
+    values (
+      new.id,
+      nullif(coalesce(new.raw_user_meta_data ->> 'full_name', new.raw_user_meta_data ->> 'name', ''), ''),
+      nullif(btrim(new.email), ''),
+      nullif(coalesce(new.raw_user_meta_data ->> 'phone', new.phone), ''),
+      nullif(new.raw_user_meta_data ->> 'avatar_url', '')
+    )
+    on conflict (id) do update
+      set email     = coalesce(public.profiles.email, excluded.email),
+          full_name = coalesce(public.profiles.full_name, excluded.full_name),
+          phone     = coalesce(public.profiles.phone, excluded.phone),
+          updated_at = now();
+  exception
+    when others then
+      raise warning 'handle_new_user failed for %: %', new.id, sqlerrm;
+  end;
+  return new;
+end;
+$$;
+
+-- ============================================================== 7. verify ====
+--   select has_table_privilege('authenticated','public.trials','insert');        -- false
+--   select has_function_privilege('authenticated','public.chat_claim(uuid)','execute'); -- false
+--   select has_table_privilege('authenticated','public.v_team_members','select');-- false
+--   select has_table_privilege('authenticated','public.support_chats','select'); -- false
+--
+-- DONE.
+
+-- ############################################################################
+-- ## SECTION 29 — 29_security_hardening.sql
+-- ############################################################################
+
+-- ============================================================================
+-- 29_security_hardening.sql — ওয়ালেট, পেমেন্ট ও CCTV-র দরজা বন্ধ করা
+-- ----------------------------------------------------------------------------
+-- 28_security_hardening.sql-এর পরে চালান। বাকি ফাইলগুলোর মতোই ইডেমপোটেন্ট —
+-- দুবার চালালেও কিছু ভাঙে না, কোনো ডেটা মুছে যায় না।
+--
+-- WHAT THIS FILE DOES (এবং আর কিছু নয়)
+--   1. ওয়ালেট: wallet_apply() / place_order() / apply_referral() এখন নিজেরাই
+--      যাচাই করে "কে বলছে" — আগে শুধু প্যারামিটারের p_user-কেই বিশ্বাস করত।
+--      ক্লায়েন্ট থেকে এগুলোর EXECUTE বাতিল, শুধু service_role।
+--   2. পেমেন্ট: একই TrxID দুই জায়গায় ব্যবহার করা যাবে না — payment_refs টেবিল
+--      + unique index। পুরোনো ডুপ্লিকেট থাকলে আগে আলাদা করে রাখা হয়, তারপর
+--      constraint বসানো হয় (নইলে ALTER টাইমআউট/ফেল করত)।
+--   3. CCTV: viewer slot আর premium device এখন ONE transaction-এ সংরক্ষিত হয়
+--      (advisory lock) — আগে "গুনে তারপর insert" ছিল, তাই সমান্তরাল রিকোয়েস্টে
+--      সীমা টপকে যাওয়া যেত। সাথে মেয়াদোত্তীর্ণ টোকেন পরিষ্কার।
+--   4. Storage: complaint-photos আর পাবলিক নয়; গ্রাহক নিজের + স্টাফ দেখতে পান।
+--
+-- WHAT IT DELIBERATELY DOES *NOT* DO
+--   * কোনো টেবিল/কলাম ড্রপ করে না। কোনো গ্রাহকের ব্যালেন্স, অর্ডার বা পেমেন্ট
+--     পরিবর্তন করে না।
+--   * সেলার পণ্যের অটো-অ্যাপ্রুভাল, products-এর RLS বা পাবলিক পঠন ছোঁয় না।
+--   * product-images / avatars / review-photos ইচ্ছাকৃতভাবে পাবলিকই থাকে।
+--
+-- BEFORE YOU RUN IT
+--   Supabase Dashboard → Database → Backups, এবং নিচের দুইটা কুয়েরি চালিয়ে
+--   ডুপ্লিকেট TrxID আছে কি না দেখে নিন (থাকলে ফাইল নিজেই সমাধান করবে, কিন্তু
+--   কোন অর্ডারটা আসল সেটা আপনার জানা দরকার):
+--
+--     select payment_ref, count(*) from public.orders
+--      where payment_ref is not null group by 1 having count(*) > 1;
+--     select payment_ref, count(*) from public.user_subscriptions
+--      where payment_ref is not null group by 1 having count(*) > 1;
+--
+-- AFTER RUNNING: "Success. No rows returned".
+-- ROLLBACK: নিচে §8-এ প্রতিটার উল্টোটা লেখা আছে।
+-- ============================================================================
+
+
+-- ============================================================================
+-- 0. helper — "এই কলটা কি সার্ভার থেকে আসছে?"
+-- ----------------------------------------------------------------------------
+-- route handlers সবসময় service key দিয়ে ডাকে (lib/db.ts), আর service key-এর
+-- সাথে কোনো JWT যায় না — তাই auth.uid() null এবং role হয় service_role।
+-- ব্রাউজার থেকে ডাকলে auth.uid() থাকে (বা anon হলে null কিন্তু role anon)।
+--
+-- `current_user` / `session_user` দেখে কাজ হয় না: SECURITY DEFINER ফাংশনের ভিতরে
+-- সেগুলো ফাংশনের owner দেখায়, কলকারী নয়। তাই JWT claim-ই একমাত্র নির্ভরযোগ্য
+-- সূত্র, আর সেটা কেউ নিজে বানাতে পারে না (JWT secret Supabase-এর হাতে)।
+-- ============================================================================
+create or replace function public.is_service_request()
+returns boolean
+language sql
+stable
+as $$
+  select coalesce(
+    nullif(current_setting('request.jwt.claim.role', true), ''),
+    nullif((nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'role'), ''),
+    ''
+  ) = 'service_role';
+$$;
+
+comment on function public.is_service_request() is
+  'True when the call carries the service-role JWT (i.e. it came from a route handler using the secret key). Never true for a browser.';
+
+revoke all on function public.is_service_request() from public, anon, authenticated;
+grant execute on function public.is_service_request() to service_role;
+
+
+-- ============================================================================
+-- 1. WALLET — wallet_apply()
+-- ----------------------------------------------------------------------------
+-- আগের অবস্থা: SECURITY DEFINER, p_user/p_kind/p_amount সবই কলকারীর হাত থেকে,
+-- আর কোনো revoke না থাকায় PUBLIC ডিফল্ট গ্রান্টই কাজ করত। অর্থাৎ যেকোনো
+-- লগইন করা গ্রাহক /rest/v1/rpc/wallet_apply ডেকে **যেকোনো** user id-তে
+-- ইচ্ছেমতো টাকা যোগ করতে পারত, আর kind হিসেবে 'admin' লিখে অডিট ট্রেইলও
+-- নকল করতে পারত।
+--
+-- এখন তিনটা স্তর:
+--   ক) ফাংশনের ভিতরে যাচাই — কে কল করছে, আর কোন kind দিতে পারবে
+--   খ) টাকার অঙ্ক numeric(12,2) সীমার ভিতরে, ঋণাত্মক ব্যালেন্স অসম্ভব
+--   গ) client-এর EXECUTE বাতিল; শুধু service_role
+--
+-- p_actor (ঐচ্ছিক): সার্ভার কোন অ্যাডমিনের হয়ে কাজ করছে সেটা অডিটে রাখতে।
+-- না দিলে auth.uid()।
+-- ============================================================================
+create or replace function public.wallet_apply(
+  p_user   uuid,
+  p_kind   text,
+  p_amount numeric,
+  p_order  uuid default null,
+  p_order_no text default null,
+  p_note   text default null,
+  p_by     uuid default null
+)
+returns numeric
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_balance numeric;
+  v_new     numeric;
+  v_actor   uuid := coalesce(p_by, auth.uid());
+  v_service boolean := public.is_service_request();
+  v_actor_is_admin boolean := false;
+begin
+  if p_user is null or coalesce(p_amount, 0) = 0 then
+    return null;
+  end if;
+
+  /* ---- ক) authorization ------------------------------------------------
+     Service key ⇒ রুট ইতিমধ্যে requirePermission() দিয়ে যাচাই করেছে; আমরা
+     শুধু kind-টা তদন্ত করি। ব্রাউজার ⇒ টাকা নাড়াতে পারবে না, একদমই।
+     (এই ফাংশন কখনোই গ্রাহকের নিজের ব্যালেন্স বদলানোর দরজা নয় — checkout-এর
+     ডেবিট place_order()-এর ভিতরে হয়, রিফান্ড হয় lib/orders.ts থেকে।) */
+  if not v_service then
+    raise exception 'WALLET_FORBIDDEN' using
+      hint = 'wallet_apply() may only be called by the server (service role).';
+  end if;
+
+  if p_kind not in ('referral', 'order', 'refund', 'admin', 'bonus') then
+    raise exception 'WALLET_BAD_KIND:%', coalesce(p_kind, '(null)');
+  end if;
+
+  /* 'admin' kind মানে একজন অ্যাডমিনের সিদ্ধান্ত। সার্ভার নিজেই এটা ডাকে, তাই
+     এখানে শুধু নিশ্চিত হই যে actor সত্যিই অ্যাডমিন — নইলে ভুল করে কোনো
+     স্টাফ-রিকোয়েস্ট থেকে 'admin' লেবেল বসে যেত এবং অডিট মিথ্যা বলত। */
+  if p_kind = 'admin' and v_actor is not null then
+    select exists (
+      select 1 from public.profiles a where a.id = v_actor and a.role = 'admin'
+    ) into v_actor_is_admin;
+
+    if not v_actor_is_admin then
+      raise exception 'WALLET_ADMIN_ONLY';
+    end if;
+  end if;
+
+  /* ---- খ) balance, locked ---------------------------------------------- */
+  select wallet_balance into v_balance from public.profiles where id = p_user for update;
+  if not found then
+    raise exception 'WALLET_USER_NOT_FOUND';
+  end if;
+
+  v_balance := coalesce(v_balance, 0);
+  v_new := v_balance + p_amount;
+
+  if v_new < 0 then
+    raise exception 'WALLET_INSUFFICIENT';
+  end if;
+
+  /* numeric(12,2) এর সীমা। অতিক্রম করলে raw overflow error-এর বদলে পরিষ্কার
+     কারণ দেওয়া হয়। */
+  if v_new > 9999999999.99 or v_new < -9999999999.99 then
+    raise exception 'WALLET_RANGE';
+  end if;
+
+  update public.profiles
+     set wallet_balance = round(v_new, 2),
+         wallet_earned  = wallet_earned  + greatest(round(p_amount, 2), 0),
+         wallet_spent   = wallet_spent   + greatest(-round(p_amount, 2), 0),
+         updated_at     = now()
+   where id = p_user;
+
+  /* Immutable ledger: প্রতিটা মুভমেন্টে ঠিক একটা সারি, ব্যালেন্স-সহ। */
+  insert into public.wallet_transactions
+    (user_id, kind, amount, balance_after, order_id, order_no, note_bn, created_by)
+  values
+    (p_user, p_kind, round(p_amount, 2), round(v_new, 2), p_order, p_order_no, p_note, v_actor);
+
+  return round(v_new, 2);
+end;
+$$;
+
+comment on function public.wallet_apply(uuid, text, numeric, uuid, text, text, uuid) is
+  'The ONLY writer of profiles.wallet_balance. Server (service role) only; writes one immutable ledger row per move and refuses a negative balance.';
+
+-- client থেকে বন্ধ। `from public` লাগবে — শুধু anon/authenticated বাদ দিলে
+-- PUBLIC-এর ডিফল্ট গ্রান্টই থেকে যায় (28-এ এটা নিয়ে বিস্তারিত লেখা আছে)।
+revoke all on function public.wallet_apply(uuid, text, numeric, uuid, text, text, uuid)
+  from public, anon, authenticated;
+grant execute on function public.wallet_apply(uuid, text, numeric, uuid, text, text, uuid)
+  to service_role;
+
+
+-- ============================================================================
+-- 2. WALLET — একই অর্ডারে দুইবার ডেবিট/রিফান্ড নয়
+-- ----------------------------------------------------------------------------
+-- রেফারেল কমিশনের জন্য আগেই `wallet_transactions_referral_once` ছিল। বাকি
+-- kind-গুলোর জন্য কিছু ছিল না, তাই ভুল করে দুইবার refund চালালে গ্রাহক দুইবার
+-- টাকা পেতেন। এখন (order_id, kind) জোড়া ইউনিক — order ছাড়া admin/bonus
+-- এন্ট্রি অপরিবর্তিত (partial index)।
+--
+-- পুরোনো ডুপ্লিকেট থাকলে index তৈরি ফেল করত, তাই আগে থেমে স্পষ্ট মেসেজ দেওয়া
+-- হয় — চুপচাপ কোনো সারি মুছে ফেলা হয় না (ledger immutable হওয়া উচিত)।
+-- ============================================================================
+do $$
+declare
+  v_dupes integer;
+begin
+  select count(*) into v_dupes
+    from (
+      select order_id, kind
+        from public.wallet_transactions
+       where order_id is not null and kind in ('order', 'refund')
+       group by order_id, kind
+      having count(*) > 1
+    ) d;
+
+  if v_dupes > 0 then
+    raise exception
+      'WALLET_LEDGER_DUPLICATES:% — %টি (order_id, kind) জোড়ায় একাধিক সারি আছে। unique index বসানোর আগে সেগুলো দেখে নিন: select order_id, kind, count(*) from wallet_transactions where order_id is not null and kind in (''order'',''refund'') group by 1,2 having count(*) > 1;',
+      v_dupes, v_dupes;
+  end if;
+end $$;
+
+create unique index if not exists wallet_transactions_one_per_order_kind
+  on public.wallet_transactions (order_id, kind)
+  where order_id is not null and kind in ('order', 'refund');
+
+
+-- ============================================================================
+-- 3. place_order() — p_user আর বিশ্বাসযোগ্য নয়
+-- ----------------------------------------------------------------------------
+-- ফাংশনটা 25-এ লেখা (1100+ লাইন)। পুরোটা আবার লেখা মানে checkout ভাঙার ঝুঁকি,
+-- তাই এখানে শুধু **অথরাইজেশন** অংশটা বদলানো হচ্ছে: বাকি বডি হুবহু একই।
+--
+--   ব্রাউজার থেকে ডাকলে p_user অবশ্যই auth.uid() হতে হবে, নয়তো null
+--   (গেস্ট অর্ডার — টাকা কাটার প্রশ্নই আসে না, কারণ wallet ব্যবহারে লগইন লাগে)।
+--   Service key থেকে ডাকলে p_user যা দেয় তাই — সেটা /api/orders রুট,
+--   যেটা currentUser() পড়ে নিজেই।
+-- ============================================================================
+do $$
+declare
+  v_src   text;
+  v_new   text;
+  v_guard text;
+begin
+  v_src := pg_get_functiondef(
+    'public.place_order(uuid, jsonb, jsonb, text, text, numeric)'::regprocedure
+  );
+
+  if v_src like '%ORDER_FORBIDDEN%' then
+    return; -- আগেই বসানো আছে
+  end if;
+
+  v_guard :=
+       E'  -- ---- authorization (29_security_hardening.sql) ------------------------\n'
+    || E'  -- A browser may only place an order for ITSELF. Before this, p_user was\n'
+    || E'  -- trusted verbatim, so an authenticated caller could spend another\n'
+    || E'  -- customer''s wallet balance by passing their id.\n'
+    || E'  if not public.is_service_request() then\n'
+    || E'    if p_user is not null and p_user is distinct from auth.uid() then\n'
+    || E'      raise exception ''ORDER_FORBIDDEN'';\n'
+    || E'    end if;\n'
+    || E'  end if;\n\n';
+
+  /* মূল `begin` লাইনের ঠিক পরে গার্ড ঢোকানো হয়। pg_get_functiondef-এর
+     ফরম্যাট প্রজেক্টভেদে বদলাতে পারে (BEGIN বড় হাতের, আগে-পরে স্পেস/ট্যাব,
+     লাইনের শেষে কমেন্ট, CRLF লাইন-এন্ডিং), তাই ম্যাচটা সহনশীল রাখা হয়েছে।
+     প্রথম প্যাটার্ন লাইনের শুরুতে দাঁড়ানো begin খোঁজে — declare ব্লকের পরে
+     সেটাই মূল begin; nested begin/end অনেক পরে আসে, আর regexp_replace
+     শুধু প্রথম ম্যাচটাই বদলায়। দ্বিতীয় প্যাটার্ন ফলব্যাক: begin একই লাইনে
+     অন্য কিছুর পরে থাকলে। (declare-এর ডিফল্ট মানের স্ট্রিং/কমেন্টে একা
+     দাঁড়ানো "begin" লাইন থাকলে ভুল জায়গায় বসতে পারত — এই ফাংশনে নেই।) */
+  v_new := regexp_replace(
+    v_src,
+    '((^|\n)[ \t]*begin[ \t]*(--[^\r\n]*)?\r?\n)',
+    E'\\1' || v_guard,
+    'i'
+  );
+
+  if v_new = v_src then
+    v_new := regexp_replace(
+      v_src,
+      '(\mbegin\M[ \t]*(--[^\r\n]*)?\r?\n)',
+      E'\\1' || v_guard,
+      'i'
+    );
+  end if;
+
+  /* ম্যাচ না পেলেও পুরো সেটআপ থামানো হবে না: এই গার্ডটা defense-in-depth,
+     কারণ ঠিক পরেই place_order-এর execute ব্রাউজার রোলগুলো (public, anon,
+     authenticated) থেকে revoke করে শুধু service_role-কে দেওয়া হয়। */
+  if v_new = v_src then
+    raise warning
+      'PLACE_ORDER_PATCH_SKIPPED — begin ব্লক খুঁজে পাওয়া যায়নি, authorization গার্ড বসানো হয়নি; তবে place_order-এর execute এখনই ব্রাউজার রোল থেকে revoke করা হচ্ছে, তাই সেটআপ চলতে থাকবে। (Guard skipped: main BEGIN not found; execute is revoked from browser roles right after, setup continues.)';
+    return;
+  end if;
+
+  begin
+    execute v_new;
+  exception when others then
+    raise warning
+      'PLACE_ORDER_PATCH_SKIPPED — গার্ড বসাতে গিয়ে error: %; place_order আগের মতোই আছে এবং execute ব্রাউজার রোল থেকে revoke করা হচ্ছে, সেটআপ চলতে থাকবে। (Guard skipped due to error; setup continues.)',
+      sqlerrm;
+  end;
+end $$;
+
+-- ব্রাউজার আর সরাসরি place_order ডাকতে পারবে না। app সবসময় /api/orders দিয়ে
+-- যায় (lib/orders.ts → db()), অর্থাৎ service_role।
+revoke execute on function public.place_order(uuid, jsonb, jsonb, text, text, numeric)
+  from public, anon, authenticated;
+grant execute on function public.place_order(uuid, jsonb, jsonb, text, text, numeric)
+  to service_role;
+
+
+-- ============================================================================
+-- 4. apply_referral() — নিজের রেফারেল নিজে
+-- ----------------------------------------------------------------------------
+-- আগে `authenticated`-এ grant ছিল, আর ফাংশন p_user-কে যাচাই করত না — যে কেউ
+-- অন্যের প্রোফাইলে referred_by বসাতে পারত (অর্থাৎ ওই ব্যক্তির ভবিষ্যতের
+-- অর্ডার থেকে কমিশন অন্য কোথাও যেত)।
+-- ============================================================================
+create or replace function public.apply_referral(p_user uuid, p_code text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_inviter uuid;
+  v_me public.profiles%rowtype;
+begin
+  if p_user is null then
+    raise exception 'USER_NOT_FOUND';
+  end if;
+
+  if not public.is_service_request() and p_user is distinct from auth.uid() then
+    raise exception 'REFERRAL_FORBIDDEN';
+  end if;
+
+  select * into v_me from public.profiles where id = p_user;
+  if not found then
+    raise exception 'USER_NOT_FOUND';
+  end if;
+  if v_me.referred_by is not null then
+    raise exception 'ALREADY_REFERRED';
+  end if;
+
+  select id into v_inviter from public.profiles
+   where upper(referral_code) = upper(trim(p_code)) and id <> p_user
+   limit 1;
+
+  if v_inviter is null then
+    raise exception 'REFERRAL_INVALID';
+  end if;
+
+  update public.profiles
+     set referred_by = v_inviter, referred_at = now(), updated_at = now()
+   where id = p_user;
+
+  return jsonb_build_object('ok', true, 'inviter', v_inviter);
+end;
+$$;
+
+revoke execute on function public.apply_referral(uuid, text) from public, anon, authenticated;
+grant execute on function public.apply_referral(uuid, text) to service_role;
+
+-- credit_referral() ট্রিগার থেকেই চলে, ক্লায়েন্ট থেকে কখনো নয়।
+revoke execute on function public.credit_referral(uuid) from public, anon, authenticated;
+grant execute on function public.credit_referral(uuid) to service_role;
+
+-- gen_referral_code()/assign_referral_code() ও ট্রিগারের অংশ।
+do $$
+begin
+  if exists (select 1 from pg_proc where proname = 'gen_referral_code') then
+    execute 'revoke execute on function public.gen_referral_code() from public, anon, authenticated';
+  end if;
+  if exists (select 1 from pg_proc where proname = 'assign_referral_code') then
+    execute 'revoke execute on function public.assign_referral_code() from public, anon, authenticated';
+  end if;
+end $$;
+
+-- resolve_ref()/coupon_allows_user()/coupon_refusal() ইচ্ছাকৃতভাবে ক্লায়েন্টের
+-- জন্য খোলা: এগুলো শুধু **পড়ে** (দাম/কুপন দেখতে দেয়), কোনো টাকা নড়ায় না।
+-- resolve_ref-এ p_user দিলে শুধু "সে আগে কোড ব্যবহার করেছে কি না" জানা যায়,
+-- যা ওই ব্যবহারকারীর নিজের স্ক্রিনেই দরকার।
+
+
+-- ============================================================================
+-- 5. PAYMENT — একই TrxID দুইবার নয়
+-- ----------------------------------------------------------------------------
+-- আগে payment_ref ছিল শুধু একটা text কলাম। একই bKash TrxID দিয়ে আলাদা দুটি
+-- অর্ডারে "পেমেন্ট করেছি" বলা যেত, আর অ্যাডমিন দুটোই অনুমোদন করলে এক পেমেন্টে
+-- দুই জিনিস।
+--
+-- এখন payment_refs টেবিলটাই সত্য: প্রতিটা claim একটা সারি, (kind, ref) ইউনিক।
+-- একই সাথে পুরোনো orders/user_subscriptions-এর payment_ref থেকে backfill হয়,
+-- তাই ইতিহাসও সুরক্ষিত।
+--
+-- ref-এর ফরম্যাট: "TRXID | sender" (submit রুট যেভাবে লেখে)। ইউনিকেন্স
+-- **TRXID**-এর উপর, sender-এর উপর নয় — নইলে একই TrxID অন্য নম্বর লিখে
+-- আবার ব্যবহার করা যেত। তাই শুধু প্রথম "|"-এর আগের অংশটা ধরা হয়, upper+trim।
+-- ============================================================================
+create table if not exists public.payment_refs (
+  id          uuid primary key default gen_random_uuid(),
+  ref         text not null,
+  kind        text not null check (kind in ('order', 'subscription')),
+  target_id   uuid not null,
+  user_id     uuid references public.profiles (id) on delete set null,
+  created_at  timestamptz not null default now()
+);
+
+comment on table public.payment_refs is
+  'One row per reported TrxID. The unique index is what stops one transaction reference from being claimed twice (across orders AND subscriptions).';
+
+/** TRXID-এর ক্যানোনিকাল রূপ: বড় হাতের অক্ষর, ড্যাশ/স্পেস বাদ। */
+create or replace function public.payment_ref_key(p_ref text)
+returns text
+language sql
+immutable
+as $$
+  select nullif(
+    upper(regexp_replace(
+      split_part(coalesce(p_ref, ''), '|', 1),
+      '[^A-Za-z0-9]', '', 'g'
+    )),
+    ''
+  );
+$$;
+
+revoke all on function public.payment_ref_key(text) from public, anon, authenticated;
+
+create unique index if not exists payment_refs_unique
+  on public.payment_refs (ref);
+
+-- ---- পুরোনো ডেটার ডুপ্লিকেট আলাদা করা --------------------------------------
+-- পুরোনো ডেটায় যদি একই TrxID দুই সারিতে থাকে, unique index তৈরি ফেল করবে। তাই সবচেয়ে
+-- পুরোনোটা (প্রথম claim) রাখা হয়, বাকিগুলোকে `legacy-duplicate:` প্রিফিক্স দিয়ে
+-- আলাদা করা হয় — কিছুই মুছে ফেলা হয় না, শুধু নতুন constrain-এর বাইরে সরে যায়।
+do $$
+declare
+  r record;
+begin
+  /* orders */
+  for r in
+    select id, payment_ref,
+           row_number() over (partition by public.payment_ref_key(payment_ref) order by created_at, id) as rn
+      from public.orders
+     where payment_ref is not null and public.payment_ref_key(payment_ref) is not null
+  loop
+    if r.rn > 1 then
+      update public.orders
+         set payment_ref = 'legacy-duplicate:' || payment_ref
+       where id = r.id;
+      raise notice 'orders % — ডুপ্লিকেট TrxID, legacy-duplicate: প্রিফিক্স দেওয়া হলো', r.id;
+    end if;
+  end loop;
+
+  /* user_subscriptions */
+  for r in
+    select id, payment_ref,
+           row_number() over (partition by public.payment_ref_key(payment_ref) order by created_at, id) as rn
+      from public.user_subscriptions
+     where payment_ref is not null and public.payment_ref_key(payment_ref) is not null
+  loop
+    if r.rn > 1 then
+      update public.user_subscriptions
+         set payment_ref = 'legacy-duplicate:' || payment_ref
+       where id = r.id;
+      raise notice 'user_subscriptions % — ডুপ্লিকেট TrxID, legacy-duplicate: প্রিফিক্স দেওয়া হলো', r.id;
+    end if;
+  end loop;
+end $$;
+
+-- ---- backfill: ইতিহাসও সুরক্ষিত -------------------------------------------
+insert into public.payment_refs (ref, kind, target_id, user_id, created_at)
+select public.payment_ref_key(o.payment_ref), 'order', o.id, o.user_id, o.created_at
+  from public.orders o
+ where o.payment_ref is not null
+   and public.payment_ref_key(o.payment_ref) is not null
+on conflict (ref) do nothing;
+
+insert into public.payment_refs (ref, kind, target_id, user_id, created_at)
+select public.payment_ref_key(s.payment_ref), 'subscription', s.id, s.user_id, s.created_at
+  from public.user_subscriptions s
+ where s.payment_ref is not null
+   and public.payment_ref_key(s.payment_ref) is not null
+on conflict (ref) do nothing;
+
+-- ---- claim() — atomic, service role only -----------------------------------
+-- রুট প্রথমে এটাই ডাকে। duplicate হলে unique violation, যেটা রুট 409-এ রূপান্তর
+-- করে। একই অর্ডারে আবার একই TrxID দিলে সেটা idempotent (ok), কারণ গ্রাহক
+-- ডাবল-ট্যাপ করতে পারেন।
+create or replace function public.payment_claim(
+  p_ref     text,
+  p_kind    text,
+  p_target  uuid,
+  p_user    uuid default null
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_key text := public.payment_ref_key(p_ref);
+  v_owner uuid;
+begin
+  if not public.is_service_request() then
+    raise exception 'PAYMENT_FORBIDDEN';
+  end if;
+  if v_key is null then
+    raise exception 'PAYMENT_REF_EMPTY';
+  end if;
+  if p_kind not in ('order', 'subscription') then
+    raise exception 'PAYMENT_BAD_KIND';
+  end if;
+
+  insert into public.payment_refs (ref, kind, target_id, user_id)
+  values (v_key, p_kind, p_target, p_user)
+  on conflict (ref) do nothing;
+
+  if not found then
+    /* হয় আগেই ঠিক এই টার্গেটেই claim হয়েছে (গ্রাহক আবার চেষ্টা করছেন — ঠিক আছে),
+       নয়তো অন্য কোথাও ব্যবহার হয়েছে (এটা প্রত্যাখ্যানযোগ্য)। */
+    select target_id into v_owner from public.payment_refs where ref = v_key;
+    if v_owner is distinct from p_target then
+      return jsonb_build_object('ok', false, 'reason', 'duplicate');
+    end if;
+    return jsonb_build_object('ok', true, 'reason', 'already');
+  end if;
+
+  return jsonb_build_object('ok', true, 'reason', 'claimed');
+end;
+$$;
+
+revoke all on function public.payment_claim(text, text, uuid, uuid) from public, anon, authenticated;
+grant execute on function public.payment_claim(text, text, uuid, uuid) to service_role;
+
+alter table public.payment_refs enable row level security;
+revoke all on table public.payment_refs from anon, authenticated;
+grant all on table public.payment_refs to service_role;
+
+
+-- ============================================================================
+-- 6. CCTV — viewer slot ও premium device এখন atomic
+-- ----------------------------------------------------------------------------
+-- আগে রুটে দুই ধাপ ছিল:
+--     viewerCapReached()  → count
+--     insert stream_tokens
+-- সমান্তরাল N রিকোয়েস্টের সবগুলোই count পাস করে insert করে ফেলত, তাই
+-- max_viewers কার্যত উপেক্ষিত হতো (একই camera-তে ১০০ ট্যাব খোলা যেত)।
+--
+-- এখন একটাই RPC, একটা transaction, একটা advisory lock camera-প্রতি।
+-- "গুনে তারপর insert" আর আলাদা করা যায় না — lock ছাড়া কেউ ঢুকতেই পারে না।
+-- ============================================================================
+create or replace function public.stream_reserve_slot(
+  p_camera    uuid,
+  p_user      uuid,
+  p_fingerprint text,
+  p_ttl_seconds integer default 300
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_cap     integer;
+  v_live    integer;
+  v_expires timestamptz;
+  v_jti     uuid;
+begin
+  if not public.is_service_request() then
+    raise exception 'STREAM_FORBIDDEN';
+  end if;
+  if p_camera is null then
+    raise exception 'STREAM_NO_CAMERA';
+  end if;
+
+  /* camera-প্রতি সিরিয়ালাইজ। pg_advisory_xact_lock transaction শেষে নিজেই ছাড়ে। */
+  perform pg_advisory_xact_lock(hashtext('stream:' || p_camera::text));
+
+  /* একই সাথে পুরোনো সারি পরিষ্কার — নইলে টেবিল বাড়তেই থাকত আর
+     "কতজন দেখছে" সংখ্যাটা মিথ্যা হয়ে যেত। */
+  delete from public.stream_tokens where expires_at <= now();
+
+  select coalesce(nullif(c.max_viewers, 0), coalesce(settings.max_viewers_per_camera, 0))
+    into v_cap
+    from public.cameras c
+    left join lateral (
+      select (value ->> 'max_viewers_per_camera')::int as max_viewers_per_camera
+        from public.site_settings
+       where key = 'premium'
+       limit 1
+    ) settings on true
+   where c.id = p_camera;
+
+  if not found then
+    return jsonb_build_object('ok', false, 'reason', 'camera');
+  end if;
+
+  select count(*) into v_live
+    from public.stream_tokens
+   where camera_id = p_camera and expires_at > now();
+
+  /* cap <= 0 মানে "সীমা বসানো হয়নি" — আগের আচরণই রাখা হলো। */
+  if coalesce(v_cap, 0) > 0 and v_live >= v_cap then
+    return jsonb_build_object('ok', false, 'reason', 'cap', 'cap', v_cap, 'live', v_live);
+  end if;
+
+  v_expires := now() + make_interval(secs => greatest(coalesce(p_ttl_seconds, 300), 30));
+
+  insert into public.stream_tokens (camera_id, user_id, fingerprint, expires_at)
+  values (p_camera, p_user, p_fingerprint, v_expires)
+  returning jti into v_jti;
+
+  return jsonb_build_object('ok', true, 'jti', v_jti, 'expires_at', v_expires);
+end;
+$$;
+
+revoke all on function public.stream_reserve_slot(uuid, uuid, text, integer) from public, anon, authenticated;
+grant execute on function public.stream_reserve_slot(uuid, uuid, text, integer) to service_role;
+
+-- ---- premium device: register + limit, one transaction --------------------
+create or replace function public.premium_device_register(
+  p_user     uuid,
+  p_sub      uuid,
+  p_fp       text,
+  p_limit    integer,
+  p_label    text default null,
+  p_ua       text default null
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_known  integer;
+  v_exists boolean;
+begin
+  if not public.is_service_request() then
+    raise exception 'DEVICE_FORBIDDEN';
+  end if;
+  if p_user is null or p_fp is null or btrim(p_fp) = '' then
+    raise exception 'DEVICE_BAD_INPUT';
+  end if;
+
+  /* user-প্রতি সিরিয়ালাইজ — দুটি নতুন ডিভাইস একসাথে এলে দুটোই যেন সীমা পাস না করে। */
+  perform pg_advisory_xact_lock(hashtext('device:' || p_user::text));
+
+  select exists (
+    select 1 from public.premium_devices where user_id = p_user and fingerprint = p_fp
+  ) into v_exists;
+
+  if not v_exists then
+    select count(*) into v_known from public.premium_devices where user_id = p_user;
+
+    if coalesce(p_limit, 0) > 0 and v_known >= p_limit then
+      return jsonb_build_object('ok', false, 'reason', 'limit', 'limit', p_limit, 'known', v_known);
+    end if;
+
+    insert into public.premium_devices (user_id, subscription_id, fingerprint, label, user_agent, last_seen)
+    values (p_user, p_sub, p_fp, p_label, p_ua, now())
+    on conflict (user_id, fingerprint) do update
+      set last_seen = now(),
+          subscription_id = coalesce(excluded.subscription_id, public.premium_devices.subscription_id);
+
+    return jsonb_build_object('ok', true, 'new', true);
+  end if;
+
+  update public.premium_devices
+     set last_seen = now(),
+         subscription_id = coalesce(p_sub, subscription_id)
+   where user_id = p_user and fingerprint = p_fp;
+
+  return jsonb_build_object('ok', true, 'new', false);
+end;
+$$;
+
+revoke all on function public.premium_device_register(uuid, uuid, text, integer, text, text)
+  from public, anon, authenticated;
+grant execute on function public.premium_device_register(uuid, uuid, text, integer, text, text)
+  to service_role;
+
+-- ---- prune: cron ছাড়াই, সবসময় ---------------------------------------------
+create or replace function public.stream_prune_tokens()
+returns integer
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_n integer;
+begin
+  if not public.is_service_request() then
+    raise exception 'STREAM_FORBIDDEN';
+  end if;
+
+  delete from public.stream_tokens where expires_at <= now();
+  get diagnostics v_n = row_count;
+  return v_n;
+end;
+$$;
+
+revoke all on function public.stream_prune_tokens() from public, anon, authenticated;
+grant execute on function public.stream_prune_tokens() to service_role;
+
+-- viewer count কুয়েরি এখনো লাগে (UI-তে "কতজন দেখছে"), তাই index অবশ্যই দরকার।
+create index if not exists stream_tokens_camera_expiry_idx
+  on public.stream_tokens (camera_id, expires_at desc);
+
+
+-- ============================================================================
+-- 7. STORAGE — complaint-photos এখন প্রাইভেট
+-- ----------------------------------------------------------------------------
+-- আগে bucket `public = true` এবং "public image read" পলিসিতে anon-সহ ছিল।
+-- অভিযোগের ছবি (নষ্ট পণ্য, ব্যক্তিগত জিনিস, কখনো কাগজপত্র) যে কেউ URL পেলেই
+-- দেখতে পারত। URL অনুমান করা কঠিন, কিন্তু লিক হয় (শেয়ার, স্ক্রিনশট, রেফারার)।
+--
+-- এখন: প্রাইভেট বাকেট + শুধু owner অথবা স্টাফ পড়তে পারেন। গ্রাহক ছবিটা
+-- signed URL দিয়ে দেখেন (রুট থেকে, ৫ মিনিটের জন্য)।
+--
+-- মনে রাখতে হবে: অ্যাপ নিজে signed URL বানায় **secret key** দিয়ে, আর সেই
+-- কল RLS বাইপাস করে। তাই অ্যাপের পথে নিরাপত্তা আসে রুট থেকে — সাইন করার
+-- আগে রুট দেখে নেয় সারিটি এই গ্রাহকের কি না। নিচের পলিসি হলো দ্বিতীয় স্তর:
+-- কেউ যদি নিজের JWT নিয়ে সরাসরি storage API-তে ঢুকতে চায়, সে যেন নিজের
+-- ফোল্ডারের বাইরে কিছু পড়তে না পারে।
+-- ============================================================================
+update storage.buckets
+   set public = false
+ where id = 'complaint-photos';
+
+drop policy if exists "public image read" on storage.objects;
+create policy "public image read" on storage.objects
+  for select to anon, authenticated
+  using (
+    bucket_id in (
+      'avatars', 'product-images', 'category-images', 'farm-images', 'logos',
+      'slides', 'team', 'review-photos', 'blog-images'
+    )
+  );
+
+drop policy if exists "complaint photos read by owner or staff" on storage.objects;
+create policy "complaint photos read by owner or staff" on storage.objects
+  for select to authenticated
+  using (
+    bucket_id = 'complaint-photos'
+    and (
+      public.is_staff()
+      /* upload route names every object `<user-id>/<timestamp>-<rand>.<ext>`,
+         so the first path segment is the owner. Checking BOTH the recorded
+         owner and the path means a row uploaded before `owner` was populated
+         is still readable by exactly one customer, not by everyone. */
+      or owner = auth.uid()
+      or (storage.foldername(name))[1] = auth.uid()::text
+    )
+  );
+
+
+-- ============================================================================
+-- 8. VERIFY / ROLLBACK
+-- ----------------------------------------------------------------------------
+-- চালানোর পরে (প্রতিটা লাইন প্রত্যাশিত মান দেবে):
+--
+--   -- 1. ক্লায়েন্ট ওয়ালেট ফাংশন ডাকতে পারে না
+--   select has_function_privilege('authenticated','public.wallet_apply(uuid,text,numeric,uuid,text,text,uuid)','execute');  -- false
+--   select has_function_privilege('anon','public.place_order(uuid,jsonb,jsonb,text,text,numeric)','execute');               -- false
+--   select has_function_privilege('authenticated','public.apply_referral(uuid,text)','execute');                            -- false
+--   -- 2. মেয়াদোত্তীর্ণ টোকেন পরিষ্কার হয়
+--   select public.stream_prune_tokens();   -- service role থেকেই, 0 বা তার বেশি
+--   -- 3. একই TrxID দ্বিতীয়বার
+--   select public.payment_ref_key('bkash123 | 01700000000');  -- 'BKASH123'
+--   -- 4. complaint-photos প্রাইভেট
+--   select public from storage.buckets where id = 'complaint-photos';   -- false
+--
+-- ROLLBACK (আলাদা কিছু না ভাঙার জন্য, একটার পর একটা):
+--   update storage.buckets set public = true where id = 'complaint-photos';
+--   -- তারপর 09_storage_buckets_and_policies.sql আবার চালালে পাবলিক read পলিসি ফিরে আসবে
+--   drop policy if exists "complaint photos read by owner or staff" on storage.objects;
+--   grant execute on function public.wallet_apply(uuid,text,numeric,uuid,text,text,uuid) to authenticated;
+--   grant execute on function public.place_order(uuid,jsonb,jsonb,text,text,numeric) to anon, authenticated;
+--   grant execute on function public.apply_referral(uuid,text) to authenticated;
+--   drop index if exists public.wallet_transactions_one_per_order_kind;
+--   -- payment_refs / helper ফাংশন থাকতে দেওয়া নিরাপদ; দরকার হলে:
+--   -- drop table if exists public.payment_refs;
+--   -- drop function if exists public.payment_claim(text,text,uuid,uuid);
+--
+-- DONE.
+
+-- ############################################################################
+-- ## SECTION 30 — 30_critical_fixes.sql
+-- ############################################################################
+
+-- ============================================================================
+-- 30_critical_fixes.sql
+-- ----------------------------------------------------------------------------
+-- কী ঠিক করে
+--   অর্ডার বাতিল আর অর্ডার মোছা — দুটোই এখন **একটাই ডেটাবেস ট্রানজেকশনে**।
+--   আগে এই কাজগুলো অ্যাপের JS থেকে ৬-৭টা আলাদা HTTP রিকোয়েস্টে হতো:
+--   sub_orders আপডেট, স্টক ফেরত, কুপন ফেরত, ওয়ালেট রিফান্ড, নোটিফিকেশন।
+--   একটার পর একটা — মাঝখানে কোনোটা ফেল করলে অর্ডার বাতিল হয়ে যেত কিন্তু
+--   স্টক ফেরত আসত না, বা ওয়ালেটের টাকা আটকে যেত। ব্যবহারকারীর চোখে সেটা
+--   "টাকা কেটে নিল কিন্তু অর্ডার নেই"।
+--
+-- কেন এটা টাকার প্রশ্ন
+--   ১. **DELETE রুট ওয়ালেট রিফান্ড করত না।** `wallet_used` দিয়ে কেনা অর্ডার
+--      মুছে ফেললে গ্রাহকের টাকা চিরতরে হারিয়ে যেত, আর লেজারে তার কোনো চিহ্নও
+--      থাকত না (order_id `on delete set null` — প্রমাণটাই মুছে যায়)।
+--   ২. **কুপন ফেরত deadline মানত না।** checkout-এ যে কুপন বৈধ ছিল, বাতিলের
+--      সময় সেটা মেয়াদোত্তীর্ণ হলে ব্যবহারের সংখ্যা কমত না — কুপন পুড়ে যেত।
+--   ৩. **ডাবল রিফান্ড ঠেকানোর ভরসা ছিল শুধু অ্যাপে।** দুই অ্যাডমিন একসাথে
+--      বাতিল চাপলে Stock দুবার ফেরত আসতে পারত।
+--   ৪. **পেমেন্ট করা অর্ডার বাতিল হলে `payment_status` 'paid' পড়ে থাকত।**
+--      গ্রাহক টাকা দিয়েছেন, অর্ডার বাতিল, কিন্তু টাকা ফেরতের কোনো রেকর্ড নেই।
+--
+-- কীভাবে
+--   order_cancel(p_order, p_reason, p_actor)   → বাতিল + সব প্রতিক্রিয়া, একবার
+--   order_delete(p_order, p_actor)             → একই ফেরত + সারি মুছে ফেলা
+--   দুটোই order_release_order() ডাকে — সেটাই আসল হিসাব।
+--
+--   order_release_order():
+--     • orders সারি FOR UPDATE লক করে — দুটো কল একসাথে এলেও একটা অপেক্ষা করে
+--     • স্টক ফেরত দেয় (booking রো থাকলেই, একবার)
+--     • কুপন used_count কমায় + redemption মুছে দেয় (deadline মানে না, কারণ
+--       ব্যবহারটা checkout-এ হয়ে গেছে)
+--     • wallet_used ঠিক ততটুকুই ফেরত দেয় যতটা সত্যিই কাটা হয়েছিল — লেজারে
+--       'order' kind-এর ডেবিট সারি থাকলেই
+--     • sub_orders বাতিল করে
+--     • payment_status 'paid' হলে 'refunded' করে
+--   সব শেষে একটাই audit_log সারি — ফাংশনের ভিতরেই, তাই কাজ ফেল করলে
+--   audit-ও লেখা হয় না (আগে আলাদা রাউটে লেখা হতো, তাই ডেটা আর লগ মিলত না)।
+--
+--   idempotency তিন স্তরে:
+--     ১. FOR UPDATE + status পরীক্ষা (একই ট্রানজেকশনে)
+--     ২. wallet_transactions-এর (order_id, kind) ইউনিক index (২৯-এ যোগ হয়েছে)
+--        — একই অর্ডারে দুবার 'refund' লেখাই যায় না
+--     ৩. orders row-lock — দ্বিতীয় কল 'already' পায়, সে কিছু করে না
+--
+-- ২৭/২৮/২৯/৩১-এর সাথে সামঞ্জস্যপূর্ণ। দুইবার চালালেও নিরাপদ।
+-- কোনো পুরোনো অর্ডার, ব্যালেন্স বা লেজার সারি বদলায় না।
+-- ============================================================================
+
+
+-- ============================================================================
+-- 0. আগের অবস্থা যাচাই — চুপচাপ ডুপ্লিকেট দেখে এগোবে না
+-- ----------------------------------------------------------------------------
+-- (order_id, kind) ইউনিক index ২৯-এ বসানো হয়েছে। কিন্তু কোনো প্রজেক্টে ২৯
+-- না চালানো থাকলে সেটা নেই, আর তখন একই অর্ডারে দুইবার refund লেখা সম্ভব হবে।
+-- তাই ইউনিক index-টা এখানে আবার নিশ্চিত করা হয় — তার আগে ডুপ্লিকেট দেখা হয়।
+-- কিছু মুছে ফেলা হয় না; থাকলে স্পষ্ট মেসেজ দিয়ে থেমে যায়।
+-- ============================================================================
+do $$
+declare
+  v_dupes integer;
+begin
+  select count(*) into v_dupes
+    from (
+      select order_id, kind
+        from public.wallet_transactions
+       where order_id is not null and kind in ('order', 'refund')
+       group by order_id, kind
+      having count(*) > 1
+    ) d;
+
+  if v_dupes > 0 then
+    raise exception
+      'WALLET_LEDGER_DUPLICATES:% — %টি (order_id, kind) জোড়ায় একাধিক লেজার সারি আছে। এগুলো দেখে নিয়ে 30_critical_fixes.sql আবার চালান: select order_id, kind, count(*) from public.wallet_transactions where order_id is not null and kind in (''order'',''refund'') group by 1,2 having count(*) > 1;',
+      v_dupes, v_dupes;
+  end if;
+end $$;
+
+create unique index if not exists wallet_transactions_one_per_order_kind
+  on public.wallet_transactions (order_id, kind)
+  where order_id is not null and kind in ('order', 'refund');
+
+
+-- ============================================================================
+-- 1. order_release_order() — বাতিল/মোছার সব হিসাব, এক ট্রানজেকশনে
+-- ----------------------------------------------------------------------------
+-- p_order মানে কি:
+--   'released'  — সব ফেরত দেওয়া হলো (কুপন, স্টক, ওয়ালেট)
+--   'skipped'   — অর্ডারটি delivered বা আগেই cancelled; ফেরত দেওয়ার কিছু নেই
+--
+-- এই ফাংশন নিজে থেকে orders.status বদলায় না — কলকারী (order_cancel /
+-- order_delete) সেটা করে, অথবা order_delete সরাসরি সারিটা মুছে ফেলে।
+-- ============================================================================
+create or replace function public.order_release_order(
+  p_order uuid,
+  p_actor uuid default null
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_order        public.orders%rowtype;
+  v_status       text;
+  v_wallet_used  numeric(12, 2);
+  v_wallet_back  numeric(12, 2) := 0;
+  v_has_debit    boolean := false;
+  v_coupon_back  boolean := false;
+  v_stock_back   integer := 0;
+  v_subs         integer := 0;
+  v_item         record;
+begin
+  /* ---- লক: একই অর্ডারে দুই কল একসাথে এলেও একটা অপেক্ষা করবে ---------- */
+  select * into v_order from public.orders where id = p_order for update;
+
+  if not found then
+    raise exception 'ORDER_NOT_FOUND';
+  end if;
+
+  /* ---- কোন অবস্থায় কিছু ফেরত দেওয়া হয় না ----------------------------- */
+  /* delivered: পণ্য গ্রাহকের হাতে, স্টক খরচ হয়ে গেছে — হঠাৎ ফেরত দিলে
+     স্টকে জালিয়াতি হবে। cancelled: আগেই ফেরত দেওয়া হয়েছে (নয়তো এখানে
+     প্রথমবার এসেছে — সে ক্ষেত্রে কোনো রেকর্ড নেই, তাই আবার দেওয়া মানেই
+     দুইবার দেওয়া)। */
+  if v_order.status in ('delivered', 'cancelled') then
+    return jsonb_build_object(
+      'result', 'skipped',
+      'status', v_order.status,
+      'wallet_refunded', 0,
+      'coupon_restored', false,
+      'stock_restored', 0,
+      'sub_orders_cancelled', 0
+    );
+  end if;
+
+  v_status := v_order.status;
+
+  /* ---- ১. স্টক ------------------------------------------------------- */
+  /* checkout-এ stock কমানো হয়েছিল; এখন ঠিক ততটুকুই ফেরত। combo লাইনে
+     product_id থাকে না, তাই সেগুলো বাদ — তাদের স্টক আলাদা ট্র্যাক হয় না।
+     একই product একাধিক লাইনে থাকলে একবারে যোগ হয় (নিচের GROUP BY)। */
+  for v_item in
+    select product_id, sum(quantity)::integer as qty
+      from public.order_items
+     where order_id = p_order and product_id is not null
+     group by product_id
+  loop
+    update public.products
+       set stock = coalesce(stock, 0) + v_item.qty,
+           updated_at = now()
+     where id = v_item.product_id;
+    if found then
+      v_stock_back := v_stock_back + v_item.qty;
+    end if;
+  end loop;
+
+  /* ---- ২. কুপন ------------------------------------------------------- */
+  /* used_count checkout-এ বাড়ানো হয়েছিল। এখানে মেয়াদ বা min_order আবার
+     যাচাই করা হয় না — ব্যবহারটা তখনই হয়ে গেছে, এখন শুধু ফেরত।
+     coupon_redemptions সারিটাও মুছি, নইলে "এই অ্যাকাউন্ট একবারই" নিয়মে
+     গ্রাহকের ব্যবহার পুড়ে যেত। */
+  if v_order.coupon_code is not null and length(trim(v_order.coupon_code)) > 0 then
+    update public.coupons
+       set used_count = greatest(0, coalesce(used_count, 0) - 1),
+           updated_at = now()
+     where code = v_order.coupon_code;
+    v_coupon_back := found;
+
+    delete from public.coupon_redemptions where order_id = p_order;
+  end if;
+
+  /* ---- ৩. ওয়ালেট ----------------------------------------------------- */
+  /* **এটাই আসল বাগ ছিল।** টাকা ফেরত দিই শুধু তখনই যখন checkout-এ সত্যিই
+     কাটা হয়েছিল — অর্থাৎ লেজারে এই অর্ডারের জন্য kind='order'-এর একটা
+     নেগেটিভ সারি আছে। `orders.wallet_used` কলামটা বিশ্বাস করি না: সেটা
+     হাতে বদলানো সম্ভব, আর কোনো অর্ডারে হয়তো কলাম আছে কিন্তু ডেবিট হয়নি।
+     লেজারই একমাত্র সত্য।
+
+     kind='refund'-এর সারি আগেই থাকলে আর কিছু করি না — (order_id, kind)
+     ইউনিক index সেটা আটকে দিত, কিন্তু তার আগেই পরিষ্কারভাবে জেনে যাওয়া
+     ভালো (ব্যবহারকারীকে "দুইবার ফেরত" দেখানো বন্ধ)। */
+  select exists (
+    select 1 from public.wallet_transactions
+     where order_id = p_order and kind = 'order'
+  ) into v_has_debit;
+
+  select coalesce(-sum(amount), 0)::numeric(12, 2) into v_wallet_used
+    from public.wallet_transactions
+   where order_id = p_order and kind = 'order' and amount < 0;
+
+  if v_has_debit
+     and v_wallet_used > 0
+     and v_order.user_id is not null
+     and not exists (
+       select 1 from public.wallet_transactions
+        where order_id = p_order and kind = 'refund'
+     )
+  then
+    /* wallet_apply() নিজেই প্রোফাইল সারি লক করে, ব্যালেন্স যোগায় আর
+       immutable লেজার সারি লেখে — টাকার একমাত্র লেখক। kind='refund'
+       তাই unique index-এর আওতায়, অর্থাৎ দ্বিতীয়বার আর হবে না। */
+    perform public.wallet_apply(
+      v_order.user_id,
+      'refund',
+      v_wallet_used,
+      p_order,
+      v_order.order_no,
+      'অর্ডার বাতিল — ওয়ালেট ফেরত (' || v_order.order_no || ')',
+      p_actor
+    );
+    v_wallet_back := v_wallet_used;
+  end if;
+
+  /* ---- ৪. সেলারের sub_orders ------------------------------------------ */
+  /* এই সারিই সেলারের আয়। মুছি না — বাতিল করি, যাতে হিসাবের বইয়ে থাকে। */
+  update public.sub_orders
+     set status = 'cancelled',
+         updated_at = now()
+   where order_id = p_order
+     and status <> 'cancelled';
+  get diagnostics v_subs = row_count;
+
+  return jsonb_build_object(
+    'result', 'released',
+    'status', v_status,
+    'wallet_refunded', round(v_wallet_back, 2),
+    'coupon_restored', v_coupon_back,
+    'stock_restored', v_stock_back,
+    'sub_orders_cancelled', v_subs
+  );
+end;
+$$;
+
+comment on function public.order_release_order(uuid, uuid) is
+  'Undoes everything place_order() reserved for a live order — stock, coupon use, the wallet debit, seller sub_orders — in one locked transaction. Refunds the wallet only when a real debit ledger row exists, so it can never invent money. Internal: service-role only.';
+
+/* ভিতরের ফাংশন — বাইরে থেকে সরাসরি ডাকার দরকার নেই। */
+revoke all on function public.order_release_order(uuid, uuid) from public, anon, authenticated;
+grant execute on function public.order_release_order(uuid, uuid) to service_role;
+
+
+-- ============================================================================
+-- 2. order_cancel() — গ্রাহক/অ্যাডমিনের "বাতিল"
+-- ----------------------------------------------------------------------------
+-- ফেরত: jsonb
+--   result = 'cancelled'  → এখনি বাতিল হলো
+--   result = 'already'    → আগেই বাতিল ছিল, দ্বিতীয়বার কিছু হয়নি
+--   result = 'delivered'  → ডেলিভারি হয়ে গেছে, বাতিল হবে না
+--
+-- delivered অর্ডার বাতিল করতে দিই না — টাকা ফেরতের সিদ্ধান্তটা আলাদা
+-- (wallet_apply kind='admin'), আর ভুল করে ডেলিভারি হওয়া অর্ডার বাতিল হলে
+-- স্টক-হিসাব দুটোই ভুল হতো।
+-- ============================================================================
+create or replace function public.order_cancel(
+  p_order  uuid,
+  p_reason text default null,
+  p_actor  uuid default null
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_status text;
+  v_reason text := nullif(trim(coalesce(p_reason, '')), '');
+  v_actor_role text;
+  v_release jsonb;
+  v_payment public.payment_status;
+begin
+  if not public.is_service_request() then
+    raise exception 'ORDER_FORBIDDEN' using
+      hint = 'order_cancel() may only be called by the server (service role).';
+  end if;
+
+  if p_actor is not null then
+    select role into v_actor_role from public.profiles where id = p_actor;
+    if v_actor_role not in ('admin', 'manager', 'staff') then
+      raise exception 'ORDER_ACTOR_FORBIDDEN';
+    end if;
+  end if;
+
+  /* লক নিয়ে একবারেই অবস্থা পড়ি — এরপর আর কেউ মাঝখানে বদলাতে পারবে না। */
+  select status, payment_status into v_status, v_payment
+    from public.orders where id = p_order for update;
+
+  if not found then
+    raise exception 'ORDER_NOT_FOUND';
+  end if;
+
+  if v_status = 'cancelled' then
+    return jsonb_build_object('result', 'already', 'status', 'cancelled');
+  end if;
+
+  if v_status = 'delivered' then
+    return jsonb_build_object('result', 'delivered', 'status', 'delivered');
+  end if;
+
+  v_release := public.order_release_order(p_order, p_actor);
+
+  /* গ্রাহক টাকা দিয়েছিলেন → এখন 'refunded'। এটা না করলে অর্ডার বাতিল,
+     কিন্তু পেমেন্ট 'paid' পড়ে থাকত — হিসাবের বইয়ে গ্রাহকের টাকা আটকে
+     থাকার মতো দেখাত। (আসল টাকা ফেরত দেওয়া manual/complex; এখানে শুধু
+     সঠিক অবস্থা রেকর্ড হয়, যাতে অ্যাডমিন তালিকায় স্পষ্ট থাকে।) */
+  update public.orders
+     set status = 'cancelled',
+         cancel_reason = coalesce(v_reason, cancel_reason, 'অ্যাডমিনের সিদ্ধান্তে'),
+         payment_status = case when payment_status = 'paid' then 'refunded'::public.payment_status
+                              else payment_status end,
+         updated_at = now()
+   where id = p_order;
+
+  return jsonb_build_object(
+    'result', 'cancelled',
+    'status', 'cancelled',
+    'wallet_refunded', (v_release ->> 'wallet_refunded')::numeric,
+    'coupon_restored', (v_release ->> 'coupon_restored')::boolean,
+    'stock_restored', (v_release ->> 'stock_restored')::integer,
+    'sub_orders_cancelled', (v_release ->> 'sub_orders_cancelled')::integer
+  );
+end;
+$$;
+
+comment on function public.order_cancel(uuid, text, uuid) is
+  'Cancels an order and undoes every side effect in ONE transaction. Idempotent: a second call returns result=already and changes nothing. A delivered order is never cancelled. Service-role only.';
+
+revoke all on function public.order_cancel(uuid, text, uuid) from public, anon, authenticated;
+grant execute on function public.order_cancel(uuid, text, uuid) to service_role;
+
+
+-- ============================================================================
+-- 3. order_delete() — "ইতিহাস থেকে মুছে ফেলো"
+-- ----------------------------------------------------------------------------
+-- মোছা মানে সারি হারানো। যেখানে টাকা জড়িত সেখানে সেটা কখনোই ঠিক নয়, তাই
+-- তিনটা নিয়ম:
+--
+--   ক) delivered অর্ডার মোছা যাবে না — ওটা বিক্রির ইতিহাস (COGS, রিভিউ,
+--      রেফারেল কমিশন)। "মুছে ফেলো" চাইলে বাতিল করুন, মুছবেন না।
+--   খ) টাকা নেওয়া হয়েছে কিন্তু পণ্য যায়নি (paid এবং delivered নয়) —
+--      আগে রিফান্ড/verify করুন। এই অবস্থায় মোছা মানে গ্রাহকের টাকা আর
+--      অর্ডারের মধ্যে কোনো সম্পর্কই রাখা না।
+--   গ) বাকি সব (COD, অপরিশোধিত, বাতিল) → একই ফেরত প্রক্রিয়া চালিয়ে সারি
+--      মুছে ফেলা। wallet_used থাকলে সেটাও ফেরত যায় — এটাই ছিল মূল বাগ।
+--
+-- audit_log-এ লেখাটা **এই ট্রানজেকশনের ভিতরেই** — ফাংশন ফেল করলে লগে
+-- "মুছে ফেলা হয়েছে" লেখা থাকবে না, আবার লগ ফেল করলে মুছাও হবে না।
+-- ============================================================================
+create or replace function public.order_delete(
+  p_order uuid,
+  p_actor uuid default null
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_order      public.orders%rowtype;
+  v_actor_role text;
+  v_actor_email text;
+  v_release    jsonb;
+  v_snapshot   jsonb;
+begin
+  if not public.is_service_request() then
+    raise exception 'ORDER_FORBIDDEN' using
+      hint = 'order_delete() may only be called by the server (service role).';
+  end if;
+
+  select * into v_order from public.orders where id = p_order for update;
+  if not found then
+    raise exception 'ORDER_NOT_FOUND';
+  end if;
+
+  /* ক) ডেলিভারি হয়ে গেছে → বিক্রির ইতিহাস, মোছা নয়। */
+  if v_order.status = 'delivered' then
+    raise exception 'ORDER_DELIVERED' using
+      hint = 'A delivered order is a sale. Cancel it instead of deleting it.';
+  end if;
+
+  /* খ) টাকা এসেছে, পণ্য যায়নি → আগে সেটা মিটুক। */
+  if v_order.payment_status = 'paid' then
+    raise exception 'ORDER_PAYMENT_UNRESOLVED' using
+      hint = 'Refund or reject the payment before deleting the order.';
+  end if;
+
+  if p_actor is not null then
+    select role, email into v_actor_role, v_actor_email
+      from public.profiles where id = p_actor;
+    if v_actor_role not in ('admin', 'manager', 'staff') then
+      raise exception 'ORDER_ACTOR_FORBIDDEN';
+    end if;
+  end if;
+
+  /* অডিটের জন্য পুরো সারিটা, সাথে আইটেম — মুছলে আর দেখা যাবে না। */
+  select to_jsonb(o) || jsonb_build_object(
+           'order_items',
+           coalesce((select jsonb_agg(to_jsonb(i)) from public.order_items i where i.order_id = o.id), '[]'::jsonb)
+         )
+    into v_snapshot
+    from public.orders o
+   where o.id = p_order;
+
+  /* স্টক/কুপন/ওয়ালেট ফেরত — order_cancel()-এর হুবহু একই পথ। */
+  v_release := public.order_release_order(p_order, p_actor);
+
+  /* সারি মুছে ফেলা (order_items, sub_orders, parcels ON DELETE CASCADE)।
+     wallet_transactions.order_id `on delete set null` — লেজার সারিগুলো
+     থেকে যায়, শুধু অর্ডারের লিংক ছাড়া। টাকার ইতিহাস মোছে না — এটাই ঠিক। */
+  delete from public.orders where id = p_order;
+
+  insert into public.audit_log
+    (actor_id, actor_email, actor_role, action, entity, entity_id, diff, meta)
+  values
+    (p_actor, v_actor_email, v_actor_role, 'delete', 'orders', p_order::text,
+     jsonb_build_object(
+       'deleted', v_snapshot,
+       'wallet_refunded', (v_release ->> 'wallet_refunded')::numeric,
+       'coupon_restored', (v_release ->> 'coupon_restored')::boolean,
+       'stock_restored', (v_release ->> 'stock_restored')::integer
+     ),
+     jsonb_build_object('via', 'order_delete'));
+
+  return jsonb_build_object(
+    'result', 'deleted',
+    'order_no', v_order.order_no,
+    'wallet_refunded', (v_release ->> 'wallet_refunded')::numeric,
+    'coupon_restored', (v_release ->> 'coupon_restored')::boolean,
+    'stock_restored', (v_release ->> 'stock_restored')::integer
+  );
+end;
+$$;
+
+comment on function public.order_delete(uuid, uuid) is
+  'Deletes an order after undoing its reservations in the same transaction, and writes the audit row inside that transaction. Refuses a delivered order (that is a sale) and any order whose payment is still marked paid. Service-role only.';
+
+revoke all on function public.order_delete(uuid, uuid) from public, anon, authenticated;
+grant execute on function public.order_delete(uuid, uuid) to service_role;
+
+
+-- ============================================================================
+-- 4. ownership ও search_path — কেউ ফাংশন বদলে দিতে না পারে
+-- ----------------------------------------------------------------------------
+-- SECURITY DEFINER ফাংশন owner-এর অধিকারে চলে। owner যদি নিচু প্রিভিলেজের
+-- কেউ হয় (বা কোনো রোল ফাংশনের মালিকানা নিতে পারে), তবে এই "সুরক্ষিত" ফাংশনই
+-- বিপদ হয়ে যায়। তাই owner-কে পোস্টগ্রেসের নিজের সুপারইউজারদের একজন করে
+-- দিই, এবং search_path আগেই pinned (প্রতিটা ফাংশনের `set search_path`)।
+-- ============================================================================
+do $$
+declare
+  v_owner text;
+  v_fn    text;
+begin
+  foreach v_fn in array array[
+    'public.order_release_order(uuid,uuid)',
+    'public.order_cancel(uuid,text,uuid)',
+    'public.order_delete(uuid,uuid)'
+  ]
+  loop
+    select pg_get_userbyid(proowner) into v_owner
+      from pg_proc where oid = v_fn::regprocedure;
+
+    /* owned by a superuser already? then nothing to do. Otherwise hand it to
+       the same owner the rest of the security-definer set uses. */
+    if not exists (
+      select 1
+        from pg_proc p
+        join pg_roles r on r.oid = p.proowner
+       where p.oid = v_fn::regprocedure and r.rolsuper
+    ) then
+      execute format('alter function %s owner to postgres', v_fn);
+    end if;
+
+    if not exists (
+      select 1 from pg_proc
+       where oid = v_fn::regprocedure
+         and exists (
+           select 1 from unnest(coalesce(proconfig, '{}')) c
+            where c like 'search_path=%'
+         )
+    ) then
+      raise exception 'ORDER_FN_NO_SEARCH_PATH:%', v_fn;
+    end if;
+  end loop;
+end $$;
+
+
+-- ============================================================================
+-- 5. যাচাই
+-- ----------------------------------------------------------------------------
+--   -- ফাংশন তিনটা আছে এবং শুধু service_role ডাকতে পারে
+--   select p.proname,
+--          has_function_privilege('anon', p.oid, 'execute')          as anon_ok,
+--          has_function_privilege('authenticated', p.oid, 'execute') as auth_ok,
+--          has_function_privilege('service_role', p.oid, 'execute')  as svc_ok
+--     from pg_proc p
+--    where p.pronamespace = 'public'::regnamespace
+--      and p.proname in ('order_release_order','order_cancel','order_delete');
+--   -- প্রতিটা সারিতে anon_ok=false, auth_ok=false, svc_ok=true
+--
+--   -- এই অর্ডারে ওয়ালেট থেকে কত কাটা হয়েছিল
+--   select -sum(amount) from public.wallet_transactions
+--    where order_id = '<uuid>' and kind = 'order';
+--
+--   -- রিফান্ড হয়েছে কি (সর্বোচ্চ একটা সারি)
+--   select * from public.wallet_transactions
+--    where order_id = '<uuid>' and kind = 'refund';
+--
+-- ROLLBACK (কোনো ডেটা হারায় না):
+--   drop function if exists public.order_delete(uuid, uuid);
+--   drop function if exists public.order_cancel(uuid, text, uuid);
+--   drop function if exists public.order_release_order(uuid, uuid);
+--   -- অ্যাডমিন প্যানেল তখন আগের JS পথেই বাতিল করবে (স্টক/কুপন ফেরত দেবে,
+--   -- ওয়ালেট রিফান্ড দেবে না — তাই ৩০ চালানো পর্যন্ত ওয়ালেট-অর্ডার মোছবেন না)।
+--
+-- DONE.
+
+-- ############################################################################
+-- ## SECTION 31 — 31_security_reliability_fixes.sql
+-- ############################################################################
+
+-- ============================================================================
+-- 31_security_reliability_fixes.sql
+-- ----------------------------------------------------------------------------
+-- কী ঠিক করে
+--   কাস্টমার bKash/Nagad/Rocket-এর TrxID জমা দিলে দুটো কাজ হয়: TrxID-টা
+--   claim করা (যাতে একই TrxID দুই অর্ডারে না বসে) আর অর্ডারের payment_ref
+--   লেখা। আগে এই দুটো **আলাদা** HTTP রিকোয়েস্টে হতো:
+--
+--       payment_claim()  → payment_refs-এ সারি
+--       update orders    → payment_ref
+--
+--   মাঝখানে যেকোনো একটা ফেল করলে সিস্টেমের অবস্থা অসঙ্গত হতো:
+--
+--     (ক) claim হলো, update ফেল করল
+--         → TrxID-টা "ব্যবহৃত" হিসেবে পড়ে থাকে কিন্তু কোনো অর্ডারে নেই।
+--           গ্রাহক আবার চেষ্টা করলে "এই TrxID আগেই ব্যবহার হয়েছে" — অথচ
+--           সেটা তিনি নিজেই করেছিলেন। টাকার প্রমাণ হারিয়ে যায়, অ্যাডমিনও
+--           বুঝতে পারেন না কেন।
+--     (খ) দুজন গ্রাহক একসাথে একই TrxID দিলে
+--         → একজন claim-এ হারে (ঠিক আছে), কিন্তু প্রথমজনের update ফেল করলে
+--           TrxID পুড়ে যায় কারো নামে না বসেই।
+--     (গ) অর্ডার বাতিল/পেইড হয়ে গেলে
+--         → claim সফল, তারপর update 0 সারি ছুঁয়ে ব্যর্থ। claim-টা থেকে যায়।
+--
+-- কেন এটা টাকার প্রশ্ন
+--   payment_refs-ই একমাত্র প্রমাণ যে "এই TrxID কোথায় গেছে"। একটা অনাথ claim
+--   মানে গ্রাহকের দেওয়া টাকা কারো অর্ডারের সাথে জোড়া নেই, আর ওই TrxID আর
+--   কখনো ব্যবহার করা যাবে না। এই ফাইল সেটাই অসম্ভব করে দেয়।
+--
+-- কীভাবে
+--   payment_submit() — claim আর payment_ref লেখা, একটাই ট্রানজেকশন:
+--     • অর্ডার/সাবস্ক্রিপশন সারি FOR UPDATE লক
+--     • অবস্থা যাচাই (paid/active হলে থামো, বাতিল হলে থামো)
+--     • TrxID claim (unique index) বা OWNER CHECK
+--     • payment_ref লেখা — শুধু তখনই, যখন অবস্থা এখনো "অপেক্ষমাণ"
+--     • একটাও ধাপ ফেল করলে পুরোটা rollback, claim-ও যাবে
+--
+--   claim আর write একই ফাংশনে থাকায় "claim হলো কিন্তু write হলো না" অবস্থাটা
+--   আর তৈরি হওয়াই সম্ভব নয়।
+--
+-- অ্যাডমিন যাচাই: এই ফাংশন কখনো payment_status = 'paid' করে না। গ্রাহকের
+-- দেওয়া TrxID কেবল একটা দাবি — অ্যাডমিন প্যানেল থেকে যাচাই করলেই 'paid' হয়।
+--
+-- ২৫/২৯/৩০/৩২-এর সাথে সামঞ্জস্যপূর্ণ। দুইবার চালালেও নিরাপদ।
+-- কোনো অর্ডার, পেমেন্ট বা ওয়ালেট সারি বদলায় বা মোছে না।
+-- ============================================================================
+
+
+-- ============================================================================
+-- 1. payment_submit() — claim + write, এক ট্রানজেকশনে
+-- ----------------------------------------------------------------------------
+-- প্রত্যাবর্তন (jsonb), `result` কী দিয়ে:
+--   'claimed'    — নতুন claim, payment_ref লেখা হলো
+--   'already'    — একই অর্ডারে একই TrxID আবার (গ্রাহকের ডাবল-ট্যাপ) — ঠিক আছে
+--   'duplicate'  — TrxID অন্য অর্ডারে/সাবস্ক্রিপশনে ব্যবহৃত
+--   'paid'       — ইতিমধ্যে পরিশোধিত
+--   'cancelled'  — অর্ডার বাতিল হয়ে গেছে
+--   'stale'      — অন্য রিকোয়েস্ট এইমাত্র অবস্থা বদলে দিয়েছে (একই ফলাফল: 409)
+--   'not_found'  — আইডি মেলেনি
+-- ============================================================================
+create or replace function public.payment_submit(
+  p_kind      text,
+  p_target    uuid,
+  p_ref       text,
+  p_user      uuid default null
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_key        text := public.payment_ref_key(p_ref);
+  v_claimed_by uuid;
+  v_is_new     boolean := false;
+  v_updated    integer := 0;
+  v_status     text;
+  v_owner      uuid;
+begin
+  /* ---- অনুমতি ---------------------------------------------------------- */
+  if not public.is_service_request() then
+    raise exception 'PAYMENT_FORBIDDEN' using
+      hint = 'payment_submit() may only be called by the server (service role).';
+  end if;
+
+  if v_key is null then
+    raise exception 'PAYMENT_REF_EMPTY';
+  end if;
+
+  if p_kind is null or p_kind not in ('order', 'subscription') then
+    raise exception 'PAYMENT_BAD_KIND:%', coalesce(p_kind, '(null)');
+  end if;
+
+  if p_target is null then
+    raise exception 'PAYMENT_NO_TARGET';
+  end if;
+
+  /* ---- ১. টার্গেট লক করে অবস্থা পড়ি -----------------------------------
+     FOR UPDATE এখানে দুটো কাজ করে:
+       • একই অর্ডারে দুইটা রিকোয়েস্ট একসাথে এলে একটা অপেক্ষা করবে
+       • দ্বিতীয়টা come in করলে সে ইতিমধ্যে লেখা payment_ref দেখতে পাবে
+     `orders.status` হলো DELIVERY অবস্থা — পেমেন্টের জন্য `payment_status`।
+     সাবস্ক্রিপশনে আবার `status`-ই পেমেন্ট+জীবনকাল দুটোই (enum: pending →
+     active)। আগের রুটেও এই ভেদটা করা হয়েছিল; এখানে এক জায়গায়। */
+  if p_kind = 'order' then
+    select payment_status::text, user_id into v_status, v_owner
+      from public.orders where id = p_target for update;
+
+    if not found then
+      return jsonb_build_object('result', 'not_found');
+    end if;
+
+    if v_status = 'paid' then
+      return jsonb_build_object('result', 'paid');
+    end if;
+
+    /* বাতিল অর্ডারে পেমেন্ট জমা নেওয়ার মানে হয় না — গ্রাহক টাকা পাঠিয়ে
+       ফেলেছেন, অথচ অর্ডারটা আর নেই। claim করার আগেই থামা ভালো। */
+    if exists (select 1 from public.orders o where o.id = p_target and o.status = 'cancelled') then
+      return jsonb_build_object('result', 'cancelled');
+    end if;
+  else
+    select status::text, user_id into v_status, v_owner
+      from public.user_subscriptions where id = p_target for update;
+
+    if not found then
+      return jsonb_build_object('result', 'not_found');
+    end if;
+
+    if v_status = 'active' then
+      return jsonb_build_object('result', 'paid');
+    end if;
+
+    if v_status = 'cancelled' then
+      return jsonb_build_object('result', 'cancelled');
+    end if;
+  end if;
+
+  /* ---- ২. মালিকানা -----------------------------------------------------
+     রুট ইতিমধ্যে যাচাই করেছে (লগইন থাকলে user_id মিলতে হবে, গেস্ট হলে ফোন)।
+     এখানে আবার দেখি, কারণ ফাংশনটা ভবিষ্যতে অন্য কেউ ডাকতে পারে এবং তখন
+     একটা ভুল প্যারামিটার যেন অন্য কারো অর্ডারে TrxID না বসায়। p_user null
+     মানে গেস্ট — রুট ফোন যাচাই করেছে, আর অর্ডারটারও কোনো user_id নেই
+     (নইলে রুট 403 দিত)। */
+  if v_owner is not null and p_user is distinct from v_owner then
+    return jsonb_build_object('result', 'forbidden');
+  end if;
+
+  /* ---- ৩. claim --------------------------------------------------------
+     এক INSERT, unique index-এ ভর করে। একই ট্রানজেকশনে থাকায় নিচের যেকোনো
+     ব্যর্থতা এটাকেও rollback করে দেয় — অনাথ claim থাকবে না। */
+  insert into public.payment_refs (ref, kind, target_id, user_id)
+  values (v_key, p_kind, p_target, v_owner)
+  on conflict (ref) do nothing;
+
+  if found then
+    v_is_new := true;
+  else
+    /* আগেই claim হয়েছে। নিজের অর্ডারে হলে ঠিক আছে (idempotent), নইলে
+       প্রত্যাখ্যান। kind আলাদা হলেও একই TrxID চলবে না — TrxID-টা টাকার,
+       টাকা সাবস্ক্রিপশন আর অর্ডার চেনে না। */
+    select target_id into v_claimed_by from public.payment_refs where ref = v_key;
+    if v_claimed_by is distinct from p_target then
+      return jsonb_build_object('result', 'duplicate');
+    end if;
+  end if;
+
+  /* ---- ৪. payment_ref লেখা — শুধু তখনই, যখন অবস্থা এখনো লেখার যোগ্য ------
+     শর্তটা WHERE-এর ভিতরে, তাই "পড়ি তারপর লিখি" ফাঁক নেই। আগেই paid হয়ে
+     থাকলে 0 সারি মিলবে → 'stale', এবং claim-টা rollback হয়ে যাবে (নতুন
+     হলে), কারণ আমরা exception ছুঁড়ছি না — তাই নিচে শুধু return নয়, পুরো
+     ফাংশনটা এক ট্রানজেকশনে থাকায় return করলে commit হয়ে যেত।
+
+     এজন্যই এখানে state check-এর ব্যর্থতাকে **exception** হিসেবে তুলি: নাহলে
+     claim করা সারিটা থেকে যেত, অথচ write হয়নি — ঠিক যে অবস্থাটা দূর করতে
+     এই ফাংশনটা লেখা হচ্ছে। */
+  if p_kind = 'order' then
+    update public.orders
+       set payment_ref = p_ref,
+           updated_at = now()
+     where id = p_target
+       and payment_status in ('pending', 'failed');
+  else
+    update public.user_subscriptions
+       set payment_ref = p_ref,
+           updated_at = now()
+     where id = p_target
+       and status = 'pending';
+  end if;
+
+  get diagnostics v_updated = row_count;
+
+  if v_updated = 0 then
+    /* অবস্থা বদলে গেছে এইমাত্র। exception ছুঁড়লে claim-ও rollback হবে —
+       নতুন claim থাকলে সেটাই কাঙ্ক্ষিত; আগের claim হলে (already) সেটা
+       আগের রিকোয়েস্টের, অক্ষত থাকবে। */
+    raise exception 'PAYMENT_STALE' using
+      hint = 'The order changed state while the claim was being written.';
+  end if;
+
+  /* 'already' tells the route this was the customer's own double-tap, not a new
+     claim: same message, but the audit trail and the response stay honest about
+     whether anything actually changed. */
+  return jsonb_build_object('result', case when v_is_new then 'claimed' else 'already' end, 'ref', p_ref);
+end;
+$$;
+
+comment on function public.payment_submit(text, uuid, text, uuid) is
+  'Claims a TrxID and writes the order/subscription payment_ref in ONE transaction. If either half fails nothing is written, so an orphaned claim can never leave a customer''s transaction reference burned. Never marks anything paid — admin verification stays mandatory.';
+
+revoke all on function public.payment_submit(text, uuid, text, uuid)
+  from public, anon, authenticated;
+grant execute on function public.payment_submit(text, uuid, text, uuid) to service_role;
+
+
+-- ============================================================================
+-- 2. ownership ও search_path
+-- ----------------------------------------------------------------------------
+-- SECURITY DEFINER ফাংশন owner-এর অধিকারে চলে — owner যদি নিচু প্রিভিলেজের
+-- কেউ হয়, তবে টাকা ছোঁয়া এই ফাংশনই বিপদ। বাকি সেটের মতোই সুপারইউজার owner,
+-- আর search_path আগেই pinned।
+-- ============================================================================
+do $$
+declare
+  v_fn text := 'public.payment_submit(text,uuid,text,uuid)';
+begin
+  if not exists (
+    select 1
+      from pg_proc p
+      join pg_roles r on r.oid = p.proowner
+     where p.oid = v_fn::regprocedure and r.rolsuper
+  ) then
+    execute format('alter function %s owner to postgres', v_fn);
+  end if;
+
+  if not exists (
+    select 1 from pg_proc
+     where oid = v_fn::regprocedure
+       and exists (
+         select 1 from unnest(coalesce(proconfig, '{}')) c
+          where c like 'search_path=%'
+       )
+  ) then
+    raise exception 'PAYMENT_FN_NO_SEARCH_PATH:%', v_fn;
+  end if;
+end $$;
+
+
+-- ============================================================================
+-- 3. যাচাই
+-- ----------------------------------------------------------------------------
+--   -- শুধু সার্ভার ডাকতে পারে
+--   select has_function_privilege('anon','public.payment_submit(text,uuid,text,uuid)','execute')          as anon_ok,
+--          has_function_privilege('authenticated','public.payment_submit(text,uuid,text,uuid)','execute') as auth_ok,
+--          has_function_privilege('service_role','public.payment_submit(text,uuid,text,uuid)','execute')  as svc_ok;
+--   -- আশা: false, false, true
+--
+--   -- অনাথ claim আছে কি? (থাকা উচিত নয় — এটাই এই ফাইলের পুরো উদ্দেশ্য)
+--   select r.* from public.payment_refs r
+--    where r.kind = 'order'
+--      and not exists (
+--        select 1 from public.orders o
+--         where o.id = r.target_id
+--           and public.payment_ref_key(o.payment_ref) = r.ref
+--      );
+--
+-- ROLLBACK:
+--   drop function if exists public.payment_submit(text, uuid, text, uuid);
+--   -- ২৯-এর payment_claim() অক্ষত আছে; রুট পুরোনো দুই-ধাপ পথে ফিরলে সেটাই
+--   -- কাজ করবে (claim আর write আলাদা — অর্থাৎ ১ নম্বর সমস্যাটা ফিরে আসবে)।
+--
+-- DONE.
+
+-- ############################################################################
+-- ## SECTION 32 — 32_team_permission_console.sql
+-- ############################################################################
+
+-- ============================================================================
+-- 32_team_permission_console.sql
+-- ----------------------------------------------------------------------------
+-- কী করে
+--   অ্যাডমিন এখন থেকে **প্যানেল থেকে** ঠিক করে দিতে পারবেন কোন রোল (স্টাফ /
+--   ম্যানেজার) প্যানেলের কোন কোন অংশে ঢুকতে পারবে। কোডে যে ডিফল্ট সেট ছিল সেটাই
+--   শুরুর অবস্থা — অ্যাডমিন কিছু না বদলালে আচরণ হুবহু আগের মতোই।
+--
+-- কেন দরকার
+--   আগে রোল-অনুমতি ছিল শুধু কোডে (lib/permissions.ts)। মানে স্টাফের হাত আরও
+--   বাড়াতে হলে বা কমাতে হলে কোড বদলে deploy করতে হতো। কিন্তু মালিক চান:
+--   "কোন রোল কী পারবে, সেটা অ্যাডমিন প্যানেল থেকে সেট করবে।"
+--
+-- কীভাবে কাজ করে
+--   1. `role_permissions` — শুধু **বদলগুলো** রাখা হয়, পুরো তালিকা নয়।
+--        is_granted = true   → ডিফল্টে ছিল না, এখন দেওয়া হচ্ছে
+--        is_granted = false  → ডিফল্টে ছিল, এখন বন্ধ করা হচ্ছে
+--      কোনো সারি না থাকলে কোডের ডিফল্টই প্রযোজ্য। এতে later কোনো নতুন permission
+--      কোডে যোগ হলে সেটা ডিফল্টমতোই কাজ করবে — ডেটাবেসে পুরোনো ছবি জমে থাকবে না।
+--   2. `admin` রোল কখনো বদলানো যায় না। ফাংশনই তা আটকে দেয়, UI নয়।
+--   3. `permission_catalog` — কোন permission মানুষের ভাষায় কী, কোন গ্রুপে বসবে।
+--      প্যানেলের "অ্যাক্সেস" পাতা এখান থেকেই নিজেকে গড়ে, তাই কোড আর ডেটাবেসে
+--      দুটো আলাদা তালিকা রাখতে হয় না।
+--
+-- ২৭/২৮/২৯-এর সাথে সামঞ্জস্যপূর্ণ। দুইবার চালালেও নিরাপদ। কোনো ডেটা মুছি না।
+-- ============================================================================
+
+
+-- ============================================================================
+-- 1. permission_catalog — প্যানেলের চেকবক্সের তালিকা
+-- ============================================================================
+create table if not exists public.permission_catalog (
+  permission  text primary key,
+  group_key   text not null,
+  group_bn    text not null,
+  label_bn    text not null,
+  hint_bn     text,
+  /** খুব বিপজ্জনক permission — UI-তে আলাদা রঙে দেখানো হয় */
+  is_sensitive boolean not null default false,
+  sort_order  integer not null default 0
+);
+
+comment on table public.permission_catalog is
+  'Every permission that can be granted from the panel, with its Bangla label and the group it renders under. The panel builds its checkbox grid from this table, so a permission added in code only needs one row here.';
+
+insert into public.permission_catalog
+  (permission, group_key, group_bn, label_bn, hint_bn, is_sensitive, sort_order)
+values
+  -- ---- অর্ডার ও টাকা -------------------------------------------------------
+  ('orders.read',       'orders',   'অর্ডার ও পেমেন্ট', 'অর্ডার দেখা',            'কোন অর্ডার কী অবস্থায় আছে, কে কিনেছে', false, 10),
+  ('orders.write',      'orders',   'অর্ডার ও পেমেন্ট', 'অর্ডারের অবস্থা বদলানো',  'packing / shipped / delivered করা', false, 20),
+  ('orders.refund',     'orders',   'অর্ডার ও পেমেন্ট', 'রিফান্ড দেওয়া',          'টাকা ফেরত দেওয়া — টাকা বেরিয়ে যায়', true, 30),
+  ('payments.manage',   'orders',   'অর্ডার ও পেমেন্ট', 'টাকার নম্বর বদলানো',      'যে নম্বরে গ্রাহক টাকা পাঠায় — সবচেয়ে বিপজ্জনক', true, 40),
+  ('coupons.write',     'orders',   'অর্ডার ও পেমেন্ট', 'কুপন বানানো',            'ডিসকাউন্ট কোড তৈরি ও বন্ধ করা', false, 50),
+  ('payouts.read',      'orders',   'অর্ডার ও পেমেন্ট', 'সেলার পেমেন্ট দেখা',      'কোন সেলারকে কত দিতে হবে', false, 60),
+  ('payouts.write',     'orders',   'অর্ডার ও পেমেন্ট', 'সেলারকে পেমেন্ট দেওয়া',   'দেওয়া হয়েছে বলে চিহ্নিত করা', true, 70),
+
+  -- ---- পণ্য ----------------------------------------------------------------
+  ('products.read',     'catalog',  'পণ্য',            'পণ্য দেখা',              'পণ্যের তালিকা ও স্টক', false, 10),
+  ('products.write',    'catalog',  'পণ্য',            'পণ্য যোগ/সম্পাদনা',      'নতুন পণ্য, দাম, ছবি', false, 20),
+  ('categories.write',  'catalog',  'পণ্য',            'ক্যাটাগরি',              'ক্যাটাগরি তৈরি ও সাজানো', false, 30),
+  ('combos.write',      'catalog',  'পণ্য',            'কম্বো বক্স',             'একাধিক পণ্যের প্যাকেজ', false, 40),
+  ('inventory.write',   'catalog',  'পণ্য',            'স্টক',                   'স্টক সংখ্যা ঠিক করা', false, 50),
+
+  -- ---- গ্রাহক ও সেলার ------------------------------------------------------
+  ('customers.read',    'people',   'গ্রাহক ও সেলার',   'গ্রাহক দেখা',            'নাম, ফোন, ওয়ালেট', false, 10),
+  ('sellers.read',      'people',   'গ্রাহক ও সেলার',   'সেলার দেখা',             'সেলার প্রোফাইল ও পণ্য', false, 20),
+  ('sellers.approve',   'people',   'গ্রাহক ও সেলার',   'সেলার অনুমোদন',          'নতুন সেলার গ্রহণ বা বাতিল', true, 30),
+  ('team.read',         'people',   'গ্রাহক ও সেলার',   'টিম দেখা',               'কে টিমে আছে, কোন রোলে', false, 40),
+  ('team.invite',       'people',   'গ্রাহক ও সেলার',   'টিমে নতুন যোগ',           'কাউকে স্টাফ/ম্যানেজার বানানো', true, 50),
+  ('team.role',         'people',   'গ্রাহক ও সেলার',   'রোল বদলানো',             'কারও রোল স্টাফ থেকে ম্যানেজার করা', true, 60),
+  ('team.suspend',      'people',   'গ্রাহক ও সেলার',   'টিম থেকে বাদ',            'অ্যাকাউন্ট বন্ধ করা', true, 70),
+
+  -- ---- কনটেন্ট -------------------------------------------------------------
+  ('content.write',     'content',  'কনটেন্ট',          'ব্লগ, পেজ, ব্যানার, FAQ', 'সাইটের লেখা ও ছবি', false, 10),
+  ('content.layout',    'content',  'কনটেন্ট',          'হোমপেজ সাজানো',          'সেকশনের ক্রম ও স্লাইডার', false, 20),
+  ('content.social',    'content',  'কনটেন্ট',          'সোশ্যাল লিংক',           'হেডার/ফুটারের লিংক', false, 30),
+  ('media.write',       'content',  'কনটেন্ট',          'মিডিয়া',                'ছবি আপলোড ও মোছা', false, 40),
+  ('seo.write',         'content',  'কনটেন্ট',          'SEO',                    'টাইটেল, বর্ণনা, কীওয়ার্ড', false, 50),
+
+  -- ---- গ্রাহকসেবা -----------------------------------------------------------
+  ('reviews.moderate',  'service',  'গ্রাহকসেবা',       'রিভিউ দেখা/লুকানো',       'কোন রিভিউ সাইটে দেখাবে', false, 10),
+  ('complaints.handle', 'service',  'গ্রাহকসেবা',       'অভিযোগের উত্তর',          'নষ্ট/ভুল পণ্যের অভিযোগ', false, 20),
+  ('chats.handle',      'service',  'গ্রাহকসেবা',       'লাইভ চ্যাট',             'গ্রাহকের সাথে চ্যাট ও claim', false, 30),
+  ('cams.manage',       'service',  'গ্রাহকসেবা',       'ক্যামেরা ও খামার',        'লাইভ ক্যামেরা যোগ/বন্ধ', false, 40),
+
+  -- ---- রিপোর্ট ও নিরাপত্তা -------------------------------------------------
+  ('reports.view',      'insight',  'রিপোর্ট ও নিরাপত্তা', 'রিপোর্ট ও ড্যাশবোর্ড',  'আজ/সপ্তাহের বিক্রি, হিসাব', false, 10),
+  ('premium.manage',    'insight',  'রিপোর্ট ও নিরাপত্তা', 'প্রিমিয়াম ও প্ল্যান',    'সাবস্ক্রিপশন অনুমোদন, দাম', true, 20),
+  ('audit.read',        'insight',  'রিপোর্ট ও নিরাপত্তা', 'অডিট লগ',                'কে কী করেছে — ইতিহাস', false, 30),
+  ('data.export',       'insight',  'রিপোর্ট ও নিরাপত্তা', 'ডেটা এক্সপোর্ট',          'CSV/ব্যাকআপ নামানো', true, 40),
+  ('settings.write',    'insight',  'রিপোর্ট ও নিরাপত্তা', 'সাইট সেটিংস',            'ডেলিভারি চার্জ, কমিশন, লগইন নিয়ম', true, 50)
+on conflict (permission) do update
+  set group_key    = excluded.group_key,
+      group_bn     = excluded.group_bn,
+      label_bn     = excluded.label_bn,
+      hint_bn      = excluded.hint_bn,
+      is_sensitive = excluded.is_sensitive,
+      sort_order   = excluded.sort_order;
+
+
+-- ============================================================================
+-- 2. role_permissions — অ্যাডমিনের সিদ্ধান্ত (শুধু বদলগুলো)
+-- ============================================================================
+create table if not exists public.role_permissions (
+  role        text not null check (role in ('staff', 'manager')),
+  permission  text not null,
+  is_granted  boolean not null,
+  updated_by  uuid references public.profiles (id) on delete set null,
+  updated_at  timestamptz not null default now(),
+  primary key (role, permission)
+);
+
+comment on table public.role_permissions is
+  'Admin overrides for the built-in role permission sets. A row means "this role differs from the code default for this permission". No row = the code default applies, so permissions added in future code work immediately without a data migration.';
+
+comment on column public.role_permissions.is_granted is
+  'true = granted on top of the default, false = taken away from the default.';
+
+create index if not exists role_permissions_role
+  on public.role_permissions (role);
+
+
+-- ============================================================================
+-- 3. role_permission_defaults() — কোডের ডিফল্টের একমাত্র কপি (ডেটাবেসে)
+-- ----------------------------------------------------------------------------
+-- lib/permissions.ts MUST agree with this table. scripts/check-permissions.mjs
+-- runs this function and compares the two lists, so the copy cannot drift.
+-- ============================================================================
+create or replace function public.role_permission_defaults()
+returns table (role text, permission text)
+language sql
+immutable
+as $$
+  select r.role, p.permission
+    from (values ('staff'), ('manager')) as r(role)
+   cross join lateral (
+     select unnest(
+       case r.role
+         when 'staff' then array[
+           'admin.access', 'dashboard.view',
+           'products.read', 'products.write', 'categories.write', 'combos.write',
+           'inventory.write', 'orders.read', 'content.write', 'seo.write',
+           'media.write', 'reviews.moderate', 'complaints.handle', 'chats.handle',
+           'customers.read', 'sellers.read', 'cams.manage', 'content.layout',
+           'content.social'
+         ]::text[]
+         when 'manager' then array[
+           'admin.access', 'dashboard.view',
+           'products.read', 'products.write', 'categories.write', 'combos.write',
+           'inventory.write', 'orders.read', 'content.write', 'seo.write',
+           'media.write', 'reviews.moderate', 'complaints.handle', 'chats.handle',
+           'customers.read', 'sellers.read', 'cams.manage', 'content.layout',
+           'content.social',
+           'reports.view', 'orders.write', 'orders.refund', 'coupons.write',
+           'payouts.read', 'payouts.write', 'sellers.approve', 'premium.manage',
+           'team.read', 'audit.read', 'data.export'
+         ]::text[]
+       end
+     ) as permission
+   ) as p;
+$$;
+
+comment on function public.role_permission_defaults() is
+  'The code defaults from lib/permissions.ts, as data. scripts/check-permissions.mjs compares this with the TypeScript so the two can never disagree.';
+
+revoke all on function public.role_permission_defaults() from public, anon, authenticated;
+grant execute on function public.role_permission_defaults() to service_role;
+
+
+-- ============================================================================
+-- 4. effective_permissions() — ডিফল্ট + অ্যাডমিনের বদল
+-- ============================================================================
+create or replace function public.role_permissions_effective(p_role text)
+returns text[]
+language sql
+stable
+security definer
+set search_path = public, pg_temp
+as $$
+  with base as (
+    select permission from public.role_permission_defaults() d where d.role = p_role
+  ),
+  overrides as (
+    select permission, is_granted from public.role_permissions where role = p_role
+  )
+  select coalesce(array_agg(permission order by permission), '{}'::text[])
+    from (
+      select permission from base
+      except
+      select permission from overrides where is_granted is false
+      union
+      select permission from overrides where is_granted is true
+    ) x;
+$$;
+
+comment on function public.role_permissions_effective(text) is
+  'The permissions a role actually holds: the code default, plus what the admin granted, minus what the admin took away. Admin is deliberately not handled here — it always holds everything.';
+
+-- প্যানেল নিজেই পড়ে, তাই ক্লায়েন্টের জন্য খোলা (শুধু পড়া, কোনো টাকা নড়ে না)।
+revoke all on function public.role_permissions_effective(text) from anon;
+grant execute on function public.role_permissions_effective(text) to service_role;
+
+
+-- ============================================================================
+-- 5. RLS — পড়া যায় সবাই, লেখা শুধু RPC দিয়ে
+-- ============================================================================
+alter table public.permission_catalog enable row level security;
+alter table public.role_permissions   enable row level security;
+
+/* ক্যাটালগ সবাই পড়তে পারে — এতে কোনো গোপন তথ্য নেই, আর প্যানেলের UI এটাই
+   ব্যবহার করে। */
+drop policy if exists "permission catalog is public read" on public.permission_catalog;
+create policy "permission catalog is public read" on public.permission_catalog
+  for select to anon, authenticated using (true);
+
+/* কে কী পাবে — এটা শুধু স্টাফই দেখতে পারে (অ্যাডমিন UI-তে দেখে)। */
+drop policy if exists "staff read role permissions" on public.role_permissions;
+create policy "staff read role permissions" on public.role_permissions
+  for select to authenticated using (public.is_staff());
+
+/* INSERT/UPDATE/DELETE-এর কোনো পলিসি নেই — অর্থাৎ ক্লায়েন্ট সরাসরি লিখতে
+   পারবে না, শুধু service role (রুট) পারবে। রুট আবার role_permissions_set()
+   ডাকে, যেটা নিজেও অ্যাডমিন যাচাই করে। দুটো স্তর, ইচ্ছাকৃত। */
+revoke insert, update, delete on public.permission_catalog from anon, authenticated;
+revoke insert, update, delete on public.role_permissions   from anon, authenticated;
+
+
+-- ============================================================================
+-- 6. role_permissions_set() — অ্যাডমিনের একমাত্র লেখার পথ
+-- ----------------------------------------------------------------------------
+-- কোনো permission ডিফল্টের সমান হলে সারিটা মুছে ফেলা হয় — ডিফল্ট অবস্থায় ফেরা
+-- মানে ডেটাবেসে কোনো বাড়তি সারি না রাখা। এতে later কোডে নতুন permission যোগ
+-- হলে সেটা এমনিই কাজ করবে।
+-- ============================================================================
+create or replace function public.role_permissions_set(
+  p_role     text,
+  p_grants   text[] default '{}',
+  p_revokes  text[] default '{}',
+  p_actor    uuid default null
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_actor_role text;
+  v_effective  text[];
+  v_unknown    text[];
+  v_saved      integer := 0;
+begin
+  if not public.is_service_request() then
+    raise exception 'PERMISSION_FORBIDDEN' using
+      hint = 'role_permissions_set() may only be called by the server (service role).';
+  end if;
+
+  /* admin রোল কখনো বদলানো যায় না — ফাংশনেই আটকানো। UI-তে বোতাম নেই, কিন্তু
+     API সরাসরি ডাকলে এখানেই থামবে। */
+  if p_role is null or p_role not in ('staff', 'manager') then
+    raise exception 'PERMISSION_BAD_ROLE:%', coalesce(p_role, '(null)');
+  end if;
+
+  /* actor সত্যিই অ্যাডমিন কি না — না হলে টিমের কেউ নিজের হাত বাড়িয়ে নিতে পারত। */
+  if p_actor is null then
+    raise exception 'PERMISSION_NO_ACTOR';
+  end if;
+
+  select role into v_actor_role from public.profiles where id = p_actor;
+  if v_actor_role is distinct from 'admin' then
+    raise exception 'PERMISSION_ADMIN_ONLY';
+  end if;
+
+  /* অজানা permission বসিয়ে দিলে সেটা চিরকাল পড়ে থাকত; বরং থেমে যাওয়া ভালো। */
+  select array_agg(x) into v_unknown
+    from unnest(p_grants || p_revokes) x
+   where x not in (select permission from public.permission_catalog);
+  if v_unknown is not null then
+    raise exception 'PERMISSION_UNKNOWN:%', array_to_string(v_unknown, ',');
+  end if;
+
+  /* একই permission দুটো তালিকায় থাকলে কোনটা সত্য? থেমে যাওয়া ভালো। */
+  select array_agg(x) into v_unknown
+    from (select unnest(p_grants) intersect select unnest(p_revokes)) x;
+  if v_unknown is not null then
+    raise exception 'PERMISSION_CONFLICT:%', array_to_string(v_unknown, ',');
+  end if;
+
+  /* ---- লেখা: ডিফল্টের সমান হলে সারি রাখি না ---------------------------- */
+  delete from public.role_permissions where role = p_role;
+
+  insert into public.role_permissions (role, permission, is_granted, updated_by, updated_at)
+  select p_role, g, true, p_actor, now()
+    from unnest(p_grants) g
+   where g not in (select permission from public.role_permission_defaults() d
+                    where d.role = p_role)
+  on conflict (role, permission) do update
+    set is_granted = true, updated_by = excluded.updated_by, updated_at = excluded.updated_at;
+
+  get diagnostics v_saved = row_count;
+
+  insert into public.role_permissions (role, permission, is_granted, updated_by, updated_at)
+  select p_role, r, false, p_actor, now()
+    from unnest(p_revokes) r
+   where r in (select permission from public.role_permission_defaults() d
+                where d.role = p_role)
+  on conflict (role, permission) do update
+    set is_granted = false, updated_by = excluded.updated_by, updated_at = excluded.updated_at;
+
+  v_effective := public.role_permissions_effective(p_role);
+
+  return jsonb_build_object(
+    'ok', true,
+    'role', p_role,
+    'effective', to_jsonb(v_effective),
+    'count', coalesce(array_length(v_effective, 1), 0)
+  );
+end;
+$$;
+
+comment on function public.role_permissions_set(text, text[], text[], uuid) is
+  'The only writer of role_permissions. Service-role only, and the actor must really be an admin — checked in the function, not just in the route.';
+
+revoke all on function public.role_permissions_set(text, text[], text[], uuid)
+  from public, anon, authenticated;
+grant execute on function public.role_permissions_set(text, text[], text[], uuid)
+  to service_role;
+
+
+-- ============================================================================
+-- 7. role_permissions_reset() — ডিফল্টে ফেরা
+-- ============================================================================
+create or replace function public.role_permissions_reset(
+  p_role text,
+  p_actor uuid default null
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_actor_role text;
+begin
+  if not public.is_service_request() then
+    raise exception 'PERMISSION_FORBIDDEN';
+  end if;
+  if p_role is null or p_role not in ('staff', 'manager') then
+    raise exception 'PERMISSION_BAD_ROLE:%', coalesce(p_role, '(null)');
+  end if;
+
+  select role into v_actor_role from public.profiles where id = p_actor;
+  if v_actor_role is distinct from 'admin' then
+    raise exception 'PERMISSION_ADMIN_ONLY';
+  end if;
+
+  delete from public.role_permissions where role = p_role;
+
+  return jsonb_build_object(
+    'ok', true,
+    'role', p_role,
+    'effective', to_jsonb(public.role_permissions_effective(p_role))
+  );
+end;
+$$;
+
+revoke all on function public.role_permissions_reset(text, uuid)
+  from public, anon, authenticated;
+grant execute on function public.role_permissions_reset(text, uuid) to service_role;
+
+
+-- ============================================================================
+-- 8. যাচাই
+-- ----------------------------------------------------------------------------
+--   -- ডিফল্ট তালিকা (কোডের সাথে মিলতে হবে)
+--   select * from public.role_permission_defaults() order by 1,2;
+--
+--   -- অ্যাডমিন কিছু বদলেছে কি?
+--   select * from public.role_permissions order by role, permission;
+--
+--   -- একজন স্টাফ আসলে কী কী পারে
+--   select public.role_permissions_effective('staff');
+--
+--   -- admin কখনো বদলানো যাবে না
+--   select public.role_permissions_set('admin', array['settings.write'], '{}', <admin-uuid>);
+--   -- ERROR: PERMISSION_BAD_ROLE:admin
+--
+-- ROLLBACK (কোনো ডেটা হারায় না):
+--   drop function if exists public.role_permissions_reset(text, uuid);
+--   drop function if exists public.role_permissions_set(text, text[], text[], uuid);
+--   drop function if exists public.role_permissions_effective(text);
+--   drop table if exists public.role_permissions;
+--   drop function if exists public.role_permission_defaults();
+--   drop table if exists public.permission_catalog;
+--   -- কোডের ডিফল্ট তখনই প্রযোজ্য, তাই কিছুই ভাঙবে না।
+--
+-- DONE.
+
+-- ############################################################################
+-- ## SECTION 33 — 33_seller_farm_profile_sync.sql
+-- ############################################################################
+
+-- ============================================================================
+-- 33_seller_farm_profile_sync.sql
+-- ----------------------------------------------------------------------------
+-- সমস্যা যা ঠিক করে
+--   সেলারের প্রোফাইল দুটো জায়গায় লেখা থাকে:
+--       sellers.name_bn / division / district / farm_address_bn / product_types
+--       farms.name_bn   / division / district / address_bn       / type
+--
+--   সেলার আবেদন জমা দেয় → `sellers`-এ তথ্য যায় → অনুমোদনের সময়
+--   `ensureSellerFarm()` ওই তথ্য কপি করে `farms`-এ।
+--
+--   BUT লাইভ পেজ /live/farms পড়ে `farms` থেকে, আর বাকি সব পেজ —
+--   /market/<slug>, /farm, সেলারের ড্যাশবোর্ড — পড়ে `sellers` থেকে।
+--   ফলে অ্যাডমিন প্যানেলের Farms সেকশনে নাম/ঠিকানা ঠিক করলে শুধু লাইভ
+--   পেজে বদলটা দেখা যায়, বাকি সব জায়গায় আবেদনের পুরোনো তথ্য থেকে যায়।
+--   এটাই রিপোর্ট হওয়া বাগ: "অন্যন্য পেজগুলোতে সেলার যা ফিল করেছিল সেটাই
+--   দেখাচ্ছে"।
+--
+-- কীভাবে ঠিক করে
+--   `sellers` থেকে `farms`-এ একমুখী sync — একটা ট্রিগার, তাই অ্যাডমিন প্যানেল,
+--   সেলারের ড্যাশবোর্ড বা ভবিষ্যতের যেকোনো ক্লায়েন্ট — সবার জন্য একই নিয়ম।
+--
+--   কেন একমুখী, দুইমুখী নয়:
+--   * `farms`-এর নিজস্ব কলাম আছে যেগুলো sellers-এ নেই (cover, description_bn,
+--     lat/lng, cameras) — সেগুলো অ্যাডমিন স্বাধীনভাবে সম্পাদনা করেন, ট্রিগারে
+--     ছোঁয়া উচিত নয়।
+--   * দুইমুখী করলে admin → farms ঠিক করে → sellers-এ লেখে → আবার farms-এ
+--     লেখার loop তৈরি হয়, আর কোনটা "সত্যি" তা আর বোঝা যায় না।
+--   * "সেলার নিজের তথ্য" — নাম, ঠিকানা, ধরন — এর মালিক সেলারই। তাই
+--     `sellers` সত্যের উৎস, `farms` তার প্রক্ষেপণ।
+--
+--   অ্যাডমিন কি `farms`-এ সরাসরি নাম বদলাতে পারবেন? হ্যাঁ — বদলটা সাথে সাথে
+--   `sellers`-এও যায়, তাই দুই জায়গায় একই থাকবে। (নিচে দেখুন।)
+--
+--   ⚠ তবু `farms`-এর নিজস্ব কলাম (cover, description_bn, lat/lng, cameras,
+--     is_active, is_premium) ট্রিগার স্পর্শ করে না।
+--
+-- ২৭–৩২-এর সাথে সামঞ্জস্যপূর্ণ। দুইবার চালালেও নিরাপদ। কোনো ডেটা মুছি না।
+-- ============================================================================
+
+
+-- ============================================================================
+-- ১. sellers → farms (সেলার নিজের তথ্য বদলালে)
+-- ============================================================================
+create or replace function public.sync_seller_to_farm()
+returns trigger
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_farm   public.farms%rowtype;
+  v_type   text;
+  v_changed boolean := false;
+begin
+  -- খামার নেই → কিছু করার নেই (ensureSellerFarm পরে বানাবে)
+  if new.farm_id is null then
+    return new;
+  end if;
+
+  select * into v_farm from public.farms where id = new.farm_id;
+  if not found then
+    return new;
+  end if;
+
+  -- product_types (text[]) → farms.type (enum), sales-এর নিয়মে
+  v_type := case
+    when 'dairy'   = any(new.product_types) then 'dairy'
+    when 'poultry' = any(new.product_types) then 'poultry'
+    when 'fish'    = any(new.product_types) then 'fish'
+    when 'fruits'  = any(new.product_types) then 'fruits'
+    else 'vegetables'
+  end;
+
+  -- শুধু তখনই লিখি যখন বাস্তবে কিছু বদলেছে — নইলে প্রতিটি seller update-এ
+  -- farms.updated_at অকারণে বদলে যায় আর ISR cache বৃথা revalidate হয়।
+  if v_farm.name_bn       is distinct from new.name_bn
+     or v_farm.division   is distinct from new.division
+     or v_farm.district   is distinct from new.district
+     or v_farm.upazila    is distinct from new.upazila
+     or v_farm.address_bn is distinct from new.farm_address_bn
+     or v_farm.type::text is distinct from v_type
+  then
+    update public.farms
+       set name_bn     = new.name_bn,
+           division    = new.division,
+           district    = new.district,
+           upazila     = new.upazila,
+           address_bn  = new.farm_address_bn,
+           type        = v_type::public.farm_type,
+           updated_at  = now()
+     where id = new.farm_id;
+    v_changed := true;
+  end if;
+
+  if v_changed then
+    -- ক্যাশে করা পেজগুলো (/farm ISR, /market, /live) যেন পুরোনো নাম না দেখায়
+    perform public.revalidate_farm_hosts();
+  end if;
+
+  return new;
+end $$;
+
+drop trigger if exists trg_sellers_sync_farm on public.sellers;
+create trigger trg_sellers_sync_farm
+  after update of name_bn, division, district, upazila, farm_address_bn, product_types, farm_id
+  on public.sellers
+  for each row
+  execute function public.sync_seller_to_farm();
+
+
+-- ============================================================================
+-- ২. farms → sellers (অ্যাডমিন প্যানেলে খামারের নাম/ঠিকানা বদলালে)
+-- ============================================================================
+-- উল্টো দিকটা এই কারণেই দরকার: অ্যাডমিন /foisal/farms-এ ঢুকে নাম বা জেলা
+-- ঠিক করলে সেটা sellers-এ না গেলে /market/<slug> আর সেলারের ড্যাশবোর্ড
+-- পুরোনো তথ্য দেখাতেই থাকবে।
+--
+-- শুধু সেই কলামগুলোই ফেরত যায় যেগুলো sellers-এরও আছে, আর শুধু তখনই যখন
+-- কলামগুলোর কোনোটা সত্যিই বদলেছে (guarded update → loop নেই)।
+create or replace function public.sync_farm_to_seller()
+returns trigger
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+begin
+  -- নিরাপত্তা: ট্রিগারের ভেতরে আবার এই টেবিলে লিখলে recursion_flag দিয়ে থামি।
+  -- (farms-এ UPDATE হলে এটা চলে; ভেতরের UPDATE-টা sellers-এ, তাই আসলে loop হয়
+  --  না — কিন্তু ভবিষ্যতে কেউ দুই টেবিলেই ট্রিগার যোগ করলে এই গার্ড বাঁচাবে।)
+  if pg_trigger_depth() > 1 then
+    return new;
+  end if;
+
+  if new.name_bn    is distinct from old.name_bn
+     or new.division is distinct from old.division
+     or new.district is distinct from old.district
+     or new.upazila  is distinct from old.upazila
+     or new.address_bn is distinct from old.address_bn
+  then
+    update public.sellers
+       set name_bn         = coalesce(new.name_bn, old.name_bn),
+           division        = new.division,
+           district        = new.district,
+           upazila         = new.upazila,
+           farm_address_bn = new.address_bn,
+           updated_at      = now()
+     where farm_id = new.id;
+  end if;
+
+  return new;
+end $$;
+
+drop trigger if exists trg_farms_sync_seller on public.farms;
+create trigger trg_farms_sync_seller
+  after update of name_bn, division, district, upazila, address_bn
+  on public.farms
+  for each row
+  execute function public.sync_farm_to_seller();
+
+
+-- ============================================================================
+-- ৩. revalidate_farm_hosts() — ক্যাশে ফেলে দেওয়ার helper
+-- ============================================================================
+-- ⚠ সত্যি কথা: Postgres নিজে থেকে Next.js-এর ISR ক্যাশে ফেলতে পারে না।
+-- আগের কোডে `/api/sellers/profile` রুটের ভেতরে `revalidatePath()` ডাকত,
+-- কারণ ওটা Node চলছিল। ট্রিগার ডেটাবেসের ভেতরে চলে, তাই ওখানে Next.js-এর
+-- ফাংশন নেই।
+--
+-- তাই এই ফাংশনটা এখন শুধু একটা বৈধ **hook** — DB-তে কী বদলাল তার একটা সারি
+-- রাখে, যাতে ভবিষ্যতে pg_net/webhook যোগ করলে একই ফাংশনেই ডাকা যায়।
+-- আপাতত: কোনো লাইভ কাজ নেই, শুধু কমেন্ট ও ভবিষ্যতের জন্য জায়গা।
+-- এতে কোনো বাগ তৈরি হয় না — পেজগুলো নিজে থেকেই revalidate হয়
+-- (Farm pages-এ `export const revalidate = 600`, market pages dynamic)।
+create or replace function public.revalidate_farm_hosts()
+returns void
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+begin
+  -- Intentionally empty. Next.js ISR ক্যাশে ডেটাবেস থেকে ফেলা যায় না;
+  -- রুট-লেভেল revalidatePath আছে /api/sellers/profile ও /api/foisal/[resource]-এ।
+  return;
+end $$;
+
+
+-- ============================================================================
+-- ৪. একবারের backfill — যেসব খামার এখনো পুরোনো তথ্য ধরে আছে
+-- ============================================================================
+-- ট্রিগার শুধু ভবিষ্যতের বদল ধরে। যেগুলো ইতিমধ্যে ভুল হয়ে আছে সেগুলো
+-- একবার ঠিক করে দিই। farmers যাদের farm_id আছে কিন্তু নাম/জেলা আলাদা।
+do $$
+declare
+  r record;
+  v_type public.farm_type;
+begin
+  for r in
+    select s.id as seller_id, s.farm_id, s.name_bn, s.division, s.district,
+           s.upazila, s.farm_address_bn, s.product_types,
+           f.name_bn as farm_name, f.division as farm_division,
+           f.district as farm_district, f.type as farm_type
+      from public.sellers s
+      join public.farms f on f.id = s.farm_id
+     where s.name_bn       is distinct from f.name_bn
+        or s.division      is distinct from f.division
+        or s.district      is distinct from f.district
+        or s.upazila       is distinct from f.upazila
+        or s.farm_address_bn is distinct from f.address_bn
+  loop
+    v_type := case
+      when 'dairy'   = any(r.product_types) then 'dairy'
+      when 'poultry' = any(r.product_types) then 'poultry'
+      when 'fish'    = any(r.product_types) then 'fish'
+      when 'fruits'  = any(r.product_types) then 'fruits'
+      else 'vegetables'
+    end;
+
+    -- farms-কে sellers-এর সাথে মেলাই (sellers সত্যের উৎস)
+    update public.farms
+       set name_bn    = r.name_bn,
+           division   = r.division,
+           district   = r.district,
+           upazila    = r.upazila,
+           address_bn = r.farm_address_bn,
+           type       = v_type,
+           updated_at = now()
+     where id = r.farm_id;
+
+    raise notice 'synced farm % ← seller %', r.farm_id, r.seller_id;
+  end loop;
+end $$;
+
+
+-- ============================================================================
+-- ৫. অনুমতি
+-- ============================================================================
+revoke all on function public.sync_seller_to_farm() from public;
+revoke all on function public.sync_farm_to_seller() from public;
+revoke all on function public.revalidate_farm_hosts() from public;
+grant execute on function public.revalidate_farm_hosts() to service_role;
+
+
+-- ============================================================================
+-- ৬. যাচাই
+-- ============================================================================
+do $$
+declare
+  v_triggers int;
+begin
+  select count(*) into v_triggers
+    from pg_trigger
+   where tgname in ('trg_sellers_sync_farm', 'trg_farms_sync_seller')
+     and not tgisinternal;
+
+  if v_triggers <> 2 then
+    raise exception 'expected 2 sync triggers, found %', v_triggers;
+  end if;
+
+  raise notice '33_seller_farm_profile_sync.sql — ২টি ট্রিগার তৈরি হয়েছে';
+end $$;
+
+-- ############################################################################
+-- ## SECTION 34 — 34_live_tv_channels.sql
+-- ############################################################################
+
+-- ============================================================================
+-- 34_live_tv_channels.sql
+-- ============================================================================
+-- WHAT IT DOES
+--   Makes `cloud_provider = 'tv'` a legal value on public.cameras, so the admin
+--   panel can hang a live TV channel (a pasted .m3u8 / .m3u link) on the same
+--   farm row where the CCTV cameras already live — and the storefront plays it
+--   through exactly the same player and the same signed-token proxy.
+--
+-- WHY IT IS A DATABASE CHANGE AT ALL
+--   `tv` is not a new transport. It is the SAME direct-HLS path as
+--   `cloud_provider = 'hls'` (a URL the owner pasted, fetched server-side,
+--   rewritten so every segment is signed). The reason a new provider value is
+--   needed is that two existing constraints would reject a TV row:
+--
+--     cameras_cloud_provider_allowed  rejected 'tv' outright
+--     cameras_cloud_provider_serial   requires cloud_serial for anything that
+--                                     is not 'none' or 'hls' — and a channel
+--                                     has no device serial to give
+--
+--   Rather than weakening either constraint, this migration widens the first
+--   by exactly one value and exempts 'tv' from the second with the same
+--   reasoning that already exempts 'hls': a pasted URL needs no device id.
+--
+-- WHY NOT REUSE 'hls'
+--   Because the two answer differently. `hls` is a CAMERA whose owner hosts its
+--   own HLS; `tv` is a free channel. They differ in entitlement (a channel is
+--   always public — no subscription, no trial, no viewer cap), in the words the
+--   UI uses, and in the camera counts on /live. Sharing a value would mean
+--   reading `is_premium` and `stream_url` to guess which one a row is, and
+--   guessing is how the old bugs in lib/watch-rights.ts started.
+--
+-- WHEN TO RUN
+--   After 33_seller_farm_profile_sync.sql — or any time. Idempotent.
+--
+-- WHAT YOU SHOULD SEE AFTER RUNNING
+--   "Success. No rows returned"
+--
+-- ROLLBACK
+--   Rows must be re-pointed first (or deleted), then:
+--     alter table public.cameras drop constraint if exists cameras_cloud_provider_allowed;
+--     alter table public.cameras add constraint cameras_cloud_provider_allowed
+--       check (cloud_provider in ('none', 'hls', 'imou', 'ezviz'));
+-- ============================================================================
+
+-- 1. Widen the allowlist. Dropped and re-added because a check constraint
+--    cannot be altered in place.
+alter table public.cameras
+  drop constraint if exists cameras_cloud_provider_allowed;
+
+alter table public.cameras
+  add constraint cameras_cloud_provider_allowed
+  check (cloud_provider in ('none', 'hls', 'tv', 'imou', 'ezviz'));
+
+-- 2. Nothing to hold back. A TV channel exists precisely because there is no
+--    camera to pair, so it is exempt from the serial rule exactly like 'hls'.
+do $$
+begin
+  if exists (
+    select 1 from pg_constraint
+     where conname = 'cameras_cloud_provider_serial'
+       and conrelid = 'public.cameras'::regclass
+  ) then
+    alter table public.cameras drop constraint cameras_cloud_provider_serial;
+  end if;
+
+  alter table public.cameras
+    add constraint cameras_cloud_provider_serial
+    check (
+      cloud_provider in ('none', 'hls', 'tv')
+      or cloud_serial is not null
+    );
+end $$;
+
+-- 3. A TV channel always has a playlist. Catching a typo here means the
+--    storefront never has to render "channel is offline" for a row that was
+--    never going to work.
+do $$
+begin
+  if not exists (
+    select 1 from pg_constraint
+     where conname = 'cameras_tv_needs_url'
+       and conrelid = 'public.cameras'::regclass
+  ) then
+    alter table public.cameras
+      add constraint cameras_tv_needs_url
+      check (
+        cloud_provider <> 'tv'
+        or (stream_url is not null and stream_url ~* '^https?://')
+      );
+  end if;
+end $$;
+
+-- ############################################################################
+-- ## SECTION 35 — 35_seller_tv_channels.sql
+-- ############################################################################
+
+-- ============================================================================
+-- 35_seller_tv_channels.sql
+-- ============================================================================
+-- WHAT IT DOES
+--   Lets an APPROVED seller add — and remove — their own live TV channels
+--   (`cameras.cloud_provider = 'tv'`) on their own farm, without an admin
+--   round-trip and without any public IP.
+--
+-- WHY THE POLICY IS SO NARROW
+--   Today a seller can only READ their own farm's cameras. Writing was
+--   admin-only, which is right for cameras: a camera has an installation, a
+--   device and a support process behind it.
+--
+--   A TV channel has none of that. It is a URL. Making a seller open a ticket
+--   and wait for an admin to paste their own link is friction for no safety —
+--   but "a seller may write cameras" would also let them point a camera row at
+--   any host they like, and cameras are the one table where a URL becomes an
+--   outbound request from the server.
+--
+--   So the policy is a corridor, not an opening:
+--
+--     • only INSERT and DELETE — never UPDATE. Changing an existing row (in
+--       particular flipping `cloud_provider` on an installed camera, or editing
+--       its `stream_url`) stays an admin action.
+--     • only `cloud_provider = 'tv'`. A seller cannot create an Imou/EZVIZ/RTSP
+--       row, so they cannot make the server talk to a vendor cloud with keys
+--       that are not theirs.
+--     • only rows on a farm they own (`sellers.user_id = auth.uid()`), the same
+--       test the existing SELECT policy uses.
+--     • only https playlists (enforced by `cameras_tv_needs_url` in 34 plus
+--       this check) — the proxy fetches that URL, so `http://169.254.169.254`
+--       or a LAN address must never be storable by a non-admin.
+--
+--   The API route (/api/sellers/channels) re-checks every one of these. RLS is
+--   the floor, not the ceiling: a policy protects the table even if a future
+--   route forgets a check.
+--
+-- WHEN TO RUN
+--   After 34_live_tv_channels.sql — or any time. Idempotent.
+--
+-- WHAT YOU SHOULD SEE AFTER RUNNING
+--   "Success. No rows returned"
+--
+-- ROLLBACK
+--   drop policy if exists "seller adds own tv channels" on public.cameras;
+--   drop policy if exists "seller deletes own tv channels" on public.cameras;
+-- ============================================================================
+
+-- 1. INSERT: a channel, on my farm, pointing at an https playlist.
+drop policy if exists "seller adds own tv channels" on public.cameras;
+create policy "seller adds own tv channels" on public.cameras
+  for insert to authenticated
+  with check (
+    cloud_provider = 'tv'
+    and stream_url ~* '^https://'
+    and exists (
+      select 1 from public.sellers s
+       where s.user_id = auth.uid()
+         and s.farm_id = cameras.farm_id
+         and s.status = 'approved'
+    )
+  );
+
+-- 2. DELETE: my own channel. `using` has no `with check` (it is the row being
+--    deleted), so the same two facts — mine, and a channel — are what decide it.
+drop policy if exists "seller deletes own tv channels" on public.cameras;
+create policy "seller deletes own tv channels" on public.cameras
+  for delete to authenticated
+  using (
+    cloud_provider = 'tv'
+    and exists (
+      select 1 from public.sellers s
+       where s.user_id = auth.uid()
+         and s.farm_id = cameras.farm_id
+         and s.status = 'approved'
+    )
+  );
+
+-- 3. Belt to the policy's braces: reject any non-https playlist at the table
+--    level, whoever writes it. The service-role admin client bypasses RLS, so
+--    a table constraint is the only thing that also covers the panel.
+do $$
+begin
+  if not exists (
+    select 1 from pg_constraint
+     where conname = 'cameras_direct_url_is_https'
+       and conrelid = 'public.cameras'::regclass
+  ) then
+    alter table public.cameras
+      add constraint cameras_direct_url_is_https
+      check (
+        cloud_provider not in ('hls', 'tv')
+        or stream_url is null
+        or stream_url ~* '^https://'
+      );
+  end if;
+end $$;
+
+-- ############################################################################
+-- ## SECTION 36 — 36_lock_client_writes.sql
+-- ############################################################################
+
+-- ============================================================================
+-- 36_lock_client_writes.sql
+-- ============================================================================
+-- WHAT IT FIXES (সব কটিই লোকাল Postgres-এ আক্রমণ চালিয়ে প্রমাণিত)
+--   RLS বলে "কোন সারি", কিন্তু "কোন কলাম" বলে না। 08 সব টেবিলে
+--   `authenticated`-কে insert/update/delete দিয়েছিল, তাই পাবলিক key + নিজের
+--   লগইন টোকেন দিয়ে সরাসরি REST কল করে:
+--     • নিজের wallet_balance যত খুশি করা যেত (এবং সেই টাকায় অর্ডার);
+--     • না কিনে "verified purchase" রিভিউ, বা লুকানো রিভিউ আবার প্রকাশ করা যেত;
+--     • pending/বাতিল সেলার সরাসরি "approved" পণ্য বসাতে পারত;
+--     • premium_devices মুছে ডিভাইস-লিমিট পার হওয়া যেত।
+--   এছাড়া লগইন ছাড়াই audit log জাল করা ও পেমেন্ট মাধ্যমের ক্রম বদলানো যেত,
+--   আর যেকোনো গ্রাহক logos/slides/team বাকেটে ফাইল আপলোড করতে পারত।
+--
+-- WHY IT DOES NOT BREAK THE APP
+--   এই টেবিলগুলোতে অ্যাপ লেখে শুধু সার্ভার থেকে (service role)। ব্রাউজার
+--   সরাসরি লেখে কেবল cart_items আর নিজের ফোল্ডারে avatar — দুটোই অপরিবর্তিত।
+--   অনুমোদিত সেলারের পণ্য-অনুমোদন (API দিয়ে) আগের মতোই থাকছে।
+--
+-- WHEN TO RUN
+--   35-এর পরে। Idempotent. ভবিষ্যতে 08 বা 14 আবার চালালে এটিও আবার চালান।
+--
+-- WHAT YOU SHOULD SEE
+--   "Success. No rows returned"
+-- ============================================================================
+
+-- 1. টেবিল: ক্লায়েন্ট কেবল পড়তে পারবে (RLS আগের মতোই ঠিক করে কী পড়বে)
+revoke insert, update, delete, truncate on
+  public.profiles,
+  public.products,
+  public.product_images,
+  public.reviews,
+  public.review_photos,
+  public.complaints,
+  public.complaint_messages,
+  public.camera_requests,
+  public.seller_applications,
+  public.notifications,
+  public.premium_devices
+from anon, authenticated;
+
+-- 2. ফাংশন: শুধু সার্ভার ডাকবে
+do $$
+declare
+  fn text;
+begin
+  foreach fn in array array[
+    'public.log_audit(uuid,text,text,text,jsonb,jsonb)',
+    'public.move_payment_method(uuid,integer)',
+    'public.login_help(text)',
+    'public.referrer_for_token(text,uuid)',
+    'public.resolve_ref(text,uuid)',
+    'public.coupon_refusal(uuid,uuid)'
+  ] loop
+    execute format('revoke all on function %s from public, anon, authenticated', fn);
+    execute format('grant execute on function %s to service_role', fn);
+  end loop;
+end $$;
+
+-- 3. Storage: শেয়ার করা বাকেটে লিখবে শুধু স্টাফ। গ্রাহকের নিজের ফোল্ডার
+--    ("users upload own public images") ও সেলারের ফোল্ডার ("sellers manage own
+--    media") আলাদা পলিসিতে আছে, সেগুলো অপরিবর্তিত।
+drop policy if exists "owners and admins upload images" on storage.objects;
+create policy "owners and admins upload images" on storage.objects
+  for insert to authenticated
+  with check (
+    bucket_id in ('avatars','product-images','category-images','farm-images','logos',
+                  'slides','team','review-photos','complaint-photos','blog-images')
+    and public.is_staff()
+  );
+
+drop policy if exists "owners and admins update images" on storage.objects;
+create policy "owners and admins update images" on storage.objects
+  for update to authenticated
+  using (
+    bucket_id in ('avatars','product-images','category-images','farm-images','logos',
+                  'slides','team','review-photos','complaint-photos','blog-images')
+    and public.is_staff()
+  );
+
+-- ----------------------------------------------------------------------------
+-- চালানোর পর একবার দেখে নিন: কারও ওয়ালেট আগেই বদলানো হয়েছে কি না। নিচের
+-- query আলাদা করে চালান; কোনো সারি এলে সেই অ্যাকাউন্টগুলো যাচাই করুন।
+--
+--   select p.id, p.email, p.wallet_balance,
+--          coalesce(sum(t.amount), 0) as ledger_total
+--     from public.profiles p
+--     left join public.wallet_transactions t on t.user_id = p.id
+--    group by p.id
+--   having p.wallet_balance <> coalesce(sum(t.amount), 0);
+-- ----------------------------------------------------------------------------
+
+-- ############################################################################
+-- ## SECTION 37 — 37_lock_cameras_and_leftovers.sql
+-- ############################################################################
+
+-- ============================================================================
+-- 37 — more tables the browser never writes + no orders for unapproved goods
+-- ----------------------------------------------------------------------------
+-- The app reaches all of these through the server (service key). The grants
+-- left to `anon` / `authenticated` only served someone calling Supabase's REST
+-- API directly:
+--   cameras   a seller (even unapproved) linked to a farm could read stream_url
+--             and stream_key, and add channels past the app's limits;
+--   push_subscriptions  an endpoint the server later POSTs to, unvalidated;
+--   custom_combos, contact_messages, newsletter_subscribers  writes that skip
+--             server validation and rate limits.
+-- Safe to run more than once.
+-- ============================================================================
+
+revoke select, insert, update, delete, truncate on public.cameras from anon, authenticated;
+
+revoke insert, update, delete, truncate on
+  public.push_subscriptions,
+  public.custom_combos,
+  public.contact_messages,
+  public.newsletter_subscribers
+from anon, authenticated;
+
+-- A pending or rejected product is hidden from the shop but could still be
+-- ordered by sending its id. place_order() inserts the lines in its own
+-- transaction, so refusing here cancels the whole order cleanly.
+create or replace function public.refuse_unapproved_order_item()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+declare
+  v_name text;
+begin
+  select name_bn into v_name
+    from public.products
+   where id = new.product_id and approval_status <> 'approved';
+  if found then
+    raise exception 'PRODUCT_UNAVAILABLE:%', v_name;
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_order_items_approved on public.order_items;
+create trigger trg_order_items_approved
+  before insert on public.order_items
+  for each row execute function public.refuse_unapproved_order_item();
+
+-- Check 1: sellers linked to a farm that belongs to someone else, or to nobody.
+-- The old application form let an applicant pick ANY farm. Review each row; if
+-- the link is wrong, set sellers.farm_id to null for that seller.
+--
+--   select s.id, s.name_bn, s.phone, s.status, f.name_bn as farm, f.owner_user_id
+--     from public.sellers s
+--     join public.farms f on f.id = s.farm_id
+--    where f.owner_user_id is distinct from s.user_id;
+
+-- Check 2: TV channels, to spot any that you do not recognise.
+--
+--   select c.id, c.name_bn, c.stream_url, f.name_bn as farm
+--     from public.cameras c join public.farms f on f.id = c.farm_id
+--    where c.cloud_provider = 'tv';
+
+-- ############################################################################
+-- ## DONE — পুরো ডেটাবেস তৈরি (ডেটা মোছা হয়নি) ✅
+-- ############################################################################
+-- এরপর: MAKE_ADMINS.sql (admin) → 13_verify_setup.sql (যাচাই) → /foisal/login
+-- ============================================================================

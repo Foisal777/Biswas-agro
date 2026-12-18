@@ -72,7 +72,7 @@ node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"
 ## ৪. ডেটাবেস মাইগ্রেশন (একবার)
 
 Supabase → SQL Editor → `supabase/sql/24_camera_cloud_bridge.sql` চালান।
-(`03` ও `24` আপডেট করা আছে। নতুন প্রজেক্ট হলে `ALL_IN_ONE.sql` (শুধু 01–10) **যথেষ্ট নয়** —
+(`03` ও `24` আপডেট করা আছে। নতুন প্রজেক্ট হলে `ALL_IN_ONE.sql` / `FULL_SETUP_ONE_FILE.sql` (এখন 01–37 সম্পূর্ণ) চালান —
 `supabase/sql/FULL_SETUP_ONE_FILE.sql` (01–37) একবার চালান, সেখানেই 24 আছে।)
 
 ## ৫. সেলারের ক্যামেরা সাইটে যোগ করা
