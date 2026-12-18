@@ -80,7 +80,7 @@ export function CombosStrip({ combos }: { combos: Combo[] }) {
                       {t(combo.name_bn, combo.name_en ?? combo.name_bn)}
                     </Link>
                   </h3>
-                  <p className="mt-1 line-clamp-2 text-[12px] leading-relaxed text-sand-100/50">
+                  <p className="mt-1 line-clamp-2 text-[12px] leading-relaxed text-sand-100/70">
                     {combo.description_bn}
                   </p>
 
@@ -89,7 +89,7 @@ export function CombosStrip({ combos }: { combos: Combo[] }) {
                       <li key={c.name} className="flex items-center gap-1.5 text-[11.5px] text-sand-100/65">
                         <Check className="h-3 w-3 shrink-0 text-leaf-400" />
                         <span className="truncate">{c.name}</span>
-                        <span className="shrink-0 text-sand-100/35">{c.qty}</span>
+                        <span className="shrink-0 text-sand-100/60">{c.qty}</span>
                       </li>
                     ))}
                   </ul>
@@ -98,7 +98,7 @@ export function CombosStrip({ combos }: { combos: Combo[] }) {
                     <div>
                       <p className="text-[17px] font-bold text-leaf-200">{money(combo.price, isBn)}</p>
                       {combo.original_price ? (
-                        <p className="text-[11px] text-sand-100/35 line-through">
+                        <p className="text-[11px] text-sand-100/60 line-through">
                           {money(combo.original_price, isBn)}
                         </p>
                       ) : null}

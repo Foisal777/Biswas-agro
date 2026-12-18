@@ -46,7 +46,7 @@ export default async function FaqPage() {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: jsonLdScript(crumbs) }}
       />
-      <nav aria-label="ব্রেডক্রাম্ব" className="mb-4 flex items-center gap-1 text-[12px] text-sand-100/45">
+      <nav aria-label="ব্রেডক্রাম্ব" className="mb-4 flex items-center gap-1 text-[12px] text-sand-100/60">
         <Link href="/" className="hover:text-leaf-200">হোম</Link>
         <ChevronRight className="h-3 w-3" />
         <span className="text-sand-100/80">সাধারণ প্রশ্ন</span>
@@ -55,7 +55,7 @@ export default async function FaqPage() {
       <header className="mb-8 max-w-2xl">
         <span className="eyebrow mb-3">সাহায্য কেন্দ্র</span>
         <h1 className="text-[26px] font-bold sm:text-4xl">সাধারণ প্রশ্ন ও উত্তর</h1>
-        <p className="mt-2.5 text-[14px] leading-relaxed text-sand-100/55">
+        <p className="mt-2.5 text-[14px] leading-relaxed text-sand-100/70">
           আপনার প্রশ্নের উত্তর এখানে না পেলে আমাদের হোয়াটসঅ্যাপ ({site.phoneDisplay}) এ মেসেজ করুন — দ্রুত উত্তর পাবেন।
         </p>
       </header>

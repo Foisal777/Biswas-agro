@@ -57,7 +57,7 @@ export function FarmDirectory({ farms }: { farms: Farm[] }) {
             </button>
           ))}
         </div>
-        <p className="hidden text-[11.5px] text-sand-100/40 sm:block">
+        <p className="hidden text-[11.5px] text-sand-100/60 sm:block">
           {(() => {
             const cams = farms.reduce((n, f) => n + (f.online_cameras ?? 0), 0);
             const tv = farms.reduce((n, f) => n + (f.tv_online ?? 0), 0);
@@ -122,12 +122,12 @@ export function FarmDirectory({ farms }: { farms: Farm[] }) {
                     />
                   )}
                   <p className="text-[12px] text-sand-100/60">
-                    <span className="text-sand-100/40">কৃষক:</span>{" "}
+                    <span className="text-sand-100/60">কৃষক:</span>{" "}
                     {farm.owner_name_bn ?? "দলীয় খামার"}
                   </p>
                 </div>
 
-                <p className="mt-2.5 line-clamp-2 text-[12.5px] leading-relaxed text-sand-100/55">
+                <p className="mt-2.5 line-clamp-2 text-[12.5px] leading-relaxed text-sand-100/70">
                   {farm.description_bn}
                 </p>
 
@@ -174,7 +174,7 @@ export function FarmDirectory({ farms }: { farms: Farm[] }) {
                 }`}
               >
                 <p className="text-[13px] font-semibold text-neu-ink">{farm.name_bn}</p>
-                <p className="mt-0.5 text-[11px] text-sand-100/50">
+                <p className="mt-0.5 text-[11px] text-sand-100/70">
                   {farm.district} · {(() => {
                     const cams = farm.online_cameras ?? 0;
                     const tv = farm.tv_online ?? 0;
@@ -215,7 +215,7 @@ export function FarmDirectory({ farms }: { farms: Farm[] }) {
               </button>
             ))}
           </div>
-          <p className="text-[11px] text-sand-100/40">
+          <p className="text-[11px] text-sand-100/60">
             💡 ম্যাপ টেনে ঘোরান, স্ক্রল করে জুম করুন। প্রতিটি ব্লকের উচ্চতা খামারের ধরন অনুযায়ী — ডেইরি সবচেয়ে উঁচু।
           </p>
         </div>
@@ -229,7 +229,7 @@ function MapSkeleton({ label = "ম্যাপ লোড হচ্ছে…" }:
     <div className="grid h-[420px] place-items-center rounded-2xl border border-white/8 bg-ink-800">
       <div className="flex flex-col items-center gap-2">
         <span className="h-7 w-7 animate-spin rounded-full border-2 border-mint/25 border-t-mint" />
-        <p className="text-[11px] text-sand-100/40">{label}</p>
+        <p className="text-[11px] text-sand-100/60">{label}</p>
       </div>
     </div>
   );

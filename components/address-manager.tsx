@@ -187,7 +187,7 @@ export function AddressManager({ initial }: { initial: Address[] }) {
                 ) : null}
               </div>
               <p className="mt-2 text-[13px] font-semibold">{a.full_name}</p>
-              <p className="text-[11.5px] text-sand-100/50">{a.phone}</p>
+              <p className="text-[11.5px] text-sand-100/70">{a.phone}</p>
               <p className="mt-1.5 text-[12px] leading-relaxed text-sand-100/60">
                 {a.address}, {a.upazila}, {a.district}, {a.division}
               </p>

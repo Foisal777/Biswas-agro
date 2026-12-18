@@ -42,7 +42,7 @@ export function FarmerCard({ f }: { f: Farmer }) {
               {f.years > 0 ? `${f.years}+ বছর` : "নতুন খামার"}
             </span>
           </div>
-          {story && <p className="mt-2 text-[12px] leading-relaxed text-sand-100/55">{story}</p>}
+          {story && <p className="mt-2 text-[12px] leading-relaxed text-sand-100/70">{story}</p>}
           {f.specialty_bn && f.specialty_bn !== story ? (
             <p className="mt-2.5 text-[10.5px] font-semibold uppercase tracking-wider text-leaf-300/70">
               বিশেষত্ব: {f.specialty_bn}

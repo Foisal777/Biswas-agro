@@ -73,7 +73,7 @@ export default function AboutPage() {
                   </span>
                   <div>
                     <h3 className="text-[14px] font-semibold">{title}</h3>
-                    <p className="mt-1 text-[12.5px] leading-relaxed text-sand-100/55">{body}</p>
+                    <p className="mt-1 text-[12.5px] leading-relaxed text-sand-100/70">{body}</p>
                   </div>
                 </div>
               ))}
@@ -111,7 +111,7 @@ export default function AboutPage() {
               <div className="card flex-1 p-4">
                 <p className="text-[11px] font-bold uppercase tracking-wider text-leaf-300">{t.year}</p>
                 <h3 className="mt-0.5 text-[14px] font-semibold">{t.title}</h3>
-                <p className="mt-1 text-[12.5px] leading-relaxed text-sand-100/55">{t.body}</p>
+                <p className="mt-1 text-[12.5px] leading-relaxed text-sand-100/70">{t.body}</p>
               </div>
             </li>
           ))}
@@ -128,7 +128,7 @@ export default function AboutPage() {
           ].map((s) => (
             <div key={s.l} className="text-center">
               <p className="text-2xl font-bold text-leaf-200">{s.v}</p>
-              <p className="mt-0.5 text-[11px] text-sand-100/50">{s.l}</p>
+              <p className="mt-0.5 text-[11px] text-sand-100/70">{s.l}</p>
             </div>
           ))}
         </div>

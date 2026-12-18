@@ -18,7 +18,7 @@ export default async function SecurityPage() {
     <div className="space-y-5">
       <div>
         <h2 className="text-[16px] font-bold">নিরাপত্তা ও সেটিংস</h2>
-        <p className="mt-1 text-[12px] text-sand-100/50">পাসওয়ার্ড বদলান ও সব ডিভাইস থেকে লগআউট করুন।</p>
+        <p className="mt-1 text-[12px] text-sand-100/70">পাসওয়ার্ড বদলান ও সব ডিভাইস থেকে লগআউট করুন।</p>
       </div>
 
       <SecurityPanel email={user.email} />

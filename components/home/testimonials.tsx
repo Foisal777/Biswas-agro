@@ -55,7 +55,7 @@ export function Testimonials({ reviews }: { reviews: Review[] }) {
               </span>
               <div>
                 <p className="text-[13.5px] font-semibold">{current.name_bn}</p>
-                <p className="text-[11.5px] text-sand-100/45">{current.location_bn}</p>
+                <p className="text-[11.5px] text-sand-100/60">{current.location_bn}</p>
               </div>
             </figcaption>
           </div>

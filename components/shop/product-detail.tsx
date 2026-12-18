@@ -128,7 +128,7 @@ export function ProductDetail({
 
       {/* info */}
       <div>
-        <div className="flex items-center gap-2 text-[11.5px] text-sand-100/45">
+        <div className="flex items-center gap-2 text-[11.5px] text-sand-100/60">
           <Link href="/categories" className="hover:text-leaf-200">{categoryName}</Link>
           <span>/</span>
           <span className="truncate">{product.name_en}</span>
@@ -139,20 +139,20 @@ export function ProductDetail({
         <div className="mt-2 flex flex-wrap items-center gap-3">
           <span className="flex items-center gap-1.5">
             <StarRating value={Number(product.rating)} size={14} />
-            <span className="text-[12px] text-sand-100/50">
+            <span className="text-[12px] text-sand-100/70">
               {Number(product.rating).toFixed(1)} ({product.review_count} {t("রিভিউ", "reviews")})
             </span>
           </span>
-          <span className="text-[11.5px] text-sand-100/35">SKU: {product.slug.slice(0, 12).toUpperCase()}</span>
+          <span className="text-[11.5px] text-sand-100/60">SKU: {product.slug.slice(0, 12).toUpperCase()}</span>
         </div>
 
         <div className="mt-4 flex flex-wrap items-end gap-3">
           <span className="text-[30px] font-bold leading-none text-leaf-200">
             {money(product.price, isBn)}
           </span>
-          <span className="pb-1 text-[12.5px] text-sand-100/45">/ {product.unit}</span>
+          <span className="pb-1 text-[12.5px] text-sand-100/60">/ {product.unit}</span>
           {product.compare_price ? (
-            <span className="pb-1.5 text-[13px] text-sand-100/35 line-through">
+            <span className="pb-1.5 text-[13px] text-sand-100/60 line-through">
               {money(product.compare_price, isBn)}
             </span>
           ) : null}
@@ -163,21 +163,21 @@ export function ProductDetail({
           <div className="flex items-start gap-2">
             <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-leaf-400" />
             <div>
-              <dt className="text-[10.5px] uppercase tracking-wider text-sand-100/40">{t("খামার", "Farm source")}</dt>
+              <dt className="text-[10.5px] uppercase tracking-wider text-sand-100/60">{t("খামার", "Farm source")}</dt>
               <dd className="text-[12.5px] font-medium">{product.farm_source_bn ?? "—"}</dd>
             </div>
           </div>
           <div className="flex items-start gap-2">
             <CalendarDays className="mt-0.5 h-4 w-4 shrink-0 text-leaf-400" />
             <div>
-              <dt className="text-[10.5px] uppercase tracking-wider text-sand-100/40">{t("তোলার তারিখ", "Harvest date")}</dt>
+              <dt className="text-[10.5px] uppercase tracking-wider text-sand-100/60">{t("তোলার তারিখ", "Harvest date")}</dt>
               <dd className="text-[12.5px] font-medium">{formatDateBn(product.harvest_date, isBn)}</dd>
             </div>
           </div>
           <div className="flex items-start gap-2">
             <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-leaf-400" />
             <div>
-              <dt className="text-[10.5px] uppercase tracking-wider text-sand-100/40">{t("স্টক", "Stock")}</dt>
+              <dt className="text-[10.5px] uppercase tracking-wider text-sand-100/60">{t("স্টক", "Stock")}</dt>
               <dd className={`text-[12.5px] font-medium ${soldOut ? "text-red-300" : ""}`}>
                 {soldOut ? t("স্টকে নেই", "Out of stock") : `${product.stock} ${product.unit} ${t("বাকি", "left")}`}
               </dd>
@@ -186,7 +186,7 @@ export function ProductDetail({
           <div className="flex items-start gap-2">
             <Leaf className="mt-0.5 h-4 w-4 shrink-0 text-leaf-400" />
             <div>
-              <dt className="text-[10.5px] uppercase tracking-wider text-sand-100/40">{t("ইউনিট", "Unit")}</dt>
+              <dt className="text-[10.5px] uppercase tracking-wider text-sand-100/60">{t("ইউনিট", "Unit")}</dt>
               <dd className="text-[12.5px] font-medium">{product.unit} ({product.unit_en})</dd>
             </div>
           </div>
@@ -219,6 +219,7 @@ export function ProductDetail({
 
           <div className="flex w-full gap-3 sm:w-auto sm:flex-1">
             <button
+              type="button"
               onClick={add}
               disabled={soldOut}
               className="btn-ghost min-h-[48px] flex-1 whitespace-nowrap px-3 text-[13px] sm:px-6 sm:text-sm"
@@ -227,6 +228,7 @@ export function ProductDetail({
               {t("কার্টে যোগ করুন", "Add to cart")}
             </button>
             <button
+              type="button"
               onClick={buyNow}
               disabled={soldOut}
               className="btn-primary min-h-[48px] flex-1 whitespace-nowrap px-3 text-[13px] sm:px-6 sm:text-sm"

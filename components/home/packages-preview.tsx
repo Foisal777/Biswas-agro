@@ -44,7 +44,7 @@ export function PackagesPreview({ packages }: { packages: Package[] }) {
 
             <p className="mt-4 flex items-baseline gap-1">
               <span className="text-3xl font-bold text-leaf-200">{money(pkg.price_monthly, isBn)}</span>
-              <span className="text-[12px] text-sand-100/45">/ {t("মাস", "month")}</span>
+              <span className="text-[12px] text-sand-100/60">/ {t("মাস", "month")}</span>
             </p>
             {pkg.saving_label ? (
               <p className="mt-1 text-[11.5px] font-medium text-amber-300/90">{pkg.saving_label}</p>

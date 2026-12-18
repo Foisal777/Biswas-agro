@@ -64,7 +64,7 @@ export function PhotoGalleryField({
                 <button
                   type="button"
                   onClick={() => makeCover(index)}
-                  className="mt-1 flex w-full items-center justify-center gap-1 rounded-md bg-white/[0.04] px-1 py-1 text-[10px] text-sand-100/55 hover:bg-white/[0.08] hover:text-leaf-200"
+                  className="mt-1 flex w-full items-center justify-center gap-1 rounded-md bg-white/[0.04] px-1 py-1 text-[10px] text-sand-100/70 hover:bg-white/[0.08] hover:text-leaf-200"
                 >
                   <Star className="h-3 w-3" /> কভার করুন
                 </button>
@@ -75,7 +75,7 @@ export function PhotoGalleryField({
       </div>
 
       <div className="mt-2 flex items-center justify-between gap-2">
-        <p className="text-[10.5px] text-sand-100/40">
+        <p className="text-[10.5px] text-sand-100/60">
           ফোনের গ্যালারি / ক্যামেরা বা কম্পিউটার থেকে বাছুন · প্রথম ছবিটিই কভার · সর্বোচ্চ {toBn(max)}টি
         </p>
         {value.length ? (

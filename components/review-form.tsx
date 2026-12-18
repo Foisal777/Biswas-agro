@@ -63,7 +63,7 @@ export function ReviewForm({ productId }: { productId: string | null }) {
         <h3 className="text-[15px] font-semibold">
           {t("আপনার মতামত দিন", "Share your experience")}
         </h3>
-        <p className="mt-1 text-[12.5px] text-sand-100/55">
+        <p className="mt-1 text-[12.5px] text-sand-100/70">
           {t("রিভিউ দিতে লগইন করুন — এতে আপনার মতামত যাচাইযোগ্য থাকে।", "Log in to review — it keeps reviews accountable.")}
         </p>
         <Link href="/login?next=/products" className="btn-primary btn-sm mx-auto mt-4">
@@ -78,7 +78,7 @@ export function ReviewForm({ productId }: { productId: string | null }) {
       <h3 className="text-[15px] font-semibold">
         {t("আপনার মতামত দিন", "Share your experience")}
       </h3>
-      <p className="mt-1 text-[12px] text-sand-100/50">
+      <p className="mt-1 text-[12px] text-sand-100/70">
         {t("আপনার রিভিউ অন্যদের সিদ্ধান্ত নিতে সাহায্য করে।", "Your review helps other families decide.")}
       </p>
 

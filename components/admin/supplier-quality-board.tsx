@@ -107,7 +107,7 @@ export function SupplierQualityBoard({
       <header className="flex flex-wrap items-end justify-between gap-2">
         <div>
           <h1 className="text-[20px] font-bold text-sand-50">সেলার কোয়ালিটি স্কোর</h1>
-          <p className="mt-0.5 text-[12px] text-sand-100/50">
+          <p className="mt-0.5 text-[12px] text-sand-100/70">
             স্কোর = গড় রেটিং + অভিযোগের হার + সময়মতো ডেলিভারি ·{" "}
             {toBn(thresholds.warnBelow)}-এর নিচে সতর্কবার্তা, {toBn(thresholds.suspendBelow)}-এর নিচে
             স্থগিতাদেশের সুপারিশ
@@ -127,7 +127,7 @@ export function SupplierQualityBoard({
       </header>
 
       {sorted.length === 0 ? (
-        <p className="card p-6 text-center text-[13px] text-sand-100/45">
+        <p className="card p-6 text-center text-[13px] text-sand-100/60">
           এখনো কোনো সেলারের কোয়ালিটি ডেটা নেই। রিভিউ ও ডেলিভারি শুরু হলে এখানে দেখা যাবে।
         </p>
       ) : (
@@ -162,7 +162,7 @@ export function SupplierQualityBoard({
                         </span>
                       ) : null}
                     </div>
-                    <p className="mt-1 text-[11px] text-sand-100/45">
+                    <p className="mt-1 text-[11px] text-sand-100/60">
                       {toBn(row.reviewCount)} রিভিউ · {toBn(row.lowRatingCount)}টি নিচু রেটিং ·{" "}
                       {toBn(row.complaintCount)} অভিযোগ
                     </p>
@@ -178,20 +178,20 @@ export function SupplierQualityBoard({
 
                 <dl className="mt-2.5 grid grid-cols-3 gap-2 text-center">
                   <div className="rounded-lg bg-white/[0.03] py-1.5">
-                    <dt className="text-[9.5px] text-sand-100/35">গড় রেটিং</dt>
+                    <dt className="text-[9.5px] text-sand-100/60">গড় রেটিং</dt>
                     <dd className="mt-0.5 text-[12.5px] font-semibold text-sand-100/85">
                       <Star className="mr-0.5 inline h-3 w-3 fill-amber-400 text-amber-400" />
                       {toBn(row.avgRating.toFixed(1))}
                     </dd>
                   </div>
                   <div className="rounded-lg bg-white/[0.03] py-1.5">
-                    <dt className="text-[9.5px] text-sand-100/35">অভিযোগের হার</dt>
+                    <dt className="text-[9.5px] text-sand-100/60">অভিযোগের হার</dt>
                     <dd className="mt-0.5 text-[12.5px] font-semibold text-sand-100/85">
                       {toBn(Math.round(row.complaintRate * 100))}%
                     </dd>
                   </div>
                   <div className="rounded-lg bg-white/[0.03] py-1.5">
-                    <dt className="text-[9.5px] text-sand-100/35">সময়মতো</dt>
+                    <dt className="text-[9.5px] text-sand-100/60">সময়মতো</dt>
                     <dd className="mt-0.5 text-[12.5px] font-semibold text-leaf-200">
                       {toBn(Math.round(row.onTimeRate * 100))}%
                     </dd>
@@ -260,7 +260,7 @@ export function SupplierQualityBoard({
                   : "সেলার পুনরায় চালু করুন"}{" "}
               — {dialog.row.nameBn}
             </h2>
-            <p className="mt-1 text-[11.5px] text-sand-100/50">
+            <p className="mt-1 text-[11.5px] text-sand-100/70">
               কারণটি সেলারের কাছে নোটিফিকেশন ও ইমেইলে যাবে এবং অডিট লগে সংরক্ষিত থাকবে।
             </p>
 

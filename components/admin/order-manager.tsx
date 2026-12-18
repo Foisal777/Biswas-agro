@@ -217,7 +217,7 @@ export function OrderManager({ initial, dbReady }: { initial: Order[]; dbReady: 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h1 className="text-xl font-bold">অর্ডার ব্যবস্থাপনা</h1>
-          <p className="text-[12px] text-sand-100/45">{toBn(orders.length)}টি অর্ডার</p>
+          <p className="text-[12px] text-sand-100/60">{toBn(orders.length)}টি অর্ডার</p>
         </div>
         <button onClick={exportCsv} className="btn-ghost btn-sm">
           <Download className="h-4 w-4" /> CSV রপ্তানি
@@ -261,7 +261,7 @@ export function OrderManager({ initial, dbReady }: { initial: Order[]; dbReady: 
           {/* min-width makes the wrapper actually scroll instead of crushing
               the order number into one character per line on a phone */}
           <table className="w-full min-w-[760px] text-left text-[12px]">
-            <thead className="bg-white/[0.02] text-[10.5px] uppercase tracking-wider text-sand-100/40">
+            <thead className="bg-white/[0.02] text-[10.5px] uppercase tracking-wider text-sand-100/60">
               <tr>
                 <th className="px-3 py-2.5 font-medium">অর্ডার</th>
                 <th className="px-2 py-2.5 font-medium">কাস্টমার</th>
@@ -291,7 +291,7 @@ export function OrderManager({ initial, dbReady }: { initial: Order[]; dbReady: 
                       {paymentBadge(o.payment_status).label}
                     </span>
                     {o.payment_ref ? (
-                      <p className="mt-0.5 max-w-[140px] truncate font-mono text-[9px] text-sand-100/40" title={o.payment_ref}>
+                      <p className="mt-0.5 max-w-[140px] truncate font-mono text-[9px] text-sand-100/60" title={o.payment_ref}>
                         {o.payment_ref.split(" | ")[0]}
                       </p>
                     ) : (
@@ -317,7 +317,7 @@ export function OrderManager({ initial, dbReady }: { initial: Order[]; dbReady: 
                         href={adminHref(`orders/${o.order_no}/label`)}
                         target="_blank"
                         onClick={(e) => e.stopPropagation()}
-                        className="rounded-lg p-1.5 text-sand-100/40 hover:bg-leaf-600/15 hover:text-leaf-200"
+                        className="rounded-lg p-1.5 text-sand-100/60 hover:bg-leaf-600/15 hover:text-leaf-200"
                         aria-label={`অর্ডার ${o.order_no}-এর রসিদ ও QR`}
                         title="রসিদ / ইনভয়েস + QR"
                       >
@@ -342,7 +342,7 @@ export function OrderManager({ initial, dbReady }: { initial: Order[]; dbReady: 
           </table>
         </div>
         {!filtered.length ? (
-          <p className="py-10 text-center text-[12px] text-sand-100/40">কোনো অর্ডার পাওয়া যায়নি</p>
+          <p className="py-10 text-center text-[12px] text-sand-100/60">কোনো অর্ডার পাওয়া যায়নি</p>
         ) : null}
       </div>
 
@@ -488,7 +488,7 @@ export function OrderManager({ initial, dbReady }: { initial: Order[]; dbReady: 
             <div className="mt-3 border-b border-white/[0.08] pb-3 print:border-black/20">
               <p className="text-[16px] font-bold">বিশ্বাস এগ্রো — ইনভয়েস</p>
               <p className="font-mono text-[11px]">{selected.order_no}</p>
-              <p className="text-[10.5px] text-sand-100/45 print:text-black/60">{formatDateTimeBn(selected.created_at)}</p>
+              <p className="text-[10.5px] text-sand-100/60 print:text-black/60">{formatDateTimeBn(selected.created_at)}</p>
             </div>
 
             <div className="mt-3 grid grid-cols-2 gap-2 text-[11.5px]">

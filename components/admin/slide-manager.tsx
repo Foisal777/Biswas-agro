@@ -169,7 +169,7 @@ export function SlideManager({ initial }: { initial: HeroSlide[] }) {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h1 className="text-xl font-bold">হোমপেজ স্লাইডার</h1>
-          <p className="mt-0.5 text-[11.5px] text-sand-100/45">
+          <p className="mt-0.5 text-[11.5px] text-sand-100/60">
             হেডারের ঠিক নিচের ক্যারোসেল — ক্রম বদলান, তারিখ দিন, চালু/বন্ধ করুন
           </p>
         </div>
@@ -182,7 +182,7 @@ export function SlideManager({ initial }: { initial: HeroSlide[] }) {
         <div className="card grid place-items-center py-14 text-center">
           <ImageIcon className="mb-2 h-8 w-8 text-sand-100/25" />
           <p className="text-[13px] font-semibold">এখনো কোনো স্লাইড নেই</p>
-          <p className="mt-0.5 text-[11.5px] text-sand-100/40">
+          <p className="mt-0.5 text-[11.5px] text-sand-100/60">
             ডিফল্ট স্লাইড দেখানো হচ্ছে — যোগ করলে সেটি বদলে যাবে
           </p>
         </div>
@@ -203,8 +203,8 @@ export function SlideManager({ initial }: { initial: HeroSlide[] }) {
 
               <div className="min-w-0 flex-1">
                 <p className="truncate text-[13px] font-semibold">{row.title_bn}</p>
-                <p className="truncate text-[11px] text-sand-100/40">{row.subtitle_bn ?? "—"}</p>
-                <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[9.5px] text-sand-100/40">
+                <p className="truncate text-[11px] text-sand-100/60">{row.subtitle_bn ?? "—"}</p>
+                <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[9.5px] text-sand-100/60">
                   <span className="rounded-full bg-white/[0.06] px-1.5 py-0.5">
                     {row.text_position === "left" ? "বাঁয়ে" : row.text_position === "right" ? "ডানে" : "মাঝে"}
                   </span>
@@ -227,10 +227,10 @@ export function SlideManager({ initial }: { initial: HeroSlide[] }) {
               </div>
 
               <div className="flex shrink-0 items-center gap-1">
-                <button onClick={() => move(row, -1)} disabled={index === 0} className="rounded-lg p-1.5 text-sand-100/40 hover:bg-white/10 disabled:opacity-20" aria-label="উপরে">
+                <button onClick={() => move(row, -1)} disabled={index === 0} className="rounded-lg p-1.5 text-sand-100/60 hover:bg-white/10 disabled:opacity-20" aria-label="উপরে">
                   <ChevronUp className="h-3.5 w-3.5" />
                 </button>
-                <button onClick={() => move(row, 1)} disabled={index === sorted.length - 1} className="rounded-lg p-1.5 text-sand-100/40 hover:bg-white/10 disabled:opacity-20" aria-label="নিচে">
+                <button onClick={() => move(row, 1)} disabled={index === sorted.length - 1} className="rounded-lg p-1.5 text-sand-100/60 hover:bg-white/10 disabled:opacity-20" aria-label="নিচে">
                   <ChevronDown className="h-3.5 w-3.5" />
                 </button>
                 <button
@@ -280,7 +280,7 @@ export function SlideManager({ initial }: { initial: HeroSlide[] }) {
           <form onSubmit={save} className="absolute inset-y-0 right-0 flex w-full max-w-lg flex-col border-l border-white/85 bg-neu-surface shadow-neu-lg">
             <div className="flex items-center justify-between border-b border-white/[0.06] px-4 py-3">
               <h2 className="text-[14px] font-bold">{draft.id ? "স্লাইড সম্পাদনা" : "নতুন স্লাইড"}</h2>
-              <button type="button" onClick={() => setDraft(null)} className="rounded-lg p-1.5 text-sand-100/50 hover:bg-white/10">
+              <button type="button" onClick={() => setDraft(null)} className="rounded-lg p-1.5 text-sand-100/70 hover:bg-white/10">
                 <X className="h-4 w-4" />
               </button>
             </div>
@@ -417,7 +417,7 @@ function Field({
         {required ? <span className="text-red-300"> *</span> : null}
       </span>
       {children}
-      {hint ? <span className="block text-[10px] text-sand-100/35">{hint}</span> : null}
+      {hint ? <span className="block text-[10px] text-sand-100/60">{hint}</span> : null}
       {error ? <span className="block text-[10.5px] text-red-300">{error}</span> : null}
     </label>
   );

@@ -18,7 +18,7 @@ export default function RootNotFound() {
       </span>
       <p className="mt-4 font-mono text-[12px] font-bold tracking-widest text-leaf-300">404</p>
       <h1 className="mt-2 text-[26px] font-bold sm:text-4xl">পাতাটি খুঁজে পাওয়া যায়নি</h1>
-      <p className="mt-3 max-w-md text-[13.5px] leading-relaxed text-sand-100/55">
+      <p className="mt-3 max-w-md text-[13.5px] leading-relaxed text-sand-100/70">
         ঠিকানাটি ভুল হতে পারে, অথবা পৃষ্ঠাটি সরিয়ে ফেলা হয়েছে। নিচ থেকে আবার শুরু করুন।
       </p>
       <div className="mt-6 flex flex-wrap justify-center gap-2">

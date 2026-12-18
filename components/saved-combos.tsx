@@ -98,11 +98,11 @@ export function SavedCombos({ initial }: { initial: SavedCombo[] }) {
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <p className="text-[13.5px] font-semibold text-neu-ink">{combo.name_bn}</p>
-              <p className="mt-0.5 text-[11.5px] text-sand-100/45">
+              <p className="mt-0.5 text-[11.5px] text-sand-100/60">
                 {toBn(combo.item_count)}টি পণ্য · {money(combo.price_cached, true)} ·{" "}
                 {REPEAT_BN[combo.repeat_interval] ?? "একবার"}
               </p>
-              <p className="mt-1 line-clamp-1 text-[11px] text-sand-100/35">
+              <p className="mt-1 line-clamp-1 text-[11px] text-sand-100/60">
                 {combo.items.map((i) => i.name_bn).join(", ")}
               </p>
             </div>

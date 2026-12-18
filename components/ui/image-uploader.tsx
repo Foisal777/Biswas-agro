@@ -214,7 +214,7 @@ export function ImageUploader({
               <p className="mt-2 text-[12.5px] font-medium text-sand-100/80">
                 ছবি টেনে আনুন অথবা নিচ থেকে বাছাই করুন
               </p>
-              <p className="mt-0.5 text-[11px] text-sand-100/45">{hint}</p>
+              <p className="mt-0.5 text-[11px] text-sand-100/60">{hint}</p>
               <div className="mt-3 flex flex-wrap justify-center gap-2">
                 <label
                   htmlFor={inputId}

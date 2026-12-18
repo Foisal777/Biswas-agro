@@ -107,7 +107,7 @@ export function PWAInstallPrompt() {
           <p className="text-[12.5px] font-bold">
             {t("অ্যাপটি হোম স্ক্রিনে যোগ করুন", "Add the app to your home screen")}
           </p>
-          <p className="mt-0.5 text-[11px] leading-relaxed text-sand-100/55">
+          <p className="mt-0.5 text-[11px] leading-relaxed text-sand-100/70">
             {iosHint
               ? t(
                   "Safari-তে Share বাটন চেপে → “Add to Home Screen” নির্বাচন করুন।",
@@ -129,7 +129,7 @@ export function PWAInstallPrompt() {
         <button
           onClick={dismiss}
           aria-label={t("বন্ধ করুন", "Dismiss")}
-          className="shrink-0 text-sand-100/35 transition hover:text-sand-100"
+          className="shrink-0 text-sand-100/60 transition hover:text-sand-100"
         >
           <X className="h-4 w-4" />
         </button>

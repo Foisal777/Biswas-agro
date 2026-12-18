@@ -60,7 +60,7 @@ export async function CategoryRails() {
           <h2 id="home-categories-heading" className="text-[20px] font-bold sm:text-[24px]">
             ক্যাটাগরি ধরে বাজার
           </h2>
-          <p className="mt-1 text-[12.5px] text-sand-100/50">
+          <p className="mt-1 text-[12.5px] text-sand-100/70">
             প্রতিটি ক্যাটাগরির সেরা পণ্য — পছন্দেরটা পেলে আরও দেখুন।
           </p>
         </div>
@@ -81,7 +81,7 @@ export async function CategoryRails() {
                   {category.icon ?? "🌿"}
                 </span>
                 {category.name_bn}
-                <span className="rounded-full bg-white/[0.06] px-2 py-0.5 text-[10px] font-medium text-sand-100/45">
+                <span className="rounded-full bg-white/[0.06] px-2 py-0.5 text-[10px] font-medium text-sand-100/60">
                   {toBn(items.length)}টি পণ্য
                 </span>
               </h3>

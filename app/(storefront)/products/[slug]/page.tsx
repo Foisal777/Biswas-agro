@@ -204,7 +204,7 @@ export default async function ProductPage({
         {/* Phone users have no visible back affordance once the browser's own
             bar scrolls away; the breadcrumb helps but its links are 11 px. */}
         <BackLink fallback="/products" label="সব পণ্যে ফিরে যান" className="mb-4" />
-        <nav aria-label="ব্রেডক্রাম্ব" className="mb-5 flex flex-wrap items-center gap-1 text-[12px] text-sand-100/45">
+        <nav aria-label="ব্রেডক্রাম্ব" className="mb-5 flex flex-wrap items-center gap-1 text-[12px] text-sand-100/60">
           <Link href="/" className="hover:text-leaf-200">হোম</Link>
           <ChevronRight className="h-3 w-3" />
           <Link href="/products" className="hover:text-leaf-200">সব পণ্য</Link>
@@ -280,7 +280,7 @@ export default async function ProductPage({
 
               {reviews.length ? (
                 <div className="card p-4">
-                  <p className="text-[11px] uppercase tracking-wide text-sand-100/35">
+                  <p className="text-[11px] uppercase tracking-wide text-sand-100/60">
                     পুরোনো সাইটের মতামত
                   </p>
                   <ul className="mt-2 space-y-2.5">
@@ -290,7 +290,7 @@ export default async function ProductPage({
                           <p className="text-[12px] font-semibold text-sand-50">{r.name_bn}</p>
                           <StarRating value={r.rating} size={11} />
                         </div>
-                        <p className="mt-1 line-clamp-3 text-[11.5px] leading-5 text-sand-100/55">
+                        <p className="mt-1 line-clamp-3 text-[11.5px] leading-5 text-sand-100/70">
                           {r.comment}
                         </p>
                       </li>

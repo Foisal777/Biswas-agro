@@ -303,7 +303,7 @@ export function SettingsManager({ initial }: { initial: Values }) {
             <header className="flex flex-wrap items-start justify-between gap-3 border-b border-white/[0.06] px-4 py-3">
               <div>
                 <h2 className="text-[13.5px] font-bold">{group.title}</h2>
-                <p className="mt-0.5 text-[11.5px] leading-relaxed text-sand-100/45">{group.desc}</p>
+                <p className="mt-0.5 text-[11.5px] leading-relaxed text-sand-100/60">{group.desc}</p>
               </div>
               <div className="flex shrink-0 items-center gap-2">
               {group.link ? (
@@ -343,7 +343,7 @@ export function SettingsManager({ initial }: { initial: Values }) {
                     <span className="flex items-baseline justify-between gap-2 text-[11.5px] font-medium text-sand-100/70">
                       <span>{field.label}</span>
                       {field.suffix ? (
-                        <span className="text-[10px] text-sand-100/35">{field.suffix}</span>
+                        <span className="text-[10px] text-sand-100/60">{field.suffix}</span>
                       ) : null}
                     </span>
 
@@ -356,7 +356,7 @@ export function SettingsManager({ initial }: { initial: Values }) {
                         className={`flex min-h-[38px] w-full items-center justify-between rounded-xl border px-3 text-[12px] transition ${
                           value
                             ? "border-leaf-500/40 bg-leaf-600/15 text-leaf-100"
-                            : "border-white/10 bg-white/[0.03] text-sand-100/50"
+                            : "border-white/10 bg-white/[0.03] text-sand-100/70"
                         }`}
                       >
                         <span>{value ? "চালু" : "বন্ধ"}</span>
@@ -406,7 +406,7 @@ export function SettingsManager({ initial }: { initial: Values }) {
                     )}
 
                     {field.hint ? (
-                      <span className="flex items-start gap-1 text-[10.5px] leading-relaxed text-sand-100/35">
+                      <span className="flex items-start gap-1 text-[10.5px] leading-relaxed text-sand-100/60">
                         <AlertTriangle className="mt-0.5 h-2.5 w-2.5 shrink-0" aria-hidden />
                         {field.hint}
                       </span>

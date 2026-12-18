@@ -30,7 +30,7 @@ export default async function CombosPage() {
 
   return (
     <div className="container-x py-8 sm:py-12">
-      <nav aria-label="ব্রেডক্রাম্ব" className="mb-4 text-[12px] text-sand-100/45">
+      <nav aria-label="ব্রেডক্রাম্ব" className="mb-4 text-[12px] text-sand-100/60">
         <Link href="/" className="hover:text-leaf-200">হোম</Link>
         <span className="mx-1.5">/</span>
         <span className="text-sand-100/80">কম্বো বক্স</span>
@@ -54,7 +54,7 @@ export default async function CombosPage() {
             </span>
             <div>
               <p className="text-[12.5px] font-semibold">{t}</p>
-              <p className="text-[11px] text-sand-100/45">{d}</p>
+              <p className="text-[11px] text-sand-100/60">{d}</p>
             </div>
           </div>
         ))}
@@ -68,7 +68,7 @@ export default async function CombosPage() {
           <section key={group.title} className="mt-12">
             <div className="mb-5">
               <h2 className="text-[22px] font-bold sm:text-2xl">{group.title}</h2>
-              <p className="mt-1 text-[13px] text-sand-100/50">{group.subtitle}</p>
+              <p className="mt-1 text-[13px] text-sand-100/70">{group.subtitle}</p>
             </div>
 
             <div className="grid gap-4 lg:grid-cols-2">
@@ -103,7 +103,7 @@ export default async function CombosPage() {
                             {combo.name_bn}
                           </Link>
                         </h3>
-                        <p className="mt-1 text-[12px] leading-relaxed text-sand-100/55">
+                        <p className="mt-1 text-[12px] leading-relaxed text-sand-100/70">
                           {combo.description_bn}
                         </p>
 
@@ -113,7 +113,7 @@ export default async function CombosPage() {
                               <Check className="mt-0.5 h-3 w-3 shrink-0 text-leaf-400" />
                               <span className="min-w-0">
                                 <span className="truncate">{c.name}</span>
-                                <span className="ml-1 text-sand-100/35">{c.qty}</span>
+                                <span className="ml-1 text-sand-100/60">{c.qty}</span>
                               </span>
                             </li>
                           ))}
@@ -123,7 +123,7 @@ export default async function CombosPage() {
                           <div>
                             <p className="text-[19px] font-bold text-leaf-200">{money(combo.price, true)}</p>
                             {combo.original_price ? (
-                              <p className="text-[11px] text-sand-100/35 line-through">
+                              <p className="text-[11px] text-sand-100/60 line-through">
                                 {money(combo.original_price, true)}
                               </p>
                             ) : null}

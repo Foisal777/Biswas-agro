@@ -102,7 +102,7 @@ export function CodeManager({
     <div className="space-y-4">
       <div>
         <h1 className="text-xl font-bold">অ্যাক্সেস কোড</h1>
-        <p className="text-[12px] text-sand-100/45">
+        <p className="text-[12px] text-sand-100/60">
           {counts.unused}টি অব্যবহৃত · {counts.used}টি ব্যবহৃত — দোকানে কার্ড হিসেবে বিক্রি করুন
         </p>
       </div>
@@ -182,7 +182,7 @@ export function CodeManager({
       <div className="card overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-[12px]">
-            <thead className="bg-white/[0.02] text-[10.5px] uppercase tracking-wider text-sand-100/40">
+            <thead className="bg-white/[0.02] text-[10.5px] uppercase tracking-wider text-sand-100/60">
               <tr>
                 <th className="px-3 py-2.5 font-medium">কোড</th>
                 <th className="px-3 py-2.5 font-medium">স্টেটাস</th>
@@ -200,24 +200,24 @@ export function CodeManager({
                         r.status === "unused"
                           ? "bg-leaf-600/20 text-leaf-700"
                           : r.status === "used"
-                          ? "bg-white/[0.07] text-sand-100/50"
+                          ? "bg-white/[0.07] text-sand-100/70"
                           : "bg-red-500/15 text-red-300"
                       }`}
                     >
                       {STATUS_BN[r.status] ?? r.status}
                     </span>
                   </td>
-                  <td className="px-3 py-2 text-[11px] text-sand-100/50">
+                  <td className="px-3 py-2 text-[11px] text-sand-100/70">
                     {r.expires_at ? new Date(r.expires_at).toLocaleDateString("bn-BD") : "—"}
                   </td>
-                  <td className="px-3 py-2 text-[11px] text-sand-100/50">
+                  <td className="px-3 py-2 text-[11px] text-sand-100/70">
                     {r.used_at ? new Date(r.used_at).toLocaleDateString("bn-BD") : "—"}
                   </td>
                 </tr>
               ))}
               {rows.length === 0 && (
                 <tr>
-                  <td colSpan={4} className="px-3 py-8 text-center text-[12px] text-sand-100/40">
+                  <td colSpan={4} className="px-3 py-8 text-center text-[12px] text-sand-100/60">
                     এখনো কোনো কোড তৈরি হয়নি
                   </td>
                 </tr>

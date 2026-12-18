@@ -68,7 +68,7 @@ export default async function FarmPage() {
             ].map((s) => (
               <div key={s.label} className="card p-4 text-center">
                 <p className="text-2xl font-bold text-leaf-200">{s.value}</p>
-                <p className="mt-0.5 text-[11px] text-sand-100/50">{s.label}</p>
+                <p className="mt-0.5 text-[11px] text-sand-100/70">{s.label}</p>
               </div>
             ))}
           </div>
@@ -94,7 +94,7 @@ export default async function FarmPage() {
                 <div>
                   <p className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-leaf-300/80">{step.time}</p>
                   <h3 className="mt-0.5 text-[14.5px] font-semibold">{step.title}</h3>
-                  <p className="mt-1 text-[12.5px] leading-relaxed text-sand-100/55">{step.body}</p>
+                  <p className="mt-1 text-[12.5px] leading-relaxed text-sand-100/70">{step.body}</p>
                 </div>
               </li>
             ))}
@@ -112,7 +112,7 @@ export default async function FarmPage() {
                 <Icon className="h-5 w-5" />
               </span>
               <h3 className="mt-3 text-[14.5px] font-semibold">{title}</h3>
-              <p className="mt-1.5 text-[12.5px] leading-relaxed text-sand-100/55">{body}</p>
+              <p className="mt-1.5 text-[12.5px] leading-relaxed text-sand-100/70">{body}</p>
             </article>
           ))}
         </div>

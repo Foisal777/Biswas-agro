@@ -15,7 +15,7 @@ export default function SystemCheckPage() {
     <div className="space-y-4">
       <header>
         <h1 className="text-[20px] font-bold sm:text-2xl">সিস্টেম চেক</h1>
-        <p className="mt-1 max-w-[70ch] text-[12.5px] leading-relaxed text-sand-100/50">
+        <p className="mt-1 max-w-[70ch] text-[12.5px] leading-relaxed text-sand-100/70">
           এক ক্লিকে লাইভ পরীক্ষা — প্রতিটি টেবিল পড়া/লেখা, স্টোরেজ বাকেট, আপলোড, অ্যাডমিন RLS আর
           এনভায়রনমেন্ট ভেরিয়েবলের নাম। কিছু লাল হলে নিচে আসল কারণ লেখা থাকবে।
         </p>

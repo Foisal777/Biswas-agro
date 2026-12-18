@@ -178,7 +178,7 @@ export function SupplierReviewForm({
     <section className="card overflow-hidden">
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-white/[0.03] px-4 py-3">
         <div>
-          <p className="text-[11px] uppercase tracking-wide text-sand-100/40">সেলার</p>
+          <p className="text-[11px] uppercase tracking-wide text-sand-100/60">সেলার</p>
           <h3 className="text-[15px] font-bold text-sand-50">{sellerNameBn}</h3>
         </div>
         <span className="badge bg-leaf-600/15 text-leaf-700">ভেরিফাইড ক্রয়</span>
@@ -211,7 +211,7 @@ export function SupplierReviewForm({
                 <div className="min-w-0 flex-1">
                   <p className="text-[13.5px] font-semibold text-sand-50">
                     {item.productNameBn}{" "}
-                    <span className="font-normal text-sand-100/40">×{item.quantity}</span>
+                    <span className="font-normal text-sand-100/60">×{item.quantity}</span>
                   </p>
 
                   {done[item.productId] || (item.existingReview && !draft.open) ? (
@@ -222,12 +222,12 @@ export function SupplierReviewForm({
                         <button
                           type="button"
                           onClick={() => patch(item.productId, { open: true })}
-                          className="text-[11.5px] text-sand-100/50 underline hover:text-leaf-200"
+                          className="text-[11.5px] text-sand-100/70 underline hover:text-leaf-200"
                         >
                           সম্পাদনা
                         </button>
                       ) : (
-                        <span className="text-[11px] text-sand-100/35">(সম্পাদনার সময় শেষ)</span>
+                        <span className="text-[11px] text-sand-100/60">(সম্পাদনার সময় শেষ)</span>
                       )}
                     </div>
                   ) : (
@@ -246,7 +246,7 @@ export function SupplierReviewForm({
                 <div className="neu-inset-sm mt-3 space-y-3 rounded-xl p-3">
                   {/* product stars */}
                   <div>
-                    <p className="mb-1 text-[11.5px] text-sand-100/55">পণ্যের মান</p>
+                    <p className="mb-1 text-[11.5px] text-sand-100/70">পণ্যের মান</p>
                     <StarRating
                       value={draft.rating}
                       size={26}
@@ -256,7 +256,7 @@ export function SupplierReviewForm({
 
                   {/* supplier stars */}
                   <div>
-                    <p className="mb-1 text-[11.5px] text-sand-100/55">সেলার / ডেলিভারি অভিজ্ঞতা</p>
+                    <p className="mb-1 text-[11.5px] text-sand-100/70">সেলার / ডেলিভারি অভিজ্ঞতা</p>
                     <StarRating
                       value={draft.sellerRating}
                       size={26}
@@ -266,7 +266,7 @@ export function SupplierReviewForm({
 
                   {/* tags */}
                   <div>
-                    <p className="mb-1.5 text-[11.5px] text-sand-100/55">দ্রুত মতামত</p>
+                    <p className="mb-1.5 text-[11.5px] text-sand-100/70">দ্রুত মতামত</p>
                     <div className="flex flex-wrap gap-1.5">
                       {[...positive, ...negative].map((tag) => {
                         const active = draft.tags.includes(tag.slug);
@@ -282,7 +282,7 @@ export function SupplierReviewForm({
                                 ? isNeg
                                   ? "bg-red-500/20 text-red-200 ring-1 ring-red-400/40"
                                   : "bg-leaf-600/25 text-leaf-100 ring-1 ring-leaf-400/40"
-                                : "bg-white/[0.05] text-sand-100/55 hover:bg-white/[0.09]"
+                                : "bg-white/[0.05] text-sand-100/70 hover:bg-white/[0.09]"
                             }`}
                           >
                             {tag.label_bn}
@@ -305,7 +305,7 @@ export function SupplierReviewForm({
                   {/* photos */}
                   {uploadEnabled ? (
                     <div>
-                      <p className="mb-1.5 text-[11.5px] text-sand-100/55">
+                      <p className="mb-1.5 text-[11.5px] text-sand-100/70">
                         ছবি ({draft.photos.length}/৩)
                       </p>
                       <div className="flex flex-wrap items-center gap-2">
@@ -335,7 +335,7 @@ export function SupplierReviewForm({
                         ))}
 
                         {draft.photos.length < 3 ? (
-                          <label className="grid h-14 w-14 cursor-pointer place-items-center rounded-lg border border-dashed border-white/25 text-[18px] text-sand-100/50 hover:border-leaf-400/60 hover:text-leaf-200">
+                          <label className="grid h-14 w-14 cursor-pointer place-items-center rounded-lg border border-dashed border-white/25 text-[18px] text-sand-100/70 hover:border-leaf-400/60 hover:text-leaf-200">
                             <input
                               type="file"
                               accept="image/jpeg,image/png,image/webp"
@@ -372,7 +372,7 @@ export function SupplierReviewForm({
                     </button>
                   </div>
 
-                  <p className="text-[10.5px] text-sand-100/35">
+                  <p className="text-[10.5px] text-sand-100/60">
                     ৭ দিনের মধ্যে সম্পাদনা করা যাবে · এক অর্ডারে প্রতি পণ্যে একটি রিভিউ
                   </p>
                 </div>

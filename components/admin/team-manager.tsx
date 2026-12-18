@@ -201,7 +201,7 @@ export function TeamManager({
     <div className="space-y-5">
       <div>
         <h1 className="text-xl font-bold">টিম ও রোল</h1>
-        <p className="text-[12px] text-sand-100/45">
+        <p className="text-[12px] text-sand-100/60">
           স্টাফ, ম্যানেজার ও অ্যাডমিন — প্রত্যেকে শুধু নিজের অনুমতির অংশটুকুই দেখেন
         </p>
       </div>
@@ -241,7 +241,7 @@ export function TeamManager({
             <div className="space-y-2.5">
               <form onSubmit={findExisting} className="flex flex-wrap gap-2">
                 <div className="relative min-w-0 flex-1">
-                  <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-sand-100/35" />
+                  <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-sand-100/60" />
                   <input
                     className={`${field} !pl-9`}
                     placeholder="নাম, মোবাইল নম্বর বা ইমেইল লিখুন"
@@ -257,7 +257,7 @@ export function TeamManager({
                   {searching ? <Spinner className="h-4 w-4" /> : "খুঁজুন"}
                 </button>
               </form>
-              <p className="text-[11.5px] leading-relaxed text-sand-100/45">
+              <p className="text-[11.5px] leading-relaxed text-sand-100/60">
                 যিনি আগে থেকেই কাস্টমার হিসেবে আছেন — তাঁকে খুঁজে সরাসরি স্টাফ/ম্যানেজার/অ্যাডমিন
                 বানাতে পারবেন। ইমেইল ইনভাইট লাগবে না, উনি আগের পাসওয়ার্ড দিয়েই প্যানেলে ঢুকবেন।
               </p>
@@ -273,7 +273,7 @@ export function TeamManager({
                             {roleLabelBn(r.role as UserRole)}
                           </span>
                         </p>
-                        <p className="truncate text-[11px] text-sand-100/40">
+                        <p className="truncate text-[11px] text-sand-100/60">
                           {[r.phone, r.email].filter(Boolean).join(" · ") || "ফোন/ইমেইল নেই"}
                         </p>
                       </div>
@@ -298,7 +298,7 @@ export function TeamManager({
                           {promoting === r.id ? <Spinner className="h-3.5 w-3.5" /> : null}
                         </div>
                       ) : (
-                        <span className="shrink-0 text-[10.5px] text-sand-100/35">
+                        <span className="shrink-0 text-[10.5px] text-sand-100/60">
                           এই অ্যাকাউন্টে আপনার অনুমতি নেই
                         </span>
                       )}
@@ -306,7 +306,7 @@ export function TeamManager({
                   ))}
                 </ul>
               ) : searched && !searching ? (
-                <p className="rounded-xl border border-white/[0.06] px-3 py-2.5 text-[12px] text-sand-100/45">
+                <p className="rounded-xl border border-white/[0.06] px-3 py-2.5 text-[12px] text-sand-100/60">
                   এই নামে কেউ পাওয়া যায়নি। নামের বানান বা মোবাইল নম্বর দিয়ে আবার চেষ্টা করুন —
                   অথবা পাশের ট্যাব থেকে ইমেইল ইনভাইট পাঠান।
                 </p>
@@ -363,7 +363,7 @@ export function TeamManager({
       <div className="card overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full min-w-[620px] text-left text-[12.5px]">
-            <thead className="border-b border-white/[0.06] text-[10.5px] uppercase tracking-wider text-sand-100/35">
+            <thead className="border-b border-white/[0.06] text-[10.5px] uppercase tracking-wider text-sand-100/60">
               <tr>
                 <th className="px-4 py-2.5">সদস্য</th>
                 <th className="px-4 py-2.5">রোল</th>
@@ -423,7 +423,7 @@ export function TeamManager({
                           <span className="font-medium text-sand-50 underline-offset-2 hover:underline">
                             {row.full_name ?? "নাম দেওয়া হয়নি — ক্লিক করে দিন"}
                           </span>
-                          <span className="mt-0.5 block text-[11px] text-sand-100/40">{row.email}</span>
+                          <span className="mt-0.5 block text-[11px] text-sand-100/60">{row.email}</span>
                         </button>
                       )}
                     </td>
@@ -444,11 +444,11 @@ export function TeamManager({
                       ) : (
                         <span className="inline-flex items-center gap-1 rounded-full bg-leaf-600/15 px-2 py-0.5 text-[11px] font-medium text-leaf-700">
                           <ShieldCheck className="h-3 w-3" /> {roleLabelBn(row.role)}
-                          {isSelf && <span className="text-sand-100/40">(আপনি)</span>}
+                          {isSelf && <span className="text-sand-100/60">(আপনি)</span>}
                         </span>
                       )}
                     </td>
-                    <td className="px-4 py-3 text-sand-100/50">{formatDateBn(row.created_at)}</td>
+                    <td className="px-4 py-3 text-sand-100/70">{formatDateBn(row.created_at)}</td>
                     <td className="px-4 py-3">
                       <span
                         className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${
@@ -475,7 +475,7 @@ export function TeamManager({
               })}
               {!rows.length && (
                 <tr>
-                  <td colSpan={5} className="px-4 py-8 text-center text-[12px] text-sand-100/40">
+                  <td colSpan={5} className="px-4 py-8 text-center text-[12px] text-sand-100/60">
                     এখনো কোনো টিম সদস্য নেই
                   </td>
                 </tr>

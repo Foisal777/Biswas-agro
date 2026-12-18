@@ -161,7 +161,7 @@ export function CouponManager({ initial }: { initial: Row[] }) {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h1 className="text-xl font-bold">কুপন</h1>
-          <p className="text-[12px] text-sand-100/45">
+          <p className="text-[12px] text-sand-100/60">
             {toBn(rows.length)}টি কুপন · প্রতিটি অ্যাকাউন্টে একবার, নির্দিষ্ট অ্যাকাউন্ট বা ইনফ্লুয়েন্সারের জন্য
           </p>
         </div>
@@ -173,7 +173,7 @@ export function CouponManager({ initial }: { initial: Row[] }) {
       <div className="card overflow-x-auto">
         <table className="w-full min-w-[760px] text-[12px]">
           <thead>
-            <tr className="border-b border-white/10 text-left text-sand-100/45">
+            <tr className="border-b border-white/10 text-left text-sand-100/60">
               <th className="px-3 py-2">কোড</th>
               <th className="px-3 py-2">ছাড়</th>
               <th className="px-3 py-2">কে ব্যবহার করতে পারবে</th>
@@ -195,35 +195,35 @@ export function CouponManager({ initial }: { initial: Row[] }) {
                       {String(r.code)}
                     </span>
                     {r.description_bn ? (
-                      <p className="text-[11px] text-sand-100/40">{String(r.description_bn)}</p>
+                      <p className="text-[11px] text-sand-100/60">{String(r.description_bn)}</p>
                     ) : null}
                   </td>
                   <td className="px-3 py-2">
                     {r.type === "percent" ? `${toBn(Number(r.value))}%` : money(Number(r.value), true)}
                     {r.min_order ? (
-                      <p className="text-[10.5px] text-sand-100/40">{money(Number(r.min_order), true)}+</p>
+                      <p className="text-[10.5px] text-sand-100/60">{money(Number(r.min_order), true)}+</p>
                     ) : null}
                   </td>
                   <td className="px-3 py-2">
                     <span className="badge">{AUDIENCE_LABEL[String(r.audience ?? "all")] ?? "সবার জন্য"}</span>
                     {r.audience === "influencer" && r.share_token ? (
-                      <p className="mt-0.5 font-mono text-[10px] text-sand-100/40">
+                      <p className="mt-0.5 font-mono text-[10px] text-sand-100/60">
                         /?ref={String(r.share_token)}
                       </p>
                     ) : null}
                     {r.funder_note ? (
-                      <p className="text-[10.5px] text-sand-100/40">{String(r.funder_note)}</p>
+                      <p className="text-[10.5px] text-sand-100/60">{String(r.funder_note)}</p>
                     ) : null}
                   </td>
                   <td className="whitespace-nowrap px-3 py-2">
                     {limit == null ? `${toBn(used)} / ∞` : `${toBn(used)} / ${toBn(limit)}`}
-                    <p className="text-[10.5px] text-sand-100/40">প্রতি ইউজার {toBn(perUser)} বার</p>
+                    <p className="text-[10.5px] text-sand-100/60">প্রতি ইউজার {toBn(perUser)} বার</p>
                   </td>
                   <td className="whitespace-nowrap px-3 py-2 text-sand-100/60">
                     {r.expires_at ? formatDateBn(String(r.expires_at)) : "—"}
                   </td>
                   <td className="px-3 py-2">
-                    <span className={r.is_active ? "badge bg-leaf-600/20 text-leaf-700" : "badge bg-white/[0.07] text-sand-100/50"}>
+                    <span className={r.is_active ? "badge bg-leaf-600/20 text-leaf-700" : "badge bg-white/[0.07] text-sand-100/70"}>
                       {r.is_active ? "সক্রিয়" : "বন্ধ"}
                     </span>
                   </td>
@@ -245,7 +245,7 @@ export function CouponManager({ initial }: { initial: Row[] }) {
           </tbody>
         </table>
         {!rows.length ? (
-          <p className="py-10 text-center text-[12px] text-sand-100/40">কোনো কুপন নেই — &quot;নতুন কুপন&quot; চাপুন</p>
+          <p className="py-10 text-center text-[12px] text-sand-100/60">কোনো কুপন নেই — &quot;নতুন কুপন&quot; চাপুন</p>
         ) : null}
       </div>
 
@@ -346,7 +346,7 @@ export function CouponManager({ initial }: { initial: Row[] }) {
                   className="input"
                   placeholder="সীমা নেই"
                 />
-                <span className="mt-1 block text-[10.5px] text-sand-100/40">
+                <span className="mt-1 block text-[10.5px] text-sand-100/60">
                   ফাঁকা রাখলে যতজন চায় — তবে প্রতিটি অ্যাকাউন্ট একবারই
                 </span>
               </label>
@@ -360,7 +360,7 @@ export function CouponManager({ initial }: { initial: Row[] }) {
                   onChange={(e) => set("per_user_limit", e.target.value)}
                   className="input"
                 />
-                <span className="mt-1 block text-[10.5px] text-sand-100/40">
+                <span className="mt-1 block text-[10.5px] text-sand-100/60">
                   ১ রাখলে ব্যবহারের পর ওই অ্যাকাউন্ট আর কুপনটি দেখবে না
                 </span>
               </label>
@@ -381,7 +381,7 @@ export function CouponManager({ initial }: { initial: Row[] }) {
                   <option value="assigned" className="bg-ink-800">নির্দিষ্ট অ্যাকাউন্ট (তালিকায় দেখাবে না)</option>
                   <option value="influencer" className="bg-ink-800">ইনফ্লুয়েন্সার কোড (তালিকায় দেখাবে না)</option>
                 </select>
-                <span className="mt-1 block text-[10.5px] leading-relaxed text-sand-100/40">
+                <span className="mt-1 block text-[10.5px] leading-relaxed text-sand-100/60">
                   {form.audience === "all"
                     ? "চেকআউটে “সব কুপন” তালিকায় সবাই এই কোডটি দেখতে পাবে।"
                     : form.audience === "influencer"
@@ -400,7 +400,7 @@ export function CouponManager({ initial }: { initial: Row[] }) {
                       className="input"
                       placeholder="01XXXXXXXXX"
                     />
-                    <span className="mt-1 block text-[10.5px] text-sand-100/40">
+                    <span className="mt-1 block text-[10.5px] text-sand-100/60">
                       ইনফ্লুয়েন্সার নিজেও কোডটি ব্যবহার করতে পারবেন
                     </span>
                   </label>
@@ -425,7 +425,7 @@ export function CouponManager({ initial }: { initial: Row[] }) {
                       className="input resize-y font-mono text-[12px]"
                       placeholder={"01712345678\ncustomer@example.com"}
                     />
-                    <span className="mt-1 flex items-center gap-1.5 text-[10.5px] text-sand-100/40">
+                    <span className="mt-1 flex items-center gap-1.5 text-[10.5px] text-sand-100/60">
                       {loadingContacts ? <Spinner className="h-3 w-3" /> : <Users className="h-3 w-3" />}
                       আগে থেকে লগইন করা অ্যাকাউন্টই যোগ হবে; যে ফোন/ইমেইলে অ্যাকাউন্ট নেই সেটি
                       সেভের পর আলাদা করে দেখানো হবে

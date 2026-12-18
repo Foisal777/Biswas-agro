@@ -50,7 +50,7 @@ export default async function AccountDashboard() {
           <Link key={label} href={href} className="card card-hover p-4">
             <Icon className="h-4 w-4 text-leaf-400" />
             <p className="mt-2.5 text-lg font-bold leading-tight">{value}</p>
-            <p className="mt-0.5 text-[11px] text-sand-100/45">{label}</p>
+            <p className="mt-0.5 text-[11px] text-sand-100/60">{label}</p>
           </Link>
         ))}
       </div>
@@ -70,7 +70,7 @@ export default async function AccountDashboard() {
               <li key={o.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
                 <div className="min-w-0">
                   <p className="font-mono text-[12.5px] font-semibold text-leaf-200">{o.order_no}</p>
-                  <p className="text-[11px] text-sand-100/45">{formatDateBn(o.created_at)}</p>
+                  <p className="text-[11px] text-sand-100/60">{formatDateBn(o.created_at)}</p>
                 </div>
                 <span className="badge bg-white/[0.06] text-sand-100/70">
                   {o.status === "received" ? "গৃহীত" : o.status === "packing" ? "প্যাকিং" : o.status === "shipped" ? "পথে" : o.status === "delivered" ? "সম্পন্ন" : "বাতিল"}
@@ -84,7 +84,7 @@ export default async function AccountDashboard() {
           </ul>
         ) : (
           <div className="mt-4 rounded-2xl border border-dashed border-white/10 py-8 text-center">
-            <p className="text-[12.5px] text-sand-100/45">এখনো কোনো অর্ডার নেই</p>
+            <p className="text-[12.5px] text-sand-100/60">এখনো কোনো অর্ডার নেই</p>
             <Link href="/products" className="btn-primary btn-sm mt-3">
               প্রথম অর্ডার করুন <ArrowRight className="h-3.5 w-3.5" />
             </Link>
@@ -104,7 +104,7 @@ export default async function AccountDashboard() {
               <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white/[0.03] px-3 py-2.5">
                 <div>
                   <p className="text-[12.5px] font-semibold">{s.package_name}</p>
-                  <p className="font-mono text-[10.5px] text-sand-100/40">{s.sub_no}</p>
+                  <p className="font-mono text-[10.5px] text-sand-100/60">{s.sub_no}</p>
                 </div>
                 <span
                   className={`badge ${

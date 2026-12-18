@@ -87,7 +87,7 @@ export default async function AdminAuditPage({
     <div className="space-y-4">
       <div>
         <h1 className="text-xl font-bold">অডিট লগ</h1>
-        <p className="text-[12px] text-sand-100/45">
+        <p className="text-[12px] text-sand-100/60">
           কে, কখন, কী বদলেছেন — {total ? `${total.toLocaleString("bn-BD")}টি এন্ট্রি` : "এখনো কোনো এন্ট্রি নেই"}
         </p>
       </div>
@@ -120,7 +120,7 @@ export default async function AdminAuditPage({
       <div className="card overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full min-w-[760px] text-left text-[12px]">
-            <thead className="border-b border-white/[0.06] text-[10.5px] uppercase tracking-wider text-sand-100/35">
+            <thead className="border-b border-white/[0.06] text-[10.5px] uppercase tracking-wider text-sand-100/60">
               <tr>
                 <th className="px-4 py-2.5">সময়</th>
                 <th className="px-4 py-2.5">ব্যক্তি</th>
@@ -133,12 +133,12 @@ export default async function AdminAuditPage({
               {rows.map((row) => {
                 return (
                   <tr key={row.id} className="align-top">
-                    <td className="whitespace-nowrap px-4 py-2.5 text-sand-100/50">
+                    <td className="whitespace-nowrap px-4 py-2.5 text-sand-100/70">
                       {formatDateBn(row.created_at)}
                     </td>
                     <td className="px-4 py-2.5">
                       <p className="text-sand-50">{row.actor_email ?? "—"}</p>
-                      <p className="text-[10.5px] text-sand-100/35">
+                      <p className="text-[10.5px] text-sand-100/60">
                         {row.actor_role ? roleLabelBn(row.actor_role as UserRole) : "—"}
                       </p>
                     </td>
@@ -146,7 +146,7 @@ export default async function AdminAuditPage({
                       <span className="rounded-full bg-white/[0.06] px-2 py-0.5 text-[11px]">
                         {ACTION_BN[row.action] ?? row.action}
                       </span>
-                      <span className="ml-1.5 text-sand-100/45">
+                      <span className="ml-1.5 text-sand-100/60">
                         {ENTITY_BN[row.entity] ?? row.entity}
                       </span>
                       {row.entity_id && (
@@ -155,16 +155,16 @@ export default async function AdminAuditPage({
                         </p>
                       )}
                     </td>
-                    <td className="max-w-[260px] px-4 py-2.5 text-sand-100/55">
+                    <td className="max-w-[260px] px-4 py-2.5 text-sand-100/70">
                       <AuditDiff diff={row.diff} />
                     </td>
-                    <td className="px-4 py-2.5 font-mono text-[10.5px] text-sand-100/35">{row.ip ?? "—"}</td>
+                    <td className="px-4 py-2.5 font-mono text-[10.5px] text-sand-100/60">{row.ip ?? "—"}</td>
                   </tr>
                 );
               })}
               {!rows.length && (
                 <tr>
-                  <td colSpan={5} className="px-4 py-10 text-center text-[12px] text-sand-100/40">
+                  <td colSpan={5} className="px-4 py-10 text-center text-[12px] text-sand-100/60">
                     কোনো লগ নেই — অ্যাডমিন কাজ শুরু করলে এখানে জমা হবে
                   </td>
                 </tr>
@@ -181,7 +181,7 @@ export default async function AdminAuditPage({
               key={n}
               href={`${ADMIN_BASE}/audit?${new URLSearchParams({ ...(params.entity ? { entity: params.entity } : {}), page: String(n) })}`}
               className={`min-w-[36px] rounded-lg px-2.5 py-1.5 text-center ${
-                n === page ? "bg-leaf-600/25 font-semibold text-leaf-700" : "text-sand-100/50 hover:bg-white/5"
+                n === page ? "bg-leaf-600/25 font-semibold text-leaf-700" : "text-sand-100/70 hover:bg-white/5"
               }`}
             >
               {n}
@@ -190,7 +190,7 @@ export default async function AdminAuditPage({
         </nav>
       )}
 
-      <p className="text-[11px] text-sand-100/35">
+      <p className="text-[11px] text-sand-100/60">
         অডিট লগ শুধু যোগ হয় — কেউ সম্পাদনা বা মুছে ফেলতে পারে না। পাসওয়ার্ড, টোকেন ও সিক্রেট সবসময়
         রাখা হয় <span className="font-mono">***</span> হিসেবে।
       </p>

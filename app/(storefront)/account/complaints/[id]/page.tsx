@@ -49,7 +49,7 @@ export default async function ComplaintDetailPage({ params }: Ctx) {
 
   return (
     <div className="space-y-4">
-      <nav aria-label="ব্রেডক্রাম্ব" className="text-[11.5px] text-sand-100/40">
+      <nav aria-label="ব্রেডক্রাম্ব" className="text-[11.5px] text-sand-100/60">
         <Link href="/account/complaints" className="hover:text-leaf-200">
           অভিযোগ
         </Link>
@@ -66,7 +66,7 @@ export default async function ComplaintDetailPage({ params }: Ctx) {
             <h2 className="mt-0.5 text-[17px] font-bold text-sand-50">
               {problemTypeLabelBn(complaint.problem_type)}
             </h2>
-            <p className="mt-0.5 text-[11px] text-sand-100/45">
+            <p className="mt-0.5 text-[11px] text-sand-100/60">
               {formatDateTimeBn(complaint.created_at)}
             </p>
           </div>
@@ -86,13 +86,13 @@ export default async function ComplaintDetailPage({ params }: Ctx) {
                 <li key={step.key} className="flex flex-1 items-center gap-1.5">
                   <span
                     className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-bold ${
-                      reached ? "bg-leaf-600 text-white" : "bg-white/[0.07] text-sand-100/40"
+                      reached ? "bg-leaf-600 text-white" : "bg-white/[0.07] text-sand-100/60"
                     }`}
                   >
                     {reached ? "✓" : i + 1}
                   </span>
                   <span
-                    className={`text-[11px] ${reached ? "text-leaf-200" : "text-sand-100/40"}`}
+                    className={`text-[11px] ${reached ? "text-leaf-200" : "text-sand-100/60"}`}
                   >
                     {step.bn}
                   </span>
@@ -134,7 +134,7 @@ export default async function ComplaintDetailPage({ params }: Ctx) {
 
         <dl className="grid gap-1.5 pt-2 text-[11.5px] sm:grid-cols-2">
           <div className="flex justify-between gap-2 rounded-lg bg-white/[0.04] px-2.5 py-1.5">
-            <dt className="text-sand-100/45">কাঙ্ক্ষিত সমাধান</dt>
+            <dt className="text-sand-100/60">কাঙ্ক্ষিত সমাধান</dt>
             <dd className="font-semibold text-sand-100/80">
               {resolutionLabelBn(complaint.preferred_resolution)}
             </dd>

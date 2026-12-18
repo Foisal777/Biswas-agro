@@ -36,7 +36,7 @@ function Breakdown({ data }: { data: RatingBreakdown }) {
         </p>
         <div className="pb-1">
           <StarRating value={Math.round(data.avg_rating)} size={14} />
-          <p className="mt-0.5 text-[11px] text-sand-100/45">{data.total}টি রিভিউ</p>
+          <p className="mt-0.5 text-[11px] text-sand-100/60">{data.total}টি রিভিউ</p>
         </div>
       </div>
 
@@ -45,7 +45,7 @@ function Breakdown({ data }: { data: RatingBreakdown }) {
           const pct = data.total ? Math.round((row.count / data.total) * 100) : 0;
           return (
             <li key={row.star} className="flex items-center gap-2">
-              <span className="w-8 shrink-0 text-[11px] text-sand-100/50">{row.star}★</span>
+              <span className="w-8 shrink-0 text-[11px] text-sand-100/70">{row.star}★</span>
               <span
                 className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/[0.07]"
                 role="img"
@@ -56,7 +56,7 @@ function Breakdown({ data }: { data: RatingBreakdown }) {
                   style={{ width: `${pct}%` }}
                 />
               </span>
-              <span className="w-9 shrink-0 text-right text-[10.5px] tabular-nums text-sand-100/40">
+              <span className="w-9 shrink-0 text-right text-[10.5px] tabular-nums text-sand-100/60">
                 {row.count}
               </span>
             </li>
@@ -92,7 +92,7 @@ function ReviewCard({ review }: { review: ReviewWithProfile }) {
           )}
           <div className="min-w-0">
             <p className="truncate text-[13px] font-semibold text-sand-50">{name}</p>
-            <p className="text-[10.5px] text-sand-100/40">{formatDateBn(review.created_at)}</p>
+            <p className="text-[10.5px] text-sand-100/60">{formatDateBn(review.created_at)}</p>
           </div>
         </div>
 
@@ -119,7 +119,7 @@ function ReviewCard({ review }: { review: ReviewWithProfile }) {
       {review.tags?.length ? (
         <div className="mt-2 flex flex-wrap gap-1.5">
           {review.tags.map((tag) => (
-            <span key={tag} className="badge bg-white/[0.05] text-[10px] text-sand-100/55">
+            <span key={tag} className="badge bg-white/[0.05] text-[10px] text-sand-100/70">
               {TAG_BN[tag] ?? tag}
             </span>
           ))}
@@ -145,7 +145,7 @@ function ReviewCard({ review }: { review: ReviewWithProfile }) {
       ) : null}
 
       {review.seller_rating ? (
-        <p className="mt-2 text-[10.5px] text-sand-100/40">
+        <p className="mt-2 text-[10.5px] text-sand-100/60">
           সেলার রেটিং: {review.seller_rating}/৫
           {review.sellers?.name_bn ? ` · ${review.sellers.name_bn}` : ""}
         </p>
@@ -196,7 +196,7 @@ export async function ReviewList({
 
   if (!breakdown && !reviews.length) {
     return (
-      <p className="card p-6 text-center text-[13px] text-sand-100/45">
+      <p className="card p-6 text-center text-[13px] text-sand-100/60">
         এই পণ্যে এখনো কোনো ভেরিফাইড রিভিউ নেই — অর্ডার করে প্রথম রিভিউটি আপনিই দিন।
       </p>
     );
@@ -207,7 +207,7 @@ export async function ReviewList({
       {breakdown && breakdown.total > 0 ? <Breakdown data={breakdown} /> : null}
 
       <div className="flex flex-wrap items-center gap-1.5">
-        <span className="mr-1 text-[11px] text-sand-100/40">সাজান:</span>
+        <span className="mr-1 text-[11px] text-sand-100/60">সাজান:</span>
         {SORTS.map((option) => (
           <Link
             key={option.key}
@@ -217,7 +217,7 @@ export async function ReviewList({
             className={`badge h-8 px-2.5 text-[11px] transition ${
               sort === option.key
                 ? "bg-leaf-600/20 text-leaf-100 ring-1 ring-leaf-400/30"
-                : "bg-white/[0.05] text-sand-100/55 hover:bg-white/[0.09]"
+                : "bg-white/[0.05] text-sand-100/70 hover:bg-white/[0.09]"
             }`}
           >
             {option.bn}
@@ -228,7 +228,7 @@ export async function ReviewList({
       {reviews.length ? (
         reviews.map((review) => <ReviewCard key={review.id} review={review} />)
       ) : (
-        <p className="card p-5 text-center text-[12.5px] text-sand-100/45">
+        <p className="card p-5 text-center text-[12.5px] text-sand-100/60">
           এই ক্রমে কোনো রিভিউ নেই।
         </p>
       )}

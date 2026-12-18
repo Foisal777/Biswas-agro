@@ -191,7 +191,7 @@ export function ProductManager({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h1 className="text-xl font-bold">পণ্য ব্যবস্থাপনা</h1>
-          <p className="text-[12px] text-sand-100/45">{toBn(products.length)}টি পণ্য</p>
+          <p className="text-[12px] text-sand-100/60">{toBn(products.length)}টি পণ্য</p>
         </div>
         <button onClick={openNew} className="btn-primary btn-sm" disabled={!dbReady}>
           <Plus className="h-4 w-4" /> নতুন পণ্য
@@ -209,7 +209,7 @@ export function ProductManager({
       {canImportDemo ? <DemoCatalogueBanner rows={demoRows} what="পণ্য" /> : null}
 
       {dbReady && stored === 0 && !demoRows ? (
-        <p className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-[11.5px] text-sand-100/55">
+        <p className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-[11.5px] text-sand-100/70">
           ডেটাবেসে কোনো পণ্য নেই — <strong>নতুন পণ্য</strong> দিয়ে শুরু করুন, অথবা
           Supabase SQL Editor-এ <span className="font-mono">supabase/sql/11_seed_sample_data.sql</span> চালান।
         </p>
@@ -228,7 +228,7 @@ export function ProductManager({
       <div className="card overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-[12px]">
-            <thead className="bg-white/[0.02] text-[10.5px] uppercase tracking-wider text-sand-100/40">
+            <thead className="bg-white/[0.02] text-[10.5px] uppercase tracking-wider text-sand-100/60">
               <tr>
                 <th className="px-3 py-2.5 font-medium">পণ্য</th>
                 <th className="px-2 py-2.5 font-medium">দাম</th>
@@ -262,7 +262,7 @@ export function ProductManager({
                   </td>
                   <td className="px-2 py-2">
                     <div className="flex flex-wrap gap-1">
-                      <span className={`badge !text-[9px] ${p.is_active ? "bg-leaf-600/20 text-leaf-700" : "bg-white/[0.07] text-sand-100/50"}`}>
+                      <span className={`badge !text-[9px] ${p.is_active ? "bg-leaf-600/20 text-leaf-700" : "bg-white/[0.07] text-sand-100/70"}`}>
                         {p.is_active ? "সক্রিয়" : "নিষ্ক্রিয়"}
                       </span>
                       {p.is_featured ? <span className="badge !text-[9px] bg-amber-500/15 text-amber-300">ফিচার্ড</span> : null}
@@ -278,7 +278,7 @@ export function ProductManager({
                       <button
                         onClick={() => openEdit(p)}
                         className={`rounded-lg p-1.5 hover:bg-white/10 hover:text-sand-100 ${
-                          isDemoRow(p.id) ? "text-sand-100/25" : "text-sand-100/55"
+                          isDemoRow(p.id) ? "text-sand-100/25" : "text-sand-100/70"
                         }`}
                         aria-label={isDemoRow(p.id) ? "ডেমো সারি — আগে ডেটাবেসে আনুন" : "এডিট"}
                         title={isDemoRow(p.id) ? "ডেমো সারি — আগে ডেটাবেসে আনুন" : "এডিট"}
@@ -288,10 +288,10 @@ export function ProductManager({
                       {isDemoRow(p.id) ? null : confirmDelete === p.id ? (
                         <span className="flex items-center gap-1">
                           <button onClick={() => remove(p.id)} className="rounded-lg bg-red-500/20 px-2 py-1 text-[10px] text-red-200">নিশ্চিত</button>
-                          <button onClick={() => setConfirmDelete(null)} className="rounded-lg px-1.5 py-1 text-[10px] text-sand-100/50">না</button>
+                          <button onClick={() => setConfirmDelete(null)} className="rounded-lg px-1.5 py-1 text-[10px] text-sand-100/70">না</button>
                         </span>
                       ) : (
-                        <button onClick={() => setConfirmDelete(p.id)} className="rounded-lg p-1.5 text-sand-100/40 hover:bg-red-500/15 hover:text-red-300" aria-label="মুছুন">
+                        <button onClick={() => setConfirmDelete(p.id)} className="rounded-lg p-1.5 text-sand-100/60 hover:bg-red-500/15 hover:text-red-300" aria-label="মুছুন">
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
                       )}
@@ -303,7 +303,7 @@ export function ProductManager({
           </table>
         </div>
         {!filtered.length ? (
-          <p className="py-10 text-center text-[12px] text-sand-100/40">কোনো পণ্য পাওয়া যায়নি</p>
+          <p className="py-10 text-center text-[12px] text-sand-100/60">কোনো পণ্য পাওয়া যায়নি</p>
         ) : null}
       </div>
 

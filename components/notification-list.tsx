@@ -57,7 +57,7 @@ export function NotificationList({ initial }: { initial: Item[] }) {
     return (
       <div className="card border-dashed p-10 text-center">
         <BellOff className="mx-auto h-7 w-7 text-sand-100/25" />
-        <p className="mt-3 text-[13px] text-sand-100/55">এখনো কোনো নোটিফিকেশন নেই</p>
+        <p className="mt-3 text-[13px] text-sand-100/70">এখনো কোনো নোটিফিকেশন নেই</p>
       </div>
     );
   }
@@ -66,7 +66,7 @@ export function NotificationList({ initial }: { initial: Item[] }) {
     <div className="space-y-2">
       {unread > 0 && (
         <div className="flex items-center justify-between">
-          <p className="text-[11.5px] text-sand-100/45">{unread}টি অপঠিত</p>
+          <p className="text-[11.5px] text-sand-100/60">{unread}টি অপঠিত</p>
           <button
             type="button"
             onClick={markAll}

@@ -70,7 +70,7 @@ export default async function SellerCamerasPage() {
 
   return (
     <div className="container-x max-w-2xl py-10 sm:py-14">
-      <nav className="mb-5 flex items-center gap-1.5 text-[12px] text-sand-100/40">
+      <nav className="mb-5 flex items-center gap-1.5 text-[12px] text-sand-100/60">
         <Link href="/seller" className="hover:text-mint">সেলার ড্যাশবোর্ড</Link>
         <span>/</span>
         <span className="text-sand-100/70">ক্যামেরা</span>
@@ -89,9 +89,9 @@ export default async function SellerCamerasPage() {
 
       {mine && (
         <div className="mb-5 rounded-xl border border-white/8 bg-white/[0.02] p-4">
-          <p className="text-[11px] uppercase tracking-wide text-sand-100/40">যুক্ত খামার</p>
+          <p className="text-[11px] uppercase tracking-wide text-sand-100/60">যুক্ত খামার</p>
           <p className="mt-0.5 text-[14px] font-semibold text-neu-ink">{mine.name_bn}</p>
-          <p className="text-[11.5px] text-sand-100/45">
+          <p className="text-[11.5px] text-sand-100/60">
             {toBn(mine.camera_count)}টি ক্যামেরা · {toBn(mine.online_cameras)}টি অনলাইন
           </p>
           <Link href={`/live/farms/${mine.slug}`} className="mt-2 inline-block text-[11.5px] text-mint hover:underline">
@@ -120,12 +120,12 @@ export default async function SellerCamerasPage() {
                   <Icon className={`mt-0.5 h-4 w-4 shrink-0 ${meta.tone}`} />
                   <div className="min-w-0 flex-1">
                     <p className={`text-[12.5px] font-semibold ${meta.tone}`}>{meta.label}</p>
-                    <p className="mt-0.5 text-[11.5px] text-sand-100/55">
+                    <p className="mt-0.5 text-[11.5px] text-sand-100/70">
                       {toBn(Number(r.camera_count ?? 0))}টি ক্যামেরা
                       {r.note_bn ? ` · ${r.note_bn}` : ""}
                     </p>
                     {r.admin_note && (
-                      <p className="mt-1 rounded bg-white/[0.03] px-2 py-1 text-[11px] text-sand-100/50">
+                      <p className="mt-1 rounded bg-white/[0.03] px-2 py-1 text-[11px] text-sand-100/70">
                         অ্যাডমিন: {r.admin_note}
                       </p>
                     )}
@@ -142,7 +142,7 @@ export default async function SellerCamerasPage() {
 
       <div className="mt-8 rounded-xl border border-mint/20 bg-leaf-900/20 p-4">
         <p className="text-[12.5px] font-bold text-neu-ink">ক্যামেরা সম্পর্কে</p>
-        <ul className="mt-2 space-y-1.5 text-[11.5px] leading-relaxed text-sand-100/55">
+        <ul className="mt-2 space-y-1.5 text-[11.5px] leading-relaxed text-sand-100/70">
           <li>• ইনস্টলেশন ও যন্ত্রপাতি বিশ্বাস এগ্রো বহন করে — আপনার কোনো খরচ নেই।</li>
           <li>• শুধু খামার ও প্যাকিং এলাকার ক্যামেরা অনুমোদিত, ব্যক্তিগত স্থান নয়।</li>
           <li>• স্ট্রিম সোর্স গোপন থাকে — গ্রাহক শুধু স্বাক্ষরিত টোকেন দিয়ে দেখতে পারেন।</li>

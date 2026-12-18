@@ -31,7 +31,7 @@ export default async function DairyLivePage() {
 
   return (
     <div className="container-x py-10 sm:py-14">
-      <nav className="mb-5 flex items-center gap-1.5 text-[12px] text-sand-100/40">
+      <nav className="mb-5 flex items-center gap-1.5 text-[12px] text-sand-100/60">
         <Link href="/live" className="hover:text-mint">লাইভ</Link>
         <span>/</span>
         <span className="text-sand-100/70">ডেইরি লাইভ</span>
@@ -59,10 +59,10 @@ export default async function DairyLivePage() {
         ].map((stat) => (
           <div key={stat.label} className="rounded-xl border border-white/8 bg-white/[0.03] p-4">
             <stat.icon className="h-4 w-4 text-mint" />
-            <p className="mt-2 text-[10.5px] uppercase tracking-wide text-sand-100/40">{stat.label}</p>
+            <p className="mt-2 text-[10.5px] uppercase tracking-wide text-sand-100/60">{stat.label}</p>
             <p className="mt-0.5 text-xl font-bold text-mint">
               {bn(stat.value)}
-              <span className="ml-1 text-[11px] font-medium text-sand-100/40">{stat.suffix}</span>
+              <span className="ml-1 text-[11px] font-medium text-sand-100/60">{stat.suffix}</span>
             </p>
           </div>
         ))}

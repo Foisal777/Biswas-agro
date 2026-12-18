@@ -186,7 +186,7 @@ export function AccessEditor({
     <div className="space-y-5">
       <div>
         <h1 className="text-xl font-bold">প্যানেল অ্যাক্সেস</h1>
-        <p className="text-[12px] text-sand-100/45">
+        <p className="text-[12px] text-sand-100/60">
           কোন রোল প্যানেলের কোন অংশে ঢুকতে পারবে — সেটা এখান থেকেই ঠিক করুন, কোড ছোঁয়া লাগবে না।
         </p>
       </div>
@@ -317,7 +317,7 @@ export function AccessEditor({
                                 )}
                               </span>
                               {row.hint_bn && (
-                                <span className="mt-0.5 block text-[10.5px] leading-relaxed text-sand-100/40">
+                                <span className="mt-0.5 block text-[10.5px] leading-relaxed text-sand-100/60">
                                   {row.hint_bn}
                                 </span>
                               )}
@@ -357,7 +357,7 @@ export function AccessEditor({
         );
       })}
 
-      <p className="text-[11px] leading-relaxed text-sand-100/35">
+      <p className="text-[11px] leading-relaxed text-sand-100/60">
         একটি টিক বদলালে সেটা <b>সেই রোলের সব সদস্যের</b> জন্য সাথে সাথে প্রযোজ্য হয় — পরেরবার পেজ
         লোড হলে। কোনো রোল এমন একটি পাতা খুলতে চাইলে যেটা তার অনুমতিতে নেই, সে আগের মতোই 404 পাবে।
       </p>

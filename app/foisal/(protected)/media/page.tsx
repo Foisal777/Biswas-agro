@@ -21,7 +21,7 @@ export default async function AdminMediaPage() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-xl font-bold">মিডিয়া লাইব্রেরি</h1>
-          <p className="text-[12px] text-sand-100/45">
+          <p className="text-[12px] text-sand-100/60">
             {assets.length ? `${assets.length}টি ছবি — সর্বশেষ প্রথমে` : "এখনো কোনো ছবি আপলোড হয়নি"}
           </p>
         </div>
@@ -37,8 +37,8 @@ export default async function AdminMediaPage() {
       {assets.length === 0 ? (
         <div className="card flex flex-col items-center gap-2 p-10 text-center">
           <ImageIcon className="h-8 w-8 text-sand-100/25" />
-          <p className="text-[13px] text-sand-100/55">প্রথম ছবিটি আপলোড করুন</p>
-          <p className="max-w-sm text-[11.5px] text-sand-100/35">
+          <p className="text-[13px] text-sand-100/70">প্রথম ছবিটি আপলোড করুন</p>
+          <p className="max-w-sm text-[11.5px] text-sand-100/60">
             JPG, PNG বা WebP — সর্বোচ্চ ৪ MB। আপলোড হলে URL কপি করে পণ্য, ব্লগ বা ব্যানার ফর্মে ব্যবহার
             করতে পারবেন।
           </p>
@@ -64,7 +64,7 @@ export default async function AdminMediaPage() {
                 <p className="truncate text-[11.5px] font-medium text-sand-50">
                   {asset.title_bn ?? asset.path.split("/").pop()}
                 </p>
-                <p className="text-[10px] text-sand-100/35">
+                <p className="text-[10px] text-sand-100/60">
                   {asset.bucket} · {formatDateBn(asset.created_at)}
                 </p>
                 <code className="block truncate rounded bg-neu-sunken px-1.5 py-1 text-[9.5px] text-neu-muted">

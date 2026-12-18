@@ -58,7 +58,7 @@ export default async function ComboPage({ params }: { params: Promise<{ slug: st
 
   return (
     <div className="container-x py-6 sm:py-10">
-      <nav aria-label="ব্রেডক্রাম্ব" className="mb-5 flex items-center gap-1 text-[12px] text-sand-100/45">
+      <nav aria-label="ব্রেডক্রাম্ব" className="mb-5 flex items-center gap-1 text-[12px] text-sand-100/60">
         <Link href="/" className="hover:text-leaf-200">হোম</Link>
         <ChevronRight className="h-3 w-3" />
         <Link href="/combos" className="hover:text-leaf-200">কম্বো বক্স</Link>
@@ -89,7 +89,7 @@ export default async function ComboPage({ params }: { params: Promise<{ slug: st
           <div className="mt-5 flex items-end gap-3">
             <span className="text-[32px] font-bold leading-none text-leaf-200">{money(combo.price, true)}</span>
             {combo.original_price ? (
-              <span className="pb-1.5 text-[14px] text-sand-100/35 line-through">
+              <span className="pb-1.5 text-[14px] text-sand-100/60 line-through">
                 {money(combo.original_price, true)}
               </span>
             ) : null}

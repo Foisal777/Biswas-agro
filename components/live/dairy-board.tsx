@@ -91,7 +91,7 @@ export function DairyBoard({ farms }: { farms: Farm[] }) {
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
-        <p className="text-[11.5px] text-sand-100/40">
+        <p className="text-[11.5px] text-sand-100/60">
           শেষ হালনাগাদ: {new Date(updated).toLocaleTimeString("bn-BD", { hour: "2-digit", minute: "2-digit" })}
         </p>
         <button
@@ -133,12 +133,12 @@ export function DairyBoard({ farms }: { farms: Farm[] }) {
                           <Video className="h-5 w-5" />
                         </span>
                         <span className="text-[12px]">ক্যামেরা চালু করতে ক্লিক করুন</span>
-                        <span className="text-[10.5px] text-sand-100/35">{camera.name_bn}</span>
+                        <span className="text-[10.5px] text-sand-100/60">{camera.name_bn}</span>
                       </span>
                     </button>
                   )
                 ) : (
-                  <div className="grid aspect-video place-items-center rounded-2xl bg-ink-800 text-[12px] text-sand-100/40">
+                  <div className="grid aspect-video place-items-center rounded-2xl bg-ink-800 text-[12px] text-sand-100/60">
                     এই খামারে ক্যামেরা নেই
                   </div>
                 )}
@@ -149,7 +149,7 @@ export function DairyBoard({ farms }: { farms: Farm[] }) {
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <h2 className="text-[15px] font-bold text-neu-ink">{row.name_bn}</h2>
-                    <p className="mt-0.5 text-[11.5px] text-sand-100/45">
+                    <p className="mt-0.5 text-[11.5px] text-sand-100/60">
                       {row.district} · {bn(row.cows)} গাভী · {bn(row.online_cameras)}/{bn(row.camera_count)} ক্যামেরা
                     </p>
                   </div>
@@ -163,21 +163,21 @@ export function DairyBoard({ farms }: { farms: Farm[] }) {
 
                 <dl className="mt-4 grid grid-cols-3 gap-2">
                   <div className="rounded-lg bg-white/[0.03] p-2.5">
-                    <dt className="text-[10px] text-sand-100/40">আজ উৎপাদন</dt>
+                    <dt className="text-[10px] text-sand-100/60">আজ উৎপাদন</dt>
                     <dd className="mt-0.5 text-[15px] font-bold text-neu-ink">{bn(row.litres_today)}</dd>
                   </div>
                   <div className="rounded-lg bg-white/[0.03] p-2.5">
-                    <dt className="text-[10px] text-sand-100/40">বিক্রি</dt>
+                    <dt className="text-[10px] text-sand-100/60">বিক্রি</dt>
                     <dd className="mt-0.5 text-[15px] font-bold text-mint">{bn(row.sold_today)}</dd>
                   </div>
                   <div className="rounded-lg bg-white/[0.03] p-2.5">
-                    <dt className="text-[10px] text-sand-100/40">বাকি</dt>
+                    <dt className="text-[10px] text-sand-100/60">বাকি</dt>
                     <dd className="mt-0.5 text-[15px] font-bold text-amber-300">{bn(row.remaining_today)}</dd>
                   </div>
                 </dl>
 
                 <div className="mt-3">
-                  <div className="mb-1 flex justify-between text-[10.5px] text-sand-100/40">
+                  <div className="mb-1 flex justify-between text-[10.5px] text-sand-100/60">
                     <span>আজকের দুধের {bn(row.percent_sold)}% বিক্রি হয়েছে</span>
                     <span>{bn(row.litres_today)} লি.</span>
                   </div>

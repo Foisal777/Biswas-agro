@@ -8,7 +8,7 @@ export default function AdminNotFound() {
     <div className="mx-auto max-w-md py-16 text-center">
       <p className="font-mono text-[12px] font-bold tracking-widest text-leaf-300">404</p>
       <h1 className="mt-2 text-xl font-bold">এই প্যানেল পৃষ্ঠাটি নেই</h1>
-      <p className="mt-2 text-[13px] text-sand-100/55">
+      <p className="mt-2 text-[13px] text-sand-100/70">
         মেনু থেকে সঠিক পৃষ্ঠাটি বেছে নিন, অথবা ড্যাশবোর্ডে ফিরে যান।
       </p>
       <div className="mt-6 flex justify-center gap-3">

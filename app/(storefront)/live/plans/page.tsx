@@ -96,15 +96,15 @@ export default async function PlansPage({
                 সবচেয়ে জনপ্রিয়
               </span>
             )}
-            <p className="text-[11px] uppercase tracking-wide text-sand-100/40">{tierLabelBn[plan.tier]}</p>
+            <p className="text-[11px] uppercase tracking-wide text-sand-100/60">{tierLabelBn[plan.tier]}</p>
             <h2 className="mt-1 text-lg font-bold text-neu-ink">{plan.name_bn}</h2>
 
             <div className="mt-4 flex items-end gap-2">
               <span className="text-3xl font-bold text-mint">৳{plan.price}</span>
               {plan.compare_price ? (
-                <span className="pb-1 text-[13px] text-sand-100/35 line-through">৳{plan.compare_price}</span>
+                <span className="pb-1 text-[13px] text-sand-100/60 line-through">৳{plan.compare_price}</span>
               ) : null}
-              <span className="pb-1 text-[12px] text-sand-100/40">/মাস</span>
+              <span className="pb-1 text-[12px] text-sand-100/60">/মাস</span>
             </div>
 
             <ul className="mt-5 flex-1 space-y-2">
@@ -135,7 +135,7 @@ export default async function PlansPage({
             <div key={plan.id} className="rounded-xl border border-white/10 bg-white/[0.02] p-5">
               <div className="flex items-start justify-between">
                 <div>
-                  <p className="text-[11px] text-sand-100/40">{intervalLabelBn[plan.interval]}</p>
+                  <p className="text-[11px] text-sand-100/60">{intervalLabelBn[plan.interval]}</p>
                   <h3 className="text-[14px] font-bold text-neu-ink">{plan.name_bn}</h3>
                 </div>
                 {saving > 0 && (
@@ -146,11 +146,11 @@ export default async function PlansPage({
               </div>
               <p className="mt-3 text-2xl font-bold text-mint">
                 ৳{plan.price}
-                <span className="ml-1 text-[12px] font-medium text-sand-100/40">
+                <span className="ml-1 text-[12px] font-medium text-sand-100/60">
                   (মাসে ৳{bn(perMonth)})
                 </span>
               </p>
-              <p className="mt-1 text-[11.5px] text-sand-100/45">
+              <p className="mt-1 text-[11.5px] text-sand-100/60">
                 {bn(plan.duration_days)} দিন · {bn(plan.max_devices)}টি ডিভাইস
               </p>
               <div className="mt-4">
@@ -185,7 +185,7 @@ export default async function PlansPage({
             </details>
           ))}
         </div>
-        <p className="mt-6 text-center text-[12px] text-sand-100/40">
+        <p className="mt-6 text-center text-[12px] text-sand-100/60">
           আরও প্রশ্ন?{" "}
           <Link href="/faq" className="text-mint hover:underline">
             পূর্ণ FAQ

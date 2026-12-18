@@ -185,11 +185,11 @@ export default async function SellerStorePage({ params }: { params: Promise<{ sl
 
         <h2 className="mb-4 text-[16px] font-bold text-neu-ink">
           বিক্রেতার পণ্য{" "}
-          <span className="text-[12px] font-normal text-sand-100/40">({products.length}টি)</span>
+          <span className="text-[12px] font-normal text-sand-100/60">({products.length}টি)</span>
         </h2>
 
         {products.length === 0 ? (
-          <p className="card p-10 text-center text-[13px] text-sand-100/50">
+          <p className="card p-10 text-center text-[13px] text-sand-100/70">
             এই বিক্রেতার কোনো পণ্য এখন তালিকায় নেই।
           </p>
         ) : (

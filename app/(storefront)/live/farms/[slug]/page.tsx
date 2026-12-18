@@ -194,16 +194,16 @@ export default async function FarmDetailPage({ params }: { params: Promise<{ slu
               .filter((s) => s.value !== undefined && s.value !== null)
               .map((stat) => (
                 <div key={stat.label} className="px-3">
-                  <p className="text-[10.5px] uppercase tracking-wide text-sand-100/40">{stat.label}</p>
+                  <p className="text-[10.5px] uppercase tracking-wide text-sand-100/60">{stat.label}</p>
                   <p className="mt-0.5 text-lg font-bold text-mint">
                     {toBn(Number(stat.value))}
-                    <span className="ml-1 text-[11px] font-medium text-sand-100/40">{stat.suffix}</span>
+                    <span className="ml-1 text-[11px] font-medium text-sand-100/60">{stat.suffix}</span>
                   </p>
                 </div>
               ))}
           </div>
           {output.note_bn && (
-            <p className="container-x pb-4 text-[11.5px] text-sand-100/40">🕐 {String(output.note_bn)}</p>
+            <p className="container-x pb-4 text-[11.5px] text-sand-100/60">🕐 {String(output.note_bn)}</p>
           )}
         </section>
       )}
@@ -218,7 +218,7 @@ export default async function FarmDetailPage({ params }: { params: Promise<{ slu
             {/* The heading and the count stay honest for a farm that carries a
                 free TV channel next to its cameras: the channel rides the same
                 list (same player, same signed path) but is not a camera. */}
-            <p className="mb-4 text-[12.5px] text-sand-100/50">
+            <p className="mb-4 text-[12.5px] text-sand-100/70">
               {(() => {
                 const tv = cameras.filter((c) => c.cloud_provider === "tv").length;
                 const cams = cameras.length - tv;
@@ -291,7 +291,7 @@ export default async function FarmDetailPage({ params }: { params: Promise<{ slu
                 <div className="grid h-13 w-13 place-items-center rounded-full bg-leaf-600/20 text-lg">👨‍🌾</div>
               )}
               <div>
-                <p className="text-[11px] text-sand-100/40">খামারি</p>
+                <p className="text-[11px] text-sand-100/60">খামারি</p>
                 <p className="text-[14px] font-bold text-neu-ink">{farm.owner_name_bn ?? "খামার দল"}</p>
               </div>
             </div>
@@ -338,7 +338,7 @@ export default async function FarmDetailPage({ params }: { params: Promise<{ slu
           {/* CTA */}
           <div className="rounded-2xl border border-mint/25 bg-leaf-900/25 p-5">
             <p className="text-[13px] font-bold text-neu-ink">সব খামার একসাথে দেখতে চান?</p>
-            <p className="mt-1 text-[12px] leading-relaxed text-sand-100/55">
+            <p className="mt-1 text-[12px] leading-relaxed text-sand-100/70">
               ১০ মিনিট ফ্রি ট্রায়াল — কোনো কার্ড লাগবে না।
             </p>
             <Link href="/live/trial" className="btn-mint btn-sm mt-3 w-full">

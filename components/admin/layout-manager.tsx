@@ -121,7 +121,7 @@ export function LayoutManager({ initial }: { initial: HomepageSection[] }) {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h1 className="text-xl font-bold">হোমপেজ সাজান</h1>
-          <p className="mt-0.5 text-[11.5px] text-sand-100/45">
+          <p className="mt-0.5 text-[11.5px] text-sand-100/60">
             টেনে উপরে-নিচে করুন · {visibleCount}টি সেকশন দেখানো হচ্ছে
           </p>
         </div>
@@ -159,12 +159,12 @@ export function LayoutManager({ initial }: { initial: HomepageSection[] }) {
             >
               <GripVertical className="h-4 w-4 shrink-0 cursor-grab text-sand-100/25 active:cursor-grabbing" />
 
-              <span className="grid h-6 w-6 shrink-0 place-items-center rounded-lg bg-white/[0.06] text-[10px] font-bold text-sand-100/50">
+              <span className="grid h-6 w-6 shrink-0 place-items-center rounded-lg bg-white/[0.06] text-[10px] font-bold text-sand-100/70">
                 {index + 1}
               </span>
 
               <div className="min-w-0 flex-1">
-                <p className={`truncate text-[12.5px] font-medium ${row.is_visible ? "" : "text-sand-100/40"}`}>
+                <p className={`truncate text-[12.5px] font-medium ${row.is_visible ? "" : "text-sand-100/60"}`}>
                   {row.label_bn}
                 </p>
                 <p className="truncate font-mono text-[9.5px] text-sand-100/25">{row.key}</p>
@@ -173,7 +173,7 @@ export function LayoutManager({ initial }: { initial: HomepageSection[] }) {
               {Object.keys(row.config ?? {}).length > 0 ? (
                 <button
                   onClick={() => setEditing(row)}
-                  className="rounded-lg p-1.5 text-sand-100/35 hover:bg-white/10 hover:text-leaf-200"
+                  className="rounded-lg p-1.5 text-sand-100/60 hover:bg-white/10 hover:text-leaf-200"
                   aria-label="সেটিংস"
                 >
                   <Settings2 className="h-3.5 w-3.5" />
@@ -194,7 +194,7 @@ export function LayoutManager({ initial }: { initial: HomepageSection[] }) {
                 <button
                   onClick={() => move(index, -1)}
                   disabled={index === 0}
-                  className="rounded p-0.5 text-sand-100/35 hover:text-sand-100 disabled:opacity-20"
+                  className="rounded p-0.5 text-sand-100/60 hover:text-sand-100 disabled:opacity-20"
                   aria-label="উপরে"
                 >
                   <ChevronUp className="h-3 w-3" />
@@ -202,7 +202,7 @@ export function LayoutManager({ initial }: { initial: HomepageSection[] }) {
                 <button
                   onClick={() => move(index, 1)}
                   disabled={index === rows.length - 1}
-                  className="rounded p-0.5 text-sand-100/35 hover:text-sand-100 disabled:opacity-20"
+                  className="rounded p-0.5 text-sand-100/60 hover:text-sand-100 disabled:opacity-20"
                   aria-label="নিচে"
                 >
                   <ChevronDown className="h-3 w-3" />
@@ -213,7 +213,7 @@ export function LayoutManager({ initial }: { initial: HomepageSection[] }) {
         </ul>
       </div>
 
-      <p className="flex items-start gap-1.5 rounded-xl bg-white/[0.03] px-3 py-2 text-[10.5px] text-sand-100/40">
+      <p className="flex items-start gap-1.5 rounded-xl bg-white/[0.03] px-3 py-2 text-[10.5px] text-sand-100/60">
         <LayoutTemplate className="mt-0.5 h-3.5 w-3.5 shrink-0" />
         হেডার সবসময় সবার উপরে এবং ফুটার সবার নিচে থাকে — সেগুলো এই তালিকায় নেই। স্লাইডার সেকশনটি হেডারের ঠিক
         নিচে রাখতে প্রথমে রাখুন।
@@ -278,14 +278,14 @@ function ConfigDrawer({
       <div className="absolute inset-y-0 right-0 flex w-full max-w-sm flex-col border-l border-white/85 bg-neu-surface shadow-neu-lg">
         <div className="flex items-center justify-between border-b border-white/[0.06] px-4 py-3">
           <h2 className="text-[13.5px] font-bold">{row.label_bn} — সেটিংস</h2>
-          <button onClick={onClose} className="rounded-lg px-2 py-1 text-sand-100/45 hover:bg-white/10">
+          <button onClick={onClose} className="rounded-lg px-2 py-1 text-sand-100/60 hover:bg-white/10">
             বন্ধ
           </button>
         </div>
 
         <div className="flex-1 space-y-3 overflow-y-auto px-4 py-4">
           {fields.length === 0 ? (
-            <p className="text-[11.5px] text-sand-100/40">এই সেকশনে বদলানোর মতো সেটিংস নেই।</p>
+            <p className="text-[11.5px] text-sand-100/60">এই সেকশনে বদলানোর মতো সেটিংস নেই।</p>
           ) : (
             fields.map((field) => (
               <label key={field.key} className="block space-y-1">
@@ -311,7 +311,7 @@ function ConfigDrawer({
           {/* The two numbers above are meaningless on their own ("১৮" what?),
               so the drawer says what they do to the wheel in plain words. */}
           {row.key === "product_ring" ? (
-            <p className="rounded-xl border border-white/[0.06] bg-white/[0.02] px-3 py-2 text-[10.5px] leading-relaxed text-sand-100/45">
+            <p className="rounded-xl border border-white/[0.06] bg-white/[0.02] px-3 py-2 text-[10.5px] leading-relaxed text-sand-100/60">
               “এক পাক” কমালে চাকা দ্রুত ঘুরবে। গ্রাহক মাউস রাখলে বা ধরলে চাকা থেমে যায়,
               ছাড়লে আবার ঘোরে। “নিজে ঘোরে = ০” দিলে চাকা স্থির থাকবে, শুধু টেনে বা তীর
               চেপে ঘোরাতে হবে।

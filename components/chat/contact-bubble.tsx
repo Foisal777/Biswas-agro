@@ -523,9 +523,6 @@ export function ContactBubble() {
                 : "bg-gradient-to-br from-[#2ee06f] to-[#0b8f4d] shadow-[0_12px_32px_-10px_rgba(37,211,102,0.85)]"
             } ${dragging ? "scale-95 cursor-grabbing" : "cursor-grab hover:scale-105"}`}
           >
-            {!open ? (
-              <span aria-hidden className="absolute inset-0 rounded-full ring-2 ring-[#25D366]/40 animate-ping" />
-            ) : null}
             {open ? <X className="h-5 w-5" /> : <Headset className="h-6 w-6" />}
           </button>
         </div>

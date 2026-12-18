@@ -93,12 +93,12 @@ export function SupplierCard({ supplier }: { supplier: SupplierInfo }) {
               <p className="mt-0.5 truncate text-[11.5px] text-leaf-300">{supplier.farmNameBn}</p>
             ) : null}
 
-            <p className="mt-1 flex items-start gap-1 text-[11.5px] text-sand-100/55">
+            <p className="mt-1 flex items-start gap-1 text-[11.5px] text-sand-100/70">
               <MapPin className="mt-0.5 h-3 w-3 shrink-0" />
               <span className="line-clamp-2">{supplier.addressBn ?? region}</span>
             </p>
 
-            <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-sand-100/45">
+            <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-sand-100/60">
               <span className="inline-flex items-center gap-1">
                 <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
                 <strong className="text-sand-100/80">{toBn(supplier.rating.toFixed(1))}</strong>
@@ -129,13 +129,13 @@ export function SupplierCard({ supplier }: { supplier: SupplierInfo }) {
         {supplier.quality && supplier.quality.review_count > 0 ? (
           <div className="mt-3 rounded-xl border border-white/[0.07] bg-white/[0.02] p-2.5">
             <div className="flex items-center justify-between gap-2">
-              <p className="text-[10px] uppercase tracking-wide text-sand-100/35">
+              <p className="text-[10px] uppercase tracking-wide text-sand-100/60">
                 {t("সেলার কোয়ালিটি", "Seller quality")}
               </p>
               <span className="inline-flex items-center gap-1 text-[11px] font-bold text-leaf-200">
                 <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
                 {toBn(Number(supplier.quality.avg_rating).toFixed(1))}
-                <span className="font-normal text-sand-100/40">
+                <span className="font-normal text-sand-100/60">
                   ({toBn(supplier.quality.review_count)})
                 </span>
               </span>
@@ -143,19 +143,19 @@ export function SupplierCard({ supplier }: { supplier: SupplierInfo }) {
 
             <dl className="mt-2 grid grid-cols-3 gap-2 text-center">
               <div>
-                <dt className="text-[9.5px] text-sand-100/35">{t("অভিযোগ", "Complaints")}</dt>
+                <dt className="text-[9.5px] text-sand-100/60">{t("অভিযোগ", "Complaints")}</dt>
                 <dd className="text-[12px] font-semibold text-sand-100/80">
                   {toBn(Math.round(Number(supplier.quality.complaint_rate) * 100))}%
                 </dd>
               </div>
               <div>
-                <dt className="text-[9.5px] text-sand-100/35">{t("সময়মতো", "On time")}</dt>
+                <dt className="text-[9.5px] text-sand-100/60">{t("সময়মতো", "On time")}</dt>
                 <dd className="text-[12px] font-semibold text-leaf-200">
                   {toBn(Math.round(Number(supplier.quality.on_time_rate) * 100))}%
                 </dd>
               </div>
               <div>
-                <dt className="text-[9.5px] text-sand-100/35">{t("স্কোর", "Score")}</dt>
+                <dt className="text-[9.5px] text-sand-100/60">{t("স্কোর", "Score")}</dt>
                 <dd className="text-[12px] font-semibold text-sand-100/80">
                   {toBn(Number(supplier.quality.quality_score).toFixed(0))}
                   <span className="text-[9px] text-sand-100/30">/100</span>
@@ -168,7 +168,7 @@ export function SupplierCard({ supplier }: { supplier: SupplierInfo }) {
         {/* harvest + source */}
         <dl className="mt-3 grid grid-cols-2 gap-2">
           <div className="rounded-xl border border-white/[0.07] bg-white/[0.02] px-2.5 py-2">
-            <dt className="text-[10px] uppercase tracking-wide text-sand-100/35">
+            <dt className="text-[10px] uppercase tracking-wide text-sand-100/60">
               {t("তোলার তারিখ", "Harvest date")}
             </dt>
             <dd className="mt-0.5 text-[12px] font-semibold text-sand-100/85">
@@ -176,7 +176,7 @@ export function SupplierCard({ supplier }: { supplier: SupplierInfo }) {
             </dd>
           </div>
           <div className="rounded-xl border border-white/[0.07] bg-white/[0.02] px-2.5 py-2">
-            <dt className="text-[10px] uppercase tracking-wide text-sand-100/35">
+            <dt className="text-[10px] uppercase tracking-wide text-sand-100/60">
               {t("পণ্যের উৎস", "Product source")}
             </dt>
             <dd className="mt-0.5 truncate text-[12px] font-semibold text-sand-100/85">
@@ -224,7 +224,7 @@ export function SupplierCard({ supplier }: { supplier: SupplierInfo }) {
               ) : null}
             </>
           ) : (
-            <p className="rounded-xl border border-dashed border-white/10 px-3 py-2 text-[11.5px] text-sand-100/40">
+            <p className="rounded-xl border border-dashed border-white/10 px-3 py-2 text-[11.5px] text-sand-100/60">
               {t("ম্যাপ লোকেশন এখনো যোগ করা হয়নি", "Map location not added yet")}
             </p>
           )}

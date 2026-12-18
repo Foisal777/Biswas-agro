@@ -50,7 +50,7 @@ export default async function OffersPage() {
           <Sparkles className="h-3.5 w-3.5" /> চলমান অফার
         </span>
         <h1 className="text-[26px] font-bold sm:text-4xl">কুপন ও অফার</h1>
-        <p className="mt-2.5 text-[14px] leading-relaxed text-sand-100/55">
+        <p className="mt-2.5 text-[14px] leading-relaxed text-sand-100/70">
           চেকআউটে কুপন কোডটি লিখে ছাড় নিন। একবারে একটি কুপন প্রযোজ্য।
         </p>
       </header>
@@ -69,11 +69,11 @@ export default async function OffersPage() {
             </div>
 
             <p className="mt-3 font-mono text-lg font-bold tracking-wider text-leaf-200">{c.code}</p>
-            <p className="mt-1 text-[12px] leading-relaxed text-sand-100/55">
+            <p className="mt-1 text-[12px] leading-relaxed text-sand-100/70">
               ন্যূনতম অর্ডার {money(Number(c.min_order), true)}
               {c.max_discount ? ` · সর্বোচ্চ ছাড় ${money(Number(c.max_discount), true)}` : ""}
             </p>
-            <p className="mt-1 text-[11px] text-sand-100/35">
+            <p className="mt-1 text-[11px] text-sand-100/60">
               {c.usage_limit ? `মোট ${c.usage_limit} জন ব্যবহার করতে পারবেন · ` : ""}
               প্রতি অ্যাকাউন্টে একবার
             </p>
@@ -104,7 +104,7 @@ function CopyCode({ code }: { code: string }) {
   return (
     <div className="mt-3 flex items-center gap-2 rounded-xl border border-dashed border-leaf-500/40 bg-leaf-600/5 px-3 py-2">
       <span className="font-mono text-[13px] font-bold text-leaf-200">{code}</span>
-      <span className="ml-auto flex items-center gap-1 text-[10.5px] text-sand-100/40">
+      <span className="ml-auto flex items-center gap-1 text-[10.5px] text-sand-100/60">
         <Copy className="h-3 w-3" /> চেকআউটে লিখুন
       </span>
     </div>

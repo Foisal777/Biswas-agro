@@ -90,9 +90,9 @@ export default async function SellerDashboard() {
             </span>
           ) : null}
           <div>
-            <p className="text-[11px] uppercase tracking-wide text-sand-100/40">সেলার ড্যাশবোর্ড</p>
+            <p className="text-[11px] uppercase tracking-wide text-sand-100/60">সেলার ড্যাশবোর্ড</p>
             <h1 className="mt-0.5 text-[22px] font-bold sm:text-[28px]">{seller.name_bn}</h1>
-            <p className="mt-1 flex items-center gap-2 text-[12px] text-sand-100/50">
+            <p className="mt-1 flex items-center gap-2 text-[12px] text-sand-100/70">
               <span
                 className={`rounded-full px-2 py-0.5 text-[10.5px] font-semibold ${
                   seller.status === "approved"
@@ -146,7 +146,7 @@ export default async function SellerDashboard() {
           </Link>
         </div>
       ) : seller.status === "suspended" ? (
-        <p className="mb-5 text-[11.5px] text-sand-100/50">
+        <p className="mb-5 text-[11.5px] text-sand-100/70">
           আপনার স্টোর (<span className="font-mono">/market/{seller.slug}</span>) ও খামার পৃষ্ঠা স্থগিত করা হয়েছে —
           বিস্তারিত জানতে সাপোর্টে যোগাযোগ করুন।
         </p>
@@ -168,7 +168,7 @@ export default async function SellerDashboard() {
         ].map((s) => (
           <div key={s.label} className="card p-4">
             <s.icon className={`h-4 w-4 ${s.accent}`} />
-            <p className="mt-2 text-[10.5px] uppercase tracking-wide text-sand-100/40">{s.label}</p>
+            <p className="mt-2 text-[10.5px] uppercase tracking-wide text-sand-100/60">{s.label}</p>
             <p className={`mt-0.5 text-lg font-bold ${s.accent}`}>{s.value}</p>
           </div>
         ))}
@@ -205,11 +205,11 @@ export default async function SellerDashboard() {
             <h2 className="mb-3 flex items-center justify-between text-[13px] font-bold text-neu-ink">
               <span>সাম্প্রতিক অর্ডার</span>
               {cancelledCount ? (
-                <span className="text-[10.5px] font-normal text-sand-100/45">{toBn(cancelledCount)}টি বাতিল (হিসাবে নেই)</span>
+                <span className="text-[10.5px] font-normal text-sand-100/60">{toBn(cancelledCount)}টি বাতিল (হিসাবে নেই)</span>
               ) : null}
             </h2>
             {orders.length === 0 ? (
-              <p className="text-[11.5px] text-sand-100/40">এখনো কোনো অর্ডার আসেনি</p>
+              <p className="text-[11.5px] text-sand-100/60">এখনো কোনো অর্ডার আসেনি</p>
             ) : (
               <ul className="space-y-2">
                 {orders.slice(0, 8).map((o) => (
@@ -241,7 +241,7 @@ export default async function SellerDashboard() {
           <div className="card p-4">
             <h2 className="mb-3 text-[13px] font-bold text-neu-ink">পেমেন্ট</h2>
             {(payouts ?? []).length === 0 ? (
-              <p className="text-[11.5px] leading-relaxed text-sand-100/40">
+              <p className="text-[11.5px] leading-relaxed text-sand-100/60">
                 প্রতি সপ্তাহে অ্যাডমিন পেমেন্ট রিলিজ করেন। প্রথম পেমেন্ট অর্ডার ডেলিভারির ৭ দিন পর।
               </p>
             ) : (
@@ -254,7 +254,7 @@ export default async function SellerDashboard() {
                       </span>
                       <span className="font-semibold text-mint">৳{Math.round(Number(p.amount))}</span>
                     </div>
-                    <p className="mt-0.5 text-[10px] text-sand-100/35">
+                    <p className="mt-0.5 text-[10px] text-sand-100/60">
                       {payoutStatusLabelBn[p.status]} {p.method ? `· ${p.method}` : ""}
                     </p>
                   </li>
@@ -268,7 +268,7 @@ export default async function SellerDashboard() {
             {farm ? (
               <>
                 <p className="mt-1 text-[12px] font-semibold text-mint">{farm.name_bn}</p>
-                <p className="mt-0.5 text-[11px] leading-relaxed text-sand-100/50">
+                <p className="mt-0.5 text-[11px] leading-relaxed text-sand-100/70">
                   অনুমোদনের সাথে সাথে "আমাদের খামার"-এ স্বয়ংক্রিয়ভাবে যুক্ত হয়েছে। উপরের "স্টোরের লোগো ও
                   ব্যানার" থেকে দেওয়া ছবি এখানেও দেখা যাবে।
                 </p>
@@ -282,7 +282,7 @@ export default async function SellerDashboard() {
                 </div>
               </>
             ) : (
-              <p className="mt-1 text-[11px] leading-relaxed text-sand-100/50">
+              <p className="mt-1 text-[11px] leading-relaxed text-sand-100/70">
                 অনুমোদিত হলে আপনার খামার স্বয়ংক্রিয়ভাবে "আমাদের খামার"-এ যুক্ত হবে।
               </p>
             )}

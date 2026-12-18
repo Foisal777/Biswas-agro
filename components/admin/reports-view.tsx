@@ -69,7 +69,7 @@ export function ReportsView({ orders, dbReady }: { orders: Row[]; dbReady: boole
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h1 className="text-xl font-bold">বিক্রয় রিপোর্ট</h1>
-          <p className="text-[12px] text-sand-100/45">গত ৯০ দিনের ডেটা</p>
+          <p className="text-[12px] text-sand-100/60">গত ৯০ দিনের ডেটা</p>
         </div>
         <button onClick={exportCsv} className="btn-ghost btn-sm" disabled={!buckets.length}>
           <Download className="h-4 w-4" /> CSV ডাউনলোড
@@ -90,7 +90,7 @@ export function ReportsView({ orders, dbReady }: { orders: Row[]; dbReady: boole
           { label: "বাতিল", value: toBn(totals.cancelled) },
         ].map((c) => (
           <div key={c.label} className="card p-4">
-            <p className="text-[10.5px] text-sand-100/45">{c.label}</p>
+            <p className="text-[10.5px] text-sand-100/60">{c.label}</p>
             <p className="mt-1 text-lg font-bold">{c.value}</p>
           </div>
         ))}
@@ -110,7 +110,7 @@ export function ReportsView({ orders, dbReady }: { orders: Row[]; dbReady: boole
           <ul className="space-y-2">
             {buckets.map(([key, v]) => (
               <li key={key} className="flex items-center gap-3">
-                <span className="w-28 shrink-0 truncate text-[10.5px] text-sand-100/50">{key}</span>
+                <span className="w-28 shrink-0 truncate text-[10.5px] text-sand-100/70">{key}</span>
                 <div className="h-5 flex-1 overflow-hidden rounded-full bg-white/[0.04]">
                   <div
                     className="h-full rounded-full bg-gradient-to-r from-leaf-700 to-leaf-400"
@@ -120,12 +120,12 @@ export function ReportsView({ orders, dbReady }: { orders: Row[]; dbReady: boole
                 <span className="w-16 shrink-0 text-right text-[10.5px] font-semibold text-leaf-200">
                   {money(v.revenue, true)}
                 </span>
-                <span className="w-8 shrink-0 text-right text-[10px] text-sand-100/35">{toBn(v.count)}</span>
+                <span className="w-8 shrink-0 text-right text-[10px] text-sand-100/60">{toBn(v.count)}</span>
               </li>
             ))}
           </ul>
         ) : (
-          <p className="py-8 text-center text-[12px] text-sand-100/40">ডেটা নেই</p>
+          <p className="py-8 text-center text-[12px] text-sand-100/60">ডেটা নেই</p>
         )}
       </div>
     </div>

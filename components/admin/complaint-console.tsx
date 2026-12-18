@@ -123,7 +123,7 @@ export function ComplaintConsole({ initial }: { initial: AdminComplaintRow[] }) 
       <header className="flex flex-wrap items-end justify-between gap-2">
         <div>
           <h1 className="text-[20px] font-bold text-sand-50">অভিযোগ</h1>
-          <p className="mt-0.5 text-[12px] text-sand-100/50">
+          <p className="mt-0.5 text-[12px] text-sand-100/70">
             খোলা {toBn(counts.open)} · পর্যালোচনায় {toBn(counts.in_review)} · সমাধান{" "}
             {toBn(counts.resolved)} · বাতিল {toBn(counts.rejected)}
           </p>
@@ -140,7 +140,7 @@ export function ComplaintConsole({ initial }: { initial: AdminComplaintRow[] }) 
             className={`badge h-9 px-3 text-[11.5px] transition ${
               status === key
                 ? "bg-leaf-600/20 text-leaf-100 ring-1 ring-leaf-400/30"
-                : "bg-white/[0.05] text-sand-100/55 hover:bg-white/[0.09]"
+                : "bg-white/[0.05] text-sand-100/70 hover:bg-white/[0.09]"
             }`}
           >
             {key === "all" ? "সব" : STATUS[key].bn}
@@ -165,7 +165,7 @@ export function ComplaintConsole({ initial }: { initial: AdminComplaintRow[] }) 
       </div>
 
       {filtered.length === 0 ? (
-        <p className="card p-6 text-center text-[13px] text-sand-100/45">
+        <p className="card p-6 text-center text-[13px] text-sand-100/60">
           এই ফিল্টারে কোনো অভিযোগ নেই।
         </p>
       ) : (
@@ -184,7 +184,7 @@ export function ComplaintConsole({ initial }: { initial: AdminComplaintRow[] }) 
                     <p className="mt-0.5 truncate text-[13.5px] font-semibold text-sand-50">
                       {row.products?.name_bn ?? "পণ্য"}
                     </p>
-                    <p className="mt-0.5 text-[11px] text-sand-100/45">
+                    <p className="mt-0.5 text-[11px] text-sand-100/60">
                       {PROBLEM[row.problem_type] ?? row.problem_type}
                       {row.sellers?.name_bn ? ` · ${row.sellers.name_bn}` : ""}
                       {row.order_no ? ` · ${row.order_no}` : ""}
@@ -199,7 +199,7 @@ export function ComplaintConsole({ initial }: { initial: AdminComplaintRow[] }) 
                   {row.description}
                 </p>
 
-                <p className="mt-1.5 text-[11px] text-sand-100/40">
+                <p className="mt-1.5 text-[11px] text-sand-100/60">
                   চাওয়া হয়েছে: {RESOLUTION[row.preferred_resolution] ?? row.preferred_resolution}
                 </p>
 
@@ -249,7 +249,7 @@ export function ComplaintConsole({ initial }: { initial: AdminComplaintRow[] }) 
                           className={`badge h-9 px-2.5 text-[11px] ${
                             resolution === r
                               ? "bg-leaf-600/20 text-leaf-100 ring-1 ring-leaf-400/30"
-                              : "bg-white/[0.05] text-sand-100/55"
+                              : "bg-white/[0.05] text-sand-100/70"
                           }`}
                         >
                           {RESOLUTION[r]}
@@ -288,7 +288,7 @@ export function ComplaintConsole({ initial }: { initial: AdminComplaintRow[] }) 
                       href={`/account/complaints/${row.id}`}
                       target="_blank"
                       rel="noreferrer"
-                      className="block text-[11px] text-sand-100/40 underline hover:text-leaf-200"
+                      className="block text-[11px] text-sand-100/60 underline hover:text-leaf-200"
                     >
                       গ্রাহকের দৃষ্টিতে থ্রেড দেখুন →
                     </a>

@@ -268,7 +268,7 @@ export function PaymentMethodManager({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-[22px] font-bold sm:text-2xl">{t("পেমেন্ট মাধ্যম ও নম্বর", "Payment methods")}</h1>
-          <p className="mt-1 text-[13px] text-sand-100/50">
+          <p className="mt-1 text-[13px] text-sand-100/70">
             {t(
               "ক্লায়েন্ট কোন নম্বরে টাকা পাঠাবেন তা আপনি নিয়ন্ত্রণ করুন। যে কোনো মেথড যোগ, সম্পাদনা বা মুছে ফেলতে পারেন।",
               "Control which number customers send money to. Add, edit, or delete any method."
@@ -292,7 +292,7 @@ export function PaymentMethodManager({
           <p className="text-[14px] font-semibold text-amber-200/90">
             {t("ডেটাবেস সেটআপ হয়নি", "Database is not configured")}
           </p>
-          <p className="mt-1 text-[12.5px] text-sand-100/50">
+          <p className="mt-1 text-[12.5px] text-sand-100/70">
             {t("SQL ফাইল চালিয়ে ডেটাবেস সেটআপ করুন, তার পর এখানে মেথড যোগ করতে পারবেন।", "Run the SQL files to set up the database, then add methods here.")}
           </p>
         </div>
@@ -300,7 +300,7 @@ export function PaymentMethodManager({
         <div className="card p-8 text-center">
           <span className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-leaf-600/15 text-2xl">💳</span>
           <p className="mt-3 text-[14px] font-semibold">{t("কোনো পেমেন্ট মেথড নেই", "No payment methods yet")}</p>
-          <p className="mt-1 text-[12.5px] text-sand-100/50">
+          <p className="mt-1 text-[12.5px] text-sand-100/70">
             {t("প্রথম মেথডটি যোগ করুন — চেকআউট তখন থেকেই কাজ করতে শুরু করবে।", "Add your first method — checkout will work from that moment.")}
           </p>
           <button onClick={openCreate} className="btn-primary mt-4">
@@ -312,7 +312,7 @@ export function PaymentMethodManager({
           <div className="overflow-x-auto">
             <table className="w-full min-w-[860px] text-left text-[13px]">
               <thead>
-                <tr className="border-b border-white/[0.06] text-[11px] uppercase tracking-wider text-sand-100/40">
+                <tr className="border-b border-white/[0.06] text-[11px] uppercase tracking-wider text-sand-100/60">
                   <th className="px-4 py-3 font-semibold">{t("মাধ্যম", "Method")}</th>
                   <th className="px-4 py-3 font-semibold">{t("রিসিভিং নম্বর", "Receiving number")}</th>
                   <th className="px-4 py-3 font-semibold">{t("ধরন", "Kind")}</th>
@@ -337,7 +337,7 @@ export function PaymentMethodManager({
                         </span>
                         <div className="min-w-0">
                           <p className="font-semibold">{m.name_bn}</p>
-                          <p className="font-mono text-[10.5px] uppercase text-sand-100/40">{m.code}</p>
+                          <p className="font-mono text-[10.5px] uppercase text-sand-100/60">{m.code}</p>
                         </div>
                       </div>
                     </td>
@@ -347,9 +347,9 @@ export function PaymentMethodManager({
                       ) : m.bank_name ? (
                         <span className="text-[12.5px] text-sand-100/70">{m.bank_name}</span>
                       ) : (
-                        <span className="text-[12.5px] text-sand-100/40">—</span>
+                        <span className="text-[12.5px] text-sand-100/60">—</span>
                       )}
-                      {m.account_name ? <p className="text-[11px] text-sand-100/40">{m.account_name}</p> : null}
+                      {m.account_name ? <p className="text-[11px] text-sand-100/60">{m.account_name}</p> : null}
                     </td>
                     <td className="px-4 py-3 text-sand-100/60">{KIND_LABEL[m.kind]}</td>
                     <td className="px-4 py-3 text-sand-100/60">
@@ -363,7 +363,7 @@ export function PaymentMethodManager({
                         className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold transition disabled:opacity-50 ${
                           m.is_active
                             ? "bg-leaf-600/20 text-leaf-700 hover:bg-leaf-600/30"
-                            : "bg-white/5 text-sand-100/40 hover:bg-white/10"
+                            : "bg-white/5 text-sand-100/60 hover:bg-white/10"
                         }`}
                       >
                         {busyId === m.id ? <Spinner className="h-3 w-3" /> : <Power className="h-3 w-3" />}
@@ -429,7 +429,7 @@ export function PaymentMethodManager({
       )}
 
       {/* footer help */}
-      <div className="card flex flex-wrap items-center gap-x-5 gap-y-2 p-4 text-[11.5px] text-sand-100/45">
+      <div className="card flex flex-wrap items-center gap-x-5 gap-y-2 p-4 text-[11.5px] text-sand-100/60">
         <span className="inline-flex items-center gap-1.5">
           <CreditCard className="h-3.5 w-3.5 text-leaf-400" />
           {t("চেকআউটে শুধু সক্রিয় মেথডগুলো দেখা যায়", "Only active methods appear on checkout")}
@@ -516,7 +516,7 @@ function MethodEditor({
                 className="input font-mono"
                 placeholder="bkash"
               />
-              <p className="mt-1 text-[10.5px] text-sand-100/35">{t("ছোট হাতের ইংরেজি (bkash, nagad, bank…)", "lowercase English (bkash, nagad, bank…)")}</p>
+              <p className="mt-1 text-[10.5px] text-sand-100/60">{t("ছোট হাতের ইংরেজি (bkash, nagad, bank…)", "lowercase English (bkash, nagad, bank…)")}</p>
             </label>
             <label>
               <span className="label">{t("ধরন", "Kind")} *</span>
@@ -640,7 +640,7 @@ function MethodEditor({
               className="input min-h-[96px] resize-y"
               placeholder={"১. bKash অ্যাপ খুলুন।\n২. Send Money-তে গিয়ে উপরের নম্বরে টাকা পাঠান।\n৩. প্রাপ্ত TrxID কিংবা পাঠানোর  screenshot আমাদের জানান।"}
             />
-            <p className="mt-1 text-[10.5px] text-sand-100/35">{t("লাইনের ভিত্তিতে নির্দেশনা দেখানো হবে", "Shown as numbered steps on the payment page")}</p>
+            <p className="mt-1 text-[10.5px] text-sand-100/60">{t("লাইনের ভিত্তিতে নির্দেশনা দেখানো হবে", "Shown as numbered steps on the payment page")}</p>
           </label>
 
           {/* limits */}
@@ -721,7 +721,7 @@ function MethodEditor({
             />
             <span>
               {t("ফুটারের পেমেন্ট সারিতে দেখাও", "Show in the footer payment row")}
-              <span className="mt-0.5 block text-[11px] text-sand-100/40">
+              <span className="mt-0.5 block text-[11px] text-sand-100/60">
                 {t(
                   "বন্ধ রাখলে মেথডটি অর্ডার নেবে, কিন্তু ফুটারে এর লোগো থাকবে না।",
                   "Off = the method still takes orders, but its logo stays out of the footer."

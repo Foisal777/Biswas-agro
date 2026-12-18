@@ -50,7 +50,7 @@ export default async function NativeCallbackPage({
         <NativeRedirect to={target} />
 
         <div className="mt-6 border-t border-white/[0.06] pt-4">
-          <p className="text-[11.5px] text-sand-100/40">
+          <p className="text-[11.5px] text-sand-100/60">
             অ্যাপ ইনস্টল না থাকলে ব্রাউজারেই চালিয়ে যান — {site.domain}
           </p>
           <Link href="/account" className="btn-ghost btn-sm mt-2">

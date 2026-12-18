@@ -30,7 +30,7 @@ export default async function SavedCombosPage() {
           <h1 className="flex items-center gap-2 text-[22px] font-bold">
             <Layers className="h-5 w-5 text-mint" /> আমার কম্বো
           </h1>
-          <p className="mt-1 text-[12.5px] text-sand-100/50">
+          <p className="mt-1 text-[12.5px] text-sand-100/70">
             সেভ করা কম্বো এক ক্লিকে আবার কার্টে যোগ করুন।
           </p>
         </div>

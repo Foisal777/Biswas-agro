@@ -55,7 +55,7 @@ export function ChannelForm({ disabled }: { disabled?: boolean }) {
         <Tv className="h-4 w-4 text-mint" />
         <p className="text-[13px] font-bold text-neu-ink">লাইভ টিভি চ্যানেল যোগ করুন</p>
       </div>
-      <p className="text-[11.5px] leading-relaxed text-sand-100/55">
+      <p className="text-[11.5px] leading-relaxed text-sand-100/70">
         পাবলিক IP বা ভিপিএস ছাড়াই চলে। চ্যানেলের <code className="rounded bg-white/[0.06] px-1">.m3u8</code> লিংক
         দিন — বা একটি <code className="rounded bg-white/[0.06] px-1">.m3u</code> তালিকা দিলে তার প্রথম HLS চ্যানেলটি
         চলবে। চ্যানেল সবার জন্য ফ্রি দেখাবে, সাবস্ক্রিপশন লাগবে না।

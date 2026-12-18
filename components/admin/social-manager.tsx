@@ -134,7 +134,7 @@ export function SocialManager({ initial }: { initial: SocialLink[] }) {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h1 className="text-xl font-bold">সোশ্যাল লিংক</h1>
-          <p className="mt-0.5 text-[11.5px] text-sand-100/45">
+          <p className="mt-0.5 text-[11.5px] text-sand-100/60">
             হেডার, ফুটার ও যোগাযোগ পেজে দেখানো হবে — কোনটি কোথায় দেখাবে আপনি ঠিক করবেন
           </p>
         </div>
@@ -155,7 +155,7 @@ export function SocialManager({ initial }: { initial: SocialLink[] }) {
                 {row.label_bn ?? row.platform}
                 <span className="ml-1.5 font-mono text-[9.5px] font-normal text-sand-100/30">{row.platform}</span>
               </p>
-              <p className="truncate font-mono text-[10px] text-sand-100/35">{row.url}</p>
+              <p className="truncate font-mono text-[10px] text-sand-100/60">{row.url}</p>
               <div className="mt-1 flex flex-wrap gap-1 text-[9px]">
                 {row.show_header ? <Chip>হেডার</Chip> : null}
                 {row.show_footer ? <Chip>ফুটার</Chip> : null}
@@ -165,13 +165,13 @@ export function SocialManager({ initial }: { initial: SocialLink[] }) {
             </div>
 
             <div className="flex shrink-0 items-center gap-1">
-              <button onClick={() => move(row, -1)} disabled={index === 0} className="rounded-lg p-1.5 text-sand-100/40 hover:bg-white/10 disabled:opacity-20" aria-label="উপরে">
+              <button onClick={() => move(row, -1)} disabled={index === 0} className="rounded-lg p-1.5 text-sand-100/60 hover:bg-white/10 disabled:opacity-20" aria-label="উপরে">
                 <ChevronUp className="h-3.5 w-3.5" />
               </button>
-              <button onClick={() => move(row, 1)} disabled={index === sorted.length - 1} className="rounded-lg p-1.5 text-sand-100/40 hover:bg-white/10 disabled:opacity-20" aria-label="নিচে">
+              <button onClick={() => move(row, 1)} disabled={index === sorted.length - 1} className="rounded-lg p-1.5 text-sand-100/60 hover:bg-white/10 disabled:opacity-20" aria-label="নিচে">
                 <ChevronDown className="h-3.5 w-3.5" />
               </button>
-              <button onClick={() => open(row)} className="rounded-lg p-1.5 text-sand-100/40 hover:bg-white/10 hover:text-sand-100" aria-label="সম্পাদনা">
+              <button onClick={() => open(row)} className="rounded-lg p-1.5 text-sand-100/60 hover:bg-white/10 hover:text-sand-100" aria-label="সম্পাদনা">
                 <Pencil className="h-3.5 w-3.5" />
               </button>
               <button onClick={() => remove(row.id)} className="rounded-lg p-1.5 text-sand-100/30 hover:bg-red-500/15 hover:text-red-300" aria-label="মুছুন">
@@ -188,7 +188,7 @@ export function SocialManager({ initial }: { initial: SocialLink[] }) {
           <form onSubmit={save} className="absolute inset-y-0 right-0 flex w-full max-w-sm flex-col border-l border-white/85 bg-neu-surface shadow-neu-lg">
             <div className="flex items-center justify-between border-b border-white/[0.06] px-4 py-3">
               <h2 className="text-[13.5px] font-bold">{draft.id ? "লিংক সম্পাদনা" : "নতুন সোশ্যাল লিংক"}</h2>
-              <button type="button" onClick={() => setDraft(null)} className="rounded-lg p-1.5 text-sand-100/50 hover:bg-white/10">
+              <button type="button" onClick={() => setDraft(null)} className="rounded-lg p-1.5 text-sand-100/70 hover:bg-white/10">
                 <X className="h-4 w-4" />
               </button>
             </div>
@@ -243,7 +243,7 @@ export function SocialManager({ initial }: { initial: SocialLink[] }) {
               </label>
 
               <div className="space-y-1.5 rounded-xl bg-white/[0.03] p-2.5">
-                <p className="text-[10px] font-semibold uppercase tracking-wide text-sand-100/35">কোথায় দেখাবে</p>
+                <p className="text-[10px] font-semibold uppercase tracking-wide text-sand-100/60">কোথায় দেখাবে</p>
                 <Check label="হেডারে" checked={Boolean(draft.show_header)} onChange={(v) => set("show_header", v)} />
                 <Check label="ফুটারে" checked={Boolean(draft.show_footer)} onChange={(v) => set("show_footer", v)} />
                 <Check label="যোগাযোগ পেজে" checked={Boolean(draft.show_contact)} onChange={(v) => set("show_contact", v)} />

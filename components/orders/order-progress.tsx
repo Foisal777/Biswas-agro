@@ -91,7 +91,7 @@ export function OrderProgress({
                       ? "border-leaf-400/60 bg-leaf-500/20 text-leaf-100 shadow-[0_0_0_4px_rgba(34,197,94,0.10)]"
                       : future
                         ? "border-white/10 bg-white/[0.03] text-sand-100/30"
-                        : "border-white/10 bg-white/[0.03] text-sand-100/40"
+                        : "border-white/10 bg-white/[0.03] text-sand-100/60"
                 }`}
               >
                 {done ? <Check className="h-3.5 w-3.5" /> : <step.Icon className="h-3.5 w-3.5" />}
@@ -99,7 +99,7 @@ export function OrderProgress({
 
               <span
                 className={`mt-1.5 w-full text-center text-[10px] leading-tight ${
-                  active ? "font-semibold text-mint" : done ? "text-sand-100/70" : "text-sand-100/35"
+                  active ? "font-semibold text-mint" : done ? "text-sand-100/70" : "text-sand-100/60"
                 }`}
               >
                 {step.short}
@@ -109,7 +109,7 @@ export function OrderProgress({
         })}
       </ol>
 
-      <p className="mt-2 flex items-center gap-1.5 text-[11px] text-sand-100/50">
+      <p className="mt-2 flex items-center gap-1.5 text-[11px] text-sand-100/70">
         {isDelivered ? (
           <>
             <Check className="h-3.5 w-3.5 text-leaf-300" />
@@ -123,7 +123,7 @@ export function OrderProgress({
           </>
         )}
         <span className="text-sand-100/25">·</span>
-        <span className="text-sand-100/35">অর্ডার {toBn(1)}টি ধাপে এগোচ্ছে</span>
+        <span className="text-sand-100/60">অর্ডার {toBn(1)}টি ধাপে এগোচ্ছে</span>
       </p>
     </div>
   );

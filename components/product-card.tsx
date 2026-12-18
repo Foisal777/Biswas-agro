@@ -135,6 +135,7 @@ export function ProductCard({ product, priority = false }: { product: Product; p
             {qty > 0 ? (
               <div className="neu-inset-xs flex items-center gap-1 rounded-full p-0.5">
                 <button
+                  type="button"
                   onClick={() => cart.setQty(product.id, qty - 1)}
                   className="grid h-9 w-9 min-h-[44px] min-w-[44px] place-items-center rounded-full text-neu-accent-strong transition hover:bg-white/80 sm:min-h-9 sm:min-w-9"
                   aria-label={t("কমান", "Decrease")}
@@ -143,6 +144,7 @@ export function ProductCard({ product, priority = false }: { product: Product; p
                 </button>
                 <span className="min-w-5 text-center text-xs font-bold text-neu-ink">{qty}</span>
                 <button
+                  type="button"
                   onClick={() => cart.setQty(product.id, qty + 1)}
                   disabled={qty >= product.stock}
                   className="grid h-9 w-9 min-h-[44px] min-w-[44px] place-items-center rounded-full text-neu-accent-strong transition hover:bg-white/80 disabled:opacity-30 sm:min-h-9 sm:min-w-9"
@@ -153,10 +155,12 @@ export function ProductCard({ product, priority = false }: { product: Product; p
               </div>
             ) : (
               <button
+                type="button"
                 onClick={addToCart}
-                disabled={soldOut || adding}
-                className="btn-primary btn-sm !px-3.5 !py-2.5 whitespace-nowrap"
-                aria-label={t("অর্ডার করুন", "Order now")}
+                disabled={soldOut}
+                aria-disabled={soldOut || adding}
+                className="btn-primary btn-sm !px-3.5 !py-2.5 whitespace-nowrap aria-disabled:opacity-80"
+                aria-label={t("কার্টে যোগ করুন", "Add to cart")}
               >
                 {adding ? (
                   <Check className="h-4 w-4" />

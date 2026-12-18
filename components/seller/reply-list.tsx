@@ -82,7 +82,7 @@ export function SellerReplyList({ initial }: { initial: ReplyRow[] }) {
 
   if (!rows.length) {
     return (
-      <p className="card p-6 text-center text-[13px] text-sand-100/45">
+      <p className="card p-6 text-center text-[13px] text-sand-100/60">
         এখনো কোনো রিভিউ আসেনি। ডেলিভারি সম্পন্ন হলে গ্রাহকরা রিভিউ দিতে পারবেন।
       </p>
     );
@@ -106,7 +106,7 @@ export function SellerReplyList({ initial }: { initial: ReplyRow[] }) {
             className={`badge h-9 px-3 text-[11.5px] transition ${
               filter === option.key
                 ? "bg-leaf-600/20 text-leaf-100 ring-1 ring-leaf-400/30"
-                : "bg-white/[0.05] text-sand-100/55 hover:bg-white/[0.09]"
+                : "bg-white/[0.05] text-sand-100/70 hover:bg-white/[0.09]"
             }`}
           >
             {option.label}
@@ -133,7 +133,7 @@ export function SellerReplyList({ initial }: { initial: ReplyRow[] }) {
                     row.productNameBn
                   )}
                 </p>
-                <p className="mt-0.5 text-[11px] text-sand-100/45">
+                <p className="mt-0.5 text-[11px] text-sand-100/60">
                   {formatDateBn(row.createdAt)}
                   {row.sellerRating ? ` · সেলার রেটিং ${toBn(row.sellerRating)}/৫` : ""}
                 </p>
@@ -153,7 +153,7 @@ export function SellerReplyList({ initial }: { initial: ReplyRow[] }) {
             {row.tags.length ? (
               <div className="mt-1.5 flex flex-wrap gap-1.5">
                 {row.tags.map((tag) => (
-                  <span key={tag} className="badge bg-white/[0.05] text-[10px] text-sand-100/55">
+                  <span key={tag} className="badge bg-white/[0.05] text-[10px] text-sand-100/70">
                     {TAG_BN[tag] ?? tag}
                   </span>
                 ))}

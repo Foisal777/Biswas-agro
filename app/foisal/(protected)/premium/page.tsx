@@ -82,7 +82,7 @@ export default async function AdminPremiumPage() {
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div>
           <h1 className="text-xl font-bold">প্রিমিয়াম সাবস্ক্রিপশন</h1>
-          <p className="text-[12px] text-sand-100/45">
+          <p className="text-[12px] text-sand-100/60">
             {active.length}টি সক্রিয় · আনুমানিক মাসিক আয় ৳{Math.round(mrr)}
           </p>
         </div>
@@ -102,7 +102,7 @@ export default async function AdminPremiumPage() {
           { label: "এখন লাইভ দর্শক", value: sessions, tone: "text-leaf-200" },
         ].map((t) => (
           <div key={t.label} className="card p-4">
-            <p className="text-[10.5px] uppercase tracking-wide text-sand-100/40">{t.label}</p>
+            <p className="text-[10.5px] uppercase tracking-wide text-sand-100/60">{t.label}</p>
             <p className={`mt-1 text-xl font-bold ${t.tone}`}>{t.value}</p>
           </div>
         ))}
@@ -124,7 +124,7 @@ export default async function AdminPremiumPage() {
       <PremiumManager initial={subs} />
 
       {/* legend */}
-      <p className="px-1 text-[11px] leading-relaxed text-sand-100/35">
+      <p className="px-1 text-[11px] leading-relaxed text-sand-100/60">
         চালু করার নিয়ম: গ্রাহকের দেওয়া TrxID বিকাশ/নগদের এসএমএসের সাথে মিলিয়ে দেখুন → <b>যাচাই করে চালু করুন</b>{" "}
         → গ্রাহক তাঁর প্ল্যানের পুরো মেয়াদ (৩০ / ১৮২ / ৩৬৫ দিন) পাবেন এবং সাথে সাথেই লাইভ ক্যামেরার অ্যাক্সেস
         পাবেন। পেমেন্ট না মিললে <b>বাতিল করুন</b> — যে কারণ লিখবেন, গ্রাহক সেটি{" "}

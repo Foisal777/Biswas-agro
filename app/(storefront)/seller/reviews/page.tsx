@@ -107,11 +107,11 @@ export default async function SellerReviewPage() {
     <div className="container-x space-y-6 py-8 sm:py-12">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="text-[11px] uppercase tracking-wide text-sand-100/40">সেলার প্যানেল</p>
+          <p className="text-[11px] uppercase tracking-wide text-sand-100/60">সেলার প্যানেল</p>
           <h1 className="mt-0.5 text-[22px] font-bold sm:text-[26px]">
             রিভিউ ও অভিযোগ — {seller.name_bn}
           </h1>
-          <p className="mt-1 text-[12px] text-sand-100/50">
+          <p className="mt-1 text-[12px] text-sand-100/70">
             {toBn(unreplied)}টি রিভিউতে উত্তর দেওয়া বাকি · {toBn(openTickets)}টি অভিযোগ খোলা
           </p>
         </div>
@@ -126,30 +126,30 @@ export default async function SellerReviewPage() {
             <h2 className="text-[13.5px] font-bold text-sand-50">আপনার কোয়ালিটি স্কোর</h2>
             <p className="text-[20px] font-extrabold text-leaf-200">
               {toBn(Math.round(Number(quality.quality_score)))}
-              <span className="text-[10px] font-normal text-sand-100/35">/১০০</span>
+              <span className="text-[10px] font-normal text-sand-100/60">/১০০</span>
             </p>
           </div>
           <dl className="mt-2 grid grid-cols-3 gap-2 text-center">
             <div className="rounded-lg bg-white/[0.03] py-1.5">
-              <dt className="text-[9.5px] text-sand-100/35">গড় রেটিং</dt>
+              <dt className="text-[9.5px] text-sand-100/60">গড় রেটিং</dt>
               <dd className="text-[12.5px] font-semibold">
                 {toBn(Number(quality.avg_rating).toFixed(1))}/৫
               </dd>
             </div>
             <div className="rounded-lg bg-white/[0.03] py-1.5">
-              <dt className="text-[9.5px] text-sand-100/35">অভিযোগের হার</dt>
+              <dt className="text-[9.5px] text-sand-100/60">অভিযোগের হার</dt>
               <dd className="text-[12.5px] font-semibold">
                 {toBn(Math.round(Number(quality.complaint_rate)))}%
               </dd>
             </div>
             <div className="rounded-lg bg-white/[0.03] py-1.5">
-              <dt className="text-[9.5px] text-sand-100/35">সময়মতো ডেলিভারি</dt>
+              <dt className="text-[9.5px] text-sand-100/60">সময়মতো ডেলিভারি</dt>
               <dd className="text-[12.5px] font-semibold text-leaf-200">
                 {toBn(Math.round(Number(quality.on_time_rate)))}%
               </dd>
             </div>
           </dl>
-          <p className="mt-2 text-[10.5px] text-sand-100/35">
+          <p className="mt-2 text-[10.5px] text-sand-100/60">
             স্কোর কমলে অ্যাডমিন সতর্কবার্তা বা স্থগিতাদেশ দিতে পারেন। দ্রুত উত্তর ও সময়মতো
             ডেলিভারি স্কোর বাড়ায়।
           </p>
@@ -166,7 +166,7 @@ export default async function SellerReviewPage() {
         <ComplaintInbox initial={complaints} />
       </section>
 
-      <p className="text-[11px] leading-5 text-sand-100/35">
+      <p className="text-[11px] leading-5 text-sand-100/60">
         রিভিউ মুছে ফেলা যায় না — শুধুমাত্র একটি পাবলিক উত্তর দেওয়া যায়। সমাধান না হলে অ্যাডমিনের
         সাথে যোগাযোগ করুন।
       </p>

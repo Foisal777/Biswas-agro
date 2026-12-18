@@ -147,7 +147,7 @@ export function ProductBrowser({
           className="h-1.5 w-full cursor-pointer appearance-none rounded-full bg-white/15 accent-leaf-500"
           aria-label={t("সর্বোচ্চ দাম", "Maximum price")}
         />
-        <div className="mt-1.5 flex justify-between text-[11.5px] text-sand-100/50">
+        <div className="mt-1.5 flex justify-between text-[11.5px] text-sand-100/70">
           <span>৳৫০</span>
           <span className="font-semibold text-leaf-300">৳{effectiveMax}</span>
         </div>
@@ -210,7 +210,7 @@ export function ProductBrowser({
           ) : null}
         </button>
 
-        <span className="ml-auto hidden text-[12px] text-sand-100/45 sm:block">
+        <span className="ml-auto hidden text-[12px] text-sand-100/60 sm:block">
           {filtered.length} {t("টি পণ্য", "products")}
         </span>
       </div>

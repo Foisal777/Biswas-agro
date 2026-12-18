@@ -18,7 +18,7 @@ export default function AdminError({ error, reset }: { error: Error & { digest?:
         ⚠️
       </span>
       <h1 className="mt-4 text-xl font-bold">প্যানেলের এই অংশটি লোড হয়নি</h1>
-      <p className="mt-2 text-[13px] leading-relaxed text-sand-100/55">
+      <p className="mt-2 text-[13px] leading-relaxed text-sand-100/70">
         ডেটাবেস সংযোগ বা একটি কুয়েরি ব্যর্থ হয়েছে। আবার চেষ্টা করুন। বারবার হলে{" "}
         <Link href={`${ADMIN_BASE}/system-check`} className="text-leaf-300 underline">
           সিস্টেম চেক

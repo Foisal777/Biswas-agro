@@ -108,7 +108,7 @@ export function IdleGuard() {
           <Clock className="h-5 w-5" />
         </span>
         <h2 className="text-[15px] font-bold">নিষ্ক্রিয়তার কারণে লগআউট হচ্ছে</h2>
-        <p className="mt-1 text-[12px] text-sand-100/55">
+        <p className="mt-1 text-[12px] text-sand-100/70">
           {secondsLeft} সেকেন্ডের মধ্যে কিছু না করলে স্বয়ংক্রিয়ভাবে লগআউট হবে।
         </p>
 

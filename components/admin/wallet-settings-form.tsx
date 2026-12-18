@@ -110,7 +110,7 @@ export function WalletSettingsForm({
     <div className="mx-auto max-w-3xl space-y-4">
       <header>
         <h1 className="text-xl font-bold">ওয়ালেটের সীমা ও কমিশন</h1>
-        <p className="mt-1 text-[12.5px] leading-relaxed text-sand-100/50">
+        <p className="mt-1 text-[12.5px] leading-relaxed text-sand-100/70">
           কেউ আপনার লিংক দিয়ে খুললে তার প্রতিটি অর্ডার থেকে কত % কমিশন জমবে, আর সেই জমা টাকা
           থেকে একটি অর্ডারের সর্বোচ্চ কত % শোধ করা যাবে — দুটোই এখান থেকে। সেভ করলেই কার্যকর,
           ডিপ্লয় লাগে না।
@@ -120,29 +120,29 @@ export function WalletSettingsForm({
       {/* live money picture */}
       <div className="grid gap-3 sm:grid-cols-3">
         <div className="card p-4">
-          <p className="text-[10.5px] font-semibold uppercase tracking-wider text-sand-100/40">
+          <p className="text-[10.5px] font-semibold uppercase tracking-wider text-sand-100/60">
             কমিশন (৳১,০০০ অর্ডারে)
           </p>
           <p className="mt-1 text-lg font-bold text-leaf-300">{money(commissionOnSample, true)}</p>
-          <p className="mt-0.5 text-[10.5px] text-sand-100/40">
+          <p className="mt-0.5 text-[10.5px] text-sand-100/60">
             {form.commission_base === "subtotal" ? "পণ্যের দামের ওপর" : "গ্রাহক যে টাকা দিলেন তার ওপর"}
           </p>
         </div>
         <div className="card p-4">
-          <p className="text-[10.5px] font-semibold uppercase tracking-wider text-sand-100/40">
+          <p className="text-[10.5px] font-semibold uppercase tracking-wider text-sand-100/60">
             ওয়ালেট দিয়ে সর্বোচ্চ (৳১,০০০-এ)
           </p>
           <p className="mt-1 text-lg font-bold text-leaf-300">{money(walletOnSample, true)}</p>
-          <p className="mt-0.5 text-[10.5px] text-sand-100/40">
+          <p className="mt-0.5 text-[10.5px] text-sand-100/60">
             বাকি {money(cashOnSample, true)} গ্রাহক দেবেন
           </p>
         </div>
         <div className="card p-4">
-          <p className="text-[10.5px] font-semibold uppercase tracking-wider text-sand-100/40">
+          <p className="text-[10.5px] font-semibold uppercase tracking-wider text-sand-100/60">
             এখন ওয়ালেটে জমা আছে
           </p>
           <p className="mt-1 text-lg font-bold text-sand-100/80">{money(totalCredit, true)}</p>
-          <p className="mt-0.5 text-[10.5px] text-sand-100/40">{toBn(holders)} জনের ব্যালেন্স</p>
+          <p className="mt-0.5 text-[10.5px] text-sand-100/60">{toBn(holders)} জনের ব্যালেন্স</p>
         </div>
       </div>
 
@@ -155,7 +155,7 @@ export function WalletSettingsForm({
           <label className="flex items-start justify-between gap-3 rounded-xl border border-white/[0.07] bg-white/[0.02] p-3 sm:col-span-2">
             <span>
               <span className="block text-[12.5px] font-semibold">রেফারেল চালু</span>
-              <span className="mt-0.5 block text-[10.5px] leading-relaxed text-sand-100/40">
+              <span className="mt-0.5 block text-[10.5px] leading-relaxed text-sand-100/60">
                 বন্ধ করলে নতুন কেউ রেফার কোড নিতে পারবে না; আগের ব্যালেন্স ব্যবহারযোগ্য থাকবে।
               </span>
             </span>
@@ -178,7 +178,7 @@ export function WalletSettingsForm({
               onChange={(e) => set("commission_percent", Number(e.target.value))}
               className="input"
             />
-            <span className="mt-1 block text-[10.5px] text-sand-100/40">
+            <span className="mt-1 block text-[10.5px] text-sand-100/60">
               ইনভাইট করা গ্রাহকের প্রতিটি অর্ডারেই — শুধু প্রথমটায় নয়।
             </span>
           </label>
@@ -194,7 +194,7 @@ export function WalletSettingsForm({
               onChange={(e) => set("wallet_max_percent", Number(e.target.value))}
               className="input"
             />
-            <span className="mt-1 block text-[10.5px] text-sand-100/40">
+            <span className="mt-1 block text-[10.5px] text-sand-100/60">
               গ্রাহক এই শতাংশের বেশি ওয়ালেট থেকে দিতে পারবেন না।
             </span>
           </label>
@@ -232,7 +232,7 @@ export function WalletSettingsForm({
               onChange={(e) => set("min_order", Number(e.target.value))}
               className="input"
             />
-            <span className="mt-1 block text-[10.5px] text-sand-100/40">
+            <span className="mt-1 block text-[10.5px] text-sand-100/60">
               এই টাকার কম অর্ডারে কমিশন জমা হবে না। ০ দিলে সব অর্ডারেই।
             </span>
           </label>
@@ -260,7 +260,7 @@ export function WalletSettingsForm({
         </div>
       </section>
 
-      <p className="rounded-2xl border border-white/[0.06] bg-white/[0.02] px-4 py-3 text-[11px] leading-relaxed text-sand-100/45">
+      <p className="rounded-2xl border border-white/[0.06] bg-white/[0.02] px-4 py-3 text-[11px] leading-relaxed text-sand-100/60">
         এই পাতার প্রতিটি পরিবর্তন <b>সাথে সাথে</b> কার্যকর হয় — চেকআউটের ওয়ালেট সীমা পরের পেজ
         লোডেই নতুন সংখ্যা দেখাবে, আর পরের ডেলিভারিতে কমিশন নতুন হিসাবে জমবে। প্রতিটি সেভ{" "}
         <b>অডিট লগে</b> ওঠে।

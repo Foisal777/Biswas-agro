@@ -104,7 +104,7 @@ export function SecurityPanel({ email }: { email: string | null }) {
           <Mail className="h-4 w-4" />
         </span>
         <div className="min-w-0">
-          <p className="text-[11px] uppercase tracking-wider text-sand-100/40">লগইন ইমেইল</p>
+          <p className="text-[11px] uppercase tracking-wider text-sand-100/60">লগইন ইমেইল</p>
           <p className="truncate text-[13px] font-semibold">{email ?? "—"}</p>
         </div>
         <span className="ml-auto inline-flex items-center gap-1 rounded-full bg-leaf-600/15 px-2.5 py-1 text-[10.5px] font-semibold text-leaf-700">
@@ -115,7 +115,7 @@ export function SecurityPanel({ email }: { email: string | null }) {
       <form onSubmit={changePassword} className="card space-y-4 p-4 sm:p-5">
         <div>
           <h3 className="text-[13.5px] font-semibold">পাসওয়ার্ড পরিবর্তন</h3>
-          <p className="mt-0.5 text-[11.5px] text-sand-100/45">
+          <p className="mt-0.5 text-[11.5px] text-sand-100/60">
             কমপক্ষে ৮ অক্ষর — অক্ষর ও সংখ্যা মিশিয়ে দিলে আরও নিরাপদ
           </p>
         </div>
@@ -173,7 +173,7 @@ export function SecurityPanel({ email }: { email: string | null }) {
       <div className="card space-y-3 p-4 sm:p-5">
         <div>
           <h3 className="text-[13.5px] font-semibold">সেশন</h3>
-          <p className="mt-0.5 text-[11.5px] text-sand-100/45">
+          <p className="mt-0.5 text-[11.5px] text-sand-100/60">
             কোনো ডিভাইস হারিয়ে গেলে বা অন্য কারো প্রবেশ সন্দেহ হলে সব জায়গা থেকে লগআউট করুন।
           </p>
         </div>
@@ -190,7 +190,7 @@ export function SecurityPanel({ email }: { email: string | null }) {
 
       <Link
         href="/account/profile"
-        className="block text-center text-[12px] text-sand-100/45 hover:text-leaf-200"
+        className="block text-center text-[12px] text-sand-100/60 hover:text-leaf-200"
       >
         প্রোফাইল ও ঠিকানা সেটিংস →
       </Link>
