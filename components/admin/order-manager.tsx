@@ -313,6 +313,16 @@ export function OrderManager({ initial, dbReady }: { initial: Order[]; dbReady: 
                   <td className="px-3 py-2.5 text-right font-semibold">
                     <span className="inline-flex items-center gap-1.5">
                       {money(Number(o.total), true)}
+                      <Link
+                        href={adminHref(`orders/${o.order_no}/label`)}
+                        target="_blank"
+                        onClick={(e) => e.stopPropagation()}
+                        className="rounded-lg p-1.5 text-sand-100/40 hover:bg-leaf-600/15 hover:text-leaf-200"
+                        aria-label={`অর্ডার ${o.order_no}-এর রসিদ ও QR`}
+                        title="রসিদ / ইনভয়েস + QR"
+                      >
+                        <Printer className="h-3.5 w-3.5" />
+                      </Link>
                       <button
                         onClick={(e) => {
                           e.stopPropagation();
@@ -625,12 +635,16 @@ export function OrderManager({ initial, dbReady }: { initial: Order[]; dbReady: 
               >
                 <Trash2 className="h-3.5 w-3.5" /> অর্ডার মুছুন
               </button>
-              <button onClick={() => window.print()} className="btn-ghost btn-sm">
-                <Printer className="h-3.5 w-3.5" /> ইনভয়েস প্রিন্ট
-              </button>
               <Link
                 href={adminHref(`orders/${selected.order_no}/label`)}
                 className="btn-primary btn-sm"
+                target="_blank"
+              >
+                <Printer className="h-3.5 w-3.5" /> ইনভয়েস / রসিদ প্রিন্ট
+              </Link>
+              <Link
+                href={adminHref(`orders/${selected.order_no}/label`)}
+                className="btn-ghost btn-sm"
                 target="_blank"
               >
                 <QrCode className="h-3.5 w-3.5" /> শিপিং লেবেল + QR
