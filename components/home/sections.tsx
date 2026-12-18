@@ -5,6 +5,7 @@ import { ArrowRight, Clock, ShieldCheck, Snowflake } from "lucide-react";
 import { ProductGrid } from "@/components/product-card";
 import { SectionHeader, ViewAll } from "@/components/ui";
 import dynamic from "next/dynamic";
+import { LocalizedText } from "@/components/i18n/localized-text";
 import { TrustStrip } from "@/components/home/trust-strip";
 import { Reveal } from "@/components/3d/reveal";
 import { LiveFarmsStrip } from "@/components/home/live-farms";
@@ -67,9 +68,21 @@ export function CategoryGrid({ categories }: { categories: Category[] }) {
     <>
     <Reveal><section className="section container-x" aria-labelledby="cat-heading">
       <SectionHeader
-        eyebrow="৯টি ক্যাটাগরি"
-        title={<span id="cat-heading">আপনার রান্নাঘরের সব কিছু, এক জায়গায়</span>}
-        subtitle="প্রতিটি ক্যাটাগরির পণ্য আসে সরাসরি নির্বাচিত খামার থেকে — আজ তোলা, আজই পাঠানো।"
+        eyebrow="ক্যাটাগরি"
+        title={
+          <span id="cat-heading">
+            <LocalizedText
+              bn="আপনার রান্নাঘরের সব কিছু, এক জায়গায়"
+              en="Everything for your kitchen, in one place"
+            />
+          </span>
+        }
+        subtitle={
+          <LocalizedText
+            bn="প্রতিটি ক্যাটাগরির পণ্য আসে সরাসরি নির্বাচিত খামার থেকে — আজ তোলা, আজই পাঠানো।"
+            en="Every category ships straight from a chosen farm — picked today, sent today."
+          />
+        }
         action={<ViewAll href="/categories" label="সব ক্যাটাগরি" />}
       />
       {!categories.length ? (
@@ -107,9 +120,12 @@ export function CategoryGrid({ categories }: { categories: Category[] }) {
                 <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-ink-950/85 text-sm ring-1 ring-white/15 backdrop-blur">
                   {c.icon}
                 </span>
-                <p className="min-w-0 flex-1 pt-1.5 text-[13.5px] font-bold leading-[1.15] text-white [text-shadow:0_1px_6px_rgba(0,0,0,0.9)]">
-                  {c.name_bn}
-                </p>
+                <LocalizedText
+                  as="p"
+                  bn={c.name_bn}
+                  en={c.name_en}
+                  className="min-w-0 flex-1 pt-1.5 text-[13.5px] font-bold leading-[1.15] text-white [text-shadow:0_1px_6px_rgba(0,0,0,0.9)]"
+                />
               </div>
             </div>
             <div className="absolute inset-x-0 bottom-0 flex items-center justify-end gap-1 p-2.5">
