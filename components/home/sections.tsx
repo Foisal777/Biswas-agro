@@ -66,7 +66,7 @@ export type HomeData = {
 export function CategoryGrid({ categories }: { categories: Category[] }) {
   return (
     <>
-    <Reveal><section className="section container-x" aria-labelledby="cat-heading">
+    <Reveal><section className="section cv-auto container-x" aria-labelledby="cat-heading">
       <SectionHeader
         eyebrow="ক্যাটাগরি"
         title={
@@ -117,7 +117,7 @@ export function CategoryGrid({ categories }: { categories: Category[] }) {
                   old bottom caption sat over the busiest part of the picture and
                   at 13px it was unreadable on a phone — the owner's complaint. */}
               <div className="absolute inset-x-0 top-0 flex items-start gap-2 bg-gradient-to-b from-ink-950/95 via-ink-950/70 to-transparent p-2.5">
-                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-ink-950/85 text-sm ring-1 ring-white/15 backdrop-blur">
+                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-ink-950/90 text-sm ring-1 ring-white/15">
                   {c.icon}
                 </span>
                 <LocalizedText
@@ -129,8 +129,8 @@ export function CategoryGrid({ categories }: { categories: Category[] }) {
               </div>
             </div>
             <div className="absolute inset-x-0 bottom-0 flex items-center justify-end gap-1 p-2.5">
-              <span className="flex items-center gap-1 rounded-full bg-white/10 px-2 py-0.5 text-[10.5px] font-semibold text-leaf-200 backdrop-blur transition group-hover:bg-leaf-500/25">
-                দেখুন <ArrowRight className="h-3 w-3" />
+              <span className="flex items-center gap-1 rounded-full bg-ink-950/85 px-2 py-0.5 text-[10.5px] font-semibold text-[#dcefd2] transition group-hover:bg-leaf-700 group-hover:text-white">
+                দেখুন <ArrowRight className="h-3 w-3" aria-hidden />
               </span>
             </div>
           </Link>
@@ -257,7 +257,7 @@ export function FreshPicks({ products }: { products: Product[] }) {
 export function FarmerGrid({ farmers }: { farmers: Farmer[] }) {
   return (
     <>
-    <Reveal><section className="section container-x">
+    <Reveal><section className="section cv-auto container-x">
       <SectionHeader
         eyebrow="আমাদের কৃষক"
         title="যাঁদের হাতের ছোঁয়ায় আপনার খাবার"
@@ -272,17 +272,17 @@ export function FarmerGrid({ farmers }: { farmers: Farmer[] }) {
                 <Image src={f.image} alt={f.name_bn} fill sizes="(max-width: 640px) 100vw, 25vw" className="object-cover" />
               ) : null}
               <div className="absolute inset-0 bg-gradient-to-t from-ink-950/95 via-ink-950/30 to-transparent" />
-              <span className="absolute right-2.5 top-2.5 badge bg-ink-950/80 text-leaf-200 backdrop-blur">
+              <span className="absolute right-2.5 top-2.5 badge bg-ink-950/90 text-[#dcefd2]">
                 {f.years}+ বছর
               </span>
               <div className="absolute inset-x-0 bottom-0 p-3.5">
-                <p className="text-[14px] font-semibold">{f.name_bn}</p>
-                <p className="text-[11.5px] text-leaf-300">📍 {f.location_bn}</p>
+                <p className="text-[14px] font-semibold text-white">{f.name_bn}</p>
+                <p className="text-[11.5px] text-[#b9e0a5]">📍 {f.location_bn}</p>
               </div>
             </div>
             <div className="p-3.5">
               <p className="line-clamp-3 text-[12.5px] leading-relaxed text-sand-100/70">{f.story_bn}</p>
-              <p className="mt-2.5 text-[11px] font-semibold uppercase tracking-wider text-leaf-300/70">
+              <p className="mt-2.5 text-[11px] font-semibold uppercase tracking-wider text-leaf-700">
                 {f.specialty_bn}
               </p>
             </div>
@@ -297,7 +297,7 @@ export function FarmerGrid({ farmers }: { farmers: Farmer[] }) {
 export function BlogGrid({ posts }: { posts: BlogPost[] }) {
   return (
     <>
-    <Reveal><section className="section container-x">
+    <Reveal><section className="section cv-auto container-x">
       <SectionHeader
         eyebrow="ব্লগ ও স্বাস্থ্য টিপস"
         title="স্বাস্থ্যকর খাওয়ার ছোট ছোট পাঠ"
@@ -311,7 +311,7 @@ export function BlogGrid({ posts }: { posts: BlogPost[] }) {
               {p.cover ? (
                 <Image src={p.cover} alt={p.title_bn} fill sizes="(max-width: 768px) 100vw, 33vw" className="object-cover transition-transform duration-500 group-hover:scale-105" />
               ) : null}
-              <span className="absolute left-3 top-3 badge bg-leaf-600/85 text-white backdrop-blur">
+              <span className="absolute left-3 top-3 badge bg-leaf-700 text-white">
                 {p.tag_bn}
               </span>
             </div>
@@ -410,7 +410,7 @@ export function Trust() {
 export function FaqBlock({ items }: { items: { q: string; a: string }[] }) {
   if (!items.length) return null;
   return (
-    <section className="section container-x">
+    <section className="section cv-auto container-x">
       <SectionHeader
         eyebrow="সাহায্য কেন্দ্র"
         title="সাধারণ প্রশ্ন ও উত্তর"

@@ -30,7 +30,7 @@ export function WhyChooseUs({ items }: { items: Item[] }) {
   if (!items.length) return null;
 
   return (
-    <section className="section container-x" aria-labelledby="why-heading">
+    <section className="section cv-auto container-x" aria-labelledby="why-heading">
       <SectionHeader
         eyebrow="কেন বিশ্বাস এগ্রো"
         align="center"
@@ -83,7 +83,7 @@ export function WhyChooseUs({ items }: { items: Item[] }) {
                         behind the row — otherwise four collapsed rows look
                         like a table of contents with nothing to read. */}
                     {!isOpen && (
-                      <span className="mt-0.5 block truncate text-[12px] text-neu-muted/70">
+                      <span className="mt-0.5 block truncate text-[12px] text-neu-muted">
                         {t(item.bodyBn, item.bodyEn)}
                       </span>
                     )}

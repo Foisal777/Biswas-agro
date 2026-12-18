@@ -62,7 +62,7 @@
   --leaf-50: 240 248 235;
   --leaf-100: 15 61 34;
   --leaf-200: 21 101 52;
-  --leaf-300: 34 139 60;
+  --leaf-300: 21 128 61; /* #15803d — lifts text-leaf-300 links to >= 4.8:1 on warm paper */
   --leaf-400: 74 180 90;
   --leaf-500: 132 204 22;
   --leaf-600: 21 128 61;
@@ -103,7 +103,8 @@
       radial-gradient(60% 45% at 50% -10%, rgba(255, 253, 246, 0.95), rgba(250, 246, 236, 0) 65%),
       radial-gradient(45% 35% at 100% 0%, rgba(196, 99, 63, 0.07), rgba(250, 246, 236, 0) 60%),
       radial-gradient(50% 40% at 0% 100%, rgba(132, 204, 22, 0.08), rgba(250, 246, 236, 0) 60%);
-    background-attachment: fixed;
+    /* Avoid background-attachment: fixed — it forces full-viewport repaints on
+       every scroll frame on mobile and laptop GPUs. */
   }
 
   ::selection {
@@ -1404,7 +1405,7 @@
   height: 100%;
   transform-style: preserve-3d;
   transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
-  will-change: transform;
+  /* No permanent will-change: 60+ product cards would hold 60+ GPU layers. */
 }
 .tilt-card > .tilt-glare {
   position: absolute;
@@ -1421,13 +1422,18 @@
   opacity: 0;
   transform: translateY(26px);
   transition:
-    opacity 0.7s cubic-bezier(0.22, 1, 0.36, 1),
-    transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
-  will-change: opacity, transform;
+    opacity 0.55s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .reveal-visible {
   opacity: 1;
   transform: translateY(0);
+}
+
+/* --- offscreen rendering skip for below-the-fold sections --- */
+.cv-auto {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 600px;
 }
 
 /* --- hero 3D scene --- */

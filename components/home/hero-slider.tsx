@@ -3,9 +3,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { ArrowRight, ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
 import type { HeroSlide } from "@/lib/types";
-import { HeroScene } from "@/components/3d/hero-scene";
+
+/* Lazy-load the decorative desktop-only 3D ring so it stays off the mobile
+   bundle and never competes with the LCP hero image. */
+const HeroScene = dynamic(() => import("@/components/3d/hero-scene").then((m) => m.HeroScene), {
+  ssr: false,
+});
 
 /* ==========================================================================
    HeroSlider — the admin-managed carousel below the header
@@ -39,8 +45,10 @@ export function HeroSlider({ slides, autoplayMs = 6000, showArrows = true, showD
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
   const [reduceMotion, setReduceMotion] = useState(false);
-  /** Slides beyond the first mount only after the first paint. */
+  /** Slides beyond the first mount only after the first transition. */
   const [hydratedAll, setHydratedAll] = useState(false);
+  /** Decorative desktop 3D ring mounts only on wide viewports after hydration. */
+  const [showRing, setShowRing] = useState(false);
   const touchStart = useRef<{ x: number; y: number } | null>(null);
   const container = useRef<HTMLDivElement>(null);
 
@@ -50,6 +58,29 @@ export function HeroSlider({ slides, autoplayMs = 6000, showArrows = true, showD
     const onChange = () => setReduceMotion(query.matches);
     query.addEventListener("change", onChange);
     return () => query.removeEventListener("change", onChange);
+  }, []);
+
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 1024px)");
+    const sync = () => setShowRing(mq.matches);
+    // Defer mount until idle so the 4 decorative ring images never compete with the LCP hero image.
+    const w = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    let idleId: number | undefined;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    if (typeof w.requestIdleCallback === "function") {
+      idleId = w.requestIdleCallback(sync, { timeout: 1500 });
+    } else {
+      timer = setTimeout(sync, 600);
+    }
+    mq.addEventListener("change", sync);
+    return () => {
+      if (idleId !== undefined) w.cancelIdleCallback?.(idleId);
+      if (timer) clearTimeout(timer);
+      mq.removeEventListener("change", sync);
+    };
   }, []);
 
   /* The other slides mount on the FIRST transition, not on a timer. Mounting
@@ -209,7 +240,7 @@ export function HeroSlider({ slides, autoplayMs = 6000, showArrows = true, showD
               </h1>
 
               {slide.subtitle_bn ? (
-                <p className="mt-2 max-w-md text-[clamp(.82rem,1.9vw,1.02rem)] leading-relaxed opacity-85">
+                <p className="mt-2 max-w-md text-[clamp(.82rem,1.9vw,1.02rem)] leading-relaxed text-white/95">
                   {slide.subtitle_bn}
                 </p>
               ) : null}
@@ -224,7 +255,7 @@ export function HeroSlider({ slides, autoplayMs = 6000, showArrows = true, showD
                 {slide.secondary_label_bn && slide.secondary_href ? (
                   <Link
                     href={slide.secondary_href}
-                    className="btn min-h-[44px] border border-white/40 bg-white/35 px-5 text-[13.5px] text-white hover:bg-white/45"
+                    className="btn min-h-[44px] border border-white/60 bg-black/45 px-5 text-[13.5px] text-white hover:bg-black/60"
                   >
                     {slide.secondary_label_bn}
                   </Link>
@@ -234,23 +265,25 @@ export function HeroSlider({ slides, autoplayMs = 6000, showArrows = true, showD
           </div>
         </div>
 
-        {/* 3D produce ring - the redesign signature layer (desktop only) */}
-        <HeroScene compact />
+        {/* 3D produce ring - the redesign signature layer (desktop only, idle-mounted) */}
+        {showRing && !reduceMotion ? <HeroScene compact /> : null}
 
         {/* ---- arrows ---- */}
         {showArrows && count > 1 ? (
           <>
             <button
+              type="button"
               onClick={prev}
               aria-label="আগের স্লাইড"
-              className="neu-icon-btn absolute left-3 top-1/2 z-[4] hidden h-10 w-10 -translate-y-1/2 !bg-neu-surface/80 sm:block"
+              className="neu-icon-btn absolute left-3 top-1/2 z-[4] hidden h-10 w-10 -translate-y-1/2 !bg-neu-surface/90 sm:grid"
             >
               <ChevronLeft className="h-5 w-5" />
             </button>
             <button
+              type="button"
               onClick={next}
               aria-label="পরের স্লাইড"
-              className="neu-icon-btn absolute right-3 top-1/2 z-[4] hidden h-10 w-10 -translate-y-1/2 !bg-neu-surface/80 sm:block"
+              className="neu-icon-btn absolute right-3 top-1/2 z-[4] hidden h-10 w-10 -translate-y-1/2 !bg-neu-surface/90 sm:grid"
             >
               <ChevronRight className="h-5 w-5" />
             </button>
@@ -259,21 +292,25 @@ export function HeroSlider({ slides, autoplayMs = 6000, showArrows = true, showD
 
         {/* ---- controls ---- */}
         {count > 1 ? (
-          <div className="absolute bottom-3 left-0 right-0 z-[4]">
+          <div className="absolute bottom-2 left-0 right-0 z-[4]">
             <div className="container-x flex items-center justify-between gap-3">
               {showDots ? (
-                <div className="flex items-center gap-1.5" role="tablist" aria-label="স্লাইড বাছাই">
+                <div className="flex items-center" role="group" aria-label="স্লাইড বাছাই">
                   {slides.map((item, i) => (
                     <button
                       key={item.id}
-                      role="tab"
-                      aria-selected={i === index}
+                      type="button"
+                      aria-current={i === index ? "true" : undefined}
                       aria-label={`${i + 1} নম্বর স্লাইড`}
                       onClick={() => go(i)}
-                      className={`h-1.5 rounded-full transition-all ${
-                        i === index ? "w-6 bg-neu-accent" : "w-1.5 bg-neu-ink/25 hover:bg-neu-ink/45"
-                      }`}
-                    />
+                      className="grid min-h-[28px] min-w-[28px] place-items-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                    >
+                      <span
+                        className={`block h-1.5 rounded-full transition-all ${
+                          i === index ? "w-6 bg-limeleaf" : "w-1.5 bg-white/55 hover:bg-white/80"
+                        }`}
+                      />
+                    </button>
                   ))}
                 </div>
               ) : (
@@ -281,11 +318,12 @@ export function HeroSlider({ slides, autoplayMs = 6000, showArrows = true, showD
               )}
 
               <button
+                type="button"
                 onClick={() => setPaused((p) => !p)}
                 aria-label={paused ? "চালু করুন" : "বিরতি"}
-                className="neu-icon-btn h-8 w-8 !bg-neu-surface/80"
+                className="neu-icon-btn h-9 w-9 !bg-neu-surface/90"
               >
-                {paused ? <Play className="h-3 w-3" /> : <Pause className="h-3 w-3" />}
+                {paused ? <Play className="h-3.5 w-3.5" /> : <Pause className="h-3.5 w-3.5" />}
               </button>
             </div>
           </div>

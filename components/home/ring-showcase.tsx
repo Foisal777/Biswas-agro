@@ -216,6 +216,7 @@ export function RingShowcase({
   const suppressClick = useRef(false);
   const lastTouch = useRef(0);
   const tabHiddenRef = useRef(false);
+  const inViewRef = useRef(false);
 
   const boxRef = useRef(box);
   boxRef.current = box;
@@ -300,7 +301,7 @@ export function RingShowcase({
          not — the wheel sits low on a phone and slightly below the fold on a
          laptop, and a pause that depended on where the pointer happened to be
          left the wheel frozen after every single interaction. */
-      const spinning = enabled && !pausedRef.current && !tabHiddenRef.current;
+      const spinning = enabled && !pausedRef.current && !tabHiddenRef.current && inViewRef.current;
       const diff = target.current - angle.current;
 
       if (enabled) {
@@ -357,12 +358,25 @@ export function RingShowcase({
     frameRef.current = frame;
   }, [frame]);
 
-  /* A plain self-scheduling loop for the whole life of the component.
-     It is not started/stopped by effects at all — effects are the thing that
-     kept losing the start (a re-render cancelled the rAF and the replacement
-     effect saw nothing new to react to). One mount, one loop, and `frame()`
-     decides what (if anything) to do each tick. `frame` itself reads only
-     refs, so the loop never needs the latest closure. */
+  /* Observe whether the ring is on screen so offscreen frames never burn CPU. */
+  useEffect(() => {
+    const el = stageEl.current;
+    if (!el || typeof IntersectionObserver === "undefined") {
+      inViewRef.current = true;
+      return;
+    }
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        inViewRef.current = entry.isIntersecting;
+      },
+      { rootMargin: "150px 0px" }
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+
+  /* A plain self-scheduling loop for the whole life of the component,
+     idling at near-zero cost whenever the ring is scrolled off screen. */
   useEffect(() => {
     let id = 0;
     let last = 0;
@@ -374,7 +388,9 @@ export function RingShowcase({
          stall and motion should simply continue from where it was. */
       const dt = last ? Math.min(17, now - last) : 16.7;
       last = now;
-      frameRef.current(dt);
+      if (inViewRef.current || snap.current !== null) {
+        frameRef.current(dt);
+      }
       id = requestAnimationFrame(tick);
     };
     id = requestAnimationFrame(tick);
@@ -796,7 +812,7 @@ export function RingShowcase({
                   onFocus={(e) => {
                     if (!isFront) focusCard(i, e.target as HTMLElement);
                   }}
-                  className="absolute left-1/2 top-1/2 flex flex-col overflow-hidden rounded-[1.4rem] border border-white/85 bg-neu-surface shadow-neu-sm [backface-visibility:hidden] [will-change:transform]"
+                  className="absolute left-1/2 top-1/2 flex flex-col overflow-hidden rounded-[1.4rem] border border-white/85 bg-neu-surface shadow-neu-sm [backface-visibility:hidden]"
                   style={{
                     width: box.cardW,
                     height: box.cardH,
@@ -825,7 +841,7 @@ export function RingShowcase({
                         {toBn(off)}% {t("ছাড়", "OFF")}
                       </span>
                     ) : p.badge_bn ? (
-                      <span className="absolute left-2 top-2 rounded-full bg-ink-950/80 px-2 py-0.5 text-[10px] font-semibold text-white backdrop-blur">
+                      <span className="absolute left-2 top-2 rounded-full bg-ink-950/90 px-2 py-0.5 text-[10px] font-semibold text-white">
                         {p.badge_bn}
                       </span>
                     ) : null}

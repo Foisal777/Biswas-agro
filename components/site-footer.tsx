@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useState, useSyncExternalStore, type ReactNode } from "react";
 import Link from "next/link";
 import { ChevronDown, Clock, Mail, MapPin, Phone, Sprout } from "lucide-react";
 import { useLocale } from "@/lib/locale";
@@ -56,7 +56,7 @@ export function SiteFooter({
   }));
 
   return (
-    <footer className="mt-16 bg-forest-950 text-[#eef5e6] sm:mt-20">
+    <footer className="cv-auto mt-16 bg-forest-950 text-[#eef5e6] sm:mt-20">
       {/* No card, no radius, no shadow. The footer used to be a neu-raised
           panel floating inside the page with a 30-36 px radius and two glow
           blobs behind it — the last "frame" a visitor saw on the way out. It
@@ -73,7 +73,7 @@ export function SiteFooter({
                 emblem, wordmark, wave and tagline — on a plate, which at this
                 size was a second logo box inside the footer box. */}
             <Link href="/" className="inline-flex items-baseline gap-2">
-              <span className="text-[20px] font-extrabold leading-none tracking-tight text-neu-ink">
+              <span className="text-[20px] font-extrabold leading-none tracking-tight text-[#eef5e6]">
                 বিশ্বাস <span className="text-limeleaf">এগ্রো</span>
               </span>
               <span className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#b9e0a5]">
@@ -87,7 +87,7 @@ export function SiteFooter({
                 "Since 2021 Biswas Agro has delivered safe, traceable food from Bangladeshi farmers directly to families — no middlemen, no harmful chemicals."
               )}
             </p>
-            <p className="mt-4 inline-flex items-center gap-2 rounded-full bg-[#c4633f] px-3.5 py-1.5 text-[12.5px] font-semibold text-white">
+            <p className="mt-4 inline-flex items-center gap-2 rounded-full bg-[#a64f30] px-3.5 py-1.5 text-[12.5px] font-semibold text-white">
               <Sprout className="h-3.5 w-3.5" aria-hidden />
               {t("বিশুদ্ধতার আস্থায়, খামার থেকে আপনার ঘরে", "Trust in purity — from our farms to your home")}
             </p>
@@ -199,38 +199,58 @@ function LegalLink({ href, children }: { href: string; children: ReactNode }) {
  * layout jump). From `md` the button is inert: every group is open and the
  * chevron disappears.
  */
+function useIsDesktopMd() {
+  return useSyncExternalStore(
+    (onChange) => {
+      const mq = window.matchMedia("(min-width: 768px)");
+      mq.addEventListener("change", onChange);
+      return () => mq.removeEventListener("change", onChange);
+    },
+    () => window.matchMedia("(min-width: 768px)").matches,
+    () => false
+  );
+}
+
 function FooterGroup({ id, title, links }: { id: string; title: string; links: FooterLink[] }) {
   const { t } = useLocale();
   const [open, setOpen] = useState(false);
+  const isDesktop = useIsDesktopMd();
   const panelId = `footer-${id}`;
+  const headingLabel = (
+    <span className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.18em] text-limeleaf">
+      <span aria-hidden className="h-0.5 w-5 rounded-full bg-limeleaf/50" />
+      {title}
+    </span>
+  );
 
   return (
     <div className="border-b border-white/10 md:border-0">
-      <h4 className="md:mb-3">
-        <button
-          type="button"
-          aria-expanded={open}
-          aria-controls={panelId}
-          onClick={() => setOpen((v) => !v)}
-          className="group flex w-full items-center justify-between gap-3 py-3.5 text-left md:pointer-events-none md:py-0"
-        >
-          <span className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.18em] text-limeleaf">
-            <span aria-hidden className="h-0.5 w-5 rounded-full bg-neu-accent/50" />
-            {title}
-          </span>
-          <ChevronDown
-            aria-hidden
-            className={`h-4 w-4 shrink-0 text-neu-faint transition-transform duration-300 md:hidden ${
-              open ? "rotate-180 text-neu-accent-strong" : ""
-            }`}
-          />
-        </button>
-      </h4>
+      <h2 className="md:mb-3">
+        {isDesktop ? (
+          <span className="flex w-full items-center py-0 text-left">{headingLabel}</span>
+        ) : (
+          <button
+            type="button"
+            aria-expanded={open}
+            aria-controls={panelId}
+            onClick={() => setOpen((v) => !v)}
+            className="group flex w-full items-center justify-between gap-3 py-3.5 text-left"
+          >
+            {headingLabel}
+            <ChevronDown
+              aria-hidden
+              className={`h-4 w-4 shrink-0 text-[#b9e0a5] transition-transform duration-300 ${
+                open ? "rotate-180 text-limeleaf" : ""
+              }`}
+            />
+          </button>
+        )}
+      </h2>
 
       <div
         id={panelId}
         className={`grid transition-[grid-template-rows,opacity] duration-300 ease-out md:!grid-rows-[1fr] md:opacity-100 ${
-          open ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"
+          open || isDesktop ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"
         }`}
       >
         <ul className="overflow-hidden pb-2 md:pb-0">
