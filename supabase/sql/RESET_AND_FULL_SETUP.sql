@@ -51,6 +51,7 @@
 --   36  36_lock_client_writes.sql
 --   37  37_lock_cameras_and_leftovers.sql
 --   38  38_bd_districts_and_cms_fixes.sql
+--   39  39_blog_english.sql
 --
 -- এরপর (আলাদা ফাইল, এই ফাইলে নেই — ইচ্ছা করেই):
 --   • MAKE_ADMINS.sql        → নিজেকে (ও ২–৩ জনকে) admin বানান
@@ -9513,6 +9514,45 @@ select json_build_object(
   'inside_dhaka',     (select count(*) from public.delivery_charges where scope = 'inside_dhaka'),
   'hero_with_image',  (select count(*) from public.hero_slides where coalesce(image_url, '') <> ''),
   'settings_keys',    (select count(*) from public.site_settings)
+) as summary;
+
+-- ############################################################################
+-- ## SECTION 39 — 39_blog_english.sql
+-- ############################################################################
+
+-- ============================================================================
+-- 39_blog_english.sql — English columns for the blog
+-- ============================================================================
+-- WHY / কেন
+--   The language switch can repaint chrome from a client dictionary, but a blog
+--   post IS text, and that text lives in the database. These three optional
+--   columns hold the owner's English copy. Anything left empty falls back to the
+--   Bangla column in the UI (components/blog/localized-blog.tsx), so a post
+--   without a translation still reads correctly instead of going blank.
+--
+--   title_en already existed from 03_catalog_tables.sql; this file adds the
+--   rest. Safe to run any number of times (IF NOT EXISTS).
+-- ============================================================================
+
+alter table public.blog_posts
+  add column if not exists excerpt_en text,
+  add column if not exists content_en text,
+  add column if not exists tag_en     text;
+
+comment on column public.blog_posts.content_en is
+  'English body (markdown). Empty → the Bangla body is shown.';
+
+comment on column public.blog_posts.excerpt_en is
+  'English summary. Empty → excerpt_bn is shown.';
+
+select json_build_object(
+  'blog_en_columns', (
+    select json_agg(column_name order by ordinal_position)
+      from information_schema.columns
+     where table_schema = 'public'
+       and table_name = 'blog_posts'
+       and column_name like '%\_en'
+  )
 ) as summary;
 
 -- ############################################################################

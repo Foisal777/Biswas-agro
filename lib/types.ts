@@ -423,6 +423,12 @@ export type BlogPost = {
   title_bn: string;
   excerpt_bn: string | null;
   content_bn: string;
+  /* Optional English copy, written by the owner in the panel. Anything left
+     empty falls back to the Bangla text (see components/blog/localized-blog). */
+  title_en?: string | null;
+  excerpt_en?: string | null;
+  content_en?: string | null;
+  tag_en?: string | null;
   cover: string | null;
   author_bn: string;
   tag_bn: string;

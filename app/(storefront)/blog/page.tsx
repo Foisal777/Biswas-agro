@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { BlogText } from "@/components/blog/localized-blog";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, Clock } from "lucide-react";
@@ -57,9 +58,9 @@ export default async function BlogPage() {
               <Clock className="h-3 w-3" /> {featured.read_minutes} মিনিট পড়া · {formatDateBn(featured.published_at)}
             </p>
             <h2 className="mt-2.5 text-[20px] font-bold leading-snug group-hover:text-leaf-200 sm:text-2xl">
-              {featured.title_bn}
+              <BlogText bn={featured.title_bn} en={featured.title_en} />
             </h2>
-            <p className="mt-2.5 text-[13px] leading-relaxed text-sand-100/55">{featured.excerpt_bn}</p>
+            <p className="mt-2.5 text-[13px] leading-relaxed text-sand-100/55"><BlogText bn={featured.excerpt_bn} en={featured.excerpt_en} /></p>
             <span className="mt-4 inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-leaf-300">
               পুরো লেখা পড়ুন <ArrowRight className="h-4 w-4 transition group-hover:translate-x-0.5" />
             </span>
@@ -110,9 +111,9 @@ export default async function BlogPage() {
                 {post.read_minutes} মিনিট · {formatDateBn(post.published_at)}
               </p>
               <h3 className="mt-1.5 line-clamp-2 text-[14.5px] font-semibold leading-snug group-hover:text-leaf-200">
-                {post.title_bn}
+                <BlogText bn={post.title_bn} en={post.title_en} />
               </h3>
-              <p className="mt-1.5 line-clamp-2 text-[12px] leading-relaxed text-sand-100/50">{post.excerpt_bn}</p>
+              <p className="mt-1.5 line-clamp-2 text-[12px] leading-relaxed text-sand-100/50"><BlogText bn={post.excerpt_bn} en={post.excerpt_en} /></p>
             </div>
           </Link>
         ))}
