@@ -225,8 +225,8 @@ export function FooterPayments({ methods }: { methods: FooterPaymentMethod[] }) 
 
   return (
     <div className="flex w-full flex-col gap-2.5 lg:w-auto lg:flex-row lg:items-center lg:gap-3">
-      <p className="flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-[0.16em] text-neu-faint">
-        <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-neu-accent-strong" aria-hidden />
+      <p className="flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-[0.16em] text-[#b9e0a5]">
+        <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-limeleaf" aria-hidden />
         {t("নিরাপদ পেমেন্ট", "Secure payment")}
       </p>
 

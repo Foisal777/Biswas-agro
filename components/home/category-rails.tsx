@@ -19,7 +19,7 @@ import { toBn } from "@/lib/format";
  * A category with no sellable product is skipped rather than shown empty.
  */
 
-const PER_RAIL = 6;
+const PER_RAIL = 4;
 
 export async function CategoryRails() {
   const [categories, products] = await Promise.all([
@@ -74,28 +74,27 @@ export async function CategoryRails() {
 
       <div className="mt-5 space-y-8">
         {rails.map(({ category, items }) => (
-          <div key={category.id}>
+          <div key={category.id} className="cv-auto">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <h3 className="flex items-center gap-2 text-[15px] font-bold sm:text-[16.5px]">
                 <span aria-hidden className="text-[17px]">
                   {category.icon ?? "🌿"}
                 </span>
                 {category.name_bn}
-                <span className="rounded-full bg-white/[0.06] px-2 py-0.5 text-[10px] font-medium text-sand-100/60">
+                <span className="rounded-full bg-white/[0.06] px-2 py-0.5 text-[10px] font-medium text-sand-100/70">
                   {toBn(items.length)}টি পণ্য
                 </span>
               </h3>
               <Link
                 href={`/categories/${category.slug}`}
-                className="inline-flex items-center gap-1 text-[12px] font-semibold text-leaf-300 hover:underline"
+                className="inline-flex items-center gap-1 text-[12px] font-semibold text-leaf-700 hover:underline"
               >
                 আরও পণ্য <ArrowRight className="h-3.5 w-3.5" />
               </Link>
             </div>
 
-            {/* 2 columns on a phone, 3 on a tablet, 6 on a wide screen — the
-                same shelf reads as a grid at every width. */}
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+            {/* 2 columns on a phone, 4 on a laptop — balanced rows with lower DOM weight. */}
+            <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
               {items.slice(0, PER_RAIL).map((product) => (
                 <ProductCard key={product.id} product={product} />
               ))}

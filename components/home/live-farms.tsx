@@ -25,7 +25,7 @@ export async function LiveFarmsStrip() {
   const onlineTv = farms.reduce((n, f) => n + (f.tv_online ?? 0), 0);
 
   return (
-    <section className="border-y border-white/[0.06] bg-gradient-to-b from-ink-850/60 to-ink-900">
+    <section className="cv-auto border-y border-white/[0.06] bg-gradient-to-b from-ink-850/60 to-ink-900">
       <div className="container-x py-12 sm:py-16">
         <div className="mb-7 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
@@ -68,8 +68,8 @@ export async function LiveFarmsStrip() {
               />
               <div className="absolute inset-0 bg-gradient-to-t from-scrim via-scrim/30 to-transparent" />
 
-              <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-red-500/90 px-1.5 py-0.5 text-[9px] font-bold tracking-wide text-white">
-                <span className="relative flex h-1 w-1">
+              <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-red-700 px-1.5 py-0.5 text-[9.5px] font-bold tracking-wide text-white">
+                <span className="relative flex h-1 w-1" aria-hidden>
                   <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-white opacity-80" />
                   <span className="relative inline-flex h-1 w-1 rounded-full bg-white" />
                 </span>
@@ -85,8 +85,8 @@ export async function LiveFarmsStrip() {
                   ) : null}
                   <p className="text-[11.5px] font-bold leading-tight text-white drop-shadow">{farm.name_bn}</p>
                 </div>
-                <p className={`${farm.logo ? "ml-9" : "mt-0.5"} flex items-center gap-1 text-[9.5px] text-white/65`}>
-                  <Video className="h-2.5 w-2.5" />
+                <p className={`${farm.logo ? "ml-9" : "mt-0.5"} flex items-center gap-1 text-[10px] text-white/90`}>
+                  <Video className="h-2.5 w-2.5" aria-hidden />
                   {/* Was "০ ক্যামেরা" over a farm whose only video is a channel. */}
                   {liveBadgeParts(farm, bn).join(" · ") || "অফলাইন"} · {TYPE_BN[farm.type]}
                 </p>

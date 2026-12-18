@@ -58,22 +58,39 @@ export function StarRating({
   const [hover, setHover] = useState(0);
   const interactive = Boolean(onChange);
 
+  /* Non-interactive cards render lightweight star glyphs instead of 5 inline
+     <svg> elements each — across 50+ product cards on the homepage that removes
+     ~250 SVG nodes and tens of kilobytes of HTML. */
+  if (!interactive) {
+    const filledCount = Math.round(Math.max(0, Math.min(5, value)));
+    return (
+      <span
+        className={`inline-flex items-center leading-none tracking-[1px] ${className}`}
+        role="img"
+        aria-label={`রেটিং ${value} / ৫`}
+        style={{ fontSize: `${size + 1}px` }}
+      >
+        <span aria-hidden className="text-[#c27803]">
+          {"★".repeat(filledCount)}
+        </span>
+        {filledCount < 5 ? (
+          <span aria-hidden className="text-neu-line">
+            {"★".repeat(5 - filledCount)}
+          </span>
+        ) : null}
+      </span>
+    );
+  }
+
   return (
     <span
       className={`inline-flex items-center gap-0.5 ${className}`}
-      role={interactive ? "radiogroup" : undefined}
-      aria-label={interactive ? "রেটিং দিন" : `রেটিং ${value} / ৫`}
+      role="radiogroup"
+      aria-label="রেটিং দিন"
     >
       {[1, 2, 3, 4, 5].map((i) => {
         const filled = (hover || value) >= i;
-        const StarEl = (
-          <Star
-            width={size}
-            height={size}
-            className={filled ? "fill-amber-400 text-amber-400" : "fill-transparent text-neu-line"}
-          />
-        );
-        return interactive ? (
+        return (
           <button
             key={i}
             type="button"
@@ -85,10 +102,12 @@ export function StarRating({
             onMouseLeave={() => setHover(0)}
             className="rounded p-0.5 transition hover:scale-110"
           >
-            {StarEl}
+            <Star
+              width={size}
+              height={size}
+              className={filled ? "fill-amber-400 text-amber-400" : "fill-transparent text-neu-line"}
+            />
           </button>
-        ) : (
-          <span key={i}>{StarEl}</span>
         );
       })}
     </span>

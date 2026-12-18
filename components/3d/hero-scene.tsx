@@ -69,7 +69,24 @@ function LeafCanvas({ className = "" }: { className?: string }) {
     const ro = new ResizeObserver(resize);
     ro.observe(c);
     let t = 0;
+    let inView = true;
+    const io =
+      typeof IntersectionObserver !== "undefined"
+        ? new IntersectionObserver(([entry]) => {
+            inView = entry.isIntersecting;
+            if (inView && !raf && document.visibilityState === "visible") raf = requestAnimationFrame(frame);
+          })
+        : null;
+    io?.observe(c);
+    const onVis = () => {
+      if (document.visibilityState === "visible" && inView && !raf) raf = requestAnimationFrame(frame);
+    };
+    document.addEventListener("visibilitychange", onVis);
     function frame() {
+      if (!inView || document.visibilityState !== "visible") {
+        raf = 0;
+        return;
+      }
       t += 1;
       ctx.clearRect(0, 0, w, h);
       for (const leaf of leaves) {
@@ -95,6 +112,8 @@ function LeafCanvas({ className = "" }: { className?: string }) {
     raf = requestAnimationFrame(frame);
     return () => {
       cancelAnimationFrame(raf);
+      io?.disconnect();
+      document.removeEventListener("visibilitychange", onVis);
       ro.disconnect();
     };
   }, []);
@@ -163,7 +182,7 @@ export function HeroScene({ compact = false }: { compact?: boolean }) {
           className="aspect-[4/3] w-full object-cover"
         />
         <div className="absolute inset-0 bg-gradient-to-t from-forest-950/75 via-transparent to-transparent" />
-        <p className="absolute bottom-3 left-3 right-3 rounded-2xl bg-white/90 px-3.5 py-2.5 text-[12.5px] font-semibold text-forest-900 backdrop-blur">
+        <p className="absolute bottom-3 left-3 right-3 rounded-2xl bg-white/95 px-3.5 py-2.5 text-[12.5px] font-semibold text-forest-900">
           আজ ভোর ৫টায় তোলা — সাভার · মধুপুর · যশোর
         </p>
       </div>

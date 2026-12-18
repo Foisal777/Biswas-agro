@@ -12,7 +12,7 @@ export function PackagesPreview({ packages }: { packages: Package[] }) {
   if (!packages.length) return null;
 
   return (
-    <section className="section container-x" aria-labelledby="pkg-heading">
+    <section className="section cv-auto container-x" aria-labelledby="pkg-heading">
       <SectionHeader
         eyebrow="মাসিক ফুড সাবস্ক্রিপশন"
         title={<span id="pkg-heading">পরিবারের আকার অনুযায়ী ফ্যামিলি প্যাকেজ</span>}
@@ -31,29 +31,29 @@ export function PackagesPreview({ packages }: { packages: Package[] }) {
             }`}
           >
             {pkg.is_popular ? (
-              <span className="absolute -top-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-leaf-400 px-3 py-1 text-[10.5px] font-bold text-ink-900">
-                <Sparkles className="mr-1 inline h-3 w-3" />
+              <span className="absolute -top-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-leaf-700 px-3 py-1 text-[10.5px] font-bold text-white">
+                <Sparkles className="mr-1 inline h-3 w-3" aria-hidden />
                 {t("সবচেয়ে জনপ্রিয়", "Most popular")}
               </span>
             ) : null}
 
-            <p className="text-[11.5px] font-semibold uppercase tracking-[0.16em] text-leaf-300/80">
+            <p className="text-[11.5px] font-semibold uppercase tracking-[0.16em] text-leaf-700">
               {t(pkg.members_label, `${pkg.members_min}–${pkg.members_max} members`)}
             </p>
             <h3 className="mt-2 text-xl font-bold">{t(pkg.name_bn, pkg.name_en ?? pkg.name_bn)}</h3>
 
             <p className="mt-4 flex items-baseline gap-1">
-              <span className="text-3xl font-bold text-leaf-200">{money(pkg.price_monthly, isBn)}</span>
-              <span className="text-[12px] text-sand-100/60">/ {t("মাস", "month")}</span>
+              <span className="text-3xl font-bold text-leaf-700">{money(pkg.price_monthly, isBn)}</span>
+              <span className="text-[12px] text-neu-muted">/ {t("মাস", "month")}</span>
             </p>
             {pkg.saving_label ? (
-              <p className="mt-1 text-[11.5px] font-medium text-amber-300/90">{pkg.saving_label}</p>
+              <p className="mt-1 text-[11.5px] font-medium text-amber-300">{pkg.saving_label}</p>
             ) : null}
 
             <ul className="mt-5 flex-1 space-y-2.5">
               {pkg.features.map((f) => (
-                <li key={f} className="flex gap-2 text-[12.5px] leading-relaxed text-sand-100/65">
-                  <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-leaf-400" />
+                <li key={f} className="flex gap-2 text-[12.5px] leading-relaxed text-neu-muted">
+                  <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-leaf-700" aria-hidden />
                   {f}
                 </li>
               ))}

@@ -39,9 +39,37 @@ export function CategoryStrip({ categories }: { categories: StripCategory[] }) {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 
     let paused = false;
+    let inView = true;
+    let maxScroll = Math.max(0, el.scrollWidth - el.clientWidth);
     let resume: ReturnType<typeof setTimeout> | undefined;
     let frame = 0;
     let last = 0;
+
+    const schedule = () => {
+      if (!frame && inView && !paused && maxScroll > 0 && document.visibilityState === "visible") {
+        frame = requestAnimationFrame(tick);
+      }
+    };
+
+    const measure = () => {
+      maxScroll = Math.max(0, el.scrollWidth - el.clientWidth);
+      schedule();
+    };
+
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(measure) : null;
+    ro?.observe(el);
+
+    const io =
+      typeof IntersectionObserver !== "undefined"
+        ? new IntersectionObserver(([entry]) => {
+            inView = entry.isIntersecting;
+            schedule();
+          })
+        : null;
+    io?.observe(el);
+
+    const onVis = () => schedule();
+    document.addEventListener("visibilitychange", onVis);
 
     const hold = () => {
       paused = true;
@@ -51,16 +79,17 @@ export function CategoryStrip({ categories }: { categories: StripCategory[] }) {
       if (resume) clearTimeout(resume);
       resume = setTimeout(() => {
         paused = false;
+        schedule();
       }, 2500);
     };
 
     const tick = (now: number) => {
-      if (!paused && el.scrollWidth > el.clientWidth) {
-        if (now - last > 32) {
-          last = now;
-          el.scrollLeft += 0.6;
-          if (el.scrollLeft + el.clientWidth >= el.scrollWidth - 1) el.scrollLeft = 0;
-        }
+      frame = 0;
+      if (paused || !inView || maxScroll <= 0 || document.visibilityState !== "visible") return;
+      if (now - last > 32) {
+        last = now;
+        el.scrollLeft += 0.6;
+        if (el.scrollLeft >= maxScroll - 1) el.scrollLeft = 0;
       }
       frame = requestAnimationFrame(tick);
     };
@@ -71,11 +100,14 @@ export function CategoryStrip({ categories }: { categories: StripCategory[] }) {
     el.addEventListener("pointerleave", release, { passive: true });
     el.addEventListener("focusin", hold);
     el.addEventListener("focusout", release);
-    frame = requestAnimationFrame(tick);
+    schedule();
 
     return () => {
       cancelAnimationFrame(frame);
       if (resume) clearTimeout(resume);
+      ro?.disconnect();
+      io?.disconnect();
+      document.removeEventListener("visibilitychange", onVis);
       el.removeEventListener("pointerdown", hold);
       el.removeEventListener("pointerup", release);
       el.removeEventListener("pointercancel", release);
@@ -104,7 +136,7 @@ export function CategoryStrip({ categories }: { categories: StripCategory[] }) {
             type="button"
             onClick={() => nudge(-1)}
             aria-label={t("বামে সরান", "Scroll left")}
-            className="grid h-7 w-7 place-items-center rounded-full border border-white/10 bg-white/[0.06] text-sand-100/70 transition hover:bg-white/10"
+            className="grid h-8 w-8 place-items-center rounded-full border border-white/10 bg-white/[0.06] text-sand-100/80 transition hover:bg-white/10"
           >
             <ChevronLeft className="h-4 w-4" />
           </button>
@@ -112,7 +144,7 @@ export function CategoryStrip({ categories }: { categories: StripCategory[] }) {
             type="button"
             onClick={() => nudge(1)}
             aria-label={t("ডানে সরান", "Scroll right")}
-            className="grid h-7 w-7 place-items-center rounded-full border border-white/10 bg-white/[0.06] text-sand-100/70 transition hover:bg-white/10"
+            className="grid h-8 w-8 place-items-center rounded-full border border-white/10 bg-white/[0.06] text-sand-100/80 transition hover:bg-white/10"
           >
             <ChevronRight className="h-4 w-4" />
           </button>

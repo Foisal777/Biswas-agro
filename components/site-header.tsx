@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -13,11 +14,17 @@ import {
 } from "lucide-react";
 import { useCart } from "@/lib/cart";
 import { useLocale } from "@/lib/locale";
-import { nav, site } from "@/lib/site";
-import { CartDrawer } from "./cart-drawer";
+import { nav } from "@/lib/site";
 import { UserMenu } from "./account/user-menu";
 import { SearchBox } from "./shop/search-box";
-import { MobileNav } from "./mobile-nav";
+
+/* Drawers stay off the initial layout JS bundle until first open. */
+const CartDrawer = dynamic(() => import("./cart-drawer").then((m) => m.CartDrawer), {
+  ssr: false,
+});
+const MobileNav = dynamic(() => import("./mobile-nav").then((m) => m.MobileNav), {
+  ssr: false,
+});
 
 type Cat = { slug: string; name_bn: string; name_en: string; icon: string | null };
 
@@ -51,7 +58,7 @@ export function SiteHeader({
              now just the page's top edge: solid backdrop, one hairline, no
              radius, no shadow. Same sticky behaviour, so nothing moves. */}
       <header
-        className="sticky top-0 z-50 border-b border-forest-900/10 bg-[#faf6ec]/90 shadow-[0_1px_0_rgba(196,99,63,0.25)] backdrop-blur-md"
+        className="sticky top-0 z-50 border-b border-forest-900/10 bg-[#faf6ec]/95 shadow-[0_1px_0_rgba(196,99,63,0.25)]"
         style={{ paddingTop: "env(safe-area-inset-top)" }}
       >
         <div className="container-x">
@@ -74,7 +81,6 @@ export function SiteHeader({
             <Link
               href="/"
               className="min-w-0 shrink rounded-lg px-1 py-1 transition-colors hover:text-neu-accent-strong"
-              aria-label={`${site.nameBn} — হোম`}
             >
               <span className="flex min-w-0 items-baseline gap-1.5">
                 <span className="truncate text-[17px] font-extrabold leading-none tracking-tight text-forest-900 sm:text-[19px]">
@@ -84,6 +90,7 @@ export function SiteHeader({
                 <span className="hidden text-[10px] font-bold uppercase tracking-[0.18em] text-neu-muted sm:inline">
                   Bishwas Agro
                 </span>
+                <span className="sr-only"> — {t("হোম", "Home")}</span>
               </span>
             </Link>
 
@@ -152,8 +159,9 @@ export function SiteHeader({
             {/* Actions */}
             <div className="ml-auto flex shrink-0 items-center gap-1 xl:ml-0">
               <button
+                type="button"
                 onClick={() => setSearchOpen((v) => !v)}
-                className="neu-icon-btn h-10 w-10 xl:hidden"
+                className="neu-icon-btn h-11 w-11 lg:h-10 lg:w-10 xl:hidden"
                 aria-label={t("খুঁজুন", "Search")}
                 aria-expanded={searchOpen}
               >
@@ -199,8 +207,9 @@ export function SiteHeader({
               <UserMenu premium={user?.premium ?? false} />
 
               <button
+                type="button"
                 onClick={() => setCartOpen(true)}
-                className="neu-icon-btn relative h-10 w-10"
+                className="neu-icon-btn relative h-11 w-11 lg:h-10 lg:w-10"
                 aria-label={t(`কার্ট, ${cart.count}টি পণ্য`, `Cart, ${cart.count} items`)}
               >
                 <ShoppingBag className="h-[18px] w-[18px]" />
@@ -223,15 +232,17 @@ export function SiteHeader({
         </div>
       </header>
 
-      <MobileNav
-        open={menuOpen}
-        onClose={() => setMenuOpen(false)}
-        onOpenCart={() => setCartOpen(true)}
-        categories={categories}
-        user={user ? { name: user.name } : null}
-      />
+      {menuOpen ? (
+        <MobileNav
+          open={menuOpen}
+          onClose={() => setMenuOpen(false)}
+          onOpenCart={() => setCartOpen(true)}
+          categories={categories}
+          user={user ? { name: user.name } : null}
+        />
+      ) : null}
 
-      <CartDrawer open={cartOpen} onClose={() => setCartOpen(false)} />
+      {cartOpen ? <CartDrawer open={cartOpen} onClose={() => setCartOpen(false)} /> : null}
     </>
   );
 }

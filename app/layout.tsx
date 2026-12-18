@@ -164,11 +164,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           HTML, invisible to crawlers that read <head>, and the reason
           Lighthouse kept reporting "no meta description" on a page that had
           one. These tags are hoisted into <head> by React 19 instead. */}
-      {/* Remote fonts (Google Fonts, app/fonts.css) — no local font files. */}
+      {/* Self-hosted webfonts (app/fonts.css -> @fontsource/hind-siliguri) —
+          zero external font round-trips. */}
         {SUPABASE_ORIGIN ? <link rel="preconnect" href={SUPABASE_ORIGIN} /> : null}
         <link rel="icon" href="/favicon.svg" type="image/svg+xml" sizes="any" />
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <meta name="theme-color" content="#E3E8F0" />
         <meta name="mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-capable" content="yes" />

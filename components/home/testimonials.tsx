@@ -28,7 +28,7 @@ export function Testimonials({ reviews }: { reviews: Review[] }) {
   const current = reviews[index];
 
   return (
-    <section className="section container-x" aria-labelledby="reviews-heading">
+    <section className="section cv-auto container-x" aria-labelledby="reviews-heading">
       <SectionHeader
         eyebrow="গ্রাহকের মতামত"
         align="center"
@@ -62,24 +62,39 @@ export function Testimonials({ reviews }: { reviews: Review[] }) {
         </div>
 
         <div className="mt-4 flex items-center justify-center gap-3">
-          <button onClick={prev} className="btn-ghost !h-9 !w-9 !rounded-full !p-0" aria-label={t("আগের মতামত", "Previous review")}>
-            <ChevronLeft className="h-4 w-4" />
+          <button
+            type="button"
+            onClick={prev}
+            className="btn-ghost !h-9 !w-9 !rounded-full !p-0"
+            aria-label={t("আগের মতামত", "Previous review")}
+          >
+            <ChevronLeft className="h-4 w-4" aria-hidden />
           </button>
-          <div className="flex gap-1.5">
+          <div className="flex items-center" role="group" aria-label={t("মতামত বাছাই", "Select review")}>
             {reviews.map((r, i) => (
               <button
                 key={r.id}
+                type="button"
                 onClick={() => setIndex(i)}
-                aria-label={`${i + 1}`}
-                aria-current={i === index}
-                className={`h-1.5 rounded-full transition-all ${
-                  i === index ? "w-6 bg-leaf-400" : "w-1.5 bg-white/20 hover:bg-white/40"
-                }`}
-              />
+                aria-label={t(`${i + 1} নম্বর মতামত`, `Review ${i + 1}`)}
+                aria-current={i === index ? "true" : undefined}
+                className="grid min-h-[28px] min-w-[28px] place-items-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neu-accent"
+              >
+                <span
+                  className={`block h-1.5 rounded-full transition-all ${
+                    i === index ? "w-6 bg-neu-accent" : "w-1.5 bg-neu-ink/30 hover:bg-neu-ink/50"
+                  }`}
+                />
+              </button>
             ))}
           </div>
-          <button onClick={next} className="btn-ghost !h-9 !w-9 !rounded-full !p-0" aria-label={t("পরের মতামত", "Next review")}>
-            <ChevronRight className="h-4 w-4" />
+          <button
+            type="button"
+            onClick={next}
+            className="btn-ghost !h-9 !w-9 !rounded-full !p-0"
+            aria-label={t("পরের মতামত", "Next review")}
+          >
+            <ChevronRight className="h-4 w-4" aria-hidden />
           </button>
         </div>
       </div>

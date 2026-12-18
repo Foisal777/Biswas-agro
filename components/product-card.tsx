@@ -50,31 +50,35 @@ export function ProductCard({ product, priority = false }: { product: Product; p
   return (
     <TiltCard className="h-full" maxTilt={6}>
     <article className="card card-hover group relative flex h-full flex-col overflow-hidden">
-      <Link
-        href={`/products/${product.slug}`}
-        className="relative block aspect-[4/3] overflow-hidden rounded-t-3xl bg-neu-sunken"
-        aria-label={t(product.name_bn, product.name_en)}
-      >
-        {imgSrc ? (
-          <Image
-            src={imgSrc}
-            onError={() => {
-              if (imgSrc !== DEFAULT_IMAGE) setImgSrc(DEFAULT_IMAGE);
-            }}
-            alt={t(product.name_bn, product.name_en)}
-            fill
-            sizes="(max-width: 640px) 46vw, (max-width: 1024px) 31vw, 24vw"
-            priority={priority}
-            className="object-cover transition-transform duration-500 group-hover:scale-105"
-          />
-        ) : (
-          <div className="grid h-full place-items-center text-4xl">🌿</div>
-        )}
+      <div className="relative aspect-[4/3] overflow-hidden rounded-t-3xl bg-neu-sunken">
+        <Link
+          href={`/products/${product.slug}`}
+          className="relative block h-full w-full"
+        >
+          {imgSrc ? (
+            <Image
+              src={imgSrc}
+              onError={() => {
+                if (imgSrc !== DEFAULT_IMAGE) setImgSrc(DEFAULT_IMAGE);
+              }}
+              alt={t(product.name_bn, product.name_en)}
+              fill
+              sizes="(max-width: 640px) 46vw, (max-width: 1024px) 31vw, 24vw"
+              priority={priority}
+              className="object-cover transition-transform duration-500 group-hover:scale-105"
+            />
+          ) : (
+            <span className="grid h-full place-items-center text-4xl" role="img" aria-label={t(product.name_bn, product.name_en)}>
+              🌿
+            </span>
+          )}
+        </Link>
 
+        {/* Badges sit outside <Link> so the image link's accessible name stays the product name. */}
         <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-2.5">
           <div className="flex flex-col items-start gap-1.5">
             {product.badge_bn ? (
-              <span className="badge bg-neu-accent/90 text-white shadow-neu-xs backdrop-blur">
+              <span className="badge bg-neu-accent text-white shadow-neu-xs">
                 {product.badge_bn}
               </span>
             ) : null}
@@ -85,12 +89,12 @@ export function ProductCard({ product, priority = false }: { product: Product; p
             ) : null}
           </div>
           {soldOut ? (
-            <span className="badge bg-neu-ink/85 text-red-200 backdrop-blur">
+            <span className="badge bg-ink-950/90 text-[#ffd4d0]">
               {t("শেষ", "Sold out")}
             </span>
           ) : null}
         </div>
-      </Link>
+      </div>
 
       <div className="flex flex-1 flex-col p-3.5">
         <div className="mb-1.5 flex items-center gap-1.5">
@@ -167,14 +171,13 @@ export function ProductCard({ product, priority = false }: { product: Product; p
                 disabled={soldOut}
                 aria-disabled={soldOut || adding}
                 className="btn-primary btn-sm !px-3.5 !py-2.5 whitespace-nowrap aria-disabled:opacity-80"
-                aria-label={t("কার্টে যোগ করুন", "Add to cart")}
               >
                 {adding ? (
-                  <Check className="h-4 w-4" />
+                  <Check className="h-4 w-4" aria-hidden />
                 ) : (
-                  <ShoppingBag className="h-4 w-4" />
+                  <ShoppingBag className="h-4 w-4" aria-hidden />
                 )}
-                <span className="hidden sm:inline">{t("অর্ডার", "Order")}</span>
+                <span className="sr-only sm:not-sr-only">{t("কার্টে যোগ", "Add")}</span>
               </button>
             )}
           </div>
@@ -187,7 +190,7 @@ export function ProductCard({ product, priority = false }: { product: Product; p
 
 export function ProductGrid({
   products,
-  priorityCount = 4,
+  priorityCount = 0,
 }: {
   products: Product[];
   priorityCount?: number;

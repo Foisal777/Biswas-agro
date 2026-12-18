@@ -105,10 +105,10 @@ export function AnnouncementMarquee({ settings }: { settings: AnnouncementSettin
             call without waiting for the number to scroll past */}
         <a
           href={`tel:${site.phone}`}
-          className="ml-auto hidden shrink-0 items-center gap-1.5 border-l border-neu-accent/15 bg-white/60 px-3 text-[11.5px] font-semibold text-neu-accent-strong backdrop-blur-sm transition hover:text-neu-ink sm:flex"
-          aria-label={isBn ? "ফোনে কল করুন" : "Call us"}
+          className="ml-auto hidden shrink-0 items-center gap-1.5 border-l border-neu-accent/15 bg-white/85 px-3 text-[11.5px] font-semibold text-neu-accent-strong transition hover:text-neu-ink sm:flex"
         >
-          <Phone className="h-3 w-3" />
+          <Phone className="h-3 w-3" aria-hidden />
+          <span className="sr-only">{isBn ? "ফোনে কল করুন " : "Call us "}</span>
           {site.phoneDisplay}
         </a>
 

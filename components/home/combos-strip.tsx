@@ -36,7 +36,7 @@ export function CombosStrip({ combos }: { combos: Combo[] }) {
   if (!combos.length) return null;
 
   return (
-    <section className="section relative overflow-hidden" aria-labelledby="combos-heading">
+    <section className="section cv-auto relative overflow-hidden" aria-labelledby="combos-heading">
       <div className="pointer-events-none absolute inset-0 -z-10 bg-leaf-radial" />
       <div className="container-x">
         <SectionHeader
@@ -64,7 +64,7 @@ export function CombosStrip({ combos }: { combos: Combo[] }) {
                       className="object-cover"
                     />
                   ) : null}
-                  <span className="absolute left-2.5 top-2.5 badge bg-ink-950/80 text-leaf-200 backdrop-blur">
+                  <span className="absolute left-2.5 top-2.5 badge bg-ink-950/90 text-[#dcefd2]">
                     {combo.kind === "daily" ? t("ডেইলি", "Daily") : t("উইকলি", "Weekly")}
                   </span>
                   {saving > 0 ? (
@@ -86,25 +86,25 @@ export function CombosStrip({ combos }: { combos: Combo[] }) {
 
                   <ul className="mt-2.5 grid grid-cols-2 gap-x-3 gap-y-1">
                     {combo.contents.slice(0, 6).map((c) => (
-                      <li key={c.name} className="flex items-center gap-1.5 text-[11.5px] text-sand-100/65">
-                        <Check className="h-3 w-3 shrink-0 text-leaf-400" />
+                      <li key={c.name} className="flex items-center gap-1.5 text-[11.5px] text-neu-muted">
+                        <Check className="h-3 w-3 shrink-0 text-leaf-700" aria-hidden />
                         <span className="truncate">{c.name}</span>
-                        <span className="shrink-0 text-sand-100/60">{c.qty}</span>
+                        <span className="shrink-0 text-neu-muted">{c.qty}</span>
                       </li>
                     ))}
                   </ul>
 
                   <div className="mt-auto flex items-end justify-between gap-3 pt-4">
                     <div>
-                      <p className="text-[17px] font-bold text-leaf-200">{money(combo.price, isBn)}</p>
+                      <p className="text-[17px] font-bold text-leaf-700">{money(combo.price, isBn)}</p>
                       {combo.original_price ? (
-                        <p className="text-[11px] text-sand-100/60 line-through">
+                        <p className="text-[11px] text-neu-muted line-through">
                           {money(combo.original_price, isBn)}
                         </p>
                       ) : null}
                     </div>
-                    <button onClick={() => addCombo(combo)} className="btn-primary btn-sm">
-                      <Plus className="h-4 w-4" /> {t("যোগ করুন", "Add")}
+                    <button type="button" onClick={() => addCombo(combo)} className="btn-primary btn-sm">
+                      <Plus className="h-4 w-4" aria-hidden /> {t("যোগ করুন", "Add")}
                     </button>
                   </div>
                 </div>

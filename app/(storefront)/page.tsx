@@ -29,6 +29,7 @@ import {
   WhyChoose,
 } from "@/components/home/sections";
 import { DEFAULT_SECTIONS, FALLBACK_SLIDES, getHeroSlides, getVisibleSections, sectionConfig } from "@/lib/content";
+import { withShellDeadline } from "@/lib/fetch-deadline";
 import { logHomepage, redact } from "@/lib/log";
 import { SectionBoundary } from "@/components/home/section-boundary";
 import { CategoryRails } from "@/components/home/category-rails";
@@ -124,40 +125,30 @@ export async function generateMetadata(): Promise<Metadata> {
    boundary, so a stalled query inside one section cannot hold the others.
    ========================================================================== */
 
-export default function HomePage() {
+export default async function HomePage() {
+  /* Resolve the hero slides once before streaming the rest of the page.
+     Using a Suspense fallback around a second <HeroSlider> emitted two <h1>s,
+     two fetchPriority="high" hero images, and caused an LCP swap repaint when
+     the live slides resolved. `withShellDeadline` caps this read at the shell
+     budget and degrades straight to FALLBACK_SLIDES on slow/offline DBs. */
+  const slides = await withShellDeadline(
+    getHeroSlides().catch(() => FALLBACK_SLIDES),
+    FALLBACK_SLIDES
+  );
+
   return (
     <>
-      {/* ITS OWN BOUNDARY, WITH A REAL HERO AS THE FALLBACK.
-          `HomeHero` awaits `getHeroSlides()`. Without a boundary here, that
-          suspension would propagate upwards and hold the WHOLE page — header
-          included — for as long as the hero query took, which is the original
-          bug wearing a different costume. The fallback is the built-in hero,
-          fully rendered: the visitor always gets a headline, a CTA and the LCP
-          image on the first byte. If the owner has configured their own slides
-          they replace these as soon as the read lands. */}
-      <Suspense
-        fallback={<HeroSlider slides={FALLBACK_SLIDES} autoplayMs={6000} showArrows showDots />}
-      >
-        <HomeHero />
-      </Suspense>
+      <HeroSlider
+        slides={slides.length ? slides : FALLBACK_SLIDES}
+        autoplayMs={6000}
+        showArrows
+        showDots
+      />
       <Suspense fallback={<HomeSectionsSkeleton />}>
         <HomeSections />
       </Suspense>
     </>
   );
-}
-
-/**
- * The hero, split out purely so `HomePage` can stay synchronous.
- *
- * `getHeroSlides()` returns the built-in slides when the database is not
- * configured and a memoised promise otherwise, so the fallback is already the
- * right content in the degraded case — the swap below is an upgrade, not a fix
- * for a blank hero.
- */
-async function HomeHero() {
-  const slides = await getHeroSlides().catch(() => FALLBACK_SLIDES);
-  return <HeroSlider slides={slides.length ? slides : FALLBACK_SLIDES} autoplayMs={6000} showArrows showDots />;
 }
 
 function HomeSectionsSkeleton() {
