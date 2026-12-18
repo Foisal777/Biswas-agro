@@ -1,5 +1,6 @@
 import { REMOTE_IMAGES } from "@/lib/remote-images";
 import type { Metadata } from "next";
+
 import Image from "next/image";
 import Link from "next/link";
 import { Heart, Leaf, Target, Users } from "lucide-react";
@@ -10,6 +11,11 @@ import { withSeo } from "@/lib/seo-db";
 
 /* Built-in copy is the fallback; the panel’s SEO screen can override it per route
    without a deploy (migration 0006). */
+/* Public, identical for everyone — cache it at the edge instead of
+   re-rendering per visit. */
+export const dynamic = "force-static";
+export const revalidate = 300;
+
 export async function generateMetadata(): Promise<Metadata> {
   return withSeo("/about", {
     title: "আমাদের সম্পর্কে",

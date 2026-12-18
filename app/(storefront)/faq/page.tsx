@@ -7,6 +7,12 @@ import { alternatesFor, breadcrumbLd, faqLd, jsonLdScript } from "@/lib/seo";
 import { withSeo } from "@/lib/seo-db";
 import { getFaqGroups } from "@/lib/cms";
 
+/* Public page: the HTML is the same for every visitor, so build it once and
+   let the CDN serve it. Without this, the catalogue reads below (which
+   carry their own fetch) made the route dynamic and every visit paid for
+   a full server render. */
+export const dynamic = "force-static";
+
 /* Built-in copy is the fallback; the panel’s SEO screen can override it per route
    without a deploy (migration 0006). */
 export async function generateMetadata(): Promise<Metadata> {

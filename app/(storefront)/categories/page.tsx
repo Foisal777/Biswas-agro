@@ -7,6 +7,12 @@ import { getCategories, getProducts } from "@/lib/data";
 import { alternatesFor } from "@/lib/seo";
 import { withSeo } from "@/lib/seo-db";
 
+/* Public page: the HTML is the same for every visitor, so build it once and
+   let the CDN serve it. Without this, the catalogue reads below (which
+   carry their own fetch) made the route dynamic and every visit paid for
+   a full server render. */
+export const dynamic = "force-static";
+
 export const revalidate = 300;
 
 /* Built-in copy is the fallback; the panel’s SEO screen can override it per route
