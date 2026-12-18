@@ -32,6 +32,7 @@ import { DEFAULT_SECTIONS, FALLBACK_SLIDES, getHeroSlides, getVisibleSections, s
 import { logHomepage, redact } from "@/lib/log";
 import { SectionBoundary } from "@/components/home/section-boundary";
 import { CategoryRails } from "@/components/home/category-rails";
+import { CategoryStrip } from "@/components/home/category-strip";
 import { absoluteUrl, jsonLdScript } from "@/lib/seo";
 import { HeroSlider } from "@/components/home/hero-slider";
 import { NewsletterSignup } from "@/components/newsletter-signup";
@@ -430,6 +431,8 @@ async function HomeSections() {
                 not at the bottom: a visitor meets "the best today", then the
                 shelves by kind, then the rest of the story. */}
             {section.key === "featured_products" ? <CategoryRails /> : null}
+            {/* Every category, right under the banner, swipeable both ways. */}
+            {section.key === "hero_slider" ? <CategoryStrip categories={categories} /> : null}
           </SectionBoundary>
         );
       })}
