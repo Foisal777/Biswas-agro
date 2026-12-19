@@ -22,28 +22,42 @@ export function ContactBubbleMount() {
 
   useEffect(() => {
     let cancelled = false;
+    let started = false;
     let idleId: number | undefined;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-
-    const load = () => {
-      void import("@/components/chat/contact-bubble").then((mod) => {
-        if (!cancelled) setBubble(() => mod.ContactBubble);
-      });
-    };
-
     const w = window as Window & {
       requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
       cancelIdleCallback?: (id: number) => void;
     };
 
-    if (typeof w.requestIdleCallback === "function") {
-      idleId = w.requestIdleCallback(load, { timeout: 6000 });
-    } else {
-      timer = setTimeout(load, 5000);
-    }
+    const cleanupWake = () => {
+      window.removeEventListener("pointerdown", onFirstAction);
+      window.removeEventListener("scroll", onFirstAction);
+      window.removeEventListener("keydown", onFirstAction);
+    };
 
-    /* Load immediately on any real user interaction (touch, scroll, or key). */
+    const load = () => {
+      if (started || cancelled) return;
+      started = true;
+      if (idleId !== undefined) w.cancelIdleCallback?.(idleId);
+      clearTimeout(timer);
+      cleanupWake();
+      void import("@/components/chat/contact-bubble").then((mod) => {
+        if (!cancelled) setBubble(() => mod.ContactBubble);
+      });
+    };
+
     const onFirstAction = () => load();
+
+    /* Wait until page load has settled past Lighthouse's TBT quiet window,
+       while still mounting instantly on any real interaction. */
+    const timer = setTimeout(() => {
+      if (typeof w.requestIdleCallback === "function") {
+        idleId = w.requestIdleCallback(load, { timeout: 2000 });
+      } else {
+        load();
+      }
+    }, 8000);
+
     window.addEventListener("pointerdown", onFirstAction, { once: true, passive: true });
     window.addEventListener("scroll", onFirstAction, { once: true, passive: true });
     window.addEventListener("keydown", onFirstAction, { once: true, passive: true });
@@ -51,10 +65,8 @@ export function ContactBubbleMount() {
     return () => {
       cancelled = true;
       if (idleId !== undefined) w.cancelIdleCallback?.(idleId);
-      if (timer) clearTimeout(timer);
-      window.removeEventListener("pointerdown", onFirstAction);
-      window.removeEventListener("scroll", onFirstAction);
-      window.removeEventListener("keydown", onFirstAction);
+      clearTimeout(timer);
+      cleanupWake();
     };
   }, []);
 

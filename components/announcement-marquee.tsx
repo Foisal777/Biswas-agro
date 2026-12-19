@@ -91,7 +91,7 @@ export function AnnouncementMarquee({ settings }: { settings: AnnouncementSettin
         {/* the moving track — `min-w-0` keeps the phone chip on screen */}
         <div className="relative min-w-0 flex-1 overflow-hidden">
           <div
-            className="flex w-max animate-marquee items-center will-change-transform hover:[animation-play-state:paused] motion-reduce:animate-none"
+            className="flex w-max animate-marquee items-center hover:[animation-play-state:paused] motion-reduce:animate-none"
             style={{ animationDuration: `${settings.speed}s` }}
           >
             {run}

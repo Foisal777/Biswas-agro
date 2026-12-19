@@ -24,8 +24,8 @@ const CombosStrip = dynamic(() =>
 const PackagesPreview = dynamic(() =>
   import("@/components/home/packages-preview").then((m) => m.PackagesPreview)
 );
-const RingShowcase = dynamic(() =>
-  import("@/components/home/ring-showcase").then((m) => m.RingShowcase)
+const RingShowcaseLazy = dynamic(() =>
+  import("@/components/home/ring-showcase-lazy").then((m) => m.RingShowcaseLazy)
 );
 const Testimonials = dynamic(() =>
   import("@/components/home/testimonials").then((m) => m.Testimonials)
@@ -199,7 +199,7 @@ export function StoryBlock({
 }) {
   return (
     <>
-    <Reveal><section className="section container-x">
+    <Reveal><section className="section cv-auto container-x">
       <div className="card relative overflow-hidden rounded-[2rem]">
         <div className="grid lg:grid-cols-2">
           <div className="relative min-h-[280px] lg:min-h-[420px]">
@@ -276,7 +276,7 @@ export function StoryBlock({
 export function FreshPicks({ products }: { products: Product[] }) {
   return (
     <>
-    <Reveal><section className="section container-x">
+    <Reveal><section className="section cv-auto container-x">
       <SectionHeader
         eyebrow={<BiText bn="নতুন এসেছে" en="New Arrivals" />}
         title={<BiText bn="এই সপ্তাহে নতুন এসেছে" en="Fresh arrivals this week" />}
@@ -422,7 +422,7 @@ export function ProductRing({
   secondsPerTurn?: number;
 }) {
   return (
-    <RingShowcase
+    <RingShowcaseLazy
       products={products}
       categories={categories}
       headingBn={headingBn}

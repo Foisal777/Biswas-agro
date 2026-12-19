@@ -126,24 +126,21 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   /* Per-request CSP nonce minted in middleware.ts. Passing it here makes Next
      stamp every bootstrap/flight script it emits, which is what lets the policy
      run without 'unsafe-inline' for scripts. */
-  /* middleware.ts stamps `x-nonce`; reading it (and discarding the value) keeps
-     the header request-scoped so Next never caches this layout across users. */
-  void (await headers()).get("x-nonce");
-
-  /* Delivery numbers are read once here and handed to the client so the cart,
-     drawer and checkout promise exactly what computeDelivery() will charge.
-     Cached per request by lib/site-settings.ts. */
-  /* Same budget as the storefront shell: these two reads gate the whole
-     document (this is the outermost layout), and both have complete defaults —
-     the cart then charges what computeDelivery() would anyway. A hung settings
-     row must not be able to hold the site's first byte. */
-  const delivery = await withShellDeadline(getDeliverySettings().catch(() => defaultDeliverySettings), defaultDeliverySettings);
-  /* Phone/address in the structured data must match what the page shows, so
-     the admin's contact block drives the LocalBusiness node too. */
-  const store = await withShellDeadline(
-    getStoreSettings().catch(() => defaultStoreSettings),
-    defaultStoreSettings,
-  );
+  /* middleware.ts stamps `x-nonce`; reading it keeps the layout request-scoped
+     so Next stamps every bootstrap script with the CSP nonce. Run header read
+     and both cached settings reads concurrently to shave cold-start TTFB. */
+  const [hdrs, delivery, store] = await Promise.all([
+    headers(),
+    withShellDeadline(
+      getDeliverySettings().catch(() => defaultDeliverySettings),
+      defaultDeliverySettings
+    ),
+    withShellDeadline(
+      getStoreSettings().catch(() => defaultStoreSettings),
+      defaultStoreSettings
+    ),
+  ]);
+  void hdrs.get("x-nonce");
   const graph = [organizationLd, localBusinessLdFrom(store), websiteLd].map(
     ({ "@context": _ctx, ...node }) => node
   );

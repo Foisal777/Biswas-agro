@@ -1,5 +1,5 @@
 import { db } from "./db";
-import { withReadDeadline } from "./read-deadline";
+import { readWithOutcome } from "./read-deadline";
 import type { Database } from "./database.types";
 import type { PaymentMethodRow, PublicPaymentMethod } from "./types";
 
@@ -72,13 +72,22 @@ export async function getPublicMethods(): Promise<PublicPaymentMethod[]> {
  * Read on every request by the storefront layout, so add / remove / reorder /
  * hide shows up on the next page load — no redeploy, no cache to bust.
  */
+const FOOTER_METHODS_TTL_MS = 60_000;
+let footerMethodsCache: { value: PublicPaymentMethod[]; at: number } | null = null;
+let footerMethodsInflight: Promise<PublicPaymentMethod[]> | null = null;
+
+/** Drop the cached footer payment tiles immediately after any admin write. */
+export function revalidatePaymentMethods() {
+  footerMethodsCache = null;
+}
+
 export async function getFooterPaymentMethods(): Promise<PublicPaymentMethod[]> {
-  /* On the critical path of EVERY storefront request — it runs in the shell
-     layout. It used to be a bare `db()` call, so it was the last thing still
-     opening a socket to a dead database after every other reader had given up:
-     measured as the residual 1.5–3 s on every page while the rest of the render
-     was instant. Bounded and breaker-aware now, like the other shell reads. */
-  return withReadDeadline(
+  if (footerMethodsCache && Date.now() - footerMethodsCache.at < FOOTER_METHODS_TTL_MS) {
+    return footerMethodsCache.value;
+  }
+  if (footerMethodsInflight) return footerMethodsInflight;
+
+  const promise = readWithOutcome(
     "payments",
     "footer_methods",
     async (signal) => {
@@ -94,8 +103,19 @@ export async function getFooterPaymentMethods(): Promise<PublicPaymentMethod[]> 
       if (error) throw error;
       return ((data ?? []) as unknown as MethodClient[]).map(toPublicMethod);
     },
-    []
-  );
+    [] as PublicPaymentMethod[]
+  ).then((outcome) => {
+    if (outcome.ok) {
+      footerMethodsCache = { value: outcome.value, at: Date.now() };
+    }
+    return outcome.value;
+  });
+
+  footerMethodsInflight = promise;
+  void promise.finally(() => {
+    footerMethodsInflight = null;
+  });
+  return promise;
 }
 
 /** One method by its code (case-insensitive). Null when missing/inactive. */
@@ -133,6 +153,7 @@ export async function createMethod(
     .single();
 
   if (error) throw error;
+  revalidatePaymentMethods();
   return data as unknown as PaymentMethodRow;
 }
 
@@ -149,6 +170,7 @@ export async function updateMethod(
     .single();
 
   if (error) throw error;
+  revalidatePaymentMethods();
   return data as unknown as PaymentMethodRow;
 }
 
@@ -156,4 +178,5 @@ export async function updateMethod(
 export async function deleteMethod(id: string): Promise<void> {
   const { error } = await db().from("payment_methods").delete().eq("id", id);
   if (error) throw error;
+  revalidatePaymentMethods();
 }
