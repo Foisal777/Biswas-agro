@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { useLocale } from "@/lib/locale";
-import { SectionHeader } from "@/components/ui";
+import { ServerSectionHeader as SectionHeader } from "@/components/home/server-ui";
 
 /* ==========================================================================
    WhyChooseUs — "পাঁচটি কারণ, যেগুলো আমাদের আলাদা করে"

@@ -72,14 +72,15 @@ export function HeroSlider({ slides, autoplayMs = 6000, showArrows = true, showD
       cleanupWake();
     };
     const cleanupWake = () => {
-      window.removeEventListener("pointermove", mount);
+      window.removeEventListener("pointerdown", mount);
       window.removeEventListener("scroll", mount);
       window.removeEventListener("keydown", mount);
     };
     // Keep the decorative 3D ring out of the initial desktop load / TBT window:
-    // mount immediately on interaction, or after 5 s once the page has settled.
+    // mount on intentional interaction, or after 5 s once the page has settled.
+    // Avoid pointermove, which fires immediately on synthetic desktop mouse events.
     const timer = setTimeout(mount, 5000);
-    window.addEventListener("pointermove", mount, { passive: true, once: true });
+    window.addEventListener("pointerdown", mount, { passive: true, once: true });
     window.addEventListener("scroll", mount, { passive: true, once: true });
     window.addEventListener("keydown", mount, { passive: true, once: true });
     const onChange = () => {

@@ -34,6 +34,7 @@ import { logHomepage, redact } from "@/lib/log";
 import { SectionBoundary } from "@/components/home/section-boundary";
 import { CategoryRails } from "@/components/home/category-rails";
 import { CategoryStrip } from "@/components/home/category-strip";
+import { HomeCartDelegator } from "@/components/home/home-cart-delegator";
 import { absoluteUrl, jsonLdScript } from "@/lib/seo";
 import { HeroSlider } from "@/components/home/hero-slider";
 import { NewsletterSignup } from "@/components/newsletter-signup";
@@ -188,9 +189,6 @@ async function loadHomeSections() {
     getProducts({ sort: "newest", limit: 4 }),
     getCombos(),
     getPackages(),
-    /* One query serves every slice size the ring may use; in-stock only, since
-       a sold-out product at the front of the wheel is a dead end. */
-    getProducts({ sort: "newest", inStockOnly: true, limit: 60 }),
     getBlogPosts(3),
     getFarmers(),
     getApprovedReviews(undefined, 6),
@@ -204,7 +202,6 @@ async function loadHomeSections() {
     "fresh_picks",
     "combos",
     "packages",
-    "ring",
     "blog",
     "farmers",
     "reviews",
@@ -226,12 +223,11 @@ async function loadHomeSections() {
   const freshPicks = value(2, [] as Awaited<ReturnType<typeof getProducts>>);
   const combos = value(3, [] as Awaited<ReturnType<typeof getCombos>>);
   const packages = value(4, [] as Awaited<ReturnType<typeof getPackages>>);
-  const ringPool = value(5, [] as Awaited<ReturnType<typeof getProducts>>);
-  const posts = value(6, [] as Awaited<ReturnType<typeof getBlogPosts>>);
-  const farmers = value(7, [] as Awaited<ReturnType<typeof getFarmers>>);
-  const reviews = value(8, [] as Awaited<ReturnType<typeof getApprovedReviews>>);
-  const layout = value(9, DEFAULT_SECTIONS);
-  const faqGroups = value(10, [] as Awaited<ReturnType<typeof getFaqGroups>>);
+  const posts = value(5, [] as Awaited<ReturnType<typeof getBlogPosts>>);
+  const farmers = value(6, [] as Awaited<ReturnType<typeof getFarmers>>);
+  const reviews = value(7, [] as Awaited<ReturnType<typeof getApprovedReviews>>);
+  const layout = value(8, DEFAULT_SECTIONS);
+  const faqGroups = value(9, [] as Awaited<ReturnType<typeof getFaqGroups>>);
 
   /* A layout read that failed is not "the owner hid every section" — it means
      we do not know the order, so the built-in order is the honest answer.
@@ -239,6 +235,18 @@ async function loadHomeSections() {
      where the rejection happened before it could, and keeps the page whole
      instead of turning a slow read into a blank homepage. */
   const sections = layout.value.length ? layout.value : DEFAULT_SECTIONS;
+
+  // Only query the 60-product ring pool when `product_ring` is actually enabled
+  // in `homepage_sections` (it is currently disabled in production).
+  let ringPool: Awaited<ReturnType<typeof getProducts>> = [];
+  if (sections.some((section) => section.key === "product_ring")) {
+    try {
+      ringPool = await getProducts({ sort: "newest", inStockOnly: true, limit: 60 });
+    } catch (err) {
+      failed.push("ring");
+      console.error(`[home] read failed key=ring err=${redact(err)}`);
+    }
+  }
 
   logHomepage(Date.now() - started, sections.length, failed);
 
@@ -248,7 +256,7 @@ async function loadHomeSections() {
     freshPicks: freshPicks.value,
     combos: combos.value,
     packages: packages.value,
-    ringPool: ringPool.value,
+    ringPool,
     posts: posts.value,
     farmers: farmers.value,
     reviews: reviews.value,
@@ -411,6 +419,14 @@ async function HomeSections() {
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: categoriesLd }} />
+      <svg width={0} height={0} className="pointer-events-none absolute" aria-hidden>
+        <symbol id="ba-bag" viewBox="0 0 24 24">
+          <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z" />
+          <path d="M3 6h18" />
+          <path d="M16 10a4 4 0 0 1-8 0" />
+        </symbol>
+      </svg>
+      <HomeCartDelegator />
       {catalogFallbackActive() ? <DemoCatalogNotice /> : null}
       {sections.map((section) => {
         const block = blocks[section.key];

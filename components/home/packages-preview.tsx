@@ -4,7 +4,10 @@ import Link from "next/link";
 import { Check, Sparkles } from "lucide-react";
 import { useLocale } from "@/lib/locale";
 import { money } from "@/lib/format";
-import { SectionHeader, ViewAll } from "@/components/ui";
+import {
+  ServerSectionHeader as SectionHeader,
+  ServerViewAll as ViewAll,
+} from "@/components/home/server-ui";
 import type { Package } from "@/lib/types";
 
 export function PackagesPreview({ packages }: { packages: Package[] }) {

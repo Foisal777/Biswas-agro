@@ -2,17 +2,26 @@ import Image from "next/image";
 import Link from "next/link";
 import { discountPercent, money } from "@/lib/format";
 import type { CardProduct } from "@/lib/types";
-import { QuickAddButton } from "./quick-add-button";
 import { ServerStarRating, ServerStockBadge } from "./server-ui";
 
 /**
  * Pure Server-Component product card used on the homepage (FeaturedProducts,
- * FreshPicks, and CategoryRails). Removes 40x TiltCard, useState, and context
- * subscriptions from initial hydration — cutting both mobile and desktop TBT.
+ * FreshPicks, and CategoryRails). Zero client React fibers per card — cart
+ * actions are handled by a single <HomeCartDelegator /> listener on `/`.
  */
 export function StaticProductCard({ product }: { product: CardProduct }) {
   const soldOut = product.stock <= 0;
   const off = discountPercent(product.price, product.compare_price);
+  const payload = JSON.stringify({
+    i: product.id,
+    s: product.slug,
+    b: product.name_bn,
+    e: product.name_en,
+    p: product.price,
+    u: product.unit,
+    m: product.image,
+    k: product.stock,
+  });
 
   return (
     <article className="card card-hover group relative flex h-full flex-col overflow-hidden">
@@ -92,18 +101,22 @@ export function StaticProductCard({ product }: { product: CardProduct }) {
               ) : null}
             </div>
 
-            <QuickAddButton
-              item={{
-                id: product.id,
-                slug: product.slug,
-                nameBn: product.name_bn,
-                nameEn: product.name_en,
-                price: product.price,
-                unit: product.unit,
-                image: product.image,
-                stock: product.stock,
-              }}
-            />
+            <div data-qa-slot={product.id} data-qa-max={product.stock} className="shrink-0">
+              <button
+                type="button"
+                data-qa={payload}
+                disabled={soldOut}
+                aria-disabled={soldOut}
+                className="btn-primary btn-sm !px-3.5 !py-2.5 whitespace-nowrap aria-disabled:opacity-80"
+              >
+                <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                  <use href="#ba-bag" />
+                </svg>
+                <span data-qa-label="" className="sr-only sm:not-sr-only">
+                  কার্টে যোগ
+                </span>
+              </button>
+            </div>
           </div>
         </div>
       </div>
