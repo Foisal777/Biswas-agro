@@ -10,10 +10,10 @@ import { useToast } from "@/lib/toast";
 import { discountPercent, money } from "@/lib/format";
 import { StockBadge, StarRating } from "./ui";
 import { TiltCard } from "@/components/3d/tilt-card";
-import type { Product } from "@/lib/types";
+import type { CardProduct } from "@/lib/types";
 import { DEFAULT_IMAGE } from "@/lib/remote-images";
 
-export function ProductCard({ product, priority = false }: { product: Product; priority?: boolean }) {
+export function ProductCard({ product, priority = false }: { product: CardProduct; priority?: boolean }) {
   const { isBn, t } = useLocale();
   const cart = useCart();
   const toast = useToast();
@@ -63,6 +63,7 @@ export function ProductCard({ product, priority = false }: { product: Product; p
               }}
               alt={t(product.name_bn, product.name_en)}
               fill
+              quality={70}
               sizes="(max-width: 640px) 46vw, (max-width: 1024px) 31vw, 24vw"
               priority={priority}
               className="object-cover transition-transform duration-500 group-hover:scale-105"
@@ -192,7 +193,7 @@ export function ProductGrid({
   products,
   priorityCount = 0,
 }: {
-  products: Product[];
+  products: CardProduct[];
   priorityCount?: number;
 }) {
   return (

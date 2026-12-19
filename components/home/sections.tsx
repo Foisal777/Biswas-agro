@@ -33,7 +33,7 @@ const FaqAccordion = dynamic(() =>
   import("@/components/faq-accordion").then((m) => m.FaqAccordion)
 );
 import { whyChooseUs } from "@/lib/site";
-import type { BlogPost, Category, Combo, Farmer, Package, Product, Review } from "@/lib/types";
+import { toCardProduct, type BlogPost, type Category, type Combo, type Farmer, type Package, type Product, type Review } from "@/lib/types";
 import type { RingProduct } from "@/components/home/ring-showcase";
 
 /* ==========================================================================
@@ -167,7 +167,7 @@ export function FeaturedProducts({
         action={<ViewAll href="/products" label="সব পণ্য" />}
       />
       {products.length ? (
-        <ProductGrid products={products} />
+        <ProductGrid products={products.map(toCardProduct)} />
       ) : (
         <p className="rounded-xl border border-dashed border-neu-line/70 p-8 text-center text-[13.5px] text-sand-100/70">
           <LocalizedText
@@ -248,7 +248,7 @@ export function FreshPicks({ products }: { products: Product[] }) {
         subtitle="মৌসুমের সেরা সংগ্রহ — সীমিত সময়ের জন্য।"
         action={<ViewAll href="/products?sort=newest" label="সব নতুন" />}
       />
-      <ProductGrid products={products} />
+      <ProductGrid products={products.map(toCardProduct)} />
     </section></Reveal>
     </>
   );

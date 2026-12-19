@@ -36,6 +36,42 @@ export type Product = {
   updated_at: string | null;
 };
 
+export type CardProduct = Pick<
+  Product,
+  | "id"
+  | "slug"
+  | "name_bn"
+  | "name_en"
+  | "unit"
+  | "price"
+  | "compare_price"
+  | "stock"
+  | "image"
+  | "farm_source_bn"
+  | "badge_bn"
+  | "rating"
+  | "review_count"
+>;
+
+/** Strip server-only fields before serializing product cards across RSC boundary. */
+export function toCardProduct(p: Product): CardProduct {
+  return {
+    id: p.id,
+    slug: p.slug,
+    name_bn: p.name_bn,
+    name_en: p.name_en,
+    unit: p.unit,
+    price: p.price,
+    compare_price: p.compare_price,
+    stock: p.stock,
+    image: p.image,
+    farm_source_bn: p.farm_source_bn,
+    badge_bn: p.badge_bn,
+    rating: p.rating,
+    review_count: p.review_count,
+  };
+}
+
 export type ComboContent = { name: string; qty: string };
 
 export type Combo = {

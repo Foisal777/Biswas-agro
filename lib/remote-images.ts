@@ -42,3 +42,29 @@ export const CATEGORY_IMAGES: Record<string, string> = {
 
 export const DEFAULT_IMAGE = REMOTE_IMAGES.vegetables;
 export const DEFAULT_FARM_IMAGE = REMOTE_IMAGES.farm;
+
+/**
+ * Rewrite an Unsplash URL to a tight exact-crop WebP variant.
+ * Non-Unsplash URLs (e.g. Supabase Storage uploads) are returned untouched.
+ */
+export function unsplashCropUrl(
+  url: string | null | undefined,
+  width: number,
+  height: number,
+  quality = 62
+): string | null {
+  if (!url) return null;
+  try {
+    const parsed = new URL(url);
+    if (parsed.hostname !== "images.unsplash.com") return null;
+    parsed.searchParams.set("w", String(width));
+    parsed.searchParams.set("h", String(height));
+    parsed.searchParams.set("fit", "crop");
+    parsed.searchParams.set("fm", "webp");
+    parsed.searchParams.set("q", String(quality));
+    parsed.searchParams.delete("auto");
+    return parsed.toString();
+  } catch {
+    return null;
+  }
+}

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useLocale } from "@/lib/locale";
+import { unsplashCropUrl } from "@/lib/remote-images";
 
 /**
  * components/home/category-strip.tsx
@@ -180,12 +181,13 @@ export function CategoryStrip({ categories }: { categories: StripCategory[] }) {
               {c.image ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
-                  src={c.image}
+                  src={unsplashCropUrl(c.image, 96, 96, 60) ?? c.image}
                   alt=""
                   width={44}
                   height={44}
                   loading="lazy"
                   decoding="async"
+                  fetchPriority="low"
                   className="h-full w-full object-cover"
                 />
               ) : (
