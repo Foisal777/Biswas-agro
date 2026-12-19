@@ -253,7 +253,7 @@ export async function middleware(req: NextRequest) {
          into the panel — never sit on the login form after a "login
          successful" toast. A signed-in NON-admin gets a clear reason on
          the form instead of a silent loop. */
-      const { response, user, role } = await updateSession(req, { nonce, withRole: true });
+      const { response, user, role, customRole } = await updateSession(req, { nonce, withRole: true });
       /* Loop breaker: if we ARRIVED here with an error reason, a guard just
          bounced this browser. Auto-redirecting a signed-in admin straight
          back into the panel can ping-pong login ↔ panel (middleware sees
@@ -263,13 +263,13 @@ export async function middleware(req: NextRequest) {
       const arrivedWithError = Boolean(req.nextUrl.searchParams.get("error"));
       if (user && !arrivedWithError) {
         const requestedNext = safeNextPath(req.nextUrl.searchParams.get("next"), visitedAdminBase);
-        const staffRole = role === "staff" || role === "manager";
+        const panelCandidate = role === "staff" || role === "manager" || role === "seller" || Boolean(customRole);
         if (role === "admin") {
           return noStore(redirectKeepingSession(req, new URL(requestedNext, req.url), response));
         }
-        if (staffRole) {
+        if (panelCandidate) {
           const overrides = await getRoleOverrides();
-          const hold = (perm: Parameters<typeof canForRole>[1]) => canForRole(role, perm, overrides);
+          const hold = (perm: Parameters<typeof canForRole>[1]) => canForRole(role, perm, overrides, customRole);
           const nextPathname = requestedNext.split(/[?#]/)[0];
           let target = canOpenPanelPath(nextPathname, hold)
             ? requestedNext
@@ -291,7 +291,7 @@ export async function middleware(req: NextRequest) {
       return noStore(response);
     }
 
-    const { response, user, role, authError } = await updateSession(req, { nonce, withRole: true });
+    const { response, user, role, customRole, authError } = await updateSession(req, { nonce, withRole: true });
 
     if (!user) {
       /* Always carry `next` — including for the panel root. Without it an owner
@@ -321,29 +321,17 @@ export async function middleware(req: NextRequest) {
        so the panel's shape is still not advertised to a role that may not see
        it. The page's own API re-checks the permission; this is only the door. */
     if (role !== "admin") {
-      const staffRole = role === "staff" || role === "manager";
-      /* The admin may have changed what staff/manager can reach (migration 30).
-         One cached read per request; a failure falls back to the code defaults,
-         which is exactly what an unconfigured panel does. */
-      const overrides = staffRole ? await getRoleOverrides() : null;
-      /* The panel root is a front door, not a wall. Send the account to the
-         first page it may actually open. This MUST happen here rather than in
-         the layout: `redirect()` from a Server Component renders the loading
-         shell first and then emits a <meta refresh>, so a staff member would
-         see a one-second flash of the money dashboard before being moved.
-         A middleware response is a real 307 with no body at all. */
+      const panelCandidate = role === "staff" || role === "manager" || role === "seller" || Boolean(customRole);
+      const overrides = panelCandidate ? await getRoleOverrides() : null;
+      const hold = (perm: Parameters<typeof canForRole>[1]) => canForRole(role, perm, overrides, customRole);
       if (pathname === visitedAdminBase) {
-        if (!staffRole) {
-          /* Signed in, but this account has no panel permission. Bouncing
-             silently (404 or back to a bare login form) is exactly what made
-             the owner think login was broken: land on the login form WITH
-             the reason, so it can say "run MAKE_ADMINS.sql". */
+        if (!panelCandidate) {
           const url = new URL(`${visitedAdminBase}/login`, req.url);
           url.searchParams.set("error", "not_admin");
           url.searchParams.set("next", `${pathname}${search}`);
           return noStore(redirectKeepingSession(req, url, response));
         }
-        let target = firstReachablePanelPath((perm) => canForRole(role, perm, overrides));
+        let target = firstReachablePanelPath(hold);
         if (target === "/forbidden") {
           const url = new URL(`${visitedAdminBase}/login`, req.url);
           url.searchParams.set("error", "not_admin");
@@ -352,9 +340,9 @@ export async function middleware(req: NextRequest) {
         }
         target = target.replace(/^\/[^/]+/, visitedAdminBase);
         if (target !== pathname) return noStore(redirectKeepingSession(req, new URL(target, req.url), response));
-      } else if (!(staffRole && canOpenPanelPath(pathname, (perm) => canForRole(role, perm, overrides)))) {
+      } else if (!(panelCandidate && canOpenPanelPath(pathname, hold))) {
         const url = new URL(`${visitedAdminBase}/login`, req.url);
-        url.searchParams.set("error", staffRole ? "no_permission" : "not_admin");
+        url.searchParams.set("error", panelCandidate ? "no_permission" : "not_admin");
         url.searchParams.set("next", `${pathname}${search}`);
         return noStore(redirectKeepingSession(req, url, response));
       }

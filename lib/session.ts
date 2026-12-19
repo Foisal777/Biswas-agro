@@ -16,11 +16,23 @@ export type SessionUser = {
   email: string | null;
   phone: string | null;
   role: UserRole;
+  /** Optional admin-created role slug from `public.custom_roles`. When set (and role !== 'admin'),
+   *  permission checks evaluate against this custom role slug instead of the base role defaults. */
+  customRole?: string | null;
   avatarUrl?: string | null;
   /** profiles.is_seller — has a seller application (any status). Drives the
    *  "সেলার ড্যাশবোর্ড" entry in the header menu. */
   isSeller?: boolean;
 };
+
+/** Safe slug check for admin-defined custom roles (lowercase snake_case, 2-32 chars). */
+export function normalizeCustomRole(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim().toLowerCase();
+  if (!/^[a-z][a-z0-9_]{1,31}$/.test(trimmed)) return null;
+  if (["admin", "customer", "premium", "staff", "manager", "seller"].includes(trimmed)) return null;
+  return trimmed;
+}
 
 const ROLES: readonly UserRole[] = ["customer", "premium", "seller", "staff", "manager", "admin"];
 

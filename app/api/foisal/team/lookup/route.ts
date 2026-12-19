@@ -1,4 +1,4 @@
-import { db, isDbConfigured } from "@/lib/db";
+import { dbDynamic, isDbConfigured } from "@/lib/db";
 import { currentUser, fail, handleError, ok } from "@/lib/api";
 import { can as hasPermission } from "@/lib/permissions";
 
@@ -67,9 +67,9 @@ export async function GET(req: Request) {
     const safe = q.replace(/[(),%*]/g, " ").trim();
     if (!safe) return ok({ rows: [], q, grantable: rolesActorCanGrant(actor.role) });
 
-    const { data, error } = await db()
+    const { data, error } = await dbDynamic()
       .from("profiles")
-      .select("id, full_name, email, phone, role, is_active, created_at")
+      .select("id, full_name, email, phone, role, custom_role, is_active, created_at")
       .or(`full_name.ilike.%${safe}%,email.ilike.%${safe}%,phone.ilike.%${safe}%`)
       .neq("id", actor.id)
       .order("created_at", { ascending: false })
@@ -80,7 +80,16 @@ export async function GET(req: Request) {
     const actorRank = RANK[actor.role] ?? 0;
     const grantable = new Set(rolesActorCanGrant(actor.role));
 
-    const rows: LookupRow[] = (data ?? []).map((row) => {
+    const rows: LookupRow[] = ((data ?? []) as Array<{
+      id: string;
+      full_name: string | null;
+      email: string | null;
+      phone: string | null;
+      role: string | null;
+      custom_role?: string | null;
+      is_active: boolean | null;
+      created_at: string | null;
+    }>).map((row) => {
       const targetRole = String(row.role ?? "customer");
       const targetRank = RANK[targetRole] ?? 99;
       return {
@@ -88,11 +97,9 @@ export async function GET(req: Request) {
         full_name: row.full_name,
         email: row.email,
         phone: row.phone,
-        role: targetRole,
+        role: row.custom_role || targetRole,
         is_active: row.is_active,
         created_at: row.created_at,
-        /* Mirrors canActOn(actor, target): you cannot touch an equal or higher
-           rank, so a manager cannot demote an admin by searching them up. */
         can_manage: actorRank > 0 && actorRank >= targetRank && grantable.size > 0,
       };
     });

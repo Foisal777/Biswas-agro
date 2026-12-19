@@ -6,26 +6,19 @@ import { Search, ShieldCheck, UserPlus, UserRoundCheck } from "lucide-react";
 import { useToast } from "@/lib/toast";
 import { formatDateBn } from "@/lib/format";
 import { Spinner } from "@/components/ui";
-import { ROLE_DESCRIPTIONS, roleLabelBn } from "@/lib/permissions";
+import { ROLE_DESCRIPTIONS, roleLabelBn, type CustomRoleRecord } from "@/lib/permissions";
+import { BiText } from "@/components/i18n/bi-text";
+import Link from "next/link";
+import { adminHref } from "@/lib/paths";
 import type { UserRole } from "@/lib/types";
 
-/**
- * One row from v_team_members.
- *
- * The column names here MUST match the view, not what the screen would like
- * them to be called. They did not: the view returns `member_id` and
- * `full_name`, the table read `id` and `name`, so every row arrived with
- * `id === undefined`. The role dropdown then PATCHed `{ userId: undefined }`,
- * Zod rejected it (400) and the toast said "সংরক্ষণ হয়নি" — while the screen
- * itself showed the old role, because nothing had been saved. Fixing the names
- * is what makes "save" work; no server change was needed.
- */
 export type TeamRow = {
   member_id: string;
   full_name: string | null;
   email: string | null;
   phone: string | null;
   role: UserRole;
+  custom_role?: string | null;
   is_active: boolean;
   created_at: string;
 };
@@ -50,12 +43,14 @@ export type LookupRow = {
  */
 export function TeamManager({
   initial,
+  customRoles = [],
   selfId,
   canInvite,
   canChangeRole,
   dbReady,
 }: {
   initial: TeamRow[];
+  customRoles?: CustomRoleRecord[];
   selfId: string;
   canInvite: boolean;
   canChangeRole: boolean;
@@ -65,12 +60,19 @@ export function TeamManager({
   const toast = useToast();
   const [rows, setRows] = useState(initial);
   const [busy, setBusy] = useState<string | null>(null);
-  /* Inline rename: the name is what a customer sees in live chat, so the owner
-     needs to fix it without leaving this screen. */
   const [renaming, setRenaming] = useState<string | null>(null);
   const [nameDraft, setNameDraft] = useState("");
   const [inviting, setInviting] = useState(false);
-  const [form, setForm] = useState({ email: "", full_name: "", phone: "", role: "staff" as UserRole });
+  const [form, setForm] = useState({ email: "", full_name: "", phone: "", role: "staff" });
+
+  const allRoleOptions = [
+    ...ROLE_DESCRIPTIONS.map((d) => ({ value: d.role as string, label: d.label, hint: d.hint })),
+    ...customRoles.map((c) => ({
+      value: c.slug,
+      label: c.label_bn,
+      hint: c.description_bn || "কাস্টম রোল — প্যানেল অ্যাক্সেস থেকে অনুমতি ঠিক করুন",
+    })),
+  ];
 
   /* ── find an EXISTING account ───────────────────────────────────────────
      The owner already has the person in the panel; making him send an email
@@ -109,7 +111,7 @@ export function TeamManager({
    * one-place rule (cannot act on a peer or above, cannot touch yourself) is
    * enforced by the server, not by this component.
    */
-  async function promote(row: LookupRow, role: UserRole) {
+  async function promote(row: LookupRow, role: string) {
     setPromoting(row.id);
     try {
       const res = await fetch("/api/foisal/team", {
@@ -119,22 +121,28 @@ export function TeamManager({
       });
       const json = await res.json();
       if (!res.ok || !json.ok) throw new Error(json.message ?? "রোল দেওয়া যায়নি");
+      const applied = (json.data ?? {}) as { role?: UserRole; custom_role?: string | null };
+      const label = roleLabelBn(applied.role ?? role, applied.custom_role, customRoles);
       setResults((prev) => prev.map((r) => (r.id === row.id ? { ...r, role } : r)));
       toast.success(
-        `${row.full_name ?? row.email} এখন ${roleLabelBn(role)}`,
+        `${row.full_name ?? row.email} এখন ${label}`,
         "প্যানেলে ঢোকার পর এই রোলটাই কাজ করবে"
       );
-      // the team table must show the new member immediately, no reload
       setRows((prev) =>
         prev.some((r) => r.member_id === row.id)
-          ? prev.map((r) => (r.member_id === row.id ? { ...r, role } : r))
+          ? prev.map((r) =>
+              r.member_id === row.id
+                ? { ...r, role: (applied.role ?? r.role) as UserRole, custom_role: applied.custom_role ?? null }
+                : r
+            )
           : [
               {
                 member_id: row.id,
                 full_name: row.full_name,
                 email: row.email,
                 phone: row.phone,
-                role,
+                role: (applied.role ?? "staff") as UserRole,
+                custom_role: applied.custom_role ?? null,
                 is_active: row.is_active ?? true,
                 created_at: row.created_at ?? new Date().toISOString(),
               },
@@ -170,7 +178,7 @@ export function TeamManager({
     }
   }
 
-  async function patch(row: TeamRow, body: { role?: UserRole; is_active?: boolean; full_name?: string }) {
+  async function patch(row: TeamRow, body: { role?: string; is_active?: boolean; full_name?: string }) {
     setBusy(row.member_id);
     try {
       const res = await fetch("/api/foisal/team", {
@@ -180,13 +188,23 @@ export function TeamManager({
       });
       const json = await res.json();
       if (!res.ok || !json.ok) throw new Error(json.message ?? "পরিবর্তন ব্যর্থ");
-      setRows((prev) => prev.map((r) => (r.member_id === row.member_id ? { ...r, ...body } : r)));
+      const applied = (json.data ?? {}) as { role?: UserRole; custom_role?: string | null; is_active?: boolean; full_name?: string };
+      setRows((prev) =>
+        prev.map((r) =>
+          r.member_id === row.member_id
+            ? {
+                ...r,
+                ...(applied.role ? { role: applied.role } : {}),
+                ...(body.role !== undefined ? { custom_role: applied.custom_role ?? null } : {}),
+                ...(typeof applied.is_active === "boolean" ? { is_active: applied.is_active } : {}),
+                ...(applied.full_name ? { full_name: applied.full_name } : {}),
+              }
+            : r
+        )
+      );
       setRenaming(null);
-      /* The role also lives on the server (it is what the panel guard reads),
-         so refetch instead of trusting the local copy. Without this a page
-         reload still showed the old role even when the save had worked. */
       router.refresh();
-      toast.success("সংরক্ষিত হয়েছে", "সদস্যকে জানিয়ে দেওয়া হয়েছে — পরের রিলোডেই নতুন রোল");
+      toast.success("সংরক্ষিত হয়েছে", "পরের রিলোডেই নতুন রোল কার্যকর হবে");
     } catch (error) {
       toast.error("সংরক্ষণ হয়নি", (error as Error).message);
     } finally {
@@ -199,11 +217,24 @@ export function TeamManager({
 
   return (
     <div className="space-y-5">
-      <div>
-        <h1 className="text-xl font-bold">টিম ও রোল</h1>
-        <p className="text-[12px] text-sand-100/60">
-          স্টাফ, ম্যানেজার ও অ্যাডমিন — প্রত্যেকে শুধু নিজের অনুমতির অংশটুকুই দেখেন
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <h1 className="text-xl font-bold">
+            <BiText bn="টিম ও রোল" en="Team & Roles" />
+          </h1>
+          <p className="text-[12px] text-sand-100/60">
+            <BiText
+              bn="স্টাফ, ম্যানেজার, অ্যাডমিন এবং আপনার তৈরি কাস্টম রোল — প্রত্যেকে শুধু অনুমোদিত অংশটুকুই দেখেন"
+              en="Assign built-in or custom roles to team members — everyone sees only what their role allows"
+            />
+          </p>
+        </div>
+        <Link
+          href={adminHref("access")}
+          className="inline-flex items-center gap-1.5 rounded-full border border-leaf-600/30 bg-leaf-600/10 px-3 py-1.5 text-[11.5px] font-semibold text-leaf-700 hover:bg-leaf-600/15"
+        >
+          <BiText bn="নতুন রোল তৈরি / অ্যাক্সেস সেট করুন" en="Manage Roles & Access" />
+        </Link>
       </div>
 
       {!dbReady && (
@@ -270,7 +301,7 @@ export function TeamManager({
                         <p className="truncate text-[12.5px] font-medium text-sand-50">
                           {r.full_name ?? "নাম নেই"}
                           <span className="ml-2 rounded-full bg-leaf-600/15 px-1.5 py-0.5 text-[10px] font-semibold text-leaf-700">
-                            {roleLabelBn(r.role as UserRole)}
+                            {roleLabelBn(r.role, undefined, customRoles)}
                           </span>
                         </p>
                         <p className="truncate text-[11px] text-sand-100/60">
@@ -283,14 +314,14 @@ export function TeamManager({
                           <select
                             value={r.role}
                             disabled={promoting === r.id}
-                            onChange={(e) => void promote(r, e.target.value as UserRole)}
+                            onChange={(e) => void promote(r, e.target.value)}
                             className="rounded-lg border border-white/10 bg-white/[0.04] px-2 py-1.5 text-[11.5px] text-sand-50"
                           >
                             <option value="customer" className="bg-neu-raised text-neu-ink">
                               কাস্টমার (প্যানেল বন্ধ)
                             </option>
-                            {ROLE_DESCRIPTIONS.map((d) => (
-                              <option key={d.role} value={d.role} className="bg-neu-raised text-neu-ink">
+                            {allRoleOptions.map((d) => (
+                              <option key={d.value} value={d.value} className="bg-neu-raised text-neu-ink">
                                 {d.label}
                               </option>
                             ))}
@@ -343,10 +374,10 @@ export function TeamManager({
             <select
               className={field}
               value={form.role}
-              onChange={(e) => setForm({ ...form, role: e.target.value as UserRole })}
+              onChange={(e) => setForm({ ...form, role: e.target.value })}
             >
-              {ROLE_DESCRIPTIONS.map((r) => (
-                <option key={r.role} value={r.role} className="bg-neu-raised text-neu-ink">
+              {allRoleOptions.map((r) => (
+                <option key={r.value} value={r.value} className="bg-neu-raised text-neu-ink">
                   {r.label} — {r.hint}
                 </option>
               ))}
@@ -430,20 +461,23 @@ export function TeamManager({
                     <td className="px-4 py-3">
                       {canChangeRole && !isSelf ? (
                         <select
-                          value={row.role}
+                          value={row.custom_role || row.role}
                           disabled={busy === row.member_id}
-                          onChange={(e) => patch(row, { role: e.target.value as UserRole })}
+                          onChange={(e) => patch(row, { role: e.target.value })}
                           className="rounded-lg border border-white/10 bg-white/[0.04] px-2 py-1.5 text-[12px]"
                         >
-                          {ROLE_DESCRIPTIONS.map((r) => (
-                            <option key={r.role} value={r.role} className="bg-neu-raised text-neu-ink">
+                          <option value="customer" className="bg-neu-raised text-neu-ink">
+                            কাস্টমার (প্যানেল বন্ধ)
+                          </option>
+                          {allRoleOptions.map((r) => (
+                            <option key={r.value} value={r.value} className="bg-neu-raised text-neu-ink">
                               {r.label}
                             </option>
                           ))}
                         </select>
                       ) : (
                         <span className="inline-flex items-center gap-1 rounded-full bg-leaf-600/15 px-2 py-0.5 text-[11px] font-medium text-leaf-700">
-                          <ShieldCheck className="h-3 w-3" /> {roleLabelBn(row.role)}
+                          <ShieldCheck className="h-3 w-3" /> {roleLabelBn(row.role, row.custom_role, customRoles)}
                           {isSelf && <span className="text-sand-100/60">(আপনি)</span>}
                         </span>
                       )}
@@ -486,10 +520,12 @@ export function TeamManager({
       </div>
 
       <div className="card p-4">
-        <p className="mb-2 text-[12.5px] font-semibold">রোল কী কী করতে পারে</p>
+        <p className="mb-2 text-[12.5px] font-semibold">
+          <BiText bn="রোল কী কী করতে পারে" en="What Each Role Can Do" />
+        </p>
         <ul className="space-y-1.5">
-          {ROLE_DESCRIPTIONS.map((r) => (
-            <li key={r.role} className="text-[12px] text-sand-100/60">
+          {allRoleOptions.map((r) => (
+            <li key={r.value} className="text-[12px] text-sand-100/60">
               <span className="font-medium text-sand-100/85">{r.label}</span> — {r.hint}
             </li>
           ))}

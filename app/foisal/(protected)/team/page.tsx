@@ -1,6 +1,7 @@
 import { db, dbUsable } from "@/lib/db";
 import { getSessionUser } from "@/lib/supabase/server";
 import { can } from "@/lib/permissions";
+import { getCustomRoles } from "@/lib/role-access";
 import { TeamManager, type TeamRow } from "@/components/admin/team-manager";
 
 export const dynamic = "force-dynamic";
@@ -11,6 +12,8 @@ export default async function AdminTeamPage() {
   const user = await getSessionUser();
 
   let rows: TeamRow[] = [];
+  const customRoles = await getCustomRoles();
+
   if (dbUsable()) {
     try {
       const { data } = await db()
@@ -26,6 +29,7 @@ export default async function AdminTeamPage() {
   return (
     <TeamManager
       initial={rows}
+      customRoles={customRoles}
       selfId={user?.id ?? ""}
       canInvite={can(user, "team.invite")}
       canChangeRole={can(user, "team.role")}

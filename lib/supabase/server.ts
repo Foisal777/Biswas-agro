@@ -9,7 +9,7 @@ import {
   isSupabaseAdminConfigured,
   isSupabasePublicConfigured,
 } from "@/lib/env";
-import { normalizeRole, type SessionUser } from "@/lib/session";
+import { normalizeCustomRole, normalizeRole, type SessionUser } from "@/lib/session";
 import { devAuthIdentity } from "@/lib/dev-auth";
 import type { Database } from "@/lib/database.types";
 import { withDeadline, withDeadlineFallback } from "@/lib/fetch-deadline";
@@ -125,6 +125,7 @@ type ProfileRow = {
   phone: string | null;
   avatar_url: string | null;
   role: string | null;
+  custom_role?: string | null;
   email: string | null;
   is_seller?: boolean | null;
   is_active?: boolean | null;
@@ -171,25 +172,29 @@ export const getSessionUser = cache(async (): Promise<SessionUser | null> => {
     const supabase = await createServerSupabaseClient();
     let { data, error } = await supabase
       .from("profiles")
-      .select("id, full_name, phone, avatar_url, role, email, is_seller, is_active")
+      .select("id, full_name, phone, avatar_url, role, custom_role, email, is_seller, is_active")
       .eq("id", user.id)
       .maybeSingle<ProfileRow>();
 
     /* An older/hand-edited profiles table missing one of the optional
-       columns (is_seller, is_active, …) used to fail this whole select,
-       fall through to the metadata fallback below with role "customer",
-       and the admin layout then bounced a real admin back to the login
-       page — while middleware (selecting only role, is_active) saw admin
-       and sent them straight back in. A login ↔ panel loop. Retry with
-       the minimum the guards actually need. */
+       columns (custom_role, is_seller, is_active, …) retries safely. */
     if (error) {
       const retry = await supabase
         .from("profiles")
-        .select("id, role")
+        .select("id, full_name, phone, avatar_url, role, email, is_seller, is_active")
         .eq("id", user.id)
         .maybeSingle<ProfileRow>();
       data = retry.data;
       error = retry.error;
+    }
+    if (error) {
+      const retry2 = await supabase
+        .from("profiles")
+        .select("id, role")
+        .eq("id", user.id)
+        .maybeSingle<ProfileRow>();
+      data = retry2.data;
+      error = retry2.error;
     }
 
     /* Service-written app_metadata role (MAKE_ADMINS.sql sets it; only the
@@ -205,15 +210,17 @@ export const getSessionUser = cache(async (): Promise<SessionUser | null> => {
 
     if (data) {
       const profileRole = normalizeRole(data.role);
+      const resolvedRole =
+        profileRole === "customer" && metadataRole !== "customer"
+          ? metadataRole
+          : profileRole;
       return {
         id: user.id,
         name: data.full_name ?? fallback.name,
         email: user.email ?? data.email ?? null,
         phone: data.phone ?? null,
-        role:
-          profileRole === "customer" && metadataRole !== "customer"
-            ? metadataRole
-            : profileRole,
+        role: resolvedRole,
+        customRole: resolvedRole === "admin" ? null : normalizeCustomRole(data.custom_role),
         avatarUrl: data.avatar_url ?? null,
         isSeller: Boolean(data.is_seller) || data.role === "seller",
       };
