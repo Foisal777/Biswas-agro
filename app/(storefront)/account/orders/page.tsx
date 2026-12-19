@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { AlertTriangle, CreditCard, MessageCircle, Phone, ShieldAlert } from "lucide-react";
+import { AlertTriangle, CreditCard, MessageCircle, Package, Phone, ShieldAlert } from "lucide-react";
 import { currentUser } from "@/lib/api";
 import { getOrdersForUser } from "@/lib/data";
 import { defaultPaymentSettings, defaultStoreSettings, getPaymentSettings, getStoreSettings } from "@/lib/site-settings";
@@ -40,7 +40,7 @@ export default async function OrdersPage() {
   if (!orders.length) {
     return (
       <EmptyState
-        icon="📦"
+          icon={<Package className="h-6 w-6" strokeWidth={1.75} aria-hidden />}
         title="এখনো কোনো অর্ডার নেই"
         body="আপনার প্রথম তাজা বাজার শুরু করুন — খামার থেকে সরাসরি।"
         action={<Link href="/products" className="btn-primary">পণ্য দেখুন</Link>}

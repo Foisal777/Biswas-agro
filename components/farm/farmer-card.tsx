@@ -1,5 +1,5 @@
 import Image from "next/image";
-import { MapPin } from "lucide-react";
+import { MapPin, Sprout } from "lucide-react";
 import type { Farmer } from "@/lib/types";
 
 /* ==========================================================================
@@ -21,7 +21,9 @@ export function FarmerCard({ f }: { f: Farmer }) {
           {f.image ? (
             <Image src={f.image} alt={f.name_bn} fill sizes="200px" className="object-cover" />
           ) : (
-            <div className="grid h-full place-items-center text-3xl">🌾</div>
+            <div className="grid h-full place-items-center text-neu-accent/70">
+            <Sprout className="h-6 w-6" strokeWidth={1.75} aria-hidden />
+          </div>
           )}
           {f.image ? <div className="absolute inset-0 bg-gradient-to-r from-transparent to-scrim/60 sm:to-scrim" /> : null}
           {f.logo ? (

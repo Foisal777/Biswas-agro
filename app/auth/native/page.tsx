@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Sprout } from "lucide-react";
 import { NativeRedirect } from "@/components/auth/native-redirect";
 import { site } from "@/lib/site";
 
@@ -39,8 +40,8 @@ export default async function NativeCallbackPage({
   return (
     <div className="container-x flex min-h-[60vh] items-center justify-center py-12">
       <div className="card mx-auto max-w-md p-6 text-center sm:p-8">
-        <span className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-leaf-600/15 text-2xl">
-          🌾
+        <span className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-leaf-600/15 text-leaf-700">
+          <Sprout className="h-6 w-6" strokeWidth={1.75} aria-hidden />
         </span>
         <h1 className="mt-4 text-lg font-bold">অ্যাপে ফিরে যাচ্ছে…</h1>
         <p className="mt-2 text-[12.5px] leading-relaxed text-sand-100/60">

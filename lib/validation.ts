@@ -191,7 +191,7 @@ export const categorySchema = z.object({
   name_bn: z.string().trim().min(2, "বাংলা নাম দিন"),
   name_en: z.string().trim().min(2),
   description_bn: z.string().trim().max(400).optional().or(z.literal("")),
-  icon: z.string().trim().max(8).default("🌿"),
+  icon: z.string().trim().max(32).default("leaf"),
   sort_order: z.coerce.number().int().default(0),
   is_active: z.coerce.boolean().default(true),
 });

@@ -1,7 +1,8 @@
 import { REMOTE_IMAGES } from "@/lib/remote-images";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, Clock, ShieldCheck, Snowflake } from "lucide-react";
+import { ArrowRight, Clock, MapPin, ShieldCheck, Snowflake } from "lucide-react";
+import { CategoryIcon } from "@/components/icons/category-icon";
 import { StaticProductCard } from "@/components/home/static-product-card";
 import {
   ServerSectionHeader as SectionHeader,
@@ -118,15 +119,17 @@ export function CategoryGrid({ categories }: { categories: Category[] }) {
                   className="object-cover transition-transform duration-500 group-hover:scale-110"
                 />
               ) : (
-                <div className="grid h-full place-items-center bg-ink-800 text-3xl">{c.icon}</div>
+                <div className="grid h-full place-items-center bg-ink-800 text-leaf-300">
+                  <CategoryIcon icon={c.icon} slug={c.slug} className="h-6 w-6" />
+                </div>
               )}
               <div className="absolute inset-0 bg-gradient-to-t from-ink-950/95 via-ink-950/25 to-ink-950/70" />
               {/* The name goes on TOP, on its own solid bar. On a photograph the
                   old bottom caption sat over the busiest part of the picture and
                   at 13px it was unreadable on a phone — the owner's complaint. */}
               <div className="absolute inset-x-0 top-0 flex items-start gap-2 bg-gradient-to-b from-ink-950/95 via-ink-950/70 to-transparent p-2.5">
-                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-ink-950/90 text-sm ring-1 ring-white/15">
-                  {c.icon}
+                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-ink-950/90 text-[#dcefd2] ring-1 ring-white/15">
+                  <CategoryIcon icon={c.icon} slug={c.slug} className="h-5 w-5" />
                 </span>
                 <p className="min-w-0 flex-1 pt-1.5 text-[13.5px] font-bold leading-[1.15] text-white [text-shadow:0_1px_6px_rgba(0,0,0,0.9)]">
                   <BiText bn={c.name_bn} en={c.name_en} />
@@ -326,7 +329,10 @@ export function FarmerGrid({ farmers }: { farmers: Farmer[] }) {
               </span>
               <div className="absolute inset-x-0 bottom-0 p-3.5">
                 <p className="text-[14px] font-semibold text-white">{f.name_bn}</p>
-                <p className="text-[11.5px] text-[#b9e0a5]">📍 {f.location_bn}</p>
+                <p className="flex items-center gap-1 text-[11.5px] text-[#b9e0a5]">
+                  <MapPin className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden />
+                  <span>{f.location_bn}</span>
+                </p>
               </div>
             </div>
             <div className="p-3.5">

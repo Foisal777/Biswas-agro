@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { CreditCard, MonitorSmartphone, Video } from "lucide-react";
+import { AlertTriangle, Clapperboard, Clock, CreditCard, MonitorSmartphone, Video } from "lucide-react";
 import { currentUser } from "@/lib/api";
 import { DbUnavailable } from "@/components/account/db-unavailable";
 import { db, isDbConfigured } from "@/lib/db";
@@ -75,8 +75,9 @@ export default async function AccountPremiumPage() {
           </div>
 
           {state.subscription.status === "grace" && (
-            <p className="mt-3 rounded-lg bg-amber-500/12 px-3 py-2 text-[11.5px] leading-relaxed text-[#a35c07]">
-              ⚠️ মেয়াদ শেষ হয়েছে, গ্রেস পিরিয়ড চলছে। এখনই রিনিউ করলে ক্যামেরা বন্ধ হবে না।
+            <p className="mt-3 flex items-center gap-2 rounded-lg bg-amber-500/12 px-3 py-2 text-[11.5px] leading-relaxed text-[#a35c07]">
+              <AlertTriangle className="h-5 w-5 shrink-0" strokeWidth={1.75} aria-hidden />
+              <span>মেয়াদ শেষ হয়েছে, গ্রেস পিরিয়ড চলছে। এখনই রিনিউ করলে ক্যামেরা বন্ধ হবে না।</span>
             </p>
           )}
 
@@ -85,7 +86,10 @@ export default async function AccountPremiumPage() {
               checked and did not match — the reason is shown verbatim. */}
           {state.subscription.status === "pending" && (
             <div className="mt-3 rounded-lg bg-sky-500/10 px-3 py-2.5 text-[11.5px] leading-relaxed text-[#1c5b7a]">
-              <p className="font-semibold">⏳ পেমেন্ট যাচাই চলছে</p>
+              <p className="flex items-center gap-1.5 font-semibold">
+                <Clock className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden />
+                <span>পেমেন্ট যাচাই চলছে</span>
+              </p>
               <p className="mt-0.5">
                 আপনার TrxID জমা হয়েছে
                 {state.subscription.payment_ref ? (
@@ -144,7 +148,7 @@ export default async function AccountPremiumPage() {
         </div>
       ) : (
         <div className="card p-5 text-center">
-          <p className="text-2xl">🎬</p>
+          <Clapperboard className="mx-auto h-6 w-6 text-neu-accent" strokeWidth={1.75} aria-hidden />
           <p className="mt-2 text-[14px] font-semibold text-neu-ink">আপনার কোনো প্রিমিয়াম প্ল্যান নেই</p>
           <p className="mx-auto mt-1 max-w-sm text-[12px] leading-relaxed text-sand-100/70">
             ১০ মিনিট ফ্রি ট্রায়াল নিয়ে দেখুন, তারপর মাসিক ৳১৪৯ থেকে প্ল্যান নিন।

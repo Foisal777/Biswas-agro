@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, BadgeCheck, Leaf, Sprout, Star, Truck } from "lucide-react";
+import { ArrowRight, BadgeCheck, Sprout, Star, Truck } from "lucide-react";
+import { CategoryIcon } from "@/components/icons/category-icon";
 import { useLocale } from "@/lib/locale";
 import { HeroScene } from "@/components/3d/hero-scene";
 import { Reveal } from "@/components/3d/reveal";
@@ -89,8 +90,7 @@ export function Hero({ categories }: { categories: { slug: string; name_bn: stri
               href={`/categories/${c.slug}`}
               className="chip shrink-0 !px-3.5 !py-2 text-[12px] !bg-white/80"
             >
-              <Leaf className="h-3.5 w-3.5 text-forest-700" aria-hidden />
-              <span aria-hidden>{c.icon}</span>
+              <CategoryIcon icon={c.icon} slug={c.slug} className="h-5 w-5 shrink-0 text-forest-700" />
               {c.name_bn}
             </Link>
           ))}

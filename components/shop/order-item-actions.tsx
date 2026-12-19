@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { AlertTriangle, Check, Star } from "lucide-react";
 import { ComplaintForm } from "@/components/shop/complaint-form";
 
 /* ==========================================================================
@@ -28,7 +29,8 @@ export function OrderItemActions({
           href={`/account/orders/${orderId}/review`}
           className="btn-primary btn-sm min-h-[44px]"
         >
-          ⭐ রিভিউ দিন
+          <Star className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden />
+          রিভিউ দিন
         </Link>
         <Link href="/account/complaints" className="btn-ghost btn-sm min-h-[44px]">
           অভিযোগসমূহ
@@ -58,7 +60,11 @@ export function OrderItemActions({
                     : "bg-white/[0.05] text-sand-100/60 hover:bg-amber-500/15 hover:text-amber-200"
                 }`}
               >
-                {done ? "✓ " : "⚠ "}
+                {done ? (
+                  <Check className="mr-1 inline h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden />
+                ) : (
+                  <AlertTriangle className="mr-1 inline h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden />
+                )}
                 {it.nameBn}
               </button>
             );

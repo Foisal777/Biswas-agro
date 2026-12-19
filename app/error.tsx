@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { AlertTriangle, RefreshCw } from "lucide-react";
 import { clearBuildCacheAndReload, isChunkLoadError, recoverFromStaleChunks } from "@/lib/chunk-recovery";
 
 /* Root error boundary (500). Shows a safe Bangla sentence; the real reason is
@@ -38,7 +39,7 @@ export default function RootError({ error, reset }: { error: Error & { digest?: 
   if (recovering) {
     return (
       <main className="container-x flex min-h-[70vh] flex-col items-center justify-center py-16 text-center">
-        <span className="text-5xl" aria-hidden>🥕</span>
+        <RefreshCw className="h-6 w-6 animate-spin text-neu-accent" strokeWidth={1.75} aria-hidden />
         <h1 className="mt-5 text-2xl font-bold sm:text-3xl">এক মুহূর্ত…</h1>
         <p className="mt-2.5 max-w-md text-[13.5px] leading-relaxed text-sand-100/70">
           নতুন সংস্করণ এসেছে — পৃষ্ঠাটি নিজে থেকেই রিফ্রেশ হচ্ছে।
@@ -49,9 +50,7 @@ export default function RootError({ error, reset }: { error: Error & { digest?: 
 
   return (
     <main className="container-x flex min-h-[70vh] flex-col items-center justify-center py-16 text-center">
-      <span className="text-5xl" aria-hidden>
-        🥕
-      </span>
+      <AlertTriangle className="h-6 w-6 text-amber-500" strokeWidth={1.75} aria-hidden />
       <h1 className="mt-5 text-2xl font-bold sm:text-3xl">কিছু একটা ভুল হয়েছে</h1>
       <p className="mt-2.5 max-w-md text-[13.5px] leading-relaxed text-sand-100/70">
         দুঃখিত, পৃষ্ঠাটি লোড করা যায়নি। আবার চেষ্টা করুন — সমস্যা থাকলে একটু পরে দেখুন।

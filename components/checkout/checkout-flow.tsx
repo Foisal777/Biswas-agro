@@ -17,6 +17,7 @@ import {
   MapPin,
   ShieldCheck,
   ShoppingBag,
+  ShoppingCart,
   Tag,
   Ticket,
   Truck,
@@ -565,7 +566,7 @@ export function CheckoutFlow({
       <CheckoutShell>
         <div className="container-x py-16">
           <EmptyState
-            icon="🛒"
+            icon={<ShoppingCart className="h-6 w-6" strokeWidth={1.75} aria-hidden />}
             title={t("চেকআউট করার জন্য কার্ট খালি", "Nothing to check out")}
             body={t("প্রথমে কিছু পণ্য কার্টে যোগ করুন।", "Add some products to your cart first.")}
             action={<Link href="/products" className="btn-primary">পণ্য দেখুন</Link>}

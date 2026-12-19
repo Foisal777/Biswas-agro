@@ -333,7 +333,7 @@ export async function PATCH(req: Request) {
         userId: data.user_id as string,
         audience: "user",
         kind: "order",
-        title: "পণ্য পেয়েছেন? রিভিউ দিন ⭐",
+            title: "পণ্য পেয়েছেন? রিভিউ দিন",
         body: `অর্ডার ${data.order_no} ডেলিভারি সম্পন্ন। প্রতিটি সেলার ও পণ্যকে আলাদাভাবে রেটিং দিন।`,
         link: `/account/orders/${id}/review`,
         meta: { orderId: id, cta: "review" },

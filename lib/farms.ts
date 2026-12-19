@@ -370,9 +370,9 @@ export const farmTypeLabelBn: Record<FarmType, string> = {
 };
 
 export const farmTypeIcon: Record<FarmType, string> = {
-  vegetables: "🥬",
-  dairy: "🐄",
-  poultry: "🐓",
-  fish: "🐟",
-  fruits: "🥭",
+  vegetables: "leaf",
+  dairy: "milk",
+  poultry: "bird",
+  fish: "fish",
+  fruits: "apple",
 };

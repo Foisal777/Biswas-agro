@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { CategoryIcon } from "@/components/icons/category-icon";
 import { useLocale } from "@/lib/locale";
 import { unsplashCropUrl } from "@/lib/remote-images";
 
@@ -195,7 +196,7 @@ export function CategoryStrip({ categories }: { categories: StripCategory[] }) {
                   className="h-full w-full object-cover"
                 />
               ) : (
-                (c.icon ?? "🌿")
+                <CategoryIcon icon={c.icon} slug={c.slug} className="h-5 w-5 text-neu-accent" />
               )}
             </span>
             <span className="line-clamp-2 text-[11px] font-semibold leading-tight text-sand-100/85">

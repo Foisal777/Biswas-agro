@@ -72,22 +72,22 @@ export const footerLinks = {
 };
 
 export const orderStatusSteps = [
-  { key: "received", bn: "অর্ডার গৃহীত", en: "Order received", icon: "📥" },
-  { key: "packing", bn: "প্যাকিং", en: "Packing", icon: "📦" },
-  { key: "shipped", bn: "ডেলিভারির পথে", en: "On the way", icon: "🛺" },
-  { key: "delivered", bn: "ডেলিভারি সম্পন্ন", en: "Delivered", icon: "✅" },
+  { key: "received", bn: "অর্ডার গৃহীত", en: "Order received", icon: "inbox" },
+  { key: "packing", bn: "প্যাকিং", en: "Packing", icon: "package" },
+  { key: "shipped", bn: "ডেলিভারির পথে", en: "On the way", icon: "truck" },
+  { key: "delivered", bn: "ডেলিভারি সম্পন্ন", en: "Delivered", icon: "circle-check" },
 ] as const;
 
 export const trustBadges = [
-  { bn: "১০০% তাজা", en: "100% fresh", icon: "🌱" },
-  { bn: "সার্টিফায়েড অর্গানিক", en: "Certified organic", icon: "🏅" },
-  { bn: "সারা দেশে ডেলিভারি", en: "Nationwide delivery", icon: "🚚" },
-  { bn: "সহজ রিটার্ন", en: "Easy returns", icon: "↩️" },
+  { bn: "১০০% তাজা", en: "100% fresh", icon: "sprout" },
+  { bn: "সার্টিফায়েড অর্গানিক", en: "Certified organic", icon: "award" },
+  { bn: "সারা দেশে ডেলিভারি", en: "Nationwide delivery", icon: "truck" },
+  { bn: "সহজ রিটার্ন", en: "Easy returns", icon: "rotate-ccw" },
 ];
 
 export const whyChooseUs = [
   {
-    icon: "🌅",
+    icon: "sunrise",
     titleBn: "প্রতিদিন সকালে তোলা",
     titleEn: "Harvested every morning",
     bodyBn:
@@ -95,7 +95,7 @@ export const whyChooseUs = [
     bodyEn: "Picked at 5 AM, packed by noon and delivered to your door the same evening.",
   },
   {
-    icon: "🧪",
+    icon: "flask-conical",
     titleBn: "কোনো ক্ষতিকর কেমিক্যাল নেই",
     titleEn: "No harmful chemicals",
     bodyBn:
@@ -103,14 +103,14 @@ export const whyChooseUs = [
     bodyEn: "Every batch is tested for pesticide residue — rejected batches go straight back to the farm.",
   },
   {
-    icon: "🏠",
+    icon: "home",
     titleBn: "ঘরে পৌঁছে দেওয়া",
     titleEn: "Home delivery",
     bodyBn: "ঢাকায় ৮ ঘণ্টায়, ঢাকার বাইরে ২৪–৪৮ ঘণ্টায় কোল্ড-চেইন ডেলিভারি।",
     bodyEn: "8-hour delivery inside Dhaka, 24–48 hours nationwide with cold-chain packing.",
   },
   {
-    icon: "🤝",
+    icon: "handshake",
     titleBn: "কৃষকের ন্যায্য দাম",
     titleEn: "Fair price to farmers",
     bodyBn:
@@ -118,7 +118,7 @@ export const whyChooseUs = [
     bodyEn: "Farmers get 20–30% above wholesale — paid directly, with no middlemen.",
   },
   {
-    icon: "↩️",
+    icon: "rotate-ccw",
     titleBn: "সহজ রিটার্ন",
     titleEn: "Easy return policy",
     bodyBn:

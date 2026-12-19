@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Printer } from "lucide-react";
 import { db } from "@/lib/db";
 import { currentUser } from "@/lib/api";
 import { getSellerByUser } from "@/lib/sellers";
@@ -170,7 +170,7 @@ export default async function SellerReceiptPage({ params }: { params: Promise<{ 
       <ReceiptSheet data={data} />
 
       <p className="mt-4 text-center text-[11.5px] text-sand-100/60 print:hidden">
-        🖨️ A6 (১০৫×১৪৮মিমি) বা থার্মাল প্রিন্টারে প্রিন্ট করুন · QR-এর চারপাশের সাদা ফাঁক রাখুন
+        <Printer className="inline h-4 w-4 shrink-0 align-text-bottom mr-1" strokeWidth={1.75} aria-hidden />A6 (১০৫×১৪৮মিমি) বা থার্মাল প্রিন্টারে প্রিন্ট করুন · QR-এর চারপাশের সাদা ফাঁক রাখুন
       </p>
 
       {isAdmin ? (

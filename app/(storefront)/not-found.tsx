@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { Metadata } from "next";
-import { ArrowRight, Search } from "lucide-react";
+import { ArrowRight, Search, Sprout } from "lucide-react";
+import { CategoryIcon } from "@/components/icons/category-icon";
 import { getCategories } from "@/lib/data";
 
 /* ==========================================================================
@@ -23,9 +24,7 @@ export default async function NotFound() {
 
   return (
     <div className="container-x flex min-h-[60vh] flex-col items-center justify-center py-16 text-center sm:py-20">
-      <span className="text-6xl" aria-hidden>
-        🌾
-      </span>
+      <Sprout className="h-6 w-6 text-neu-accent" strokeWidth={1.75} aria-hidden />
       <p className="mt-4 font-mono text-[12px] font-bold tracking-widest text-leaf-300">
         404
       </p>
@@ -79,7 +78,7 @@ export default async function NotFound() {
                   href={`/categories/${category.slug}`}
                   className="chip min-h-[44px] text-[12px]"
                 >
-                  {category.icon ? <span aria-hidden>{category.icon}</span> : null}
+                  <CategoryIcon icon={category.icon} slug={category.slug} className="h-5 w-5 shrink-0 text-neu-accent" />
                   {category.name_bn}
                   <ArrowRight className="h-3 w-3" aria-hidden />
                 </Link>

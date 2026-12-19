@@ -86,7 +86,7 @@ export default async function AdminCameraRequestsPage() {
           { key: "farm_name", label: "খামার" },
           { key: "camera_count", label: "ক্যামেরা", format: "number", nowrap: true },
           { key: "status_label", label: "স্টেটাস", nowrap: true },
-          { key: "live_url", label: "লাইভ পৃষ্ঠা", format: "link", linkLabel: "দেখুন ↗", nowrap: true },
+          { key: "live_url", label: "লাইভ পৃষ্ঠা", format: "link", linkLabel: "দেখুন", nowrap: true },
           { key: "created_at", label: "তারিখ", format: "date", nowrap: true },
         ]}
         fields={[

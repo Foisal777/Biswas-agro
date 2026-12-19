@@ -32,7 +32,7 @@ export default async function AdminCategoriesPage() {
       initial={rows}
       dbReady={dbReady}
       notice={dbReady && !stored ? <DemoCatalogueBanner rows={rows.length} what="ক্যাটাগরি" /> : null}
-      emptyRow={{ slug: "", name_bn: "", name_en: "", description_bn: "", icon: "🌿", sort_order: 0, is_active: true }}
+      emptyRow={{ slug: "", name_bn: "", name_en: "", description_bn: "", icon: "leaf", sort_order: 0, is_active: true }}
       columns={[
         { key: "icon", label: "আইকন", format: "icon" },
         { key: "name_bn", label: "নাম", format: "stack", subKey: "slug" },
@@ -44,7 +44,7 @@ export default async function AdminCategoriesPage() {
         { name: "name_bn", label: "বাংলা নাম", type: "text", required: true },
         { name: "name_en", label: "English name", type: "text", required: true },
         { name: "slug", label: "Slug", type: "text", required: true, placeholder: "vegetables" },
-        { name: "icon", label: "আইকন (ইমোজি)", type: "text", placeholder: "🥬" },
+        { name: "icon", label: "আইকন", type: "text", placeholder: "leaf" },
         { name: "description_bn", label: "বিবরণ", type: "textarea", colSpan: 2 },
         { name: "sort_order", label: "ক্রম", type: "number" },
         { name: "is_active", label: "সক্রিয়", type: "checkbox", hint: "সাইটে দেখাবে" },

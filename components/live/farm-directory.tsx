@@ -5,7 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import dynamic from "next/dynamic";
-import { LayoutGrid, Map as MapIcon, Mountain, Video } from "lucide-react";
+import { LayoutGrid, Lightbulb, Map as MapIcon, Mountain, Video } from "lucide-react";
 import type { Farm } from "@/lib/types";
 import { liveBadgeParts } from "@/lib/live-counts";
 
@@ -216,7 +216,7 @@ export function FarmDirectory({ farms }: { farms: Farm[] }) {
             ))}
           </div>
           <p className="text-[11px] text-sand-100/60">
-            💡 ম্যাপ টেনে ঘোরান, স্ক্রল করে জুম করুন। প্রতিটি ব্লকের উচ্চতা খামারের ধরন অনুযায়ী — ডেইরি সবচেয়ে উঁচু।
+              <Lightbulb className="mr-1 inline h-4 w-4 shrink-0 align-text-bottom" strokeWidth={1.75} aria-hidden />ম্যাপ টেনে ঘোরান, স্ক্রল করে জুম করুন। প্রতিটি ব্লকের উচ্চতা খামারের ধরন অনুযায়ী — ডেইরি সবচেয়ে উঁচু।
           </p>
         </div>
       )}

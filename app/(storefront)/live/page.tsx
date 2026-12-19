@@ -2,8 +2,9 @@ import { REMOTE_IMAGES } from "@/lib/remote-images";
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, MapPin, Radio, ShieldCheck, Sprout, Video } from "lucide-react";
-import { listFarms, farmTypeLabelBn, farmTypeIcon, isAnythingLive } from "@/lib/farms";
+import { ArrowRight, Eye, Lock, MapPin, Milk, Radio, ShieldCheck, Smartphone, Sprout, Video } from "lucide-react";
+import { FarmTypeIcon } from "@/components/icons/farm-type-icon";
+import { listFarms, farmTypeLabelBn, isAnythingLive } from "@/lib/farms";
 import { listPlans } from "@/lib/premium";
 import { SectionHeader } from "@/components/ui";
 import { site } from "@/lib/site";
@@ -120,7 +121,8 @@ export default async function LiveHubPage() {
           <div className="flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
             <div className="max-w-xl">
               <span className="mb-3 inline-flex items-center gap-1.5 rounded-full bg-mint/12 px-2.5 py-1 text-[11px] font-semibold text-[#1a6245]">
-                🐄 ডেইরি লাইভ
+                <Milk className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden />
+                ডেইরি লাইভ
               </span>
               <h2 className="text-xl font-bold text-neu-ink sm:text-2xl">
                 আজ কত লিটার দুধ এসেছে — লাইভ দেখুন
@@ -187,8 +189,9 @@ export default async function LiveHubPage() {
                     return parts.length ? parts.join(" · ") : "অফলাইন";
                   })()}
                 </span>
-                <span className="absolute right-3 top-3 rounded-full bg-white/12 px-2 py-0.5 text-[10px] font-medium text-white/85 backdrop-blur">
-                  {farmTypeIcon[farm.type]} {farmTypeLabelBn[farm.type]}
+                <span className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-full bg-white/12 px-2 py-0.5 text-[10px] font-medium text-white/85 backdrop-blur">
+                  <FarmTypeIcon type={farm.type} className="h-4 w-4 shrink-0" />
+                  {farmTypeLabelBn[farm.type]}
                 </span>
               </div>
 
@@ -228,9 +231,10 @@ export default async function LiveHubPage() {
             <Link
               key={type}
               href={`/live/farms?type=${type}`}
-              className="rounded-full border border-white/10 bg-white/[0.03] px-3.5 py-1.5 text-[12px] text-sand-100/70 transition hover:border-mint/40 hover:text-mint"
+              className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.03] px-3.5 py-1.5 text-[12px] text-sand-100/70 transition hover:border-mint/40 hover:text-mint"
             >
-              {farmTypeIcon[type as keyof typeof farmTypeIcon]} {farmTypeLabelBn[type as keyof typeof farmTypeLabelBn]}{" "}
+              <FarmTypeIcon type={type} className="h-4 w-4 shrink-0" />
+              <span>{farmTypeLabelBn[type as keyof typeof farmTypeLabelBn]}</span>
               <span className="text-sand-100/60">({toBn(count)})</span>
             </Link>
           ))}
@@ -288,14 +292,14 @@ export default async function LiveHubPage() {
       <section className="container-x py-12">
         <div className="grid gap-3 sm:grid-cols-3">
           {[
-            { icon: "🔐", title: "ক্যামেরা সোর্স গোপন", body: "RTSP/IP ঠিকানা কখনো ব্রাউজারে যায় না — শুধু ৫ মিনিটের স্বাক্ষরিত টোকেন।" },
-            { icon: "👁️", title: "সম্পাদনা নেই", body: "কোনো রেকর্ড করা ভিডিও নয় — প্রতিটি ফ্রেম সরাসরি খামার থেকে আসে।" },
-            { icon: "📱", title: "মোবাইলে হালকা", body: "ডেটা বাঁচাতে HLS অ্যাডাপ্টিভ স্ট্রিমিং ও লো-ল্যাটেন্সি মোড।" },
-          ].map((item) => (
-            <div key={item.title} className="rounded-xl border border-white/8 bg-white/[0.02] p-4">
-              <span className="text-lg">{item.icon}</span>
-              <h3 className="mt-2 text-[13px] font-bold text-neu-ink">{item.title}</h3>
-              <p className="mt-1 text-[12px] leading-relaxed text-sand-100/70">{item.body}</p>
+            { Icon: Lock, title: "ক্যামেরা সোর্স গোপন", body: "RTSP/IP ঠিকানা কখনো ব্রাউজারে যায় না — শুধু ৫ মিনিটের স্বাক্ষরিত টোকেন।" },
+            { Icon: Eye, title: "সম্পাদনা নেই", body: "কোনো রেকর্ড করা ভিডিও নয় — প্রতিটি ফ্রেম সরাসরি খামার থেকে আসে।" },
+            { Icon: Smartphone, title: "মোবাইলে হালকা", body: "ডেটা বাঁচাতে HLS অ্যাডাপ্টিভ স্ট্রিমিং ও লো-ল্যাটেন্সি মোড।" },
+          ].map(({ Icon, title, body }) => (
+            <div key={title} className="rounded-xl border border-white/8 bg-white/[0.02] p-4">
+              <Icon className="h-5 w-5 text-neu-accent" strokeWidth={1.75} aria-hidden />
+              <h3 className="mt-2 text-[13px] font-bold text-neu-ink">{title}</h3>
+              <p className="mt-1 text-[12px] leading-relaxed text-sand-100/70">{body}</p>
             </div>
           ))}
         </div>

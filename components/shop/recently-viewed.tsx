@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Clock, Heart } from "lucide-react";
+import { Clock, Heart, Leaf } from "lucide-react";
 import { useLocale } from "@/lib/locale";
 import { money } from "@/lib/format";
 import { readRecentlyFull, pushRecent, type RecentItem } from "./track-view";
@@ -91,7 +91,9 @@ export function RecentlyViewed({
                   unoptimized
                 />
               ) : (
-                <span className="grid h-full place-items-center text-2xl">🥬</span>
+                  <span className="grid h-full place-items-center text-neu-accent/70">
+                    <Leaf className="h-6 w-6" strokeWidth={1.75} aria-hidden />
+                  </span>
               )}
             </div>
             <div className="p-2">

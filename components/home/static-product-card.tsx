@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import { Leaf, MapPin } from "lucide-react";
 import { BiText } from "@/components/i18n/bi-text";
 import { discountPercent, money } from "@/lib/format";
 import type { CardProduct } from "@/lib/types";
@@ -41,8 +42,8 @@ export function StaticProductCard({ product }: { product: CardProduct }) {
               className="object-cover transition-transform duration-500 group-hover:scale-105"
             />
           ) : (
-            <span className="grid h-full place-items-center text-4xl" role="img" aria-label={product.name_bn}>
-              🌿
+            <span className="grid h-full place-items-center text-neu-accent/70" role="img" aria-label={product.name_bn}>
+              <Leaf className="h-6 w-6" strokeWidth={1.75} aria-hidden />
             </span>
           )}
         </Link>
@@ -82,8 +83,9 @@ export function StaticProductCard({ product }: { product: CardProduct }) {
         </h3>
 
         {product.farm_source_bn ? (
-          <p className="mt-1 line-clamp-1 text-[11.5px] text-neu-muted">
-            📍 {product.farm_source_bn}
+          <p className="mt-1 flex items-center gap-1 text-[11.5px] text-neu-muted">
+            <MapPin className="h-4 w-4 shrink-0 text-neu-accent" strokeWidth={1.75} aria-hidden />
+            <span className="line-clamp-1">{product.farm_source_bn}</span>
           </p>
         ) : null}
 

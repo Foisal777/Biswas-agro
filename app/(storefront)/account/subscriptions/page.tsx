@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Repeat } from "lucide-react";
 import { currentUser } from "@/lib/api";
 import { DbUnavailable } from "@/components/account/db-unavailable";
 import { db, isDbConfigured } from "@/lib/db";
@@ -40,7 +41,7 @@ export default async function SubscriptionsPage() {
   if (!subs.length) {
     return (
       <EmptyState
-        icon="🔁"
+          icon={<Repeat className="h-6 w-6" strokeWidth={1.75} aria-hidden />}
         title="কোনো সাবস্ক্রিপশন নেই"
         body="ফ্যামিলি প্যাকেজ নিলে প্রতি সপ্তাহে তাজা বাজার স্বয়ংক্রিয়ভাবে পৌঁছে যাবে।"
         action={<Link href="/subscription" className="btn-primary">প্যাকেজ দেখুন</Link>}

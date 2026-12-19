@@ -87,7 +87,9 @@ export function ProductDetail({
               className="object-cover"
             />
           ) : (
-            <div className="grid h-full place-items-center text-6xl">🌿</div>
+                <div className="grid h-full place-items-center text-neu-accent/70">
+                  <Leaf className="h-6 w-6" strokeWidth={1.75} aria-hidden />
+                </div>
           )}
 
           <div className="absolute left-3 top-3 flex flex-col gap-1.5">

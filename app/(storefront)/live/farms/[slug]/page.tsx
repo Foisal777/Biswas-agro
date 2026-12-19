@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { BackLink } from "@/components/back-link";
 import { notFound } from "next/navigation";
-import { CalendarDays, MapPin, Phone, ShieldCheck, Sprout, Users, Video } from "lucide-react";
+import { CalendarDays, Clock, MapPin, Phone, ShieldCheck, Sprout, User, Users, Video } from "lucide-react";
 import { decodeRouteParam } from "@/lib/format";
 import { lookupFarmBySlug, farmTypeLabelBn } from "@/lib/farms";
 import { FarmCameras } from "@/components/live/farm-cameras";
@@ -203,7 +203,10 @@ export default async function FarmDetailPage({ params }: { params: Promise<{ slu
               ))}
           </div>
           {output.note_bn && (
-            <p className="container-x pb-4 text-[11.5px] text-sand-100/60">🕐 {String(output.note_bn)}</p>
+            <p className="container-x flex items-center gap-1.5 pb-4 text-[11.5px] text-sand-100/60">
+              <Clock className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden />
+              <span>{String(output.note_bn)}</span>
+            </p>
           )}
         </section>
       )}
@@ -288,7 +291,9 @@ export default async function FarmDetailPage({ params }: { params: Promise<{ slu
                   className="h-13 w-13 rounded-full object-cover ring-2 ring-mint/25"
                 />
               ) : (
-                <div className="grid h-13 w-13 place-items-center rounded-full bg-leaf-600/20 text-lg">👨‍🌾</div>
+                  <div className="grid h-13 w-13 place-items-center rounded-full bg-leaf-600/20 text-leaf-300">
+                    <User className="h-6 w-6" strokeWidth={1.75} aria-hidden />
+                  </div>
               )}
               <div>
                 <p className="text-[11px] text-sand-100/60">খামারি</p>

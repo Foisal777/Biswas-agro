@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { RefreshCw, Video } from "lucide-react";
+import { Clock, RefreshCw, Video } from "lucide-react";
 import type { Farm } from "@/lib/types";
 import { LiveStreamLazy } from "./live-stream-lazy";
 
@@ -191,7 +191,7 @@ export function DairyBoard({ farms }: { farms: Farm[] }) {
 
                 {row.note_bn && (
                   <p className="mt-3 rounded-lg bg-leaf-900/30 px-2.5 py-1.5 text-[11px] text-leaf-200/80">
-                    🕐 {row.note_bn}
+                    <Clock className="inline h-4 w-4 shrink-0 align-text-bottom mr-1" strokeWidth={1.75} aria-hidden />{row.note_bn}
                   </p>
                 )}
               </div>

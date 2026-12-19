@@ -113,6 +113,17 @@ export default function FarmMap({
             .addTo(layer);
         }
 
+        const markerColor = active ? "#0f3d22" : "#ffffff";
+        const markerSvg =
+          farm.type === "dairy"
+            ? `<path d="M8 2h8"/><path d="M9 2v2.789a4 4 0 0 1-.672 2.219l-.656.984A4 4 0 0 0 7 10.212V20a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2v-9.789a4 4 0 0 0-.672-2.219l-.656-.984A4 4 0 0 1 15 4.788V2"/><path d="M7 15a6.472 6.472 0 0 1 5 0 6.47 6.47 0 0 0 5 0"/>`
+            : farm.type === "poultry"
+            ? `<path d="M16 7h.01"/><path d="M3.4 18H12a8 8 0 0 0 8-8V7a4 4 0 0 0-7.28-2.3L2 20"/><path d="m20 7 2 .5-2 .5"/><path d="M10 18v3"/><path d="M14 17.75V21"/>`
+            : farm.type === "fish"
+            ? `<path d="M6.5 12c.94-3.46 4.94-6 8.5-6 3.56 0 6.06 2.54 7 6-.94 3.47-3.44 6-7 6s-7.56-2.53-8.5-6Z"/><path d="M18 12v.5"/><path d="M16 17.93a9.77 9.77 0 0 1 0-11.86"/><path d="M7 10.67C7 8 5.58 5.97 2.73 5.5c-1 1.5-1 5 .23 6.5-1.24 1.5-1.24 5-.23 6.5C5.58 18.03 7 16 7 13.33"/>`
+            : farm.type === "fruits"
+            ? `<path d="M12 20.94c1.5 0 2.75 1.06 4 1.06 3 0 6-8 6-12.22A4.91 4.91 0 0 0 17 5c-2.22 0-4 1.44-5 2-1-.56-2.78-2-5-2a4.9 4.9 0 0 0-5 4.78C2 14 5 22 8 22c1.25 0 2.5-1.06 4-1.06Z"/><path d="M10 2c1 .5 2 2 2 5"/>`
+            : `<path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/>`;
         const icon = leaflet.divIcon({
           className: "",
           html: `<div style="
@@ -122,9 +133,7 @@ export default function FarmMap({
               background:${active ? "#b7ead2" : "rgba(31,122,77,.92)"};
               border:2px solid ${active ? "#fff" : "rgba(183,234,210,.55)"};
               box-shadow:0 4px 14px rgba(0,0,0,.45);
-              font-size:${active ? 18 : 15}px;line-height:1;">${
-                farm.type === "dairy" ? "🐄" : farm.type === "poultry" ? "🐓" : farm.type === "fish" ? "🐟" : farm.type === "fruits" ? "🥭" : "🥬"
-              }</div>`,
+              color:${markerColor};line-height:1;"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${markerSvg}</svg></div>`,
           iconSize: [active ? 40 : 32, active ? 40 : 32],
           iconAnchor: [active ? 20 : 16, active ? 20 : 16],
         });

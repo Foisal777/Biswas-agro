@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Loader2, ShieldCheck } from "lucide-react";
+import { Loader2, Rocket, ShieldCheck, Smartphone, Wallet } from "lucide-react";
 import { useToast } from "@/lib/toast";
 import type { PremiumPlan } from "@/lib/types";
 
@@ -15,9 +15,9 @@ import type { PremiumPlan } from "@/lib/types";
    ========================================================================== */
 
 const METHODS = [
-  { id: "bkash", label: "bKash", icon: "🟣", note: "সবচেয়ে জনপ্রিয়" },
-  { id: "nagad", label: "Nagad", icon: "🟠", note: "" },
-  { id: "rocket", label: "Rocket", icon: "🟪", note: "" },
+  { id: "bkash", label: "bKash", Icon: Smartphone, note: "সবচেয়ে জনপ্রিয়" },
+  { id: "nagad", label: "Nagad", Icon: Wallet, note: "" },
+  { id: "rocket", label: "Rocket", Icon: Rocket, note: "" },
 ] as const;
 
 export function PlanCheckout({
@@ -81,35 +81,38 @@ export function PlanCheckout({
   return (
     <div className="space-y-3">
       <div className="grid gap-1.5">
-        {METHODS.map((m) => (
-          <label
-            key={m.id}
-            className={`flex cursor-pointer items-center gap-2.5 rounded-lg border px-3 py-2 text-[12.5px] transition ${
-              method === m.id
-                ? "border-mint/50 bg-mint/8 text-white"
-                : "border-white/8 bg-white/[0.02] text-sand-100/65 hover:border-white/15"
-            }`}
-          >
-            <input
-              type="radio"
-              name={`method-${plan.id}`}
-              value={m.id}
-              checked={method === m.id}
-              onChange={() => setMethod(m.id)}
-              className="sr-only"
-            />
-            <span className="text-sm">{m.icon}</span>
-            <span className="flex-1">{m.label}</span>
-            {m.note && <span className="text-[10px] text-sand-100/60">{m.note}</span>}
-            <span
-              className={`grid h-3.5 w-3.5 place-items-center rounded-full border ${
-                method === m.id ? "border-mint bg-mint" : "border-white/25"
+        {METHODS.map((m) => {
+          const Icon = m.Icon;
+          return (
+            <label
+              key={m.id}
+              className={`flex cursor-pointer items-center gap-2.5 rounded-lg border px-3 py-2 text-[12.5px] transition ${
+                method === m.id
+                  ? "border-mint/50 bg-mint/8 text-white"
+                  : "border-white/8 bg-white/[0.02] text-sand-100/65 hover:border-white/15"
               }`}
             >
-              {method === m.id && <span className="h-1.5 w-1.5 rounded-full bg-green-950" />}
-            </span>
-          </label>
-        ))}
+              <input
+                type="radio"
+                name={`method-${plan.id}`}
+                value={m.id}
+                checked={method === m.id}
+                onChange={() => setMethod(m.id)}
+                className="sr-only"
+              />
+              <Icon className="h-5 w-5 shrink-0" strokeWidth={1.75} aria-hidden />
+              <span className="flex-1">{m.label}</span>
+              {m.note && <span className="text-[10px] text-sand-100/60">{m.note}</span>}
+              <span
+                className={`grid h-3.5 w-3.5 place-items-center rounded-full border ${
+                  method === m.id ? "border-mint bg-mint" : "border-white/25"
+                }`}
+              >
+                {method === m.id && <span className="h-1.5 w-1.5 rounded-full bg-green-950" />}
+              </span>
+            </label>
+          );
+        })}
       </div>
 
       <button type="button" onClick={start} disabled={loading} className="btn-mint w-full">

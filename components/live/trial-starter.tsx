@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { CheckCircle2, Loader2, Play, Timer } from "lucide-react";
+import { CheckCircle2, Clapperboard, Clock, Loader2, Play, Timer } from "lucide-react";
 import { useToast } from "@/lib/toast";
 
 /* ==========================================================================
@@ -160,7 +160,7 @@ export function TrialStarter() {
   if (expired) {
     return (
       <div className="card border-amber-500/25 bg-amber-500/5 p-8 text-center">
-        <p className="text-2xl">⏳</p>
+        <Clock className="mx-auto h-6 w-6 text-amber-500" strokeWidth={1.75} aria-hidden />
         <p className="mt-3 text-[15px] font-bold text-neu-ink">আপনার ফ্রি ট্রায়াল শেষ হয়েছে</p>
         <p className="mt-1 text-[12.5px] leading-relaxed text-sand-100/70">
           চালিয়ে যেতে প্রিমিয়াম প্ল্যান নিন — মাসে মাত্র ৳১৪৯ থেকে।
@@ -183,7 +183,7 @@ export function TrialStarter() {
   if (state && state.signedIn === false) {
     return (
       <div className="card p-8 text-center">
-        <p className="text-2xl">🎬</p>
+        <Clapperboard className="mx-auto h-6 w-6 text-neu-accent" strokeWidth={1.75} aria-hidden />
         <p className="mt-2 text-[15px] font-bold text-neu-ink">
           {bn(state.trial_minutes)} মিনিট ফ্রি ট্রায়াল
         </p>
@@ -204,7 +204,7 @@ export function TrialStarter() {
 
   return (
     <div className="card p-8 text-center">
-      <p className="text-2xl">🎬</p>
+      <Clapperboard className="mx-auto h-6 w-6 text-neu-accent" strokeWidth={1.75} aria-hidden />
       <p className="mt-2 text-[15px] font-bold text-neu-ink">
         আপনার {bn(state?.trial_minutes ?? 10)} মিনিট ফ্রি ট্রায়াল এখনো নেওয়া হয়নি
       </p>

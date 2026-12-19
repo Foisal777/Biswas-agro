@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
+import { CategoryIcon } from "@/components/icons/category-icon";
 import { BiText } from "@/components/i18n/bi-text";
 import { getCategories, getProducts } from "@/lib/data";
 import { toBn } from "@/lib/format";
@@ -93,18 +94,16 @@ async function CategoryGrid() {
                   className="object-cover transition-transform duration-500 group-hover:scale-105"
                 />
               ) : (
-                <div className="grid h-full place-items-center bg-ink-800 text-4xl" aria-hidden>
-                  {c.icon}
+                <div className="grid h-full place-items-center bg-ink-800 text-leaf-300" aria-hidden>
+                  <CategoryIcon icon={c.icon} slug={c.slug} className="h-6 w-6" />
                 </div>
               )}
-              {c.icon ? (
-                <span
-                  aria-hidden
-                  className="absolute left-3 top-3 grid h-9 w-9 place-items-center rounded-xl bg-white/95 text-lg shadow-sm ring-1 ring-black/5"
-                >
-                  {c.icon}
-                </span>
-              ) : null}
+              <span
+                aria-hidden
+                className="absolute left-3 top-3 grid h-9 w-9 place-items-center rounded-xl bg-white/95 text-leaf-700 shadow-sm ring-1 ring-black/5"
+              >
+                <CategoryIcon icon={c.icon} slug={c.slug} className="h-5 w-5" />
+              </span>
             </div>
 
             {/* Solid light card body with crisp, high-contrast typography. */}

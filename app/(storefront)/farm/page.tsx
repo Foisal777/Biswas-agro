@@ -2,7 +2,7 @@ import { REMOTE_IMAGES } from "@/lib/remote-images";
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import { Award, Leaf, ShieldCheck, Sprout, Truck } from "lucide-react";
+import { Award, FlaskConical, Home, Leaf, Package, ShieldCheck, Snowflake, Sprout, Sunrise, Truck } from "lucide-react";
 import { getFarmers } from "@/lib/data";
 import { FarmerCard } from "@/components/farm/farmer-card";
 import { SectionHeader } from "@/components/ui";
@@ -20,12 +20,12 @@ export const metadata: Metadata = {
 };
 
 const journey = [
-  { time: "ভোর ৫:০০", title: "মাঠে সংগ্রহ", body: "কৃষক নিজ হাতে সবজি তোলেন — পাকা ও কচি বেছে নিয়ে, কোনো রাসায়নিক স্প্রে ছাড়া।", icon: "🌅" },
-  { time: "সকাল ৭:৩০", title: "সংগ্রহ কেন্দ্র", body: "ওজন ও গ্রেডিং হয়; প্রতিটি ক্রেটে কৃষকের নাম ও খামারের আইডি ট্যাগ লাগানো হয়।", icon: "📦" },
-  { time: "সকাল ৯:০০", title: "গুণমান পরীক্ষা", body: "প্রতি ব্যাচে পেস্টিসাইড রেসিডিউ ও ফ্রেশনেস টেস্ট। ফেল করলে পুরো ব্যাচ ফেরত।", icon: "🧪" },
-  { time: "বেলা ১১:০০", title: "কোল্ড-চেইন প্যাকিং", body: "৪°C ঠান্ডা ঘরে প্যাকিং, ইনসুলেটেড বক্স ও আইস প্যাকে সিল করা হয়।", icon: "❄️" },
-  { time: "বিকেল ৩:০০", title: "ডেলিভারি রুট", body: "ঢাকার ৬টি রুটে রাইডার বের হয়; বাইরের জেলায় কুরিয়ার পার্টনারের কাছে হস্তান্তর।", icon: "🛺" },
-  { time: "সন্ধ্যা ৭:০০", title: "আপনার দরজায়", body: "বক্সে লেবেল — খামারের নাম, তোলার তারিখ, প্যাকিং তারিখ ও ব্যাচ নম্বর।", icon: "🏠" },
+  { time: "ভোর ৫:০০", title: "মাঠে সংগ্রহ", body: "কৃষক নিজ হাতে সবজি তোলেন — পাকা ও কচি বেছে নিয়ে, কোনো রাসায়নিক স্প্রে ছাড়া।", Icon: Sunrise },
+  { time: "সকাল ৭:৩০", title: "সংগ্রহ কেন্দ্র", body: "ওজন ও গ্রেডিং হয়; প্রতিটি ক্রেটে কৃষকের নাম ও খামারের আইডি ট্যাগ লাগানো হয়।", Icon: Package },
+  { time: "সকাল ৯:০০", title: "গুণমান পরীক্ষা", body: "প্রতি ব্যাচে পেস্টিসাইড রেসিডিউ ও ফ্রেশনেস টেস্ট। ফেল করলে পুরো ব্যাচ ফেরত।", Icon: FlaskConical },
+  { time: "বেলা ১১:০০", title: "কোল্ড-চেইন প্যাকিং", body: "৪°C ঠান্ডা ঘরে প্যাকিং, ইনসুলেটেড বক্স ও আইস প্যাকে সিল করা হয়।", Icon: Snowflake },
+  { time: "বিকেল ৩:০০", title: "ডেলিভারি রুট", body: "ঢাকার ৬টি রুটে রাইডার বের হয়; বাইরের জেলায় কুরিয়ার পার্টনারের কাছে হস্তান্তর।", Icon: Truck },
+  { time: "সন্ধ্যা ৭:০০", title: "আপনার দরজায়", body: "বক্সে লেবেল — খামারের নাম, তোলার তারিখ, প্যাকিং তারিখ ও ব্যাচ নম্বর।", Icon: Home },
 ];
 
 const promises = [
@@ -86,18 +86,21 @@ export default async function FarmPage() {
         <div className="relative">
           <div className="absolute left-[19px] top-2 hidden h-[calc(100%-1rem)] w-px bg-gradient-to-b from-leaf-500/60 via-leaf-600/30 to-transparent sm:block" />
           <ol className="space-y-3">
-            {journey.map((step) => (
-              <li key={step.time} className="card relative flex gap-4 p-4 sm:ml-0">
-                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-leaf-600/15 text-lg">
-                  {step.icon}
-                </span>
-                <div>
-                  <p className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-leaf-300/80">{step.time}</p>
-                  <h3 className="mt-0.5 text-[14.5px] font-semibold">{step.title}</h3>
-                  <p className="mt-1 text-[12.5px] leading-relaxed text-sand-100/70">{step.body}</p>
-                </div>
-              </li>
-            ))}
+            {journey.map((step) => {
+              const Icon = step.Icon;
+              return (
+                <li key={step.time} className="card relative flex gap-4 p-4 sm:ml-0">
+                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-leaf-600/15 text-leaf-300">
+                    <Icon className="h-5 w-5" strokeWidth={1.75} aria-hidden />
+                  </span>
+                  <div>
+                    <p className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-leaf-300/80">{step.time}</p>
+                    <h3 className="mt-0.5 text-[14.5px] font-semibold">{step.title}</h3>
+                    <p className="mt-1 text-[12.5px] leading-relaxed text-sand-100/70">{step.body}</p>
+                  </div>
+                </li>
+              );
+            })}
           </ol>
         </div>
       </section>

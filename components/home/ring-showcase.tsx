@@ -3,6 +3,8 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Leaf } from "lucide-react";
+import { CategoryIcon } from "@/components/icons/category-icon";
 import { useCart } from "@/lib/cart";
 import { useLocale } from "@/lib/locale";
 import { useToast } from "@/lib/toast";
@@ -776,7 +778,7 @@ export function RingShowcase({
                       : "bg-neu-raised text-neu-muted shadow-neu-xs hover:text-neu-ink"
                   }`}
                 >
-                  {c.icon ? <span aria-hidden>{c.icon}</span> : null}
+                  <CategoryIcon icon={c.icon} slug={c.slug} className="h-5 w-5 shrink-0" />
                   {t(c.name_bn, c.name_en ?? c.name_bn)}
                   <span className="opacity-70">{toBn(counts.get(c.id) ?? 0)}</span>
                 </button>
@@ -852,7 +854,9 @@ export function RingShowcase({
                         className="object-cover"
                       />
                     ) : (
-                      <div className="grid h-full place-items-center text-3xl">🌿</div>
+                          <div className="grid h-full place-items-center text-neu-accent/70">
+                            <Leaf className="h-6 w-6" strokeWidth={1.75} aria-hidden />
+                          </div>
                     )}
 
                     {off > 0 ? (

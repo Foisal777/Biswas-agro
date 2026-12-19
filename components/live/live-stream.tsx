@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { AlertTriangle, Lock, Radio } from "lucide-react";
 import type Hls from "hls.js";
 import type { StreamMode } from "@/lib/stream-mode";
 
@@ -234,7 +235,11 @@ export function LiveStream({
             </>
           ) : (
             <>
-              <span className="text-2xl">{status === "offline" ? "📡" : "⚠️"}</span>
+              {status === "offline" ? (
+                <Radio className="h-6 w-6 text-white/80" strokeWidth={1.75} aria-hidden />
+              ) : (
+                <AlertTriangle className="h-6 w-6 text-amber-400" strokeWidth={1.75} aria-hidden />
+              )}
               <p className="text-sm font-medium text-white/90">{message}</p>
               <button
                 type="button"
@@ -268,7 +273,7 @@ export function LiveStream({
 function LockedNotice({ message }: { message: string }) {
   return (
     <div className="space-y-3">
-      <span className="text-2xl">🔒</span>
+      <Lock className="mx-auto h-6 w-6 text-white/90" strokeWidth={1.75} aria-hidden />
       <p className="text-sm font-medium text-white/90">{message}</p>
       <div className="flex flex-wrap items-center justify-center gap-2">
         <a
