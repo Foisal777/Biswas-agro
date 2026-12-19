@@ -31,6 +31,7 @@ import {
 import { DEFAULT_SECTIONS, FALLBACK_SLIDES, getHeroSlides, getVisibleSections, sectionConfig } from "@/lib/content";
 import { withShellDeadline } from "@/lib/fetch-deadline";
 import { logHomepage, redact } from "@/lib/log";
+import { heroImageSrcSets } from "@/lib/remote-images";
 import { SectionBoundary } from "@/components/home/section-boundary";
 import { CategoryRails } from "@/components/home/category-rails";
 import { CategoryStrip } from "@/components/home/category-strip";
@@ -136,11 +137,46 @@ export default async function HomePage() {
     getHeroSlides().catch(() => FALLBACK_SLIDES),
     FALLBACK_SLIDES
   );
+  const activeSlides = slides.length ? slides : FALLBACK_SLIDES;
+  const firstSlide = activeSlides[0];
+  const heroPreload = firstSlide && !firstSlide.video_url
+    ? heroImageSrcSets(firstSlide.image_mobile_url, firstSlide.image_url)
+    : null;
 
   return (
     <>
+      {/* Mutually exclusive media-scoped preloads let the HTML preload scanner
+          fetch the exact LCP hero WebP at byte 1 before CSS/JS finish parsing. */}
+      {heroPreload ? (
+        <>
+          <link
+            rel="preload"
+            as="image"
+            type="image/webp"
+            media="(max-width: 480px)"
+            imageSrcSet={heroPreload.mobile}
+            fetchPriority="high"
+          />
+          <link
+            rel="preload"
+            as="image"
+            type="image/webp"
+            media="(min-width: 481px) and (max-width: 768px)"
+            imageSrcSet={heroPreload.tablet}
+            fetchPriority="high"
+          />
+          <link
+            rel="preload"
+            as="image"
+            type="image/webp"
+            media="(min-width: 769px)"
+            imageSrcSet={heroPreload.desktop}
+            fetchPriority="high"
+          />
+        </>
+      ) : null}
       <HeroSlider
-        slides={slides.length ? slides : FALLBACK_SLIDES}
+        slides={activeSlides}
         autoplayMs={6000}
         showArrows
         showDots

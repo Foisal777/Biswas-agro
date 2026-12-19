@@ -1,8 +1,6 @@
-"use client";
-
 import Link from "next/link";
 import { Check, Sparkles } from "lucide-react";
-import { useLocale } from "@/lib/locale";
+import { BiText } from "@/components/i18n/bi-text";
 import { money } from "@/lib/format";
 import {
   ServerSectionHeader as SectionHeader,
@@ -11,16 +9,24 @@ import {
 import type { Package } from "@/lib/types";
 
 export function PackagesPreview({ packages }: { packages: Package[] }) {
-  const { t, isBn } = useLocale();
   if (!packages.length) return null;
 
   return (
     <section className="section cv-auto container-x" aria-labelledby="pkg-heading">
       <SectionHeader
-        eyebrow="মাসিক ফুড সাবস্ক্রিপশন"
-        title={<span id="pkg-heading">পরিবারের আকার অনুযায়ী ফ্যামিলি প্যাকেজ</span>}
-        subtitle="মাসে একবার পেমেন্ট, পুরো মাস তাজা খাবার। যেকোনো সময় পজ বা বাতিল করুন — কোনো লুকানো চার্জ নেই।"
-        action={<ViewAll href="/subscription" label="বিস্তারিত" />}
+        eyebrow={<BiText bn="মাসিক ফুড সাবস্ক্রিপশন" en="Monthly Food Subscription" />}
+        title={
+          <span id="pkg-heading">
+            <BiText bn="পরিবারের আকার অনুযায়ী ফ্যামিলি প্যাকেজ" en="Family packages for every household" />
+          </span>
+        }
+        subtitle={
+          <BiText
+            bn="মাসে একবার পেমেন্ট, পুরো মাস তাজা খাবার। যেকোনো সময় পজ বা বাতিল করুন — কোনো লুকানো চার্জ নেই।"
+            en="Pay once a month, get fresh food all month. Pause or cancel anytime — no hidden fees."
+          />
+        }
+        action={<ViewAll href="/subscription" label="বিস্তারিত" labelEn="Details" />}
       />
 
       <div className="grid gap-4 md:grid-cols-3">
@@ -36,18 +42,24 @@ export function PackagesPreview({ packages }: { packages: Package[] }) {
             {pkg.is_popular ? (
               <span className="absolute -top-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-leaf-700 px-3 py-1 text-[10.5px] font-bold text-white">
                 <Sparkles className="mr-1 inline h-3 w-3" aria-hidden />
-                {t("সবচেয়ে জনপ্রিয়", "Most popular")}
+                <BiText bn="সবচেয়ে জনপ্রিয়" en="Most popular" />
               </span>
             ) : null}
 
             <p className="text-[11.5px] font-semibold uppercase tracking-[0.16em] text-leaf-700">
-              {t(pkg.members_label, `${pkg.members_min}–${pkg.members_max} members`)}
+              <BiText bn={pkg.members_label} en={`${pkg.members_min}–${pkg.members_max} members`} />
             </p>
-            <h3 className="mt-2 text-xl font-bold">{t(pkg.name_bn, pkg.name_en ?? pkg.name_bn)}</h3>
+            <h3 className="mt-2 text-xl font-bold">
+              <BiText bn={pkg.name_bn} en={pkg.name_en ?? pkg.name_bn} />
+            </h3>
 
             <p className="mt-4 flex items-baseline gap-1">
-              <span className="text-3xl font-bold text-leaf-700">{money(pkg.price_monthly, isBn)}</span>
-              <span className="text-[12px] text-neu-muted">/ {t("মাস", "month")}</span>
+              <span className="text-3xl font-bold text-leaf-700">
+                <BiText bn={money(pkg.price_monthly, true)} en={money(pkg.price_monthly, false)} />
+              </span>
+              <span className="text-[12px] text-neu-muted">
+                / <BiText bn="মাস" en="month" />
+              </span>
             </p>
             {pkg.saving_label ? (
               <p className="mt-1 text-[11.5px] font-medium text-amber-300">{pkg.saving_label}</p>
@@ -66,7 +78,7 @@ export function PackagesPreview({ packages }: { packages: Package[] }) {
               href={`/subscription?package=${pkg.slug}`}
               className={`mt-6 w-full ${pkg.is_popular ? "btn-mint" : "btn-ghost"}`}
             >
-              {t("সাবস্ক্রাইব করুন", "Subscribe now")}
+              <BiText bn="সাবস্ক্রাইব করুন" en="Subscribe now" />
             </Link>
           </article>
         ))}

@@ -161,7 +161,7 @@ const nextConfig: NextConfig = {
     ],
   },
 
-  // Smaller client payloads: the default is fine, but these two matter most.
+  // Smaller client payloads: the default is fine, but this matters most.
   experimental: {
     optimizePackageImports: ["lucide-react"],
   },

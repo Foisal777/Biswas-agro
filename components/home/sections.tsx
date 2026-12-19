@@ -115,6 +115,9 @@ export function CategoryGrid({ categories }: { categories: Category[] }) {
                   src={c.image}
                   alt={c.name_bn}
                   fill
+                  quality={70}
+                  fetchPriority="low"
+                  decoding="async"
                   sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 20vw"
                   className="object-cover transition-transform duration-500 group-hover:scale-110"
                 />
@@ -158,7 +161,7 @@ export function FeaturedProducts({
 }) {
   return (
     <>
-    <Reveal><section className="section container-x" aria-labelledby="featured-heading">
+    <Reveal><section className="section cv-auto container-x" aria-labelledby="featured-heading">
       <SectionHeader
         eyebrow={<BiText bn="আজকের সেরা" en="Today's Best" />}
         title={
@@ -427,10 +430,35 @@ export function ProductRing({
   spin?: boolean;
   secondsPerTurn?: number;
 }) {
+  // Project down to the minimal fields RingShowcase actually reads so the
+  // homepage RSC payload never serializes full product descriptions/metadata.
+  const ringProducts: RingProduct[] = products.map((p) => ({
+    id: p.id,
+    slug: p.slug,
+    name_bn: p.name_bn,
+    name_en: p.name_en,
+    price: p.price,
+    compare_price: p.compare_price,
+    unit: p.unit,
+    unit_en: p.unit_en,
+    image: p.image,
+    stock: p.stock,
+    category_id: p.category_id,
+    badge_bn: p.badge_bn,
+    rating: p.rating,
+  }));
+  const ringCategories = categories.map((c) => ({
+    id: c.id,
+    slug: c.slug,
+    name_bn: c.name_bn,
+    name_en: c.name_en,
+    icon: c.icon,
+  }));
+
   return (
     <RingShowcaseLazy
-      products={products}
-      categories={categories}
+      products={ringProducts}
+      categories={ringCategories}
       headingBn={headingBn}
       spin={spin}
       secondsPerTurn={secondsPerTurn}
