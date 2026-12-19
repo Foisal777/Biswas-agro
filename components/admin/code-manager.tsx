@@ -1,38 +1,56 @@
 "use client";
 
-import { useState } from "react";
-import { Copy, Download, Loader2, Ticket } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import {
+  Ban,
+  CheckCircle2,
+  Copy,
+  Download,
+  Loader2,
+  Search,
+  Ticket,
+  Trash2,
+  UserMinus,
+  UserPlus,
+  Users,
+  X,
+} from "lucide-react";
 import { useToast } from "@/lib/toast";
+import { BiText } from "@/components/i18n/bi-text";
+import type { AccessCodeItem } from "@/lib/access-codes";
 
-export type AccessCodeRow = {
-  id?: string;
-  code: string;
-  status: string;
-  plan_id: string | null;
-  note?: string | null;
-  expires_at: string | null;
-  used_at?: string | null;
-  issued_at?: string;
+export type AccessCodeRow = AccessCodeItem;
+
+type UserLookup = {
+  id: string;
+  full_name: string | null;
+  email: string | null;
+  phone: string | null;
+  role: string;
 };
 
-const STATUS_BN: Record<string, string> = {
-  unused: "অব্যবহৃত",
-  used: "ব্যবহৃত",
-  revoked: "বাতিল",
-  expired: "মেয়াদোত্তীর্ণ",
+const STATUS_META: Record<string, { bn: string; en: string; cls: string }> = {
+  unused: { bn: "অব্যবহৃত", en: "Unused", cls: "bg-leaf-600/15 text-leaf-800" },
+  used: { bn: "ব্যবহৃত", en: "Used", cls: "bg-sky-500/15 text-sky-800" },
+  revoked: { bn: "বাতিল", en: "Revoked", cls: "bg-red-500/15 text-red-700" },
+  expired: { bn: "মেয়াদোত্তীর্ণ", en: "Expired", cls: "bg-amber-500/15 text-amber-800" },
 };
+
+function displayUser(u: { full_name: string | null; email: string | null; phone: string | null }) {
+  return u.full_name?.trim() || u.phone?.trim() || u.email?.trim() || "অজানা ইউজার";
+}
 
 export function CodeManager({
   initial,
   plans,
   dbReady,
-  counts,
 }: {
   initial: AccessCodeRow[];
   plans: { id: string; label: string }[];
   dbReady: boolean;
-  counts: { unused: number; used: number };
 }) {
+  const router = useRouter();
   const { success, error: errorToast } = useToast();
   const [rows, setRows] = useState<AccessCodeRow[]>(initial);
   const [count, setCount] = useState(20);
@@ -40,6 +58,95 @@ export function CodeManager({
   const [validDays, setValidDays] = useState(180);
   const [loading, setLoading] = useState(false);
   const [fresh, setFresh] = useState<string[]>([]);
+
+  const [filter, setFilter] = useState<"all" | "unused" | "used" | "revoked">("all");
+  const [search, setSearch] = useState("");
+
+  /* Manage-users modal state */
+  const [manageId, setManageId] = useState<string | null>(null);
+  const [userQuery, setUserQuery] = useState("");
+  const [userResults, setUserResults] = useState<UserLookup[]>([]);
+  const [searchingUsers, setSearchingUsers] = useState(false);
+  const [revokeSubOnRemove, setRevokeSubOnRemove] = useState(true);
+  const [busyKey, setBusyKey] = useState<string | null>(null);
+
+  /* Delete modal state */
+  const [deleteTarget, setDeleteTarget] = useState<AccessCodeRow | null>(null);
+  const [revokeSubsOnDelete, setRevokeSubsOnDelete] = useState(true);
+
+  const manageRow = useMemo(
+    () => (manageId ? rows.find((r) => r.id === manageId) ?? null : null),
+    [manageId, rows]
+  );
+
+  const counts = useMemo(() => {
+    let unused = 0;
+    let used = 0;
+    let revoked = 0;
+    let redeemers = 0;
+    for (const r of rows) {
+      if (r.status === "unused") unused += 1;
+      else if (r.status === "used") used += 1;
+      else if (r.status === "revoked") revoked += 1;
+      redeemers += r.redeemers.length;
+    }
+    return { unused, used, revoked, redeemers };
+  }, [rows]);
+
+  const visibleRows = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return rows.filter((r) => {
+      if (filter !== "all" && r.status !== filter) return false;
+      if (!q) return true;
+      if (r.code.toLowerCase().includes(q)) return true;
+      if ((r.note ?? "").toLowerCase().includes(q)) return true;
+      return r.redeemers.some(
+        (u) =>
+          (u.full_name ?? "").toLowerCase().includes(q) ||
+          (u.email ?? "").toLowerCase().includes(q) ||
+          (u.phone ?? "").toLowerCase().includes(q)
+      );
+    });
+  }, [rows, filter, search]);
+
+  /* Debounced user lookup when Manage Users modal is open */
+  useEffect(() => {
+    if (!manageId) {
+      setUserResults([]);
+      return;
+    }
+    const q = userQuery.trim();
+    if (q.length < 2) {
+      setUserResults([]);
+      return;
+    }
+    const controller = new AbortController();
+    const timer = window.setTimeout(async () => {
+      setSearchingUsers(true);
+      try {
+        const res = await fetch(
+          `/api/foisal/codes?searchUsers=${encodeURIComponent(q)}`,
+          { signal: controller.signal }
+        );
+        const json = (await res.json()) as { ok?: boolean; data?: UserLookup[] };
+        if (res.ok && json.ok && Array.isArray(json.data)) {
+          setUserResults(json.data);
+        }
+      } catch {
+        /* aborted or offline */
+      } finally {
+        setSearchingUsers(false);
+      }
+    }, 250);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [manageId, userQuery]);
+
+  const patchRowState = (updated: AccessCodeRow) => {
+    setRows((prev) => prev.map((r) => (r.id === updated.id ? updated : r)));
+  };
 
   const generate = async () => {
     setLoading(true);
@@ -56,17 +163,14 @@ export function CodeManager({
         return;
       }
 
-      const codes: string[] = json.data.codes;
+      const codes: string[] = json.data.codes ?? [];
+      const createdRows: AccessCodeRow[] = json.data.rows ?? [];
       setFresh(codes);
-      setRows((prev) => [
-        ...codes.map((code) => ({
-          code,
-          status: "unused",
-          plan_id: planId || null,
-          expires_at: new Date(Date.now() + validDays * 86_400_000).toISOString(),
-        })),
-        ...prev,
-      ]);
+      if (createdRows.length > 0) {
+        setRows((prev) => [...createdRows, ...prev]);
+      } else {
+        router.refresh();
+      }
       success(`${codes.length}টি কোড তৈরি হয়েছে`);
     } catch {
       errorToast("নেটওয়ার্ক সমস্যা");
@@ -75,11 +179,134 @@ export function CodeManager({
     }
   };
 
+  const addUserToCode = async (codeId: string, user: UserLookup) => {
+    setBusyKey(`add:${user.id}`);
+    try {
+      const res = await fetch("/api/foisal/codes", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ codeId, userId: user.id }),
+      });
+      const json = (await res.json()) as {
+        ok?: boolean;
+        message?: string;
+        data?: { row?: AccessCodeRow };
+      };
+      if (!res.ok || !json.ok || !json.data?.row) {
+        errorToast("ইউজার যোগ করা যায়নি", json.message);
+        return;
+      }
+      patchRowState(json.data.row);
+      success("ইউজার যুক্ত হয়েছে", displayUser(user));
+      router.refresh();
+    } catch {
+      errorToast("নেটওয়ার্ক সমস্যা");
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
+  const removeUserFromCode = async (codeId: string, userId: string, label: string) => {
+    setBusyKey(`rm:${userId}`);
+    try {
+      const res = await fetch("/api/foisal/codes", {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          action: "remove_user",
+          codeId,
+          userId,
+          revokeSubscription: revokeSubOnRemove,
+        }),
+      });
+      const json = (await res.json()) as {
+        ok?: boolean;
+        message?: string;
+        data?: { row?: AccessCodeRow };
+      };
+      if (!res.ok || !json.ok || !json.data?.row) {
+        errorToast("ইউজার সরানো যায়নি", json.message);
+        return;
+      }
+      patchRowState(json.data.row);
+      success("ইউজার সরানো হয়েছে", label);
+      router.refresh();
+    } catch {
+      errorToast("নেটওয়ার্ক সমস্যা");
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
+  const toggleCodeStatus = async (row: AccessCodeRow, nextStatus: "unused" | "revoked") => {
+    setBusyKey(`status:${row.id}`);
+    try {
+      const res = await fetch("/api/foisal/codes", {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ action: "set_status", codeId: row.id, status: nextStatus }),
+      });
+      const json = (await res.json()) as {
+        ok?: boolean;
+        message?: string;
+        data?: { row?: AccessCodeRow };
+      };
+      if (!res.ok || !json.ok || !json.data?.row) {
+        errorToast("অবস্থা পরিবর্তন হয়নি", json.message);
+        return;
+      }
+      patchRowState(json.data.row);
+      success(nextStatus === "revoked" ? "কোড বাতিল করা হয়েছে" : "কোড সক্রিয় করা হয়েছে");
+      router.refresh();
+    } catch {
+      errorToast("নেটওয়ার্ক সমস্যা");
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
+  const confirmDelete = async () => {
+    if (!deleteTarget) return;
+    setBusyKey(`del:${deleteTarget.id}`);
+    try {
+      const params = new URLSearchParams({
+        id: deleteTarget.id,
+        revokeSubscriptions: revokeSubsOnDelete ? "1" : "0",
+      });
+      const res = await fetch(`/api/foisal/codes?${params.toString()}`, { method: "DELETE" });
+      const json = (await res.json()) as { ok?: boolean; message?: string };
+      if (!res.ok || !json.ok) {
+        errorToast("কোড মুছে ফেলা যায়নি", json.message);
+        return;
+      }
+      setRows((prev) => prev.filter((r) => r.id !== deleteTarget.id));
+      if (manageId === deleteTarget.id) setManageId(null);
+      setDeleteTarget(null);
+      success("অ্যাক্সেস কোড মুছে ফেলা হয়েছে");
+      router.refresh();
+    } catch {
+      errorToast("নেটওয়ার্ক সমস্যা");
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
+  const copySingle = async (code: string) => {
+    try {
+      await navigator.clipboard.writeText(code);
+      success("কোড কপি হয়েছে", code);
+    } catch {
+      errorToast("কপি করা যায়নি");
+    }
+  };
+
   const copyAll = async () => {
-    const list = (fresh.length ? fresh : rows.filter((r) => r.status === "unused").map((r) => r.code)).join("\n");
+    const list = (
+      fresh.length ? fresh : rows.filter((r) => r.status === "unused").map((r) => r.code)
+    ).join("\n");
     try {
       await navigator.clipboard.writeText(list);
-      success("কোড কপি হয়েছে", `${list.split("\n").length}টি কোড`);
+      success("কোড কপি হয়েছে", `${list ? list.split("\n").length : 0}টি কোড`);
     } catch {
       errorToast("কপি করা যায়নি");
     }
@@ -87,9 +314,17 @@ export function CodeManager({
 
   const csv = () => {
     const data = fresh.length
-      ? fresh.map((c) => `"${c}","unused","",""`)
-      : rows.map((r) => `"${r.code}","${r.status}","${r.expires_at ?? ""}","${r.used_at ?? ""}"`);
-    const blob = new Blob([`code,status,expires_at,used_at\n${data.join("\n")}`], { type: "text/csv" });
+      ? fresh.map((c) => `"${c}","unused","","",""`)
+      : rows.map((r) => {
+          const users = r.redeemers
+            .map((u) => `${displayUser(u)}${u.phone ? ` (${u.phone})` : u.email ? ` (${u.email})` : ""}`)
+            .join("; ")
+            .replace(/"/g, '""');
+          return `"${r.code}","${r.status}","${r.expires_at ?? ""}","${r.used_at ?? ""}","${users}"`;
+        });
+    const blob = new Blob([`code,status,expires_at,used_at,redeemers\n${data.join("\n")}`], {
+      type: "text/csv",
+    });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
@@ -101,26 +336,34 @@ export function CodeManager({
   return (
     <div className="space-y-4">
       <div>
-        <h1 className="text-xl font-bold">অ্যাক্সেস কোড</h1>
-        <p className="text-[12px] text-sand-100/60">
-          {counts.unused}টি অব্যবহৃত · {counts.used}টি ব্যবহৃত — দোকানে কার্ড হিসেবে বিক্রি করুন
+        <h1 className="text-xl font-bold text-sand-100">
+          <BiText bn="অ্যাক্সেস কোড" en="Access Codes" />
+        </h1>
+        <p className="text-[12px] text-sand-100/65">
+          <BiText
+            bn={`${counts.unused}টি অব্যবহৃত · ${counts.used}টি ব্যবহৃত · ${counts.revoked}টি বাতিল · মোট ${counts.redeemers} জন রিডিম করেছেন`}
+            en={`${counts.unused} unused · ${counts.used} used · ${counts.revoked} revoked · ${counts.redeemers} redeemed users`}
+          />
         </p>
       </div>
 
       {!dbReady && (
-        <p className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[11.5px] text-amber-200/90">
-          ডেটাবেস সংযুক্ত নেই।
+        <p className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[11.5px] text-amber-800">
+          <BiText bn="ডেটাবেস সংযুক্ত নেই।" en="Database is not connected." />
         </p>
       )}
 
       {/* generator */}
       <div className="card space-y-3 p-4">
         <p className="flex items-center gap-1.5 text-[13px] font-semibold text-neu-ink">
-          <Ticket className="h-3.5 w-3.5 text-mint" /> নতুন ব্যাচ তৈরি করুন
+          <Ticket className="h-3.5 w-3.5 text-leaf-700" />{" "}
+          <BiText bn="নতুন ব্যাচ তৈরি করুন" en="Generate New Batch" />
         </p>
         <div className="grid gap-2 sm:grid-cols-3">
           <div>
-            <label className="label text-[11px]">সংখ্যা</label>
+            <label className="label text-[11px]">
+              <BiText bn="সংখ্যা" en="Quantity" />
+            </label>
             <input
               type="number"
               min={1}
@@ -131,8 +374,14 @@ export function CodeManager({
             />
           </div>
           <div>
-            <label className="label text-[11px]">প্ল্যান</label>
-            <select value={planId} onChange={(e) => setPlanId(e.target.value)} className="input py-2 text-[12.5px]">
+            <label className="label text-[11px]">
+              <BiText bn="প্ল্যান" en="Plan" />
+            </label>
+            <select
+              value={planId}
+              onChange={(e) => setPlanId(e.target.value)}
+              className="input py-2 text-[12.5px]"
+            >
               <option value="">— প্ল্যান ছাড়া —</option>
               {plans.map((p) => (
                 <option key={p.id} value={p.id}>
@@ -142,7 +391,9 @@ export function CodeManager({
             </select>
           </div>
           <div>
-            <label className="label text-[11px]">কোডের মেয়াদ (দিন)</label>
+            <label className="label text-[11px]">
+              <BiText bn="কোডের মেয়াদ (দিন)" en="Expiry (days)" />
+            </label>
             <input
               type="number"
               min={1}
@@ -154,12 +405,21 @@ export function CodeManager({
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={generate} disabled={loading || !dbReady} className="btn-primary btn-sm">
+          <button
+            type="button"
+            onClick={generate}
+            disabled={loading || !dbReady}
+            className="btn-primary btn-sm"
+          >
             {loading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
-            {loading ? "তৈরি হচ্ছে…" : "কোড তৈরি করুন"}
+            {loading ? (
+              <BiText bn="তৈরি হচ্ছে…" en="Generating…" />
+            ) : (
+              <BiText bn="কোড তৈরি করুন" en="Generate Codes" />
+            )}
           </button>
           <button type="button" onClick={copyAll} className="btn-ghost btn-sm">
-            <Copy className="h-3.5 w-3.5" /> কপি
+            <Copy className="h-3.5 w-3.5" /> <BiText bn="কপি" en="Copy" />
           </button>
           <button type="button" onClick={csv} className="btn-ghost btn-sm">
             <Download className="h-3.5 w-3.5" /> CSV
@@ -167,9 +427,11 @@ export function CodeManager({
         </div>
 
         {fresh.length > 0 && (
-          <div className="rounded-lg border border-mint/25 bg-leaf-900/25 p-3">
-            <p className="mb-1.5 text-[11px] font-semibold text-mint">সদ্য তৈরি ({fresh.length}টি)</p>
-            <div className="grid grid-cols-2 gap-1 font-mono text-[11px] text-sand-100/75 sm:grid-cols-3">
+          <div className="rounded-lg border border-leaf-600/25 bg-leaf-600/10 p-3">
+            <p className="mb-1.5 text-[11px] font-semibold text-leaf-800">
+              <BiText bn={`সদ্য তৈরি (${fresh.length}টি)`} en={`Just generated (${fresh.length})`} />
+            </p>
+            <div className="grid grid-cols-2 gap-1 font-mono text-[11px] text-sand-100 sm:grid-cols-3">
               {fresh.map((c) => (
                 <span key={c}>{c}</span>
               ))}
@@ -178,47 +440,169 @@ export function CodeManager({
         )}
       </div>
 
+      {/* filters + search */}
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-wrap gap-1.5">
+          {(["all", "unused", "used", "revoked"] as const).map((key) => (
+            <button
+              key={key}
+              type="button"
+              onClick={() => setFilter(key)}
+              className={`rounded-full px-3 py-1.5 text-[11.5px] font-semibold transition ${
+                filter === key
+                  ? "bg-leaf-600 text-white"
+                  : "border border-neu-line/70 bg-white/60 text-sand-100/75 hover:bg-white"
+              }`}
+            >
+              {key === "all" ? (
+                <BiText bn={`সব (${rows.length})`} en={`All (${rows.length})`} />
+              ) : key === "unused" ? (
+                <BiText bn={`অব্যবহৃত (${counts.unused})`} en={`Unused (${counts.unused})`} />
+              ) : key === "used" ? (
+                <BiText bn={`ব্যবহৃত (${counts.used})`} en={`Used (${counts.used})`} />
+              ) : (
+                <BiText bn={`বাতিল (${counts.revoked})`} en={`Revoked (${counts.revoked})`} />
+              )}
+            </button>
+          ))}
+        </div>
+        <div className="relative w-full sm:w-64">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-sand-100/45" />
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="কোড, নাম, ফোন বা ইমেইল খুঁজুন…"
+            className="input w-full py-1.5 pl-8 text-[12px]"
+          />
+        </div>
+      </div>
+
       {/* table */}
       <div className="card overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-[12px]">
-            <thead className="bg-white/[0.02] text-[10.5px] uppercase tracking-wider text-sand-100/60">
+            <thead className="bg-black/[0.03] text-[10.5px] uppercase tracking-wider text-sand-100/65">
               <tr>
-                <th className="px-3 py-2.5 font-medium">কোড</th>
-                <th className="px-3 py-2.5 font-medium">স্টেটাস</th>
-                <th className="px-3 py-2.5 font-medium">মেয়াদ</th>
-                <th className="px-3 py-2.5 font-medium">ব্যবহৃত</th>
+                <th className="px-3 py-2.5 font-semibold">
+                  <BiText bn="কোড" en="Code" />
+                </th>
+                <th className="px-3 py-2.5 font-semibold">
+                  <BiText bn="স্টেটাস" en="Status" />
+                </th>
+                <th className="px-3 py-2.5 font-semibold">
+                  <BiText bn="রিডিম করেছেন" en="Redeemed By" />
+                </th>
+                <th className="px-3 py-2.5 font-semibold">
+                  <BiText bn="মেয়াদ" en="Expires" />
+                </th>
+                <th className="px-3 py-2.5 text-right font-semibold">
+                  <BiText bn="অ্যাকশন" en="Actions" />
+                </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-white/[0.04]">
-              {rows.slice(0, 200).map((r, i) => (
-                <tr key={`${r.code}-${i}`} className="hover:bg-white/[0.02]">
-                  <td className="px-3 py-2 font-mono text-[11.5px]">{r.code}</td>
-                  <td className="px-3 py-2">
-                    <span
-                      className={`rounded-full px-2 py-0.5 text-[10px] ${
-                        r.status === "unused"
-                          ? "bg-leaf-600/20 text-leaf-700"
-                          : r.status === "used"
-                          ? "bg-white/[0.07] text-sand-100/70"
-                          : "bg-red-500/15 text-red-300"
-                      }`}
-                    >
-                      {STATUS_BN[r.status] ?? r.status}
-                    </span>
-                  </td>
-                  <td className="px-3 py-2 text-[11px] text-sand-100/70">
-                    {r.expires_at ? new Date(r.expires_at).toLocaleDateString("bn-BD") : "—"}
-                  </td>
-                  <td className="px-3 py-2 text-[11px] text-sand-100/70">
-                    {r.used_at ? new Date(r.used_at).toLocaleDateString("bn-BD") : "—"}
-                  </td>
-                </tr>
-              ))}
-              {rows.length === 0 && (
+            <tbody className="divide-y divide-neu-line/50">
+              {visibleRows.slice(0, 200).map((r) => {
+                const statusInfo = STATUS_META[r.status] ?? {
+                  bn: r.status,
+                  en: r.status,
+                  cls: "bg-black/10 text-sand-100/70",
+                };
+                return (
+                  <tr key={r.id} className="hover:bg-black/[0.015]">
+                    <td className="px-3 py-2.5 align-top">
+                      <div className="flex items-center gap-1.5">
+                        <span className="font-mono text-[11.5px] font-semibold text-sand-100">
+                          {r.code}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => copySingle(r.code)}
+                          className="rounded p-1 text-sand-100/50 transition hover:bg-black/5 hover:text-sand-100"
+                          title="কপি করুন"
+                          aria-label={`Copy ${r.code}`}
+                        >
+                          <Copy className="h-3 w-3" />
+                        </button>
+                      </div>
+                      {r.note ? (
+                        <p className="mt-0.5 text-[10px] text-sand-100/50">{r.note}</p>
+                      ) : null}
+                    </td>
+
+                    <td className="px-3 py-2.5 align-top">
+                      <span
+                        className={`inline-block rounded-full px-2 py-0.5 text-[10px] font-semibold ${statusInfo.cls}`}
+                      >
+                        <BiText bn={statusInfo.bn} en={statusInfo.en} />
+                      </span>
+                    </td>
+
+                    <td className="px-3 py-2.5 align-top">
+                      {r.redeemers.length === 0 ? (
+                        <span className="text-[11px] text-sand-100/45">—</span>
+                      ) : (
+                        <div className="flex flex-wrap gap-1">
+                          {r.redeemers.slice(0, 2).map((u) => (
+                            <span
+                              key={u.user_id}
+                              className="inline-flex items-center gap-1 rounded-full border border-neu-line/70 bg-white/75 px-2 py-0.5 text-[10.5px] font-medium text-sand-100"
+                              title={u.email ?? u.phone ?? u.user_id}
+                            >
+                              <span className="max-w-[140px] truncate">{displayUser(u)}</span>
+                            </span>
+                          ))}
+                          {r.redeemers.length > 2 ? (
+                            <span className="rounded-full bg-leaf-600/15 px-2 py-0.5 text-[10px] font-semibold text-leaf-800">
+                              +{r.redeemers.length - 2}
+                            </span>
+                          ) : null}
+                        </div>
+                      )}
+                    </td>
+
+                    <td className="px-3 py-2.5 align-top text-[11px] text-sand-100/70">
+                      {r.expires_at ? new Date(r.expires_at).toLocaleDateString("bn-BD") : "—"}
+                    </td>
+
+                    <td className="px-3 py-2.5 text-right align-top">
+                      <div className="inline-flex items-center justify-end gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setManageId(r.id);
+                            setUserQuery("");
+                            setUserResults([]);
+                          }}
+                          className="inline-flex items-center gap-1 rounded-lg border border-neu-line/80 bg-white/75 px-2.5 py-1.5 text-[11px] font-semibold text-sand-100 transition hover:border-leaf-600/50 hover:text-leaf-800"
+                        >
+                          <Users className="h-3.5 w-3.5" />
+                          <BiText
+                            bn={`ব্যবহারকারী (${r.redeemers.length})`}
+                            en={`Users (${r.redeemers.length})`}
+                          />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setDeleteTarget(r);
+                            setRevokeSubsOnDelete(true);
+                          }}
+                          className="inline-flex items-center justify-center rounded-lg border border-red-500/25 bg-red-500/10 p-1.5 text-red-700 transition hover:bg-red-500 hover:text-white"
+                          title="কোড মুছুন"
+                          aria-label={`Delete ${r.code}`}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+              {visibleRows.length === 0 && (
                 <tr>
-                  <td colSpan={4} className="px-3 py-8 text-center text-[12px] text-sand-100/60">
-                    এখনো কোনো কোড তৈরি হয়নি
+                  <td colSpan={5} className="px-3 py-8 text-center text-[12px] text-sand-100/60">
+                    <BiText bn="কোনো অ্যাক্সেস কোড পাওয়া যায়নি" en="No access codes found" />
                   </td>
                 </tr>
               )}
@@ -226,6 +610,268 @@ export function CodeManager({
           </table>
         </div>
       </div>
+
+      {/* Manage Users Modal */}
+      {manageRow ? (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-[2px]"
+          onClick={() => setManageId(null)}
+        >
+          <div
+            className="max-h-[88vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-neu-line bg-neu-surface p-5 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3 border-b border-neu-line/60 pb-3">
+              <div>
+                <h2 className="text-[15px] font-bold text-sand-100">
+                  <BiText bn="কোড ব্যবহারকারী পরিচালনা" en="Manage Code Users" />
+                </h2>
+                <p className="mt-0.5 font-mono text-[12px] font-semibold text-leaf-800">
+                  {manageRow.code}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setManageId(null)}
+                className="rounded-lg p-1.5 text-sand-100/60 transition hover:bg-black/5 hover:text-sand-100"
+                aria-label="Close"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {/* Code status toggle */}
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-black/[0.03] px-3 py-2 text-[11.5px]">
+              <span className="text-sand-100/75">
+                <BiText bn="কোডের অবস্থা:" en="Code status:" />{" "}
+                <strong className="text-sand-100">
+                  {STATUS_META[manageRow.status]?.bn ?? manageRow.status}
+                </strong>
+              </span>
+              {manageRow.status === "revoked" ? (
+                <button
+                  type="button"
+                  disabled={busyKey === `status:${manageRow.id}`}
+                  onClick={() => toggleCodeStatus(manageRow, "unused")}
+                  className="inline-flex items-center gap-1 rounded-lg bg-leaf-600/15 px-2.5 py-1 text-[11px] font-semibold text-leaf-800 transition hover:bg-leaf-600 hover:text-white disabled:opacity-50"
+                >
+                  <CheckCircle2 className="h-3.5 w-3.5" />
+                  <BiText bn="আবার সক্রিয় করুন" en="Reactivate" />
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  disabled={busyKey === `status:${manageRow.id}`}
+                  onClick={() => toggleCodeStatus(manageRow, "revoked")}
+                  className="inline-flex items-center gap-1 rounded-lg bg-amber-500/15 px-2.5 py-1 text-[11px] font-semibold text-amber-800 transition hover:bg-amber-600 hover:text-white disabled:opacity-50"
+                >
+                  <Ban className="h-3.5 w-3.5" />
+                  <BiText bn="কোড বাতিল করুন" en="Revoke Code" />
+                </button>
+              )}
+            </div>
+
+            {/* Existing redeemers */}
+            <div className="mt-4 space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-[12.5px] font-semibold text-sand-100">
+                  <BiText
+                    bn={`যারা রিডিম করেছেন (${manageRow.redeemers.length})`}
+                    en={`Redeemed Users (${manageRow.redeemers.length})`}
+                  />
+                </p>
+                <label className="inline-flex cursor-pointer items-center gap-1.5 text-[11px] text-sand-100/70">
+                  <input
+                    type="checkbox"
+                    checked={revokeSubOnRemove}
+                    onChange={(e) => setRevokeSubOnRemove(e.target.checked)}
+                    className="rounded border-neu-line"
+                  />
+                  <BiText bn="রিমুভ করলে সাবস্ক্রিপশন বাতিল" en="Cancel subscription on remove" />
+                </label>
+              </div>
+
+              {manageRow.redeemers.length === 0 ? (
+                <p className="rounded-xl border border-dashed border-neu-line px-3 py-4 text-center text-[11.5px] text-sand-100/55">
+                  <BiText
+                    bn="এখনো কেউ এই কোড রিডিম করেনি"
+                    en="No one has redeemed this code yet"
+                  />
+                </p>
+              ) : (
+                <ul className="space-y-1.5">
+                  {manageRow.redeemers.map((u) => (
+                    <li
+                      key={u.user_id}
+                      className="flex items-center justify-between gap-2 rounded-xl border border-neu-line/70 bg-white/75 px-3 py-2"
+                    >
+                      <div className="min-w-0">
+                        <p className="truncate text-[12.5px] font-semibold text-sand-100">
+                          {displayUser(u)}
+                          <span className="ml-1.5 rounded-full bg-black/[0.06] px-1.5 py-0.5 text-[9.5px] font-medium text-sand-100/70">
+                            {u.source === "admin" ? "অ্যাডমিন" : "রিডিম"}
+                          </span>
+                        </p>
+                        <p className="truncate text-[10.5px] text-sand-100/60">
+                          {[u.phone, u.email].filter(Boolean).join(" · ") || u.user_id}
+                          {u.redeemed_at
+                            ? ` · ${new Date(u.redeemed_at).toLocaleDateString("bn-BD")}`
+                            : ""}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={busyKey === `rm:${u.user_id}`}
+                        onClick={() => removeUserFromCode(manageRow.id, u.user_id, displayUser(u))}
+                        className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-red-500/25 bg-red-500/10 px-2.5 py-1.5 text-[11px] font-semibold text-red-700 transition hover:bg-red-500 hover:text-white disabled:opacity-50"
+                      >
+                        {busyKey === `rm:${u.user_id}` ? (
+                          <Loader2 className="h-3 w-3 animate-spin" />
+                        ) : (
+                          <UserMinus className="h-3 w-3" />
+                        )}
+                        <BiText bn="বাদ দিন" en="Remove" />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+
+            {/* Add user search */}
+            <div className="mt-5 space-y-2 border-t border-neu-line/60 pt-4">
+              <p className="text-[12.5px] font-semibold text-sand-100">
+                <BiText bn="নতুন ইউজার যোগ করুন" en="Add User to Code" />
+              </p>
+              <div className="relative">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-sand-100/45" />
+                <input
+                  type="search"
+                  value={userQuery}
+                  onChange={(e) => setUserQuery(e.target.value)}
+                  placeholder="নাম, ফোন বা ইমেইল লিখে খুঁজুন (কমপক্ষে ২ অক্ষর)…"
+                  className="input w-full py-2 pl-8 text-[12px]"
+                />
+              </div>
+
+              {searchingUsers ? (
+                <p className="flex items-center gap-1.5 py-2 text-[11.5px] text-sand-100/60">
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  <BiText bn="খোঁজা হচ্ছে…" en="Searching…" />
+                </p>
+              ) : userQuery.trim().length >= 2 && userResults.length === 0 ? (
+                <p className="py-2 text-[11.5px] text-sand-100/55">
+                  <BiText bn="কোনো ইউজার পাওয়া যায়নি" en="No matching users found" />
+                </p>
+              ) : (
+                <ul className="max-h-52 space-y-1.5 overflow-y-auto">
+                  {userResults.map((u) => {
+                    const alreadyAdded = manageRow.redeemers.some((r) => r.user_id === u.id);
+                    return (
+                      <li
+                        key={u.id}
+                        className="flex items-center justify-between gap-2 rounded-xl border border-neu-line/60 bg-white/60 px-3 py-2"
+                      >
+                        <div className="min-w-0">
+                          <p className="truncate text-[12px] font-semibold text-sand-100">
+                            {displayUser(u)}
+                          </p>
+                          <p className="truncate text-[10.5px] text-sand-100/60">
+                            {[u.phone, u.email].filter(Boolean).join(" · ") || u.role}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          disabled={alreadyAdded || busyKey === `add:${u.id}`}
+                          onClick={() => addUserToCode(manageRow.id, u)}
+                          className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-leaf-600 px-2.5 py-1.5 text-[11px] font-semibold text-white transition hover:bg-leaf-700 disabled:bg-black/15 disabled:text-sand-100/50"
+                        >
+                          {busyKey === `add:${u.id}` ? (
+                            <Loader2 className="h-3 w-3 animate-spin" />
+                          ) : (
+                            <UserPlus className="h-3 w-3" />
+                          )}
+                          {alreadyAdded ? (
+                            <BiText bn="যুক্ত আছে" en="Added" />
+                          ) : (
+                            <BiText bn="যোগ করুন" en="Add" />
+                          )}
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {/* Delete confirmation modal */}
+      {deleteTarget ? (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-[2px]"
+          onClick={() => setDeleteTarget(null)}
+        >
+          <div
+            className="w-full max-w-md space-y-3 rounded-2xl border border-neu-line bg-neu-surface p-5 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h2 className="text-[15px] font-bold text-sand-100">
+              <BiText bn="অ্যাক্সেস কোড মুছে ফেলবেন?" en="Delete access code?" />
+            </h2>
+            <p className="text-[12.5px] text-sand-100/75">
+              <BiText
+                bn={`"${deleteTarget.code}" কোডটি স্থায়ীভাবে মুছে যাবে।`}
+                en={`Code "${deleteTarget.code}" will be permanently deleted.`}
+              />
+              {deleteTarget.redeemers.length > 0 ? (
+                <span className="mt-1 block font-medium text-red-700">
+                  <BiText
+                    bn={`এই কোডটি ${deleteTarget.redeemers.length} জন ইউজার ব্যবহার করেছেন।`}
+                    en={`${deleteTarget.redeemers.length} user(s) have redeemed this code.`}
+                  />
+                </span>
+              ) : null}
+            </p>
+            {deleteTarget.redeemers.length > 0 ? (
+              <label className="flex cursor-pointer items-center gap-2 rounded-xl bg-red-500/10 px-3 py-2 text-[11.5px] text-red-800">
+                <input
+                  type="checkbox"
+                  checked={revokeSubsOnDelete}
+                  onChange={(e) => setRevokeSubsOnDelete(e.target.checked)}
+                />
+                <BiText
+                  bn="যুক্ত ইউজারদের সাবস্ক্রিপশনগুলোও বাতিল করুন"
+                  en="Also cancel linked user subscriptions"
+                />
+              </label>
+            ) : null}
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setDeleteTarget(null)}
+                className="btn-ghost btn-sm"
+              >
+                <BiText bn="না, থাক" en="Cancel" />
+              </button>
+              <button
+                type="button"
+                disabled={busyKey === `del:${deleteTarget.id}`}
+                onClick={confirmDelete}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-red-600 px-3.5 py-2 text-[12px] font-semibold text-white transition hover:bg-red-700 disabled:opacity-50"
+              >
+                {busyKey === `del:${deleteTarget.id}` ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Trash2 className="h-3.5 w-3.5" />
+                )}
+                <BiText bn="হ্যাঁ, মুছে ফেলুন" en="Delete Code" />
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }
