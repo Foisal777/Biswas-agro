@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
+import { useCallback, useState, type ReactNode } from "react";
 import {
   Activity,
   AlertTriangle,
@@ -53,6 +53,7 @@ import {
 import { canOpenPanelPath } from "@/lib/paths";
 import { ADMIN_BASE, ADMIN_LOGIN_PATH, adminHref } from "@/lib/paths";
 import { IdleGuard } from "./idle-guard";
+import { AdminNotificationBell, type SectionCounts } from "./notification-bell";
 
 type NavItem = {
   href: string;
@@ -193,22 +194,12 @@ export function AdminShell({
   const pathname = usePathname();
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  /* The sidebar shows how many premium payments are waiting for a decision.
-     It is a read-only count from the same route the premium desk uses; a
-     failure just hides the dot rather than bothering the owner. */
-  const [pendingPremium, setPendingPremium] = useState(0);
-  useEffect(() => {
-    let alive = true;
-    fetch("/api/foisal/premium-subscriptions", { method: "GET" })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((json) => {
-        if (alive && typeof json?.data?.pending === "number") setPendingPremium(json.data.pending);
-      })
-      .catch(() => undefined);
-    return () => {
-      alive = false;
-    };
-  }, [pathname]);
+  /* Live per-section counts delivered by AdminNotificationBell (single API call). */
+  const [sectionCounts, setSectionCounts] = useState<SectionCounts>({});
+  const handleSectionCounts = useCallback((counts: SectionCounts) => {
+    setSectionCounts(counts);
+  }, []);
+  const hasAnySectionAlert = Object.values(sectionCounts).some((n) => n > 0);
 
   async function signOut() {
     // Supabase clears its own cookies on the server; then land on the panel's
@@ -257,6 +248,8 @@ export function AdminShell({
               <ul className="space-y-0.5">
                 {group.items.map(({ href, label, Icon }) => {
                   const active = href === ADMIN_BASE ? pathname === ADMIN_BASE : pathname.startsWith(href);
+                  const slug = href === ADMIN_BASE ? "" : href.replace(`${ADMIN_BASE}/`, "");
+                  const count = sectionCounts[slug] ?? 0;
                   return (
                     <li key={href}>
                       <Link
@@ -269,13 +262,13 @@ export function AdminShell({
                         }`}
                       >
                         <Icon className="h-4 w-4 shrink-0" />
-                        {label}
-                        {href === adminHref("premium") && pendingPremium > 0 ? (
+                        <span className="truncate">{label}</span>
+                        {count > 0 ? (
                           <span
-                            className="ml-auto rounded-full bg-sky-500/20 px-1.5 py-0.5 text-[9.5px] font-bold text-sky-200"
-                            title="যাচাইয়ের অপেক্ষায় থাকা পেমেন্ট"
+                            className="ml-auto grid h-5 min-w-[20px] place-items-center rounded-full bg-red-600 px-1.5 text-[10px] font-bold leading-none text-white shadow-sm"
+                            title={`${count}টি নতুন/অপেক্ষমাণ`}
                           >
-                            {pendingPremium}
+                            {count > 99 ? "99+" : count}
                           </span>
                         ) : null}
                       </Link>
@@ -345,13 +338,16 @@ export function AdminShell({
           className="sticky top-0 z-40 px-3 pt-3 sm:px-5"
           style={{ paddingTop: "max(0.75rem, env(safe-area-inset-top))" }}
         >
-          <div className="neu-bar flex h-14 items-center gap-3 rounded-xl px-3 sm:px-4">
+          <div className="neu-bar flex h-14 items-center gap-2.5 rounded-xl px-3 sm:px-4">
             <button
               onClick={() => setOpen(true)}
-              className="neu-icon-btn h-10 w-10 lg:hidden"
+              className="neu-icon-btn relative h-10 w-10 lg:hidden"
               aria-label="মেনু"
             >
               <Menu className="h-5 w-5" />
+              {hasAnySectionAlert ? (
+                <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-red-600" aria-hidden />
+              ) : null}
             </button>
             <p className="text-[13px] font-semibold text-neu-ink">অ্যাডমিন প্যানেল</p>
             {/* A local stand-in session must never look like a real login. */}
@@ -363,7 +359,10 @@ export function AdminShell({
                 DEV মোড
               </span>
             ) : null}
-            <span className="badge ml-auto bg-neu-accent-soft text-neu-accent-strong">লাইভ</span>
+            <div className="ml-auto flex items-center gap-2">
+              <span className="badge hidden bg-neu-accent-soft text-neu-accent-strong sm:inline-flex">লাইভ</span>
+              <AdminNotificationBell onSectionCounts={handleSectionCounts} />
+            </div>
           </div>
         </header>
 

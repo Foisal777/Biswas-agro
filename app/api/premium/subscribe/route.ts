@@ -2,6 +2,8 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { created, fail, handleError, ok, requireUser, limitGuard } from "@/lib/api";
 import { getPremiumSettings, listPlans } from "@/lib/premium";
+import { notify, notifyAdmins } from "@/lib/notify";
+import { adminHref } from "@/lib/paths";
 
 export const dynamic = "force-dynamic";
 
@@ -103,6 +105,22 @@ export async function POST(req: Request) {
       .single();
 
     if (error) throw error;
+
+    await Promise.allSettled([
+      notifyAdmins({
+        kind: "premium",
+        title: `নতুন প্রিমিয়াম আবেদন #${subNo}`,
+        body: `${plan.name_bn} · ৳${plan.price} · ${method.toUpperCase()}`,
+        link: adminHref("premium"),
+      }),
+      notify({
+        userId: user.id,
+        kind: "premium",
+        title: `প্রিমিয়াম আবেদন #${subNo} জমা হয়েছে`,
+        body: `${plan.name_bn} (৳${plan.price}) — পেমেন্ট যাচাই হলেই চালু হবে।`,
+        link: "/account/premium",
+      }),
+    ]);
 
     /* Section A: premium purchases use the SAME manual verification flow as
        orders. The row stays `pending` until an admin approves the TrxID, which

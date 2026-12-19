@@ -17,6 +17,7 @@ import { isChunkLoadError, recoverFromStaleChunks } from "@/lib/chunk-recovery";
 import { useLocale } from "@/lib/locale";
 import { nav } from "@/lib/site";
 import { UserMenu } from "./account/user-menu";
+import { UserNotificationBell } from "./shop/user-notification-bell";
 import { SearchBox } from "./shop/search-box";
 
 function retryChunk<T>(loader: () => Promise<T>): Promise<T> {
@@ -220,6 +221,9 @@ export function SiteHeader({
               >
                 <Heart className="h-[18px] w-[18px]" />
               </Link>
+
+              {/* Customer notification bell (signed-in users only) */}
+              <UserNotificationBell />
 
               {/* Identity comes from AuthProvider (Supabase session); the server
                   prop only carries the premium badge. */}
