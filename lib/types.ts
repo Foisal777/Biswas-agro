@@ -43,6 +43,7 @@ export type CardProduct = Pick<
   | "name_bn"
   | "name_en"
   | "unit"
+  | "unit_en"
   | "price"
   | "compare_price"
   | "stock"
@@ -61,6 +62,7 @@ export function toCardProduct(p: Product): CardProduct {
     name_bn: p.name_bn,
     name_en: p.name_en,
     unit: p.unit,
+    unit_en: p.unit_en,
     price: p.price,
     compare_price: p.compare_price,
     stock: p.stock,

@@ -46,7 +46,7 @@ export function SiteFooter({
   socials?: ReactNode;
   paymentMethods?: FooterPaymentMethodType[];
 }) {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
   const store = useStoreInfo();
 
   const categoryLinks: FooterLink[] = categories.slice(0, 6).map((c) => ({
@@ -74,11 +74,21 @@ export function SiteFooter({
                 size was a second logo box inside the footer box. */}
             <Link href="/" className="inline-flex items-baseline gap-2">
               <span className="text-[20px] font-extrabold leading-none tracking-tight text-[#eef5e6]">
-                বিশ্বাস <span className="text-limeleaf">এগ্রো</span>
+                {locale === "en" ? (
+                  <>
+                    Biswas <span className="text-limeleaf">Agro</span>
+                  </>
+                ) : (
+                  <>
+                    বিশ্বাস <span className="text-limeleaf">এগ্রো</span>
+                  </>
+                )}
               </span>
-              <span className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#b9e0a5]">
-                Bishwas Agro
-              </span>
+              {locale === "bn" ? (
+                <span className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#b9e0a5]">
+                  Bishwas Agro
+                </span>
+              ) : null}
             </Link>
 
             <p className="mt-4 max-w-md text-[13.5px] leading-relaxed text-[#cfe3c2]">

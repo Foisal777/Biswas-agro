@@ -3,7 +3,9 @@ import { Suspense } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
+import { BiText } from "@/components/i18n/bi-text";
 import { getCategories, getProducts } from "@/lib/data";
+import { toBn } from "@/lib/format";
 import { alternatesFor } from "@/lib/seo";
 import { withSeo } from "@/lib/seo-db";
 
@@ -14,7 +16,7 @@ import { withSeo } from "@/lib/seo-db";
 
 export const revalidate = 300;
 
-/* Built-in copy is the fallback; the panel’s SEO screen can override it per route
+/* Built-in copy is the fallback; the panel's SEO screen can override it per route
    without a deploy (migration 0006). */
 export async function generateMetadata(): Promise<Metadata> {
   return withSeo("/categories", {
@@ -30,16 +32,25 @@ export default function CategoriesPage() {
      it is sent now and the category grid streams behind it. */
   return (
     <div className="container-x py-8 sm:py-12">
-      <nav aria-label="ব্রেডক্রাম্ব" className="mb-4 text-[12px] text-sand-100/60">
-        <Link href="/" className="hover:text-leaf-200">হোম</Link>
+      <nav aria-label="Breadcrumb" className="mb-4 text-[12px] text-neu-muted">
+        <Link href="/" className="hover:text-leaf-700">
+          <BiText bn="হোম" en="Home" />
+        </Link>
         <span className="mx-1.5">/</span>
-        <span className="text-sand-100/80">ক্যাটাগরি</span>
+        <span className="font-medium text-neu-ink">
+          <BiText bn="ক্যাটাগরি" en="Categories" />
+        </span>
       </nav>
 
       <header className="mb-8">
-        <h1 className="text-[26px] font-bold sm:text-4xl">সব ক্যাটাগরি</h1>
-        <p className="mt-2 max-w-2xl text-[14px] leading-relaxed text-sand-100/70">
-          আমাদের সম্পূর্ণ সংগ্রহ ক্যাটাগরি অনুযায়ী সাজানো। যেটা দরকার, সেটা বেছে নিন।
+        <h1 className="text-[26px] font-bold text-forest-900 sm:text-4xl">
+          <BiText bn="সব ক্যাটাগরি" en="All Categories" />
+        </h1>
+        <p className="mt-2 max-w-2xl text-[14px] leading-relaxed text-neu-muted">
+          <BiText
+            bn="আমাদের সম্পূর্ণ সংগ্রহ ক্যাটাগরি অনুযায়ী সাজানো। যেটা দরকার, সেটা বেছে নিন।"
+            en="Browse our full farm-fresh collection organized by category. Pick what you need."
+          />
         </p>
       </header>
 
@@ -59,14 +70,20 @@ async function CategoryGrid() {
   }, {});
 
   return (
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {categories.map((c) => (
+    <div className="grid gap-4 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3">
+      {categories.map((c) => {
+        const count = counts[c.id] ?? 0;
+        const countBn = `${toBn(count)}টি পণ্য`;
+        const countEn = count === 1 ? "1 product" : `${count} products`;
+        return (
           <Link
             key={c.id}
             href={`/categories/${c.slug}`}
-            className="card card-hover group relative overflow-hidden"
+            className="card card-hover group flex flex-col overflow-hidden"
           >
-            <div className="relative aspect-[16/9] overflow-hidden">
+            {/* Keep the photo completely unobstructed — no text sits on top of
+                bright vegetable/fruit imagery where contrast breaks down. */}
+            <div className="relative aspect-[16/10] w-full overflow-hidden bg-neu-sunken">
               {c.image ? (
                 <Image
                   src={c.image}
@@ -76,41 +93,61 @@ async function CategoryGrid() {
                   className="object-cover transition-transform duration-500 group-hover:scale-105"
                 />
               ) : (
-                <div className="grid h-full place-items-center bg-ink-800 text-4xl">{c.icon}</div>
+                <div className="grid h-full place-items-center bg-ink-800 text-4xl" aria-hidden>
+                  {c.icon}
+                </div>
               )}
-              <div className="absolute inset-0 bg-gradient-to-t from-ink-950 via-ink-950/50 to-transparent" />
+              {c.icon ? (
+                <span
+                  aria-hidden
+                  className="absolute left-3 top-3 grid h-9 w-9 place-items-center rounded-xl bg-white/95 text-lg shadow-sm ring-1 ring-black/5"
+                >
+                  {c.icon}
+                </span>
+              ) : null}
             </div>
 
-            <div className="absolute inset-x-0 bottom-0 p-4">
-              <div className="flex items-end justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="flex items-center gap-2 text-[10.5px] font-semibold uppercase tracking-wider text-leaf-300">
-                    <span aria-hidden>{c.icon}</span>
-                    {c.name_en}
+            {/* Solid light card body with crisp, high-contrast typography. */}
+            <div className="flex flex-1 items-center justify-between gap-3 p-4 sm:p-5">
+              <div className="min-w-0 flex-1">
+                <p className="loc-bn text-[10.5px] font-semibold uppercase tracking-wider text-leaf-700">
+                  {c.name_en}
+                </p>
+                <h2 className="mt-0.5 text-[17px] font-bold leading-snug text-forest-900 transition-colors group-hover:text-leaf-700">
+                  <BiText bn={c.name_bn} en={c.name_en} />
+                </h2>
+                {c.description_bn ? (
+                  <p className="mt-1 line-clamp-2 text-[12.5px] leading-relaxed text-neu-muted">
+                    {c.description_bn}
                   </p>
-                  <h2 className="mt-1 text-[17px] font-bold">{c.name_bn}</h2>
-                  <p className="mt-1 line-clamp-2 text-[12px] text-sand-100/70">{c.description_bn}</p>
-                </div>
-                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-leaf-600/90 text-white transition group-hover:bg-leaf-500">
-                  <ArrowRight className="h-4 w-4" />
-                </span>
+                ) : null}
+                <p className="mt-1.5 text-[12px] font-medium text-neu-muted">
+                  <BiText bn={countBn} en={countEn} />
+                </p>
               </div>
-              <p className="mt-2.5 text-[11.5px] text-sand-100/60">
-                {counts[c.id] ?? 0} টি পণ্য
-              </p>
+              <span
+                aria-hidden
+                className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-leaf-700 text-white shadow-sm transition group-hover:bg-leaf-600"
+              >
+                <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+              </span>
             </div>
           </Link>
-        ))}
-      </div>
+        );
+      })}
+    </div>
   );
 }
 
 /** Six tiles of the same proportions — the swap does not move the footer. */
 function CategoryGridFallback() {
   return (
-    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" aria-hidden>
+    <div className="grid gap-4 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3" aria-hidden>
       {Array.from({ length: 6 }).map((_, i) => (
-        <div key={i} className="skeleton aspect-[16/9] w-full rounded-xl" />
+        <div key={i} className="overflow-hidden rounded-3xl">
+          <div className="skeleton aspect-[16/10] w-full" />
+          <div className="h-24 w-full bg-neu-surface/60" />
+        </div>
       ))}
     </div>
   );

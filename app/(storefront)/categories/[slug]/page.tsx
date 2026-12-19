@@ -3,7 +3,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
 import { ChevronRight } from "lucide-react";
-import { decodeRouteParam } from "@/lib/format";
+import { BiText } from "@/components/i18n/bi-text";
+import { decodeRouteParam, toBn } from "@/lib/format";
 import { getCategories, getProducts, lookupCategoryBySlug, resolveCategoryAlias } from "@/lib/data";
 import { ProductBrowser } from "@/components/shop/product-browser";
 import { breadcrumbLd, dynamicAlternates, jsonLdScript } from "@/lib/seo";
@@ -124,24 +125,37 @@ export default async function CategoryPage({ params }: { params: Promise<{ slug:
 
         <div className="container-x py-10 sm:py-14">
           <BackLink fallback="/categories" label="সব ক্যাটাগরিতে ফিরে যান" className="mb-4 !text-white/70 hover:!text-[#7CE3B4]" />
-          <nav aria-label="ব্রেডক্রাম্ব" className="mb-4 flex items-center gap-1 text-[12px] text-white/55">
-            <Link href="/" className="hover:text-[#7CE3B4]">হোম</Link>
+          <nav aria-label="Breadcrumb" className="mb-4 flex items-center gap-1 text-[12px] text-white/65">
+            <Link href="/" className="hover:text-[#7CE3B4]">
+              <BiText bn="হোম" en="Home" />
+            </Link>
             <ChevronRight className="h-3 w-3" />
-            <Link href="/categories" className="hover:text-[#7CE3B4]">ক্যাটাগরি</Link>
+            <Link href="/categories" className="hover:text-[#7CE3B4]">
+              <BiText bn="ক্যাটাগরি" en="Categories" />
+            </Link>
             <ChevronRight className="h-3 w-3" />
-            <span className="text-white/85">{category.name_bn}</span>
+            <span className="text-white/90">
+              <BiText bn={category.name_bn} en={category.name_en} />
+            </span>
           </nav>
 
           <span className="eyebrow mb-3">
             <span aria-hidden>{category.icon}</span> {category.name_en}
           </span>
-          <h1 className="text-[28px] font-bold text-white sm:text-4xl">{category.name_bn}</h1>
+          <h1 className="text-[28px] font-bold text-white sm:text-4xl">
+            <BiText bn={category.name_bn} en={category.name_en} />
+          </h1>
           {category.description_bn ? (
-            <p className="mt-2.5 max-w-2xl text-[14px] leading-relaxed text-white/70">
+            <p className="mt-2.5 max-w-2xl text-[14px] leading-relaxed text-white/80">
               {category.description_bn}
             </p>
           ) : null}
-          <p className="mt-3 text-[12.5px] text-[#7CE3B4]/90">{products.length} টি পণ্য পাওয়া যাচ্ছে</p>
+          <p className="mt-3 text-[12.5px] font-medium text-[#7CE3B4]">
+            <BiText
+              bn={`${toBn(products.length)}টি পণ্য পাওয়া যাচ্ছে`}
+              en={products.length === 1 ? "1 product available" : `${products.length} products available`}
+            />
+          </p>
         </div>
       </section>
 

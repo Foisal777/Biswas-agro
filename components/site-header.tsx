@@ -92,12 +92,22 @@ export function SiteHeader({
             >
               <span className="flex min-w-0 items-baseline gap-1.5">
                 <span className="truncate text-[17px] font-extrabold leading-none tracking-tight text-forest-900 sm:text-[19px]">
-                  বিশ্বাস <span className="text-forest-700">এগ্রো</span>
+                  {locale === "en" ? (
+                    <>
+                      Biswas <span className="text-forest-700">Agro</span>
+                    </>
+                  ) : (
+                    <>
+                      বিশ্বাস <span className="text-forest-700">এগ্রো</span>
+                    </>
+                  )}
                   <span className="ml-1 inline-block h-2 w-2 rounded-full bg-limeleaf align-middle" aria-hidden />
                 </span>
-                <span className="hidden text-[10px] font-bold uppercase tracking-[0.18em] text-neu-muted sm:inline">
-                  Bishwas Agro
-                </span>
+                {locale === "bn" ? (
+                  <span className="hidden text-[10px] font-bold uppercase tracking-[0.18em] text-neu-muted sm:inline">
+                    Bishwas Agro
+                  </span>
+                ) : null}
                 <span className="sr-only"> — {t("হোম", "Home")}</span>
               </span>
             </Link>
@@ -187,6 +197,7 @@ export function SiteHeader({
                   components/mobile-nav.tsx). */}
               <button
                 onClick={toggle}
+                data-no-translate="true"
                 className="hidden w-9 shrink-0 items-center justify-center gap-1.5 rounded-full py-2 text-[12px] font-semibold text-neu-muted transition hover:text-neu-ink min-[390px]:flex sm:w-auto sm:px-2.5"
                 aria-label={
                   locale === "bn"

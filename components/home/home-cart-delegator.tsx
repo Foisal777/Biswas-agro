@@ -165,7 +165,9 @@ export function HomeCartDelegator() {
         if (addBtn) {
           addBtn.hidden = false;
           const labelSpan = addBtn.querySelector<HTMLElement>("[data-qa-label]");
-          if (labelSpan) labelSpan.textContent = addLabel;
+          if (labelSpan && !labelSpan.querySelector(".loc-bn")) {
+            labelSpan.textContent = addLabel;
+          }
         }
       }
     });
