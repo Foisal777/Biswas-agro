@@ -1,5 +1,6 @@
 import { db } from "@/lib/db";
 import { clientKey, currentUser, fail, handleError, ok, rateLimit, tooMany } from "@/lib/api";
+import { getPaymentSettings } from "@/lib/site-settings";
 
 export const dynamic = "force-dynamic";
 
@@ -27,11 +28,14 @@ export async function GET(req: Request) {
     const user = await currentUser().catch(() => null);
 
     if (orderNo) {
-      const { data, error } = await db()
-        .from("orders")
-        .select("user_id, customer_phone, payment_status, status, payment_ref")
-        .eq("order_no", orderNo)
-        .maybeSingle();
+      const [{ data, error }, paySettings] = await Promise.all([
+        db()
+          .from("orders")
+          .select("user_id, customer_phone, payment_status, status, payment_ref, payment_reject_count, payment_reject_reason")
+          .eq("order_no", orderNo)
+          .maybeSingle(),
+        getPaymentSettings(),
+      ]);
       if (error) throw error;
       if (!data) return fail("অর্ডার পাওয়া যায়নি", 404);
 
@@ -40,10 +44,16 @@ export async function GET(req: Request) {
         (!data.user_id && phone && normalisePhone(data.customer_phone ?? "") === normalisePhone(phone));
       if (!isOwner) return fail("অনুমতি নেই", 403);
 
+      const rejectCount = Math.max(0, Number(data.payment_reject_count ?? 0));
+      const maxAttempts = paySettings.max_reject_attempts;
       return ok({
         payment_status: data.payment_status,
         order_status: data.status,
         submitted: Boolean(data.payment_ref),
+        reject_count: rejectCount,
+        max_attempts: maxAttempts,
+        reject_reason: data.payment_reject_reason ?? null,
+        locked: rejectCount >= maxAttempts,
       });
     }
 

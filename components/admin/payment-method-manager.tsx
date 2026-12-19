@@ -20,6 +20,7 @@ import { money } from "@/lib/format";
 import { ImageField } from "@/components/admin/image-field";
 import { Spinner } from "@/components/ui";
 import type { PaymentMethodRow } from "@/lib/types";
+import type { PaymentSettings } from "@/lib/site-settings";
 
 /* ==========================================================================
    PaymentMethodManager — admin add / edit / delete for payment methods
@@ -90,10 +91,12 @@ const KIND_LABEL: Record<Draft["kind"], string> = {
 
 export function PaymentMethodManager({
   initial,
+  initialSettings,
   dbReady,
   configured,
 }: {
   initial: PaymentMethodRow[];
+  initialSettings: PaymentSettings;
   dbReady: boolean;
   configured: boolean;
 }) {
@@ -103,6 +106,41 @@ export function PaymentMethodManager({
   const [editing, setEditing] = useState<Draft | null>(null);
   const [saving, setSaving] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [maxAttempts, setMaxAttempts] = useState<string>(String(initialSettings.max_reject_attempts));
+  const [helpNoteBn, setHelpNoteBn] = useState<string>(initialSettings.help_note_bn);
+  const [helpNoteEn, setHelpNoteEn] = useState<string>(initialSettings.help_note_en);
+  const [savingSettings, setSavingSettings] = useState(false);
+
+  async function saveRetrySettings(e: React.FormEvent) {
+    e.preventDefault();
+    const parsed = Math.min(10, Math.max(1, Math.round(Number(maxAttempts) || 3)));
+    setSavingSettings(true);
+    try {
+      const res = await fetch("/api/foisal/settings", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          key: "payments",
+          value: {
+            max_reject_attempts: parsed,
+            help_note_bn: helpNoteBn.trim(),
+            help_note_en: helpNoteEn.trim(),
+          },
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.message ?? "সেভ করা যায়নি");
+      setMaxAttempts(String(parsed));
+      toast.success(
+        t("পেমেন্ট রি-সাবমিট নিয়ম সেভ হয়েছে", "Payment retry rules saved"),
+        t(`সর্বোচ্চ ${parsed} বার সুযোগ`, `Max ${parsed} attempts`)
+      );
+    } catch (err) {
+      toast.error(t("সেভ ব্যর্থ", "Save failed"), (err as Error).message);
+    } finally {
+      setSavingSettings(false);
+    }
+  }
 
   function openCreate() {
     setEditing({ ...EMPTY, sort_order: String(methods.length + 1) });
@@ -286,6 +324,80 @@ export function PaymentMethodManager({
           <Plus className="h-4 w-4" /> {t("নতুন মেথড", "Add method")}
         </button>
       </div>
+
+      {/* configurable retry policy for wrong TrxID / sender number */}
+      <form onSubmit={saveRetrySettings} className="card p-4 sm:p-5">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="text-[15px] font-bold">
+              {t("ভুল TrxID / নম্বরের রি-সাবমিট লিমিট", "Wrong TrxID / number retry limit")}
+            </h2>
+            <p className="mt-0.5 text-[12px] text-sand-100/65">
+              {t(
+                "ভুল তথ্য দিলে অর্ডার সরাসরি বাতিল না হয়ে গ্রাহক কতবার আবার জমা দেওয়ার সুযোগ পাবেন তা এখান থেকে নির্ধারণ করুন।",
+                "Control how many times a customer may resubmit payment details before the order locks and can be cancelled."
+              )}
+            </p>
+          </div>
+          <div className="flex items-center gap-1.5">
+            {[3, 4, 5].map((n) => (
+              <button
+                key={n}
+                type="button"
+                onClick={() => setMaxAttempts(String(n))}
+                className={`chip !px-3 !py-1.5 !text-[12px] font-bold ${
+                  Number(maxAttempts) === n ? "chip-active" : ""
+                }`}
+              >
+                {n} {t("বার", "tries")}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="mt-4 grid gap-3 sm:grid-cols-3">
+          <label className="block">
+            <span className="label">{t("সর্বোচ্চ চেষ্টা (১–১০)", "Max attempts (1–10)")}</span>
+            <input
+              type="number"
+              min={1}
+              max={10}
+              value={maxAttempts}
+              onChange={(e) => setMaxAttempts(e.target.value)}
+              className="input font-mono font-bold"
+            />
+          </label>
+          <label className="block sm:col-span-2">
+            <span className="label">{t("গ্রাহকের নির্দেশনা (বাংলা)", "Customer guidance (Bangla)")}</span>
+            <input
+              type="text"
+              maxLength={400}
+              value={helpNoteBn}
+              onChange={(e) => setHelpNoteBn(e.target.value)}
+              className="input"
+              placeholder="সঠিক Sender Number ও TrxID দেখে আবার জমা দিন..."
+            />
+          </label>
+        </div>
+
+        <div className="mt-3 flex flex-wrap items-end gap-3">
+          <label className="min-w-0 flex-1 basis-60">
+            <span className="label">{t("গ্রাহকের নির্দেশনা (English)", "Customer guidance (English)")}</span>
+            <input
+              type="text"
+              maxLength={400}
+              value={helpNoteEn}
+              onChange={(e) => setHelpNoteEn(e.target.value)}
+              className="input"
+              placeholder="Double-check your Sender Number and TrxID..."
+            />
+          </label>
+          <button type="submit" disabled={savingSettings} className="btn-primary btn-sm min-h-[42px] px-4">
+            <Save className="h-4 w-4" />
+            {savingSettings ? t("সেভ হচ্ছে…", "Saving…") : t("নিয়ম সেভ করুন", "Save rule")}
+          </button>
+        </div>
+      </form>
 
       {!dbReady ? (
         <div className="card p-8 text-center">

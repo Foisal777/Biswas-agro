@@ -20,12 +20,20 @@ const statuses = [
 const PAYMENT_LABEL: Record<string, { label: string; tone: string }> = {
   paid: { label: "পরিশোধিত", tone: "bg-leaf-600/20 text-leaf-700" },
   pending: { label: "বাকি", tone: "bg-amber-500/15 text-amber-300" },
-  failed: { label: "বাতিল", tone: "bg-red-500/15 text-red-300" },
+  failed: { label: "তথ্য মেলেনি", tone: "bg-red-500/15 text-red-300" },
   refunded: { label: "রিফান্ডড", tone: "bg-sky-500/15 text-sky-300" },
 };
 const paymentBadge = (status: string) => PAYMENT_LABEL[status] ?? PAYMENT_LABEL.pending;
 
-export function OrderManager({ initial, dbReady }: { initial: Order[]; dbReady: boolean }) {
+export function OrderManager({
+  initial,
+  dbReady,
+  maxAttempts = 3,
+}: {
+  initial: Order[];
+  dbReady: boolean;
+  maxAttempts?: number;
+}) {
   const router = useRouter();
   const toast = useToast();
 
@@ -97,9 +105,10 @@ export function OrderManager({ initial, dbReady }: { initial: Order[]; dbReady: 
     }
   }
 
-  /* Reject a reported payment: marks it failed, cancels the order, voids the
-     sellers' sub-orders, restores stock and tells both sides. */
-  async function confirmCancel() {
+  /* Reject a reported payment: while attempts < maxAttempts, keeps the order
+     alive and invites the customer to resubmit; only on the final strike can
+     admin optionally cancel the order atomically. */
+  async function confirmCancel(cancelOrderToo = false) {
     if (!cancelling) return;
     const { order, mode } = cancelling;
     setBusy(order.id);
@@ -109,25 +118,71 @@ export function OrderManager({ initial, dbReady }: { initial: Order[]; dbReady: 
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(
           mode === "reject_payment"
-            ? { id: order.id, action: "reject_payment", cancel_reason: reason.trim() || undefined }
+            ? {
+                id: order.id,
+                action: "reject_payment",
+                cancel_reason: reason.trim() || undefined,
+                cancel_order: cancelOrderToo,
+              }
             : { id: order.id, status: "cancelled", cancel_reason: reason.trim() || undefined }
         ),
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json.message ?? "ব্যর্থ");
-      applyPatch(order.id, {
-        status: "cancelled",
-        ...(mode === "reject_payment" ? { payment_status: "failed" as const } : {}),
-        ...(json.data?.cancel_reason ? { cancel_reason: json.data.cancel_reason } : {}),
-      });
-      toast.success(
-        mode === "reject_payment" ? "পেমেন্ট বাতিল ও অর্ডার বাতিল — সেলার হিসাব ও স্টক ঠিক করা হয়েছে" : "অর্ডার বাতিল — সেলার হিসাব ও স্টক ঠিক করা হয়েছে",
-        order.order_no
-      );
+      if (mode === "reject_payment") {
+        const cancelled = Boolean(json.data?.cancelled);
+        const nextCount = Number(json.data?.payment_reject_count ?? (order.payment_reject_count ?? 0) + 1);
+        applyPatch(order.id, {
+          ...(cancelled ? { status: "cancelled" as const } : {}),
+          payment_status: "failed" as const,
+          payment_reject_count: nextCount,
+          payment_reject_reason: json.data?.payment_reject_reason ?? reason.trim() ?? null,
+          ...(json.data?.payment_reject_history ? { payment_reject_history: json.data.payment_reject_history } : {}),
+          ...(json.data?.cancel_reason ? { cancel_reason: json.data.cancel_reason } : {}),
+        });
+        toast.success(
+          cancelled
+            ? "সীমা শেষ — পেমেন্ট লক ও অর্ডার বাতিল করা হয়েছে"
+            : json.data?.locked
+              ? `সর্বোচ্চ ভুল চেষ্টা (${toBn(nextCount)}/${toBn(maxAttempts)}) — পেমেন্ট লক রাখা হয়েছে`
+              : `রি-সাবমিট সুযোগ পাঠানো হয়েছে (${toBn(nextCount)}/${toBn(maxAttempts)})`,
+          order.order_no
+        );
+      } else {
+        applyPatch(order.id, {
+          status: "cancelled",
+          ...(json.data?.cancel_reason ? { cancel_reason: json.data.cancel_reason } : {}),
+        });
+        toast.success("অর্ডার বাতিল — সেলার হিসাব ও স্টক ঠিক করা হয়েছে", order.order_no);
+      }
       setCancelling(null);
       router.refresh();
     } catch (err) {
       toast.error("ব্যর্থ", (err as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function resetPaymentAttempts(order: Order) {
+    setBusy(order.id);
+    try {
+      const res = await fetch("/api/foisal/orders", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: order.id, action: "reset_payment_attempts" }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.message ?? "রিসেট ব্যর্থ");
+      applyPatch(order.id, {
+        payment_status: (json.data?.payment_status ?? "pending") as Order["payment_status"],
+        payment_reject_count: 0,
+        payment_reject_reason: null,
+      });
+      toast.success("পেমেন্ট চেষ্টা রিসেট করা হয়েছে (০/" + toBn(maxAttempts) + ")", order.order_no);
+      router.refresh();
+    } catch (err) {
+      toast.error("রিসেট ব্যর্থ", (err as Error).message);
     } finally {
       setBusy(null);
     }
@@ -287,9 +342,22 @@ export function OrderManager({ initial, dbReady }: { initial: Order[]; dbReady: 
                     <p className="text-[9.5px] text-sand-100/30">{o.upazila}</p>
                   </td>
                   <td className="px-2 py-2.5">
-                    <span className={`badge !text-[9px] ${paymentBadge(o.payment_status).tone}`}>
-                      {paymentBadge(o.payment_status).label}
-                    </span>
+                    <div className="flex flex-wrap items-center gap-1">
+                      <span className={`badge !text-[9px] ${paymentBadge(o.payment_status).tone}`}>
+                        {paymentBadge(o.payment_status).label}
+                      </span>
+                      {(o.payment_reject_count ?? 0) > 0 ? (
+                        <span
+                          className={`badge !text-[8.5px] ${
+                            (o.payment_reject_count ?? 0) >= maxAttempts
+                              ? "bg-red-500/20 text-red-300"
+                              : "bg-amber-500/20 text-amber-300"
+                          }`}
+                        >
+                          ভুল {toBn(o.payment_reject_count ?? 0)}/{toBn(maxAttempts)}
+                        </span>
+                      ) : null}
+                    </div>
                     {o.payment_ref ? (
                       <p className="mt-0.5 max-w-[140px] truncate font-mono text-[9px] text-sand-100/60" title={o.payment_ref}>
                         {o.payment_ref.split(" | ")[0]}
@@ -348,59 +416,115 @@ export function OrderManager({ initial, dbReady }: { initial: Order[]; dbReady: 
 
       {/* cancel / reject-payment dialog */}
       {cancelling ? (
-        <div className="fixed inset-0 z-[95] flex items-center justify-center bg-ink-950/80 p-3 backdrop-blur-sm" role="dialog" aria-modal="true">
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              void confirmCancel();
-            }}
-            className="card w-full max-w-md p-5"
-          >
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <h2 className="text-[15px] font-bold text-neu-ink">
-                  {cancelling.mode === "reject_payment" ? "পেমেন্ট বাতিল ও অর্ডার বাতিল" : "অর্ডার বাতিল"}
-                </h2>
-                <p className="mt-0.5 font-mono text-[11px] text-neu-muted">{cancelling.order.order_no}</p>
-              </div>
-              <button type="button" onClick={() => setCancelling(null)} className="neu-icon-btn" aria-label="বন্ধ">
-                <X className="h-4 w-4" />
-              </button>
+        (() => {
+          const isReject = cancelling.mode === "reject_payment";
+          const prevCount = Math.max(0, Number(cancelling.order.payment_reject_count ?? 0));
+          const nextCount = prevCount + 1;
+          const remainingAfter = Math.max(0, maxAttempts - nextCount);
+          const isFinalStrike = isReject && nextCount >= maxAttempts;
+
+          return (
+            <div className="fixed inset-0 z-[95] flex items-center justify-center bg-ink-950/80 p-3 backdrop-blur-sm" role="dialog" aria-modal="true">
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void confirmCancel(false);
+                }}
+                className="card w-full max-w-md p-5"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <h2 className="text-[15px] font-bold text-neu-ink">
+                      {!isReject
+                        ? "অর্ডার বাতিল"
+                        : isFinalStrike
+                          ? `সর্বোচ্চ ভুল চেষ্টা (${toBn(nextCount)}/${toBn(maxAttempts)})`
+                          : `ভুল পেমেন্ট তথ্য — রি-সাবমিট চাই (${toBn(nextCount)}/${toBn(maxAttempts)})`}
+                    </h2>
+                    <p className="mt-0.5 font-mono text-[11px] text-neu-muted">{cancelling.order.order_no}</p>
+                  </div>
+                  <button type="button" onClick={() => setCancelling(null)} className="neu-icon-btn" aria-label="বন্ধ">
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+
+                {isReject && cancelling.order.payment_ref ? (
+                  <p className="mt-3 rounded-lg bg-neu-inset/60 px-3 py-2 text-[11.5px] text-neu-muted">
+                    রিপোর্ট করা তথ্য: <span className="font-mono text-neu-ink">{cancelling.order.payment_ref}</span>
+                  </p>
+                ) : null}
+
+                <label className="mt-3 block">
+                  <span className="label">কারণ (গ্রাহক দেখতে পাবেন)</span>
+                  <textarea
+                    rows={3}
+                    value={reason}
+                    onChange={(e) => setReason(e.target.value)}
+                    className="input resize-none"
+                    placeholder={
+                      isReject
+                        ? "যেমন: bKash-এ এই TrxID পাওয়া যায়নি অথবা Sender Number ভুল"
+                        : "যেমন: পণ্য স্টকে নেই"
+                    }
+                    maxLength={300}
+                  />
+                </label>
+
+                {!isReject ? (
+                  <div className="mt-3 rounded-lg border border-amber-500/25 bg-amber-500/8 px-3 py-2 text-[11px] leading-relaxed text-amber-200">
+                    এতে সেলারদের সাব-অর্ডার বাতিল হবে (বিক্রয় থেকে বাদ), স্টক ফিরে আসবে, কুপনের ব্যবহার ফেরত যাবে এবং
+                    গ্রাহক ও সেলার নোটিফিকেশন পাবেন।
+                  </div>
+                ) : isFinalStrike ? (
+                  <div className="mt-3 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-[11px] leading-relaxed text-red-200">
+                    এটি গ্রাহকের শেষ সুযোগ ({toBn(nextCount)}/{toBn(maxAttempts)})। এর পর গ্রাহক আর নিজে পেমেন্ট তথ্য জমা দিতে
+                    পারবেন না এবং হেল্পলাইনে যোগাযোগের নির্দেশনা দেখবেন। চাইলে এখনই অর্ডারটি বাতিল করতে পারেন।
+                  </div>
+                ) : (
+                  <div className="mt-3 rounded-lg border border-emerald-500/25 bg-emerald-500/10 px-3 py-2 text-[11px] leading-relaxed text-emerald-100">
+                    অর্ডারটি <strong>এখন বাতিল হবে না</strong>। গ্রাহক আরও <strong>{toBn(remainingAfter)} বার</strong> সঠিক
+                    TrxID ও Sender Number জমা দেওয়ার সুযোগ পাবেন এবং সরাসরি পেমেন্ট লিঙ্কসহ নোটিফিকেশন পাবেন।
+                  </div>
+                )}
+
+                <div className="mt-4 flex flex-wrap gap-2">
+                  {!isReject ? (
+                    <button type="submit" disabled={busy === cancelling.order.id} className="btn-danger flex-1">
+                      {busy === cancelling.order.id ? "হচ্ছে…" : "অর্ডার বাতিল করুন"}
+                    </button>
+                  ) : isFinalStrike ? (
+                    <>
+                      <button
+                        type="submit"
+                        disabled={busy === cancelling.order.id}
+                        className="btn-ghost flex-1 !border-amber-500/40 !text-amber-200"
+                      >
+                        {busy === cancelling.order.id ? "হচ্ছে…" : "শুধু লক রাখুন"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void confirmCancel(true)}
+                        disabled={busy === cancelling.order.id}
+                        className="btn-danger flex-1"
+                      >
+                        {busy === cancelling.order.id ? "হচ্ছে…" : "লক ও বাতিল করুন"}
+                      </button>
+                    </>
+                  ) : (
+                    <button type="submit" disabled={busy === cancelling.order.id} className="btn-primary flex-1">
+                      {busy === cancelling.order.id
+                        ? "হচ্ছে…"
+                        : `রি-সাবমিট চাই (${toBn(nextCount)}/${toBn(maxAttempts)})`}
+                    </button>
+                  )}
+                  <button type="button" onClick={() => setCancelling(null)} className="btn-ghost">
+                    ফিরে যান
+                  </button>
+                </div>
+              </form>
             </div>
-
-            {cancelling.mode === "reject_payment" && cancelling.order.payment_ref ? (
-              <p className="mt-3 rounded-lg bg-neu-inset/60 px-3 py-2 text-[11.5px] text-neu-muted">
-                রিপোর্ট করা TrxID: <span className="font-mono text-neu-ink">{cancelling.order.payment_ref}</span>
-              </p>
-            ) : null}
-
-            <label className="mt-3 block">
-              <span className="label">কারণ (গ্রাহক ও সংশ্লিষ্ট সেলার দেখবেন)</span>
-              <textarea
-                rows={3}
-                value={reason}
-                onChange={(e) => setReason(e.target.value)}
-                className="input resize-none"
-                placeholder={cancelling.mode === "reject_payment" ? "যেমন: bKash-এ এই TrxID পাওয়া যায়নি" : "যেমন: পণ্য স্টকে নেই"}
-                maxLength={300}
-              />
-            </label>
-
-            <div className="mt-3 rounded-lg border border-amber-500/25 bg-amber-500/8 px-3 py-2 text-[11px] leading-relaxed text-amber-200">
-              এতে সেলারদের সাব-অর্ডার বাতিল হবে (বিক্রয় থেকে বাদ), স্টক ফিরে আসবে, কুপনের ব্যবহার ফেরত যাবে এবং
-              গ্রাহক ও সেলার নোটিফিকেশন পাবেন।
-            </div>
-
-            <div className="mt-4 flex gap-2">
-              <button type="submit" disabled={busy === cancelling.order.id} className="btn-danger flex-1">
-                {busy === cancelling.order.id ? "হচ্ছে…" : cancelling.mode === "reject_payment" ? "পেমেন্ট বাতিল + অর্ডার বাতিল" : "অর্ডার বাতিল করুন"}
-              </button>
-              <button type="button" onClick={() => setCancelling(null)} className="btn-ghost">
-                ফিরে যান
-              </button>
-            </div>
-          </form>
-        </div>
+          );
+        })()
       ) : null}
 
       {/* delete confirmation */}
@@ -535,6 +659,36 @@ export function OrderManager({ initial, dbReady }: { initial: Order[]; dbReady: 
                   গ্রাহক TrxID জমা দেননি — টাকা পাওয়ার পর চিহ্নিত করুন
                 </p>
               )}
+
+              {(selected.payment_reject_count ?? 0) > 0 ? (
+                <div
+                  className={`mt-2.5 rounded-lg border px-2.5 py-2 text-[10.5px] ${
+                    (selected.payment_reject_count ?? 0) >= maxAttempts
+                      ? "border-red-500/30 bg-red-500/10 text-red-200"
+                      : "border-amber-500/30 bg-amber-500/10 text-amber-200"
+                  }`}
+                >
+                  <p className="font-bold">
+                    ভুল তথ্য চেষ্টা: {toBn(selected.payment_reject_count ?? 0)} / {toBn(maxAttempts)}
+                    {(selected.payment_reject_count ?? 0) >= maxAttempts
+                      ? " · লক (এখন অর্ডার বাতিল বা রিসেট করতে পারবেন)"
+                      : ` · বাকি ${toBn(Math.max(0, maxAttempts - (selected.payment_reject_count ?? 0)))} বার`}
+                  </p>
+                  {selected.payment_reject_reason ? (
+                    <p className="mt-0.5 opacity-90">শেষ কারণ: {selected.payment_reject_reason}</p>
+                  ) : null}
+                  {Array.isArray(selected.payment_reject_history) && selected.payment_reject_history.length > 0 ? (
+                    <ul className="mt-1.5 space-y-1 border-t border-white/10 pt-1.5 text-[10px] opacity-85">
+                      {selected.payment_reject_history.map((entry, idx) => (
+                        <li key={`${entry.rejected_at}-${idx}`} className="flex flex-wrap justify-between gap-x-2">
+                          <span className="font-mono">{entry.ref || "—"}</span>
+                          <span>{entry.reason}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
+                </div>
+              ) : null}
             </div>
 
             <table className="mt-3 w-full text-[11.5px]">
@@ -613,19 +767,47 @@ export function OrderManager({ initial, dbReady }: { initial: Order[]; dbReady: 
               ) : null}
               {selected.payment_status === "failed" ? (
                 <span className="inline-flex items-center gap-1.5 rounded-lg bg-red-500/15 px-3 py-1.5 text-[11px] font-semibold text-red-300">
-                  <XCircle className="h-3.5 w-3.5" /> পেমেন্ট বাতিল
+                  <XCircle className="h-3.5 w-3.5" />
+                  {(selected.payment_reject_count ?? 0) >= maxAttempts
+                    ? `লক (${toBn(selected.payment_reject_count ?? 0)}/${toBn(maxAttempts)})`
+                    : `তথ্য মেলেনি (${toBn(selected.payment_reject_count ?? 0)}/${toBn(maxAttempts)})`}
                 </span>
               ) : null}
-              {selected.status !== "cancelled" ? (
+              {selected.status !== "cancelled" && selected.payment_method !== "cod" && selected.payment_status !== "paid" ? (
                 <button
                   onClick={() => {
                     setReason("");
                     setCancelling({ order: selected, mode: "reject_payment" });
                   }}
                   disabled={busy === selected.id}
+                  className="btn-ghost btn-sm !border-amber-500/40 !text-amber-300 hover:!bg-amber-500/10"
+                >
+                  <XCircle className="h-3.5 w-3.5" />
+                  {(selected.payment_reject_count ?? 0) + 1 >= maxAttempts
+                    ? "শেষ ভুল চিহ্নিত / বাতিল"
+                    : `ভুল তথ্য — রি-সাবমিট (${toBn((selected.payment_reject_count ?? 0) + 1)}/${toBn(maxAttempts)})`}
+                </button>
+              ) : null}
+              {selected.status !== "cancelled" && (selected.payment_reject_count ?? 0) > 0 ? (
+                <button
+                  onClick={() => void resetPaymentAttempts(selected)}
+                  disabled={busy === selected.id}
+                  className="btn-ghost btn-sm !border-leaf-500/35 !text-leaf-300 hover:!bg-leaf-500/10"
+                >
+                  চেষ্টা রিসেট (০/{toBn(maxAttempts)})
+                </button>
+              ) : null}
+              {selected.status !== "cancelled" &&
+              (selected.payment_method === "cod" || (selected.payment_reject_count ?? 0) >= maxAttempts) ? (
+                <button
+                  onClick={() => {
+                    setReason("");
+                    setCancelling({ order: selected, mode: "cancel" });
+                  }}
+                  disabled={busy === selected.id}
                   className="btn-ghost btn-sm !border-red-500/30 !text-red-300 hover:!bg-red-500/10"
                 >
-                  <XCircle className="h-3.5 w-3.5" /> {selected.payment_ref ? "পেমেন্ট বাতিল (ভুল/ফেক TrxID)" : "অর্ডার বাতিল"}
+                  <XCircle className="h-3.5 w-3.5" /> অর্ডার বাতিল
                 </button>
               ) : null}
               <button

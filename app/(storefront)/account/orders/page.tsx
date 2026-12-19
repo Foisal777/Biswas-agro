@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { AlertTriangle, CreditCard, MessageCircle, Phone, ShieldAlert } from "lucide-react";
 import { currentUser } from "@/lib/api";
 import { getOrdersForUser } from "@/lib/data";
-import { formatDateBn, money } from "@/lib/format";
+import { defaultPaymentSettings, defaultStoreSettings, getPaymentSettings, getStoreSettings } from "@/lib/site-settings";
+import { formatDateBn, money, toBn } from "@/lib/format";
 import { EmptyState } from "@/components/ui";
 import { OrderItemActions } from "@/components/shop/order-item-actions";
 import { OrderProgress } from "@/components/orders/order-progress";
@@ -29,7 +31,11 @@ export default async function OrdersPage() {
   const user = await currentUser();
   if (!user) return null;
 
-  const orders = (await getOrdersForUser(user.id).catch(() => [])) as (Order & { order_items: OrderItem[] })[];
+  const [orders, paySettings, store] = await Promise.all([
+    getOrdersForUser(user.id).catch(() => []) as Promise<(Order & { order_items: OrderItem[] })[]>,
+    getPaymentSettings().catch(() => defaultPaymentSettings),
+    getStoreSettings().catch(() => defaultStoreSettings),
+  ]);
 
   if (!orders.length) {
     return (
@@ -42,10 +48,35 @@ export default async function OrdersPage() {
     );
   }
 
+  const maxAttempts = paySettings.max_reject_attempts;
+  const phoneDigits = (store.phone || "").replace(/[^\d+]/g, "");
+  const waDigits = (store.whatsapp || store.phone || "").replace(/[^\d]/g, "");
+
   return (
     <div className="space-y-3">
       {orders.map((order) => {
         const status = statusLabels[order.status] ?? statusLabels.received;
+        const isOnline = order.payment_method !== "cod";
+        const rejectCount = Math.max(0, Number(order.payment_reject_count ?? 0));
+        const remaining = Math.max(0, maxAttempts - rejectCount);
+        const paymentFailed = isOnline && order.status !== "cancelled" && order.payment_status === "failed";
+        const paymentLocked = paymentFailed && rejectCount >= maxAttempts;
+        const paymentNeedsRetry = paymentFailed && rejectCount < maxAttempts;
+        const paymentUnstarted =
+          isOnline && order.status !== "cancelled" && order.payment_status === "pending" && !order.payment_ref;
+        const payHref = `/payment/${encodeURIComponent(order.payment_method)}?order=${encodeURIComponent(order.order_no)}`;
+
+        const paymentText =
+          order.payment_status === "paid"
+            ? "পরিশোধিত"
+            : paymentLocked
+              ? `লক (${toBn(rejectCount)}/${toBn(maxAttempts)})`
+              : paymentNeedsRetry
+                ? "তথ্য মেলেনি"
+                : order.payment_ref
+                  ? "যাচাই চলছে"
+                  : "অপরিশোধিত";
+
         return (
           <article key={order.id} className="card p-4">
             <div className="flex flex-wrap items-start justify-between gap-2">
@@ -59,7 +90,7 @@ export default async function OrdersPage() {
                 <p className="text-[10.5px] text-sand-100/60">
                   {order.payment_method === "cod" ? "ক্যাশ অন ডেলিভারি" : order.payment_method.toUpperCase()}
                   {" · "}
-                  {order.payment_status === "paid" ? "পরিশোধিত" : "অপরিশোধিত"}
+                  {paymentText}
                 </p>
               </div>
             </div>
@@ -79,9 +110,88 @@ export default async function OrdersPage() {
               </ul>
             ) : null}
 
-            {/* The whole journey, right here — the customer no longer has to
-                leave this page (or type an order number) to see where the box
-                is. /track stays for guests and for the full history. */}
+            {/* Wrong payment details — retry allowed OR locked with helpline */}
+            {paymentNeedsRetry ? (
+              <div className="mt-3 rounded-xl border border-amber-500/35 bg-amber-500/[0.09] p-3">
+                <div className="flex items-start gap-2">
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />
+                  <div className="min-w-0 flex-1 space-y-1.5 text-[12px]">
+                    <p className="font-bold text-amber-900 dark:text-amber-200">
+                      পেমেন্ট তথ্য মেলেনি — আবার জমা দিন ({toBn(rejectCount)}/{toBn(maxAttempts)} · বাকি {toBn(remaining)} বার)
+                    </p>
+                    {order.payment_reject_reason ? (
+                      <p className="text-amber-800 dark:text-amber-200/85">
+                        কারণ: <span className="font-medium">{order.payment_reject_reason}</span>
+                      </p>
+                    ) : null}
+                    <p className="text-[11px] leading-relaxed text-amber-800/85 dark:text-amber-100/75">
+                      {paySettings.help_note_bn}
+                    </p>
+                    <div className="flex flex-wrap gap-2 pt-1">
+                      <Link href={payHref} className="btn-primary btn-sm">
+                        <CreditCard className="h-3.5 w-3.5" /> আবার পেমেন্ট তথ্য দিন
+                      </Link>
+                      {phoneDigits ? (
+                        <a href={`tel:${phoneDigits}`} className="btn-ghost btn-sm">
+                          <Phone className="h-3.5 w-3.5" /> হেল্পলাইন
+                        </a>
+                      ) : null}
+                      {waDigits ? (
+                        <a
+                          href={`https://wa.me/${waDigits}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="btn-ghost btn-sm"
+                        >
+                          <MessageCircle className="h-3.5 w-3.5" /> WhatsApp
+                        </a>
+                      ) : null}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            ) : paymentLocked ? (
+              <div className="mt-3 rounded-xl border border-red-500/30 bg-red-500/[0.08] p-3">
+                <div className="flex items-start gap-2">
+                  <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-red-500" />
+                  <div className="min-w-0 flex-1 space-y-1.5 text-[12px]">
+                    <p className="font-bold text-red-800 dark:text-red-200">
+                      সর্বোচ্চ ভুল পেমেন্ট চেষ্টা শেষ ({toBn(rejectCount)}/{toBn(maxAttempts)})
+                    </p>
+                    {order.payment_reject_reason ? (
+                      <p className="text-red-700 dark:text-red-200/85">
+                        কারণ: <span className="font-medium">{order.payment_reject_reason}</span>
+                      </p>
+                    ) : null}
+                    <p className="text-[11px] leading-relaxed text-red-700/90 dark:text-red-100/80">
+                      {paySettings.help_note_bn}
+                    </p>
+                    <div className="flex flex-wrap gap-2 pt-1">
+                      {phoneDigits ? (
+                        <a href={`tel:${phoneDigits}`} className="btn-danger btn-sm">
+                          <Phone className="h-3.5 w-3.5" /> হেল্পলাইনে কল করুন
+                        </a>
+                      ) : null}
+                      {waDigits ? (
+                        <a
+                          href={`https://wa.me/${waDigits}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="btn-ghost btn-sm"
+                        >
+                          <MessageCircle className="h-3.5 w-3.5" /> WhatsApp
+                        </a>
+                      ) : null}
+                      <Link href="/contact" className="btn-ghost btn-sm">
+                        সাপোর্ট মেসেজ
+                      </Link>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            ) : null}
+
+            {/* The whole journey, right here */}
             <OrderProgress
               status={order.status}
               deliveredAt={order.delivered_at}
@@ -90,6 +200,11 @@ export default async function OrdersPage() {
             />
 
             <div className="mt-3 flex flex-wrap items-center gap-2">
+              {paymentUnstarted ? (
+                <Link href={payHref} className="btn-primary btn-sm">
+                  <CreditCard className="h-3.5 w-3.5" /> পেমেন্ট সম্পন্ন করুন
+                </Link>
+              ) : null}
               <Link href={`/track?order=${order.order_no}`} className="btn-ghost btn-sm">
                 বিস্তারিত ট্র্যাকিং
               </Link>

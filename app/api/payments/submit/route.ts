@@ -203,16 +203,20 @@ export async function POST(req: Request) {
       throw claimError;
     }
 
-    const result = claim as { result?: string; ref?: string } | null;
+    const result = claim as { result?: string; ref?: string; attempts?: number; max_attempts?: number } | null;
 
     switch (result?.result) {
       case "claimed": {
         const refNo = body.order_no?.toUpperCase() || body.sub_no?.toUpperCase() || target.id;
         const amountLabel = body.amount != null ? ` · পরিমাণ: ৳${body.amount}` : "";
+        const retryTag =
+          result.attempts && result.attempts > 0
+            ? ` (রি-সাবমিট · পূর্বের ভুল: ${result.attempts}/${result.max_attempts ?? 3})`
+            : "";
         await Promise.allSettled([
           notifyAdmins({
             kind: "payment",
-            title: `নতুন TrxID জমা — ${refNo}`,
+            title: `নতুন TrxID জমা — ${refNo}${retryTag}`,
             body: `মাধ্যম: ${target.payment_method ?? "online"}${amountLabel} · TrxID: ${result.ref ?? ref}`,
             link: target.table === "orders" ? adminHref("orders") : adminHref("premium"),
           }),
@@ -230,9 +234,16 @@ export async function POST(req: Request) {
         ]);
         return ok({
           ref: result.ref ?? ref,
+          attempts: result.attempts ?? 0,
+          max_attempts: result.max_attempts ?? 3,
           message: "TrxID জমা দেওয়া হয়েছে — অ্যাডমিন যাচাই করবেন",
         });
       }
+      case "locked":
+        return fail(
+          `আপনি সর্বোচ্চ বার (${result.attempts ?? 3}/${result.max_attempts ?? 3}) ভুল পেমেন্ট তথ্য জমা দিয়েছেন — সাহায্যের জন্য আমাদের হেল্পলাইনে যোগাযোগ করুন।`,
+          423
+        );
       case "already":
         /* Same order, same TrxID — the customer double-tapped or came back to
            the page. Nothing changed and nothing is wrong. */

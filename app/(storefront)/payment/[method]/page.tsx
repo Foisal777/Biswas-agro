@@ -5,7 +5,7 @@ import { ArrowLeft, BadgeCheck, CheckCircle2 } from "lucide-react";
 import { getOrderByNo } from "@/lib/data";
 import { canViewOrder } from "@/lib/order-access";
 import { getMethodByCode } from "@/lib/payment-methods";
-import { getStoreSettings, defaultStoreSettings } from "@/lib/site-settings";
+import { getStoreSettings, defaultStoreSettings, getPaymentSettings, defaultPaymentSettings } from "@/lib/site-settings";
 import { money } from "@/lib/format";
 import { PaymentGateway } from "@/components/payment/payment-gateway";
 import { db } from "@/lib/db";
@@ -38,9 +38,10 @@ export default async function PaymentPage({
     );
   }
 
-  const [method, store] = await Promise.all([
+  const [method, store, paySettings] = await Promise.all([
     getMethodByCode(methodCode).catch(() => null),
     getStoreSettings().catch(() => defaultStoreSettings),
+    getPaymentSettings().catch(() => defaultPaymentSettings),
   ]);
   if (!method) notFound();
 
@@ -64,6 +65,12 @@ export default async function PaymentPage({
   const paymentRef = ownOrder
     ? ((order as { payment_ref?: string | null } | null)?.payment_ref ?? null)
     : sub?.payment_ref ?? null;
+  const rejectCount = ownOrder
+    ? Math.max(0, Number((order as { payment_reject_count?: number } | null)?.payment_reject_count ?? 0))
+    : 0;
+  const rejectReason = ownOrder
+    ? ((order as { payment_reject_reason?: string | null } | null)?.payment_reject_reason ?? null)
+    : null;
 
   const refLabel = order ? `#${order.order_no}` : sub ? sub.sub_no : "";
   const trackHref = order ? `/track?order=${order.order_no}` : "/account";
@@ -128,6 +135,12 @@ export default async function PaymentPage({
             canPoll={Boolean(ownOrder || sub)}
             trackHref={trackHref}
             helpline={store.phone || null}
+            whatsapp={store.whatsapp || null}
+            initialRejectCount={rejectCount}
+            initialMaxAttempts={paySettings.max_reject_attempts}
+            initialRejectReason={rejectReason}
+            helpNoteBn={paySettings.help_note_bn}
+            helpNoteEn={paySettings.help_note_en}
           />
         )}
       </div>

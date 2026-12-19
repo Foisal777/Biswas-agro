@@ -1,10 +1,13 @@
 import { z } from "zod";
 import { db } from "@/lib/db";
-import type { TablesUpdate } from "@/lib/database.types";
+import type { Json, TablesUpdate } from "@/lib/database.types";
 import { clientIp, fail, handleError, ok, requirePermission } from "@/lib/api";
 import { notify } from "@/lib/notify";
 import { recordAudit, diffOf } from "@/lib/audit";
 import { announceCancellation, cancelOrder, deleteOrder, OrderActionError } from "@/lib/orders";
+import { getPaymentSettings } from "@/lib/site-settings";
+import { toBn } from "@/lib/format";
+import type { PaymentRejectEntry } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
@@ -14,20 +17,26 @@ const schema = z.object({
   payment_status: z.enum(["pending", "paid", "failed", "refunded"]).optional(),
   cancel_reason: z.string().trim().max(300).optional(),
   /**
-   * A reported payment (TrxID) that turned out to be fake or wrong. Before
-   * this existed the panel could only *confirm* a payment, so a suspicious
-   * one had to be confirmed or left hanging. This marks it failed and
-   * cancels the order, with every consequence that carries.
+   * reject_payment: logs a wrong TrxID / sender number attempt. While
+   *   `payment_reject_count < payments.max_reject_attempts`, the order stays
+   *   OPEN so the customer can resubmit corrected details. Once the limit is
+   *   reached, resubmission locks and the admin may cancel (`cancel_order: true`).
+   * reset_payment_attempts: unlocks a locked order after a helpline call.
    */
-  action: z.enum(["reject_payment"]).optional(),
+  action: z.enum(["reject_payment", "reset_payment_attempts"]).optional(),
+  cancel_order: z.boolean().optional(),
 });
 
 type OrderRow = {
   id: string;
   order_no: string;
   status: string;
+  payment_method: string;
   payment_status: string;
   payment_ref: string | null;
+  payment_reject_count?: number | null;
+  payment_reject_reason?: string | null;
+  payment_reject_history?: PaymentRejectEntry[] | null;
   user_id: string | null;
   coupon_code: string | null;
   total: number | string;
@@ -40,50 +49,207 @@ export async function PATCH(req: Request) {
   try {
     // A write on money and order state — orders.write, not the read permission.
     const actor = await requirePermission("orders.write");
-    const { id, status, payment_status, cancel_reason, action } = schema.parse(await req.json());
+    const { id, status, payment_status, cancel_reason, action, cancel_order } = schema.parse(await req.json());
 
     const { data: before, error: loadError } = await db()
       .from("orders")
-      .select("id, order_no, status, payment_status, payment_ref, user_id, coupon_code, total, wallet_used, cancel_reason")
+      .select("id, order_no, status, payment_method, payment_status, payment_ref, payment_reject_count, payment_reject_reason, payment_reject_history, user_id, coupon_code, total, wallet_used, cancel_reason")
       .eq("id", id)
       .maybeSingle<OrderRow>();
     if (loadError) throw loadError;
     if (!before) return fail("অর্ডার পাওয়া যায়নি", 404);
 
+    if (action === "reset_payment_attempts") {
+      if (before.status === "cancelled") {
+        return fail("বাতিল হওয়া অর্ডারের পেমেন্ট চেষ্টা রিসেট করা যায় না", 409);
+      }
+      const nextPaymentStatus = before.payment_status === "failed" ? "pending" : before.payment_status;
+      const { error: resetErr } = await db()
+        .from("orders")
+        .update({
+          payment_reject_count: 0,
+          payment_reject_reason: null,
+          payment_status: nextPaymentStatus as TablesUpdate<"orders">["payment_status"],
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", id);
+      if (resetErr) throw resetErr;
+
+      await recordAudit({
+        actor,
+        action: "update",
+        entity: "orders",
+        entityId: id,
+        diff: { payment_reject_count: { from: before.payment_reject_count ?? 0, to: 0 } },
+        ip: clientIp(req),
+        userAgent: req.headers.get("user-agent"),
+      }).catch(() => undefined);
+
+      if (before.user_id) {
+        const payLink =
+          before.payment_method && before.payment_method !== "cod"
+            ? `/payment/${encodeURIComponent(before.payment_method)}?order=${encodeURIComponent(before.order_no)}`
+            : "/account/orders";
+        await notify({
+          userId: before.user_id,
+          audience: "user",
+          kind: "order",
+          title: `পুনরায় পেমেন্টের সুযোগ — ${before.order_no}`,
+          body: "হেল্পলাইন থেকে আপনার পেমেন্ট চেষ্টা রিসেট করা হয়েছে। এখন আবার সঠিক TrxID জমা দিন।",
+          link: payLink,
+        }).catch(() => undefined);
+      }
+
+      return ok({
+        id,
+        status: before.status,
+        payment_status: nextPaymentStatus,
+        payment_reject_count: 0,
+        payment_reject_reason: null,
+        locked: false,
+      });
+    }
+
     const rejecting = action === "reject_payment";
     const patch: TablesUpdate<"orders"> = {};
 
     if (rejecting) {
-      patch.payment_status = "failed";
-      patch.status = "cancelled";
-      patch.cancel_reason = cancel_reason?.trim() || "পেমেন্ট যাচাই হয়নি — প্রেরিত TrxID মিল পায়নি";
-    } else {
-      if (status) patch.status = status;
-      if (payment_status) patch.payment_status = payment_status;
-      if (status === "cancelled" && cancel_reason?.trim()) patch.cancel_reason = cancel_reason.trim();
+      if (before.status === "cancelled") {
+        return fail("এই অর্ডারটি ইতিমধ্যে বাতিল হয়ে গেছে", 409);
+      }
+      if (before.payment_status === "paid") {
+        return fail("পরিশোধিত পেমেন্ট প্রত্যাখ্যান করা যায় না", 409);
+      }
+      const paySettings = await getPaymentSettings();
+      const maxAttempts = paySettings.max_reject_attempts;
+      const prevCount = Math.max(0, Number(before.payment_reject_count ?? 0));
+      const nextCount = prevCount + 1;
+      const remaining = Math.max(0, maxAttempts - nextCount);
+      const reachedLimit = nextCount >= maxAttempts;
+      const cleanReason =
+        cancel_reason?.trim() || "প্রেরিত TrxID বা Sender Number যাচাই করে পাওয়া যায়নি";
+
+      const prevHistory = Array.isArray(before.payment_reject_history)
+        ? before.payment_reject_history
+        : [];
+      const nextHistory: PaymentRejectEntry[] = [
+        ...prevHistory,
+        {
+          ref: before.payment_ref ?? null,
+          reason: cleanReason,
+          rejected_at: new Date().toISOString(),
+          rejected_by: actor.id,
+        },
+      ].slice(-20);
+
+      const shouldCancelOrder = reachedLimit && Boolean(cancel_order);
+
+      const { error: rejErr } = await db()
+        .from("orders")
+        .update({
+          payment_status: "failed",
+          payment_reject_count: nextCount,
+          payment_reject_reason: cleanReason,
+          payment_reject_history: nextHistory as unknown as Json,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", id);
+      if (rejErr) throw rejErr;
+
+      let finalStatus = before.status;
+      let walletRefunded = 0;
+
+      if (shouldCancelOrder) {
+        const outcome = await cancelOrder(id, cleanReason, actor.id);
+        if (outcome.result === "delivered") {
+          return fail("ডেলিভারি হয়ে যাওয়া অর্ডার বাতিল করা যায় না", 409);
+        }
+        finalStatus = "cancelled";
+        if (outcome.result === "cancelled") {
+          walletRefunded = outcome.walletRefunded;
+          await announceCancellation(before, cleanReason);
+        }
+      }
+
+      await recordAudit({
+        actor,
+        action: "reject",
+        entity: "orders",
+        entityId: id,
+        diff: {
+          payment_status: { from: before.payment_status, to: "failed" },
+          payment_reject_count: { from: prevCount, to: nextCount },
+          payment_reject_reason: { from: before.payment_reject_reason ?? null, to: cleanReason },
+          ...(shouldCancelOrder
+            ? { status: { from: before.status, to: "cancelled" }, wallet_refunded: { from: 0, to: walletRefunded } }
+            : {}),
+        },
+        ip: clientIp(req),
+        userAgent: req.headers.get("user-agent"),
+      }).catch(() => undefined);
+
+      if (before.user_id) {
+        const payLink =
+          !reachedLimit && before.payment_method && before.payment_method !== "cod"
+            ? `/payment/${encodeURIComponent(before.payment_method)}?order=${encodeURIComponent(before.order_no)}`
+            : "/account/orders";
+        await notify({
+          userId: before.user_id,
+          audience: "user",
+          kind: "order",
+          title: reachedLimit
+            ? shouldCancelOrder
+              ? `সর্বোচ্চ ভুল চেষ্টায় অর্ডার বাতিল — ${before.order_no}`
+              : `সর্বোচ্চ পেমেন্ট চেষ্টা শেষ — ${before.order_no}`
+            : `পেমেন্ট তথ্য মেলেনি (${toBn(nextCount)}/${toBn(maxAttempts)}) — ${before.order_no}`,
+          body: reachedLimit
+            ? `কারণ: ${cleanReason} · ${toBn(nextCount)}/${toBn(maxAttempts)} বার ভুল তথ্য দেওয়া হয়েছে। সাহায্যের জন্য হেল্পলাইনে যোগাযোগ করুন।`
+            : `কারণ: ${cleanReason} · আপনার আরও ${toBn(remaining)} বার চেষ্টা করার সুযোগ আছে। ${paySettings.help_note_bn}`,
+          link: payLink,
+          push: true,
+        }).catch(() => undefined);
+      }
+
+      return ok({
+        id,
+        status: finalStatus,
+        payment_status: "failed",
+        payment_reject_count: nextCount,
+        payment_reject_reason: cleanReason,
+        payment_reject_history: nextHistory,
+        max_attempts: maxAttempts,
+        locked: reachedLimit,
+        cancelled: shouldCancelOrder,
+        cancel_reason: shouldCancelOrder ? cleanReason : before.cancel_reason ?? null,
+        wallet_refunded: walletRefunded,
+      });
     }
+
+    if (status) patch.status = status;
+    if (payment_status) {
+      patch.payment_status = payment_status;
+      if (payment_status === "paid") {
+        patch.payment_reject_reason = null;
+      }
+    }
+    if (status === "cancelled" && cancel_reason?.trim()) patch.cancel_reason = cancel_reason.trim();
     if (!Object.keys(patch).length) return fail("আপডেট করার কিছু নেই", 422);
 
     /* order_cancel() has already put the stock, coupon and wallet money back.
        Moving that order forward again would ship goods that were never
        re-reserved or paid for. */
-    if (before.status === "cancelled" && !rejecting && patch.status !== "cancelled") {
+    if (before.status === "cancelled" && patch.status !== "cancelled") {
       return fail("বাতিল হওয়া অর্ডার আর বদলানো যায় না — নতুন অর্ডার তৈরি করুন", 409);
     }
 
     /* ---------------------------------------------------------------------
        Cancelling is NOT a status update any more.
        ---------------------------------------------------------------------
-       Flipping `orders.status` here and undoing the side effects afterwards
-       (seven separate calls in the old build) meant a failure halfway left an
-       order cancelled while its stock, coupon or wallet stayed put. Worse, the
-       route had no way to refund a payment that had already arrived.
-
        Now the whole thing — status, stock, coupon, wallet, sub_orders — is one
        locked transaction in order_cancel(). It answers "already" for a repeat
        or a race, and "delivered" for an order that is a finished sale.
        --------------------------------------------------------------------- */
-    const cancelling = patch.status === "cancelled" || rejecting;
+    const cancelling = patch.status === "cancelled";
 
     if (cancelling) {
       const outcome = await cancelOrder(id, patch.cancel_reason ?? "", actor.id);
@@ -105,7 +271,7 @@ export async function PATCH(req: Request) {
 
       await recordAudit({
         actor,
-        action: rejecting ? "reject" : "deactivate",
+        action: "deactivate",
         entity: "orders",
         entityId: id,
         diff: {
@@ -118,17 +284,6 @@ export async function PATCH(req: Request) {
         ip: clientIp(req),
         userAgent: req.headers.get("user-agent"),
       }).catch(() => undefined);
-
-      if (before.user_id && outcome.result === "cancelled" && rejecting) {
-        await notify({
-          userId: before.user_id,
-          audience: "user",
-          kind: "order",
-          title: `পেমেন্ট গৃহীত হয়নি — ${before.order_no}`,
-          body: patch.cancel_reason || "প্রেরিত TrxID যাচাই হয়নি। সঠিক তথ্য দিয়ে নতুন অর্ডার করুন।",
-          link: "/account/orders",
-        }).catch(() => undefined);
-      }
 
       return ok({
         id,
