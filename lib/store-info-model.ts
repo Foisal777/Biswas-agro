@@ -33,9 +33,9 @@ export type StoreSettings = {
 export const defaultStoreSettings: StoreSettings = {
   name: "বিশ্বাস এগ্রো",
   name_en: "Biswas Agro",
-  email: "hello@bishwasagro.com",
+  email: "support@bishwasagro.com",
   phone: "+8801703500518",
-  phone_display: "০১৭০০-০০০০০০",
+  phone_display: "০১৭০৩-৫০০৫১৮",
   whatsapp: "8801703500518",
   address_bn: "হাউজ ১২, রোড ৭, ধানমন্ডি, ঢাকা ১২০৯, বাংলাদেশ",
   address_en: "House 12, Road 7, Dhanmondi, Dhaka 1209, Bangladesh",

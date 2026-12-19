@@ -1,3 +1,4 @@
+import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import type { Json } from "@/lib/database.types";
@@ -171,6 +172,15 @@ export async function PUT(req: Request) {
 
     if (!changed.length) return fail("কোনো পরিবর্তন আসেনি", 400);
     for (const k of changed) revalidateSiteSettings(k);
+
+    if (changed.includes("store") || changed.includes("announcement")) {
+      revalidatePath("/", "layout");
+      revalidatePath("/policies/[slug]", "page");
+      revalidatePath("/faq");
+      revalidatePath("/farm");
+      revalidatePath("/live");
+      revalidatePath("/contact");
+    }
 
     await recordAudit({
       actor: user,

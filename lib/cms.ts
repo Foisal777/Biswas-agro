@@ -110,6 +110,40 @@ export function clearCmsCache() {
   pageCache = null;
 }
 
+/**
+ * Replace admin-managed store contact tokens ({{phone}}, {{email}},
+ * {{whatsapp}}, {{address}}) as well as legacy placeholder defaults inside
+ * CMS/policy blocks so legal pages always reflect /foisal/settings.
+ */
+export function applyStoreTokens(
+  blocks: CmsBlock[],
+  store: { email: string; phone_display: string; address_bn: string }
+): CmsBlock[] {
+  const replace = (text: string): string =>
+    text
+      .replaceAll("{{email}}", store.email)
+      .replaceAll("{{phone}}", store.phone_display)
+      .replaceAll("{{whatsapp}}", store.phone_display)
+      .replaceAll("{{address}}", store.address_bn)
+      .replaceAll("hello@bishwasagro.com", store.email)
+      .replaceAll("০১৭০০-০০০০০০", store.phone_display)
+      .replaceAll("01700-000000", store.phone_display);
+
+  return blocks.map((block) => {
+    switch (block.type) {
+      case "heading":
+        return { ...block, text: replace(block.text) };
+      case "text":
+      case "callout":
+        return { ...block, body: replace(block.body) };
+      case "list":
+        return { ...block, items: block.items.map(replace) };
+      default:
+        return block;
+    }
+  });
+}
+
 /** A CMS page, or the bundled policy of the same slug (older databases). */
 export async function getCmsPage(slug: string): Promise<CmsPage | null> {
   const pages = await loadPages();

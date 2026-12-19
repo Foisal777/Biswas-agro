@@ -4,10 +4,10 @@ import { notFound } from "next/navigation";
 import { FileText, ShieldCheck } from "lucide-react";
 import { decodeRouteParam } from "@/lib/format";
 import { formatDateBn } from "@/lib/format";
-import { getCmsPage } from "@/lib/cms";
+import { getCmsPage, applyStoreTokens } from "@/lib/cms";
 import { CmsBlocks } from "@/components/cms/blocks";
 import { policies } from "@/lib/policies";
-import { site } from "@/lib/site";
+import { getStoreSettings } from "@/lib/site-settings";
 import { dynamicAlternates } from "@/lib/seo";
 
 /* Public page: the HTML is the same for every visitor, so build it once and
@@ -42,10 +42,11 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 export default async function PolicyPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug: rawSlug } = await params;
   const slug = decodeRouteParam(rawSlug);
-  const page = await getCmsPage(slug);
+  const [page, store] = await Promise.all([getCmsPage(slug), getStoreSettings()]);
   if (!page) notFound();
 
   const others = POLICY_SLUGS.filter((s) => s !== page.slug);
+  const renderedBlocks = applyStoreTokens(page.blocks, store);
 
   return (
     <div className="container-x py-8 sm:py-12">
@@ -90,14 +91,14 @@ export default async function PolicyPage({ params }: { params: Promise<{ slug: s
           </p>
 
           <div className="mt-7">
-            <CmsBlocks blocks={page.blocks} />
+            <CmsBlocks blocks={renderedBlocks} />
           </div>
 
           <div className="card mt-8 p-5">
             <p className="text-[12.5px] leading-relaxed text-sand-100/60">
               কোনো প্রশ্ন থাকলে যোগাযোগ করুন:{" "}
-              <a href={`mailto:${site.email}`} className="text-leaf-300 hover:underline">{site.email}</a>{" "}
-              · <a href={`tel:${site.phone}`} className="text-leaf-300 hover:underline">{site.phoneDisplay}</a>
+              <a href={`mailto:${store.email}`} className="text-leaf-300 hover:underline">{store.email}</a>{" "}
+              · <a href={`tel:${store.phone}`} className="text-leaf-300 hover:underline">{store.phone_display}</a>
             </p>
           </div>
 

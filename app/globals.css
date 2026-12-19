@@ -1611,13 +1611,13 @@
 
 /* ── Floating Cart tab "pilik pilik" & bounce (GPU-only: transform + opacity) ── */
 @keyframes cart-tab-hop {
-  0%   { transform: translate3d(0, -50%, 0) scale(1); }
-  16%  { transform: translate3d(-10px, calc(-50% - 10px), 0) scale(1.09); }
-  34%  { transform: translate3d(0, calc(-50% + 4px), 0) scale(0.96); }
-  50%  { transform: translate3d(-6px, calc(-50% - 6px), 0) scale(1.06); }
-  68%  { transform: translate3d(0, calc(-50% + 2px), 0) scale(0.99); }
-  84%  { transform: translate3d(-2px, calc(-50% - 2px), 0) scale(1.02); }
-  100% { transform: translate3d(0, -50%, 0) scale(1); }
+  0%   { transform: translate3d(0, 0, 0) scale(1); }
+  16%  { transform: translate3d(-4px, -9px, 0) scale(1.08); }
+  34%  { transform: translate3d(0, 2px, 0) scale(0.96); }
+  50%  { transform: translate3d(-2px, -5px, 0) scale(1.05); }
+  68%  { transform: translate3d(0, 1px, 0) scale(0.99); }
+  84%  { transform: translate3d(-1px, -2px, 0) scale(1.02); }
+  100% { transform: translate3d(0, 0, 0) scale(1); }
 }
 @keyframes cart-bag-wiggle {
   0%, 100% { transform: rotate(0deg) scale(1); }
@@ -1643,12 +1643,12 @@
   100% { opacity: 0; transform: translate3d(-22px, -42px, 0) scale(0.9); }
 }
 @keyframes cart-tab-drop {
-  0%   { transform: translate3d(0, -50%, 0) scale(1); }
-  16%  { transform: translate3d(-6px, calc(-50% + 9px), 0) scale(0.94); }
-  34%  { transform: translate3d(0, calc(-50% - 3px), 0) scale(1.03); }
-  52%  { transform: translate3d(-4px, calc(-50% + 5px), 0) scale(0.96); }
-  72%  { transform: translate3d(0, calc(-50% - 1px), 0) scale(1.01); }
-  100% { transform: translate3d(0, -50%, 0) scale(1); }
+  0%   { transform: translate3d(0, 0, 0) scale(1); }
+  16%  { transform: translate3d(-2px, 6px, 0) scale(0.94); }
+  34%  { transform: translate3d(0, -2px, 0) scale(1.03); }
+  52%  { transform: translate3d(-1px, 3px, 0) scale(0.97); }
+  72%  { transform: translate3d(0, -1px, 0) scale(1.01); }
+  100% { transform: translate3d(0, 0, 0) scale(1); }
 }
 @keyframes cart-blink-minus {
   0%   { opacity: 0; }

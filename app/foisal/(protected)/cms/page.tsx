@@ -63,7 +63,7 @@ export default async function AdminCmsPage() {
           label: "বিষয়বস্তু (JSON ব্লক)",
           type: "textarea",
           colSpan: 2,
-          hint: 'অনুমোদিত: {"type":"heading","text":"…"} · {"type":"text","body":"…"} · {"type":"list","items":["…"]} · {"type":"callout","tone":"info","body":"…"} · {"type":"image","src":"https://images.unsplash.com/…","alt":"…"}',
+          hint: 'অনুমোদিত: {"type":"heading","text":"…"} · {"type":"text","body":"…"} · {"type":"list","items":["…"]} · {"type":"callout","tone":"info","body":"…"} · {"type":"image","src":"https://images.unsplash.com/…","alt":"…"} · ডাইনামিক টোকেন: {{phone}} {{email}} {{whatsapp}} {{address}} (সেটিংস থেকে স্বয়ংক্রিয়ভাবে বসবে)',
         },
         { name: "seo_title", label: "SEO টাইটেল", type: "text" },
         { name: "seo_description", label: "SEO ডেসক্রিপশন", type: "text" },

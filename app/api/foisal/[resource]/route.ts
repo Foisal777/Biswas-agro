@@ -1,4 +1,5 @@
 import { revalidatePath } from "next/cache";
+import { clearCmsCache } from "@/lib/cms";
 import { isFallbackId } from "@/lib/fallback-catalog";
 import { invalidateCatalogue } from "@/lib/catalogue-cache";
 import { dbDynamic } from "@/lib/db";
@@ -452,6 +453,17 @@ async function afterWrite(resource: string) {
      shows the old one" message the owner would send. */
   invalidateCatalogue();
 
+  if (resource === "cms-pages") {
+    clearCmsCache();
+    revalidatePath("/policies/[slug]", "page");
+    revalidatePath("/", "layout");
+    return;
+  }
+  if (resource === "faq") {
+    revalidatePath("/faq");
+    revalidatePath("/");
+    return;
+  }
   if (resource === "subscription-plans") {
     /* The home page's plan strip, /subscription and the sitemap all print
        these rows, and they are ISR-cached — without this an edited price can
