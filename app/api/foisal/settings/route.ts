@@ -4,6 +4,7 @@ import type { Json } from "@/lib/database.types";
 import { fail, handleError, ok, requirePermission } from "@/lib/api";
 import { clientIp } from "@/lib/api";
 import { recordAudit } from "@/lib/audit";
+import { revalidateSiteSettings } from "@/lib/site-settings";
 
 export const dynamic = "force-dynamic";
 
@@ -115,6 +116,7 @@ export async function PATCH(req: Request) {
       .single();
 
     if (error) throw error;
+    revalidateSiteSettings(key);
 
     /* Audit BEFORE returning: a settings change moves money (commission,
        delivery charge) or opens a door (lockout limits), so it must always be
@@ -168,6 +170,7 @@ export async function PUT(req: Request) {
     }
 
     if (!changed.length) return fail("কোনো পরিবর্তন আসেনি", 400);
+    for (const k of changed) revalidateSiteSettings(k);
 
     await recordAudit({
       actor: user,

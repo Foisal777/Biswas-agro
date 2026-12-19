@@ -86,7 +86,7 @@ export function CategoryStrip({ categories }: { categories: StripCategory[] }) {
           : null;
       io?.observe(el);
       measure();
-    }, 5000);
+    }, 8000);
 
     const onVis = () => schedule();
     document.addEventListener("visibilitychange", onVis);

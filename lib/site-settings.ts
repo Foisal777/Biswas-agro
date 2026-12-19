@@ -1,6 +1,6 @@
 import { cache } from "react";
 import { db } from "./db";
-import { withReadDeadline } from "./read-deadline";
+import { readWithOutcome } from "./read-deadline";
 import {
   defaultStoreSettings,
   normalizePhone,
@@ -43,21 +43,49 @@ function bool(value: unknown, fallback: boolean): boolean {
  * breaker had opened everywhere else, these three reads still paid the full
  * socket timeout — measured as the last 8 s block in a 39 s homepage render.
  */
+/* 60 s process-level memo + in-flight dedup for site_settings rows.
+   Prevents RootLayout + StorefrontLayout from issuing 3–4 live Supabase RTTs
+   on every single request; admin writes call revalidateSiteSettings(). */
+const SETTINGS_TTL_MS = 60_000;
+const settingsCache = new Map<string, { value: Record<string, unknown>; at: number }>();
+const settingsInflight = new Map<string, Promise<Record<string, unknown>>>();
+
+export function revalidateSiteSettings(key?: string) {
+  if (!key) settingsCache.clear();
+  else settingsCache.delete(key);
+}
+
 async function readRow(key: string): Promise<Record<string, unknown>> {
-  return withReadDeadline(
+  const hit = settingsCache.get(key);
+  if (hit && Date.now() - hit.at < SETTINGS_TTL_MS) return hit.value;
+
+  const running = settingsInflight.get(key);
+  if (running) return running;
+
+  const promise = readWithOutcome(
     "settings",
     key,
     async (signal) => {
-      const { data } = await db()
+      const { data, error } = await db()
         .from("site_settings")
         .select("value")
         .eq("key", key)
         .abortSignal(signal)
         .maybeSingle();
+      if (error) throw error;
       return (data?.value ?? {}) as Record<string, unknown>;
     },
-    {}
-  );
+    {} as Record<string, unknown>
+  ).then((outcome) => {
+    if (outcome.ok) {
+      settingsCache.set(key, { value: outcome.value, at: Date.now() });
+    }
+    return outcome.value;
+  });
+
+  settingsInflight.set(key, promise);
+  void promise.finally(() => settingsInflight.delete(key));
+  return promise;
 }
 
 /* ------------------------------------------------------------- delivery */

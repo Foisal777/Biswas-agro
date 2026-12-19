@@ -1418,16 +1418,16 @@
 }
 
 /* --- scroll reveal --- */
+/* Render sections visible immediately on first paint — hiding SSR blocks at
+   opacity:0 until JS hydration + IntersectionObserver finishes directly hurt
+   both Mobile and Desktop Speed Index. */
 .reveal {
-  opacity: 0;
-  transform: translateY(26px);
-  transition:
-    opacity 0.55s cubic-bezier(0.22, 1, 0.36, 1),
-    transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+  opacity: 1;
+  transform: none;
 }
 .reveal-visible {
   opacity: 1;
-  transform: translateY(0);
+  transform: none;
 }
 
 /* --- offscreen rendering skip for below-the-fold sections --- */
