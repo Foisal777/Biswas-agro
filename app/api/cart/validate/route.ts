@@ -26,6 +26,9 @@ type Line = {
   slug: string | null;
   ok: boolean;
   name: string;
+  name_en?: string;
+  unit?: string;
+  image?: string | null;
   price: number;
   stock: number;
   reason?: string;
@@ -102,6 +105,9 @@ export async function POST(req: Request) {
           slug: product.slug,
           ok: !reason,
           name: product.name_bn,
+          name_en: product.name_en ?? product.name_bn,
+          unit: product.unit ?? "",
+          image: product.image ?? null,
           price: Number(product.price),
           stock: product.stock,
           reason,
@@ -130,6 +136,9 @@ export async function POST(req: Request) {
         slug: combo.slug,
         ok: combo.is_active !== false,
         name: combo.name_bn,
+        name_en: combo.name_en ?? combo.name_bn,
+        unit: "কম্বো",
+        image: combo.image ?? null,
         price: Number(combo.price),
         stock: 99,
         reason: combo.is_active === false ? "কম্বোটি বন্ধ আছে" : undefined,

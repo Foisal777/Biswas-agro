@@ -114,7 +114,14 @@ export function CartProvider({ children }: { children: ReactNode }) {
     );
   }, []);
 
-  const clear = useCallback(() => setItems([]), []);
+  const clear = useCallback(() => {
+    try {
+      if (typeof window !== "undefined") window.localStorage.setItem(STORAGE_KEY, "[]");
+    } catch {
+      /* ignore */
+    }
+    setItems([]);
+  }, []);
   const replaceAll = useCallback((next: CartLine[]) => setItems(next), []);
 
   const value = useMemo<CartContextValue>(() => {

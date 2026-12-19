@@ -6,30 +6,129 @@ import { useAuth } from "@/components/auth/auth-provider";
 import { useCart, type CartLine } from "@/lib/cart";
 
 /* ==========================================================================
-   CartSync — makes the cart survive a device change
+   CartSync — makes the cart survive a device change without ghost rows
    --------------------------------------------------------------------------
-   The cart itself lives in localStorage (one store, shared by the header badge,
-   /cart and /checkout, hydrated without an SSR mismatch). For a signed-in
-   customer we also mirror it into `cart_items` (RLS: user_id = auth.uid()):
-
-     • on login   : DB rows are merged into the local cart (union of both, the
-                    larger quantity wins) so a cart built on the phone is there
-                    on the laptop, and the merged cart is written back
-     • on change  : the whole set is replaced — 2–15 rows, so a delete+insert
-                    is cheaper and safer than diffing
-     • on logout  : nothing is deleted; the guest keeps their local cart
-
-   Any failure is logged (never silent) but must not break shopping: the local
-   cart is the source of truth for the current device.
+   • Server clears `cart_items` synchronously on order placement (/api/orders)
+   • On login merge, any row missing locally is hydrated with real catalogue
+     fields via POST /api/cart/validate (never inserted as "Saved item · ৳0")
+   • Any legacy "Saved item · ৳0" ghost row already trapped in localStorage
+     is automatically healed with real product data or purged on mount
    ========================================================================== */
 
 type CartRow = { item_id: string; kind: string; slug: string | null; quantity: number };
+
+type ValidatedLine = {
+  id: string;
+  kind: "product" | "combo";
+  slug: string | null;
+  ok: boolean;
+  name: string;
+  name_en?: string;
+  unit?: string;
+  image?: string | null;
+  price: number;
+  stock: number;
+};
+
+function isGhostLine(line: CartLine): boolean {
+  return (
+    line.price <= 0 &&
+    (line.nameEn === "Saved item" || line.nameBn === "সেভ করা পণ্য" || !line.nameEn)
+  );
+}
+
+async function hydrateFromCatalogue(
+  rows: Array<{ id: string; kind: "product" | "combo"; slug?: string; quantity: number }>
+): Promise<CartLine[]> {
+  if (!rows.length) return [];
+  const res = await fetch("/api/cart/validate", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      items: rows.map((r) => ({
+        id: r.id,
+        kind: r.kind,
+        slug: r.slug || undefined,
+        quantity: Math.max(1, Math.min(99, r.quantity)),
+      })),
+    }),
+  });
+  if (!res.ok) return [];
+  const json = (await res.json()) as { data?: { lines?: ValidatedLine[] } };
+  const lines = json.data?.lines ?? [];
+  const out: CartLine[] = [];
+
+  lines.forEach((line, idx) => {
+    const qty = rows[idx]?.quantity ?? 1;
+    if (!line.ok || !line.name || !Number.isFinite(line.price) || line.price <= 0) return;
+    out.push({
+      id: line.id,
+      kind: line.kind,
+      slug: line.slug ?? rows[idx]?.slug ?? "",
+      nameBn: line.name,
+      nameEn: line.name_en || line.name,
+      price: line.price,
+      unit: line.unit ?? "",
+      image: line.image ?? null,
+      quantity: Math.max(1, Math.min(99, qty)),
+      stock: line.stock > 0 ? line.stock : 99,
+    });
+  });
+
+  return out;
+}
 
 export function CartSync() {
   const { user } = useAuth();
   const cart = useCart();
   const mergedFor = useRef<string | null>(null);
+  const healedLocal = useRef(false);
   const skipWrite = useRef(false);
+
+  /* ---- self-heal any legacy "Saved item · ৳0" ghost stuck in localStorage -- */
+  useEffect(() => {
+    if (!cart.ready || healedLocal.current) return;
+    const ghosts = cart.items.filter(isGhostLine);
+    if (!ghosts.length) {
+      healedLocal.current = true;
+      return;
+    }
+    healedLocal.current = true;
+
+    let alive = true;
+    void (async () => {
+      try {
+        const hydrated = await hydrateFromCatalogue(
+          ghosts.map((g) => ({
+            id: g.id,
+            kind: g.kind,
+            slug: g.slug || undefined,
+            quantity: g.quantity,
+          }))
+        );
+        if (!alive) return;
+        const cleanLocal = cart.items.filter((l) => !isGhostLine(l));
+        const byId = new Map<string, CartLine>(cleanLocal.map((l) => [l.id, l]));
+        for (const item of hydrated) {
+          const existing = byId.get(item.id);
+          byId.set(
+            item.id,
+            existing ? { ...existing, quantity: Math.max(existing.quantity, item.quantity) } : item
+          );
+        }
+        cart.replaceAll(Array.from(byId.values()));
+      } catch {
+        // Fallback: drop unusable ৳0 ghost rows so checkout never breaks
+        if (!alive) return;
+        cart.replaceAll(cart.items.filter((l) => !isGhostLine(l)));
+      }
+    })();
+
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cart.ready]);
 
   /* ------------------------------------------------- merge on login ------ */
   useEffect(() => {
@@ -49,37 +148,53 @@ export function CartSync() {
         if (error) throw error;
 
         const rows = (data ?? []) as CartRow[];
-        const byId = new Map<string, CartLine>(cart.items.map((line) => [line.id, line]));
-        let added = 0;
+        if (rows.length === 0) return;
+
+        const cleanLocal = cart.items.filter((l) => !isGhostLine(l));
+        const byId = new Map<string, CartLine>(cleanLocal.map((line) => [line.id, line]));
+        const missing: Array<{ id: string; kind: "product" | "combo"; slug?: string; quantity: number }> = [];
+        let changed = cleanLocal.length !== cart.items.length;
 
         for (const row of rows) {
           const existing = byId.get(row.item_id);
           if (existing) {
-            existing.quantity = Math.max(existing.quantity, row.quantity);
+            const nextQty = Math.max(existing.quantity, row.quantity);
+            if (nextQty !== existing.quantity) {
+              byId.set(row.item_id, { ...existing, quantity: nextQty });
+              changed = true;
+            }
             continue;
           }
-          // A row whose product no longer exists locally keeps its id; the cart
-          // page re-validates it and shows the reason if it is gone.
-          added += 1;
-          byId.set(row.item_id, {
+          missing.push({
             id: row.item_id,
             kind: row.kind === "combo" ? "combo" : "product",
-            slug: row.slug ?? "",
-            nameBn: "সেভ করা পণ্য",
-            nameEn: "Saved item",
-            price: 0,
-            unit: "",
-            image: null,
+            slug: row.slug || undefined,
             quantity: Math.max(1, Math.min(99, row.quantity)),
-            stock: 99,
           });
         }
 
-        if (!alive) return;
-        if (added > 0 || rows.length > 0) {
-          skipWrite.current = true;
-          cart.replaceAll(Array.from(byId.values()));
+        let hydrated: CartLine[] = [];
+        if (missing.length > 0) {
+          hydrated = await hydrateFromCatalogue(missing);
+          for (const item of hydrated) {
+            const existing = byId.get(item.id);
+            byId.set(
+              item.id,
+              existing ? { ...existing, quantity: Math.max(existing.quantity, item.quantity) } : item
+            );
+            changed = true;
+          }
+          /* If any DB rows were stale/deleted, let mirror cleanup rewrite them */
+          if (hydrated.length < missing.length) changed = true;
         }
+
+        if (!alive || !changed) return;
+        // Skip mirror write only when every DB row stayed valid; if stale/ghost
+        // rows were dropped, let the mirror effect prune them from `cart_items`.
+        if (hydrated.length === missing.length && cleanLocal.length === cart.items.length) {
+          skipWrite.current = true;
+        }
+        cart.replaceAll(Array.from(byId.values()));
       } catch (err) {
         console.warn("[cart] DB merge failed, staying with the local cart:", err);
       }
@@ -97,8 +212,8 @@ export function CartSync() {
   useEffect(() => {
     if (!isSupabasePublicConfigured || !user?.id || !cart.ready) return;
     if (skipWrite.current) {
-      // The change came from the merge itself; write it back on the next tick.
       skipWrite.current = false;
+      return;
     }
 
     const timer = setTimeout(() => {
@@ -108,9 +223,10 @@ export function CartSync() {
           const supabase = createClient();
           const del = await supabase.from("cart_items").delete().eq("user_id", user.id);
           if (del.error) throw del.error;
-          if (cart.items.length === 0) return;
+          const validItems = cart.items.filter((l) => !isGhostLine(l));
+          if (validItems.length === 0) return;
 
-          const rows = cart.items
+          const rows = validItems
             .filter((line) => /^[0-9a-f-]{36}$/i.test(line.id))
             .map((line) => ({
               user_id: user.id,
