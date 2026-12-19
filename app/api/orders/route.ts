@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { clientKey, created, currentUser, fail, handleError, rateLimit, tooMany } from "@/lib/api";
+import { db } from "@/lib/db";
 import { checkoutSchema } from "@/lib/validation";
 import { createOrder } from "@/lib/orders";
 import { rememberOrder } from "@/lib/order-access";
@@ -77,6 +78,20 @@ export async function POST(req: Request) {
       );
     }
     await Promise.allSettled(notifyTasks);
+
+    /* Clear the signed-in customer's mirrored server cart immediately so
+       CartSync never re-hydrates ghost "Saved item · ৳0" rows after redirect
+       before the client's 600ms debounced delete can fire. */
+    if (user?.id) {
+      await db()
+        .from("cart_items")
+        .delete()
+        .eq("user_id", user.id)
+        .then(
+          () => undefined,
+          () => undefined
+        );
+    }
 
     /* Lets this browser (guest or not) open its own confirmation page. */
     await rememberOrder(order.order_no).catch(() => {});
