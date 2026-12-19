@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ChevronDown,
   Globe,
@@ -53,6 +53,33 @@ export function SiteHeader({
   const [cartOpen, setCartOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [catOpen, setCatOpen] = useState(false);
+
+  /* Cart-add celebration: bounce + blink ("pilik pilik") + floating +N badge.
+     Initialized only once localStorage hydrates (`cart.ready`) so page load
+     never triggers a false hop or adds any paint cost to Speed Index. */
+  const prevCartCountRef = useRef<number | null>(null);
+  const [cartBurst, setCartBurst] = useState<{ key: number; delta: number; active: boolean }>({
+    key: 0,
+    delta: 0,
+    active: false,
+  });
+
+  useEffect(() => {
+    if (!cart.ready) return;
+    if (prevCartCountRef.current === null) {
+      prevCartCountRef.current = cart.count;
+      return;
+    }
+    const delta = cart.count - prevCartCountRef.current;
+    prevCartCountRef.current = cart.count;
+    if (delta <= 0) return;
+
+    setCartBurst((prev) => ({ key: prev.key + 1, delta, active: true }));
+    const timer = window.setTimeout(() => {
+      setCartBurst((prev) => ({ ...prev, active: false }));
+    }, 1100);
+    return () => window.clearTimeout(timer);
+  }, [cart.count, cart.ready]);
 
   useEffect(() => {
     setMenuOpen(false);
@@ -251,36 +278,74 @@ export function SiteHeader({
         />
       ) : null}
 
-      {/* Floating right-edge sticky cart tab (Ghorer Bazar style — richer & larger on desktop) */}
-      <button
-        type="button"
-        onClick={() => setCartOpen(true)}
-        aria-label={t(`কার্ট খুলুন — ${cart.count}টি পণ্য`, `Open cart — ${cart.count} items`)}
-        className="print:hidden group fixed right-0 top-1/2 z-40 flex w-[72px] -translate-y-1/2 flex-col items-center overflow-hidden rounded-l-2xl border border-r-0 border-forest-900/15 shadow-[0_10px_28px_-8px_rgba(14,79,40,0.45)] transition-all duration-200 hover:-translate-x-0.5 hover:shadow-[0_16px_38px_-8px_rgba(14,79,40,0.6)] active:scale-95 sm:w-[94px] lg:w-[116px] lg:rounded-l-[22px] lg:border-2 lg:border-r-0 lg:border-white/25 lg:hover:-translate-x-1"
-      >
-        <span className="relative flex w-full flex-col items-center gap-1 bg-gradient-to-b from-forest-700 via-forest-800 to-forest-950 px-2 py-2.5 text-white sm:gap-1.5 sm:px-3 sm:py-3.5 lg:gap-1.5 lg:px-3.5 lg:py-4">
-          {cart.count > 0 ? (
+      {/* Floating right-edge sticky cart tab (Ghorer Bazar style — richer & larger on desktop, bounces & blinks on add) */}
+      <div className="print:hidden pointer-events-none fixed right-0 top-1/2 z-40 h-0 w-0">
+        {cartBurst.active ? (
+          <span
+            key={`plus-${cartBurst.key}`}
+            aria-hidden
+            className="cart-plus-float pointer-events-none absolute -top-16 right-4 z-50 whitespace-nowrap rounded-full bg-limeleaf px-2.5 py-1 text-[11px] font-extrabold text-forest-950 shadow-lg ring-2 ring-white sm:-top-20 sm:right-6 sm:text-[12px] lg:right-8 lg:text-[13px]"
+          >
+            +{locale === "en" ? cartBurst.delta : toBn(cartBurst.delta)}
+          </span>
+        ) : null}
+
+        <button
+          type="button"
+          onClick={() => setCartOpen(true)}
+          aria-label={t(`কার্ট খুলুন — ${cart.count}টি পণ্য`, `Open cart — ${cart.count} items`)}
+          className={`pointer-events-auto group absolute right-0 top-0 flex w-[72px] -translate-y-1/2 flex-col items-center overflow-hidden rounded-l-2xl border border-r-0 border-forest-900/15 shadow-[0_10px_28px_-8px_rgba(14,79,40,0.45)] transition-all duration-200 hover:-translate-x-0.5 hover:shadow-[0_16px_38px_-8px_rgba(14,79,40,0.6)] active:scale-95 sm:w-[94px] lg:w-[116px] lg:rounded-l-[22px] lg:border-2 lg:border-r-0 lg:border-white/25 lg:hover:-translate-x-1 ${
+            cartBurst.active ? "cart-tab-hop" : ""
+          }`}
+        >
+          {/* Pilik-pilik flash overlay — pure GPU opacity, zero layout shift */}
+          {cartBurst.active ? (
             <span
-              className="absolute right-1.5 top-1.5 h-2.5 w-2.5 rounded-full bg-limeleaf ring-2 ring-forest-900 lg:right-2.5 lg:top-2.5 lg:h-3 lg:w-3"
+              key={`glow-${cartBurst.key}`}
               aria-hidden
+              className="cart-blink-glow pointer-events-none absolute inset-0 z-20 bg-gradient-to-b from-limeleaf/70 via-amber-300/45 to-limeleaf/50 mix-blend-screen"
             />
           ) : null}
-          <span className="grid place-items-center transition-transform duration-200 group-hover:scale-105 lg:h-11 lg:w-11 lg:rounded-2xl lg:bg-white/15 lg:ring-1 lg:ring-white/25">
-            <ShoppingBag className="h-5 w-5 sm:h-6 sm:w-6 lg:h-[26px] lg:w-[26px]" aria-hidden />
+
+          <span className="relative z-10 flex w-full flex-col items-center gap-1 bg-gradient-to-b from-forest-700 via-forest-800 to-forest-950 px-2 py-2.5 text-white sm:gap-1.5 sm:px-3 sm:py-3.5 lg:gap-1.5 lg:px-3.5 lg:py-4">
+            {cart.count > 0 ? (
+              <span className="absolute right-1.5 top-1.5 flex h-2.5 w-2.5 lg:right-2.5 lg:top-2.5 lg:h-3 lg:w-3" aria-hidden>
+                <span className="cart-dot-ping absolute inline-flex h-full w-full rounded-full bg-limeleaf opacity-75" />
+                <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-limeleaf ring-2 ring-forest-900 lg:h-3 lg:w-3" />
+              </span>
+            ) : null}
+            <span
+              key={`bag-${cartBurst.key}`}
+              className={`grid place-items-center transition-transform duration-200 group-hover:scale-105 lg:h-11 lg:w-11 lg:rounded-2xl lg:bg-white/15 lg:ring-1 lg:ring-white/25 ${
+                cartBurst.active ? "cart-bag-wiggle" : ""
+              }`}
+            >
+              <ShoppingBag className="h-5 w-5 sm:h-6 sm:w-6 lg:h-[26px] lg:w-[26px]" aria-hidden />
+            </span>
+            <span
+              key={`cnt-${cartBurst.key}`}
+              className={`whitespace-nowrap text-[10.5px] font-bold leading-tight sm:text-[12px] lg:text-[13px] ${
+                cartBurst.active ? "cart-count-pop" : ""
+              }`}
+            >
+              {locale === "en"
+                ? `${cart.count} ${cart.count === 1 ? "Item" : "Items"}`
+                : `${toBn(cart.count)}টি পণ্য`}
+            </span>
+            <span className="hidden whitespace-nowrap text-[10px] font-semibold tracking-wide text-limeleaf/95 lg:block">
+              {t("কার্ট দেখুন →", "View Cart →")}
+            </span>
           </span>
-          <span className="whitespace-nowrap text-[10.5px] font-bold leading-tight sm:text-[12px] lg:text-[13px]">
-            {locale === "en"
-              ? `${cart.count} ${cart.count === 1 ? "Item" : "Items"}`
-              : `${toBn(cart.count)}টি পণ্য`}
+          <span
+            key={`sum-${cartBurst.key}`}
+            className={`relative z-10 w-full whitespace-nowrap border-t border-forest-900/10 bg-[#faf6ec] px-1.5 py-1.5 text-center text-[11px] font-extrabold leading-tight text-forest-950 sm:px-2 sm:py-2 sm:text-[13px] lg:py-2.5 lg:text-[15px] ${
+              cartBurst.active ? "cart-count-pop" : ""
+            }`}
+          >
+            {money(cart.subtotal, locale === "bn")}
           </span>
-          <span className="hidden whitespace-nowrap text-[10px] font-semibold tracking-wide text-limeleaf/95 lg:block">
-            {t("কার্ট দেখুন →", "View Cart →")}
-          </span>
-        </span>
-        <span className="w-full whitespace-nowrap border-t border-forest-900/10 bg-[#faf6ec] px-1.5 py-1.5 text-center text-[11px] font-extrabold leading-tight text-forest-950 sm:px-2 sm:py-2 sm:text-[13px] lg:py-2.5 lg:text-[15px]">
-          {money(cart.subtotal, locale === "bn")}
-        </span>
-      </button>
+        </button>
+      </div>
 
       {cartOpen ? <CartDrawer open={cartOpen} onClose={() => setCartOpen(false)} /> : null}
     </>
