@@ -84,6 +84,7 @@ export const paymentSubmitSchema = z
     sub_no: z.string().trim().min(1).max(30).optional(),
     trx_id: z.string().trim().min(2, "TrxID দিন").max(60),
     sender_number: z.string().trim().max(30).optional().or(z.literal("")),
+    amount: z.number().finite().positive().max(10_000_000).optional(),
   })
   .refine((v) => Boolean(v.order_no) !== Boolean(v.sub_no), {
     message: "অর্ডার নম্বর বা সাব নম্বর দিন",
