@@ -92,40 +92,42 @@ export function StaticProductCard({ product }: { product: CardProduct }) {
         </div>
 
         <div className="mt-auto pt-3">
-          <div className="flex flex-wrap items-end justify-between gap-x-2 gap-y-1.5">
-            <div className="min-w-0 flex-1 whitespace-nowrap leading-tight">
-              <p className="text-[15px] font-bold text-neu-accent-strong sm:text-[17px]">
-                <BiText bn={money(product.price, true)} en={money(product.price, false)} />
-                <span className="ml-1 whitespace-nowrap text-[11px] font-medium text-neu-faint">
-                  /<BiText bn={product.unit} en={product.unit_en ?? product.unit} />
-                </span>
+          <div className="min-w-0 whitespace-nowrap leading-tight">
+            <p className="text-[15.5px] font-bold text-neu-accent-strong sm:text-[17px]">
+              <BiText bn={money(product.price, true)} en={money(product.price, false)} />
+              <span className="ml-1 whitespace-nowrap text-[11px] font-medium text-neu-faint">
+                /<BiText bn={product.unit} en={product.unit_en ?? product.unit} />
+              </span>
+            </p>
+            {product.compare_price && product.compare_price > product.price ? (
+              <p className="text-[11px] text-neu-faint line-through">
+                <BiText
+                  bn={money(product.compare_price, true)}
+                  en={money(product.compare_price, false)}
+                />
               </p>
-              {product.compare_price && product.compare_price > product.price ? (
-                <p className="text-[11px] text-neu-faint line-through">
-                  <BiText
-                    bn={money(product.compare_price, true)}
-                    en={money(product.compare_price, false)}
-                  />
-                </p>
-              ) : null}
-            </div>
+            ) : null}
+          </div>
 
-            <div data-qa-slot={product.id} data-qa-max={product.stock} className="shrink-0">
-              <button
-                type="button"
-                data-qa={payload}
-                disabled={soldOut}
-                aria-disabled={soldOut}
-                className="btn-primary btn-sm !px-3.5 !py-2.5 whitespace-nowrap aria-disabled:opacity-80"
-              >
-                <svg className="pointer-events-none h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                  <use href="#ba-bag" />
-                </svg>
-                <span data-qa-label="" className="sr-only sm:not-sr-only">
-                  <BiText bn="কার্টে যোগ" en="Add" />
-                </span>
-              </button>
-            </div>
+          <div data-qa-slot={product.id} data-qa-max={product.stock} className="mt-2.5 w-full">
+            <button
+              type="button"
+              data-qa={payload}
+              disabled={soldOut}
+              aria-disabled={soldOut}
+              className="btn-primary btn-sm flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-xl !px-3 !py-2 text-[12px] font-semibold whitespace-nowrap aria-disabled:opacity-75 sm:text-[12.5px]"
+            >
+              <svg className="pointer-events-none h-4 w-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                <use href="#ba-bag" />
+              </svg>
+              <span data-qa-label="">
+                {soldOut ? (
+                  <BiText bn="স্টকে নেই" en="Sold out" />
+                ) : (
+                  <BiText bn="কার্টে যোগ করুন" en="Add to Cart" />
+                )}
+              </span>
+            </button>
           </div>
         </div>
       </div>

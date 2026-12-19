@@ -108,7 +108,7 @@ export function HomeCartDelegator() {
     if (!hasItems && !prevHasItemsRef.current && locale === "bn") return;
     prevHasItemsRef.current = hasItems;
 
-    const addLabel = locale === "bn" ? "কার্টে যোগ" : "Add";
+    const addLabel = locale === "bn" ? "কার্টে যোগ করুন" : "Add to Cart";
     const decLabel = locale === "bn" ? "কমান" : "Decrease";
     const incLabel = locale === "bn" ? "বাড়ান" : "Increase";
 
@@ -127,25 +127,25 @@ export function HomeCartDelegator() {
           stepper = document.createElement("div");
           stepper.setAttribute("data-qa-stepper", "1");
           stepper.className =
-            "neu-inset-xs mt-1.5 flex w-full shrink-0 items-center justify-between gap-1 rounded-full p-0.5 sm:mt-0 sm:w-auto sm:justify-start";
+            "neu-inset-xs flex w-full items-center justify-between gap-1 rounded-full p-0.5";
 
           const dec = document.createElement("button");
           dec.type = "button";
           dec.setAttribute("data-qa-dec", id);
           dec.className =
-            "grid h-9 w-9 min-h-[44px] min-w-[44px] place-items-center rounded-full text-sm font-bold text-neu-accent-strong transition hover:bg-white/80 sm:min-h-9 sm:min-w-9";
+            "grid h-9 min-h-[38px] w-9 min-w-[38px] place-items-center rounded-full text-sm font-bold text-neu-accent-strong transition hover:bg-white/80";
           dec.textContent = "−";
 
           const count = document.createElement("span");
           count.setAttribute("data-qa-count", "1");
-          count.className = "min-w-5 text-center text-xs font-bold text-neu-ink";
+          count.className = "min-w-6 text-center text-xs font-bold text-neu-ink";
 
           const inc = document.createElement("button");
           inc.type = "button";
           inc.setAttribute("data-qa-inc", id);
           inc.setAttribute("data-qa-max", String(max));
           inc.className =
-            "grid h-9 w-9 min-h-[44px] min-w-[44px] place-items-center rounded-full text-sm font-bold text-neu-accent-strong transition hover:bg-white/80 disabled:opacity-30 sm:min-h-9 sm:min-w-9";
+            "grid h-9 min-h-[38px] w-9 min-w-[38px] place-items-center rounded-full text-sm font-bold text-neu-accent-strong transition hover:bg-white/80 disabled:opacity-30";
           inc.textContent = "+";
 
           stepper.append(dec, count, inc);
