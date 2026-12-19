@@ -1736,3 +1736,12 @@ svg {
     max-width: 88rem;
   }
 }
+
+/* Pure-CSS instant locale switch for Server Components (<BiText />).
+   Zero React fibers, zero hydration cost; controlled by <html data-locale>. */
+html[data-locale="en"] .loc-bn {
+  display: none !important;
+}
+html:not([data-locale="en"]) .loc-en {
+  display: none !important;
+}

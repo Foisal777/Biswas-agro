@@ -1,6 +1,12 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+
+const EnglishBridge = dynamic(
+  () => import("@/components/i18n/english-bridge").then((m) => m.EnglishBridge),
+  { ssr: false }
+);
 
 export type Locale = "bn" | "en";
 
@@ -82,7 +88,12 @@ export function LocaleProvider({ children }: { children: ReactNode }) {
     [locale, setLocale, toggle, t]
   );
 
-  return <LocaleContext.Provider value={value}>{children}</LocaleContext.Provider>;
+  return (
+    <LocaleContext.Provider value={value}>
+      {children}
+      {locale === "en" ? <EnglishBridge /> : null}
+    </LocaleContext.Provider>
+  );
 }
 
 export function useLocale(): LocaleContextValue {

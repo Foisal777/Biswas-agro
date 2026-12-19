@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import { BiText } from "@/components/i18n/bi-text";
 import { discountPercent, money } from "@/lib/format";
 import type { CardProduct } from "@/lib/types";
 import { ServerStarRating, ServerStockBadge } from "./server-ui";
@@ -8,6 +9,9 @@ import { ServerStarRating, ServerStockBadge } from "./server-ui";
  * Pure Server-Component product card used on the homepage (FeaturedProducts,
  * FreshPicks, and CategoryRails). Zero client React fibers per card — cart
  * actions are handled by a single <HomeCartDelegator /> listener on `/`.
+ *
+ * Uses pure-CSS <BiText /> so switching `<html data-locale>` flips product
+ * names, units, prices, badges, and button copy instantly with zero JS cost.
  */
 export function StaticProductCard({ product }: { product: CardProduct }) {
   const soldOut = product.stock <= 0;
@@ -53,12 +57,14 @@ export function StaticProductCard({ product }: { product: CardProduct }) {
             ) : null}
             {off > 0 ? (
               <span className="badge bg-amber-400 text-neu-ink shadow-neu-xs">
-                {off}% ছাড়
+                <BiText bn={`${off}% ছাড়`} en={`${off}% off`} />
               </span>
             ) : null}
           </div>
           {soldOut ? (
-            <span className="badge bg-ink-950/90 text-[#ffd4d0]">শেষ</span>
+            <span className="badge bg-ink-950/90 text-[#ffd4d0]">
+              <BiText bn="শেষ" en="Sold out" />
+            </span>
           ) : null}
         </div>
       </div>
@@ -71,7 +77,7 @@ export function StaticProductCard({ product }: { product: CardProduct }) {
 
         <h3 className="text-[14.5px] font-semibold leading-snug">
           <Link href={`/products/${product.slug}`} className="link-underline">
-            {product.name_bn}
+            <BiText bn={product.name_bn} en={product.name_en} />
           </Link>
         </h3>
 
@@ -89,14 +95,17 @@ export function StaticProductCard({ product }: { product: CardProduct }) {
           <div className="flex flex-wrap items-end justify-between gap-x-2 gap-y-1.5">
             <div className="min-w-0 flex-1 whitespace-nowrap leading-tight">
               <p className="text-[15px] font-bold text-neu-accent-strong sm:text-[17px]">
-                {money(product.price, true)}
+                <BiText bn={money(product.price, true)} en={money(product.price, false)} />
                 <span className="ml-1 whitespace-nowrap text-[11px] font-medium text-neu-faint">
-                  /{product.unit}
+                  /<BiText bn={product.unit} en={product.unit_en ?? product.unit} />
                 </span>
               </p>
               {product.compare_price && product.compare_price > product.price ? (
                 <p className="text-[11px] text-neu-faint line-through">
-                  {money(product.compare_price, true)}
+                  <BiText
+                    bn={money(product.compare_price, true)}
+                    en={money(product.compare_price, false)}
+                  />
                 </p>
               ) : null}
             </div>
@@ -113,7 +122,7 @@ export function StaticProductCard({ product }: { product: CardProduct }) {
                   <use href="#ba-bag" />
                 </svg>
                 <span data-qa-label="" className="sr-only sm:not-sr-only">
-                  কার্টে যোগ
+                  <BiText bn="কার্টে যোগ" en="Add" />
                 </span>
               </button>
             </div>

@@ -254,6 +254,7 @@ export function MobileNav({
                 find "English" immediately. */}
             <button
               onClick={toggle}
+              data-no-translate="true"
               className="neu-raised flex h-9 shrink-0 items-center gap-1 rounded-full px-2 text-[10.5px] font-bold text-neu-accent-strong transition active:scale-95"
               aria-label={
                 locale === "bn"

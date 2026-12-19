@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
+import { BiText } from "@/components/i18n/bi-text";
 
 /**
  * Pure Server-Component equivalents of the non-interactive UI primitives from
@@ -17,7 +18,7 @@ export function ServerSectionHeader({
   action,
   as: Heading = "h2",
 }: {
-  eyebrow?: string;
+  eyebrow?: ReactNode;
   title: ReactNode;
   subtitle?: ReactNode;
   align?: "left" | "center";
@@ -40,10 +41,18 @@ export function ServerSectionHeader({
   );
 }
 
-export function ServerViewAll({ href, label = "সবগুলো দেখুন" }: { href: string; label?: string }) {
+export function ServerViewAll({
+  href,
+  label = "সবগুলো দেখুন",
+  labelEn = "View all",
+}: {
+  href: string;
+  label?: ReactNode;
+  labelEn?: string;
+}) {
   return (
     <Link href={href} className="btn-ghost btn-sm whitespace-nowrap">
-      {label}
+      {typeof label === "string" ? <BiText bn={label} en={labelEn} /> : label}
       <ChevronRight className="h-4 w-4" aria-hidden />
     </Link>
   );
@@ -63,7 +72,7 @@ export function ServerStarRating({
     <span
       className={`inline-flex items-center leading-none tracking-[1px] ${className}`}
       role="img"
-      aria-label={`রেটিং ${value} / ৫`}
+      aria-label={`Rating ${value} / 5`}
       style={{ fontSize: `${size + 1}px` }}
     >
       <span aria-hidden className="text-[#c27803]">
@@ -80,10 +89,22 @@ export function ServerStarRating({
 
 export function ServerStockBadge({ stock }: { stock: number }) {
   if (stock <= 0) {
-    return <span className="badge bg-red-500/10 text-[#c0392b]">স্টকে নেই</span>;
+    return (
+      <span className="badge bg-red-500/10 text-[#c0392b]">
+        <BiText bn="স্টকে নেই" en="Out of stock" />
+      </span>
+    );
   }
   if (stock <= 10) {
-    return <span className="badge bg-amber-500/15 text-[#a35c07]">মাত্র {stock}টি বাকি</span>;
+    return (
+      <span className="badge bg-amber-500/15 text-[#a35c07]">
+        <BiText bn={`মাত্র ${stock}টি বাকি`} en={`Only ${stock} left`} />
+      </span>
+    );
   }
-  return <span className="badge bg-neu-accent-soft text-neu-accent-strong">স্টকে আছে</span>;
+  return (
+    <span className="badge bg-neu-accent-soft text-neu-accent-strong">
+      <BiText bn="স্টকে আছে" en="In stock" />
+    </span>
+  );
 }
