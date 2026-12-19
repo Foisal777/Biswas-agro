@@ -1411,6 +1411,9 @@ export type Database = {
         created_at: string
         updated_at: string
         wallet_used: number
+        payment_reject_count: number
+        payment_reject_reason: string | null
+        payment_reject_history: Json
       }
       Insert: {
         id?: string
@@ -1441,6 +1444,9 @@ export type Database = {
         created_at?: string
         updated_at?: string
         wallet_used?: number
+        payment_reject_count?: number
+        payment_reject_reason?: string | null
+        payment_reject_history?: Json
       }
       Update: {
         id?: string
@@ -1471,6 +1477,9 @@ export type Database = {
         created_at?: string
         updated_at?: string
         wallet_used?: number
+        payment_reject_count?: number
+        payment_reject_reason?: string | null
+        payment_reject_history?: Json
       }
       Relationships: []
     }

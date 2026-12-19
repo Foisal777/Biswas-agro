@@ -37,6 +37,7 @@ const ALLOWED_KEYS = [
   "reviews",
   "profile",
   "announcement",
+  "payments",
   /* Referral commission, the wallet ceiling and the "credit on delivered"
      switch. Read at checkout by lib/referral.ts. */
   "referral",

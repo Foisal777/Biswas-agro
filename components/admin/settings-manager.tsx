@@ -60,6 +60,31 @@ const GROUPS: Group[] = [
     ],
   },
   {
+    key: "payments",
+    title: "পেমেন্ট যাচাই ও রি-সাবমিট",
+    desc: "গ্রাহক ভুল TrxID বা Sender Number দিলে সরাসরি অর্ডার বাতিল না করে কতবার সংশোধনের সুযোগ পাবেন।",
+    link: { href: adminHref("payment-methods"), label: "পেমেন্ট মাধ্যম পাতা" },
+    fields: [
+      {
+        path: "payments.max_reject_attempts",
+        label: "সর্বোচ্চ রি-সাবমিট সুযোগ",
+        hint: "১–১০ এর মধ্যে রাখুন (প্রস্তাবিত ৩–৫ বার)। এই সীমা শেষ হলে তবেই অ্যাডমিন বাতিল/লক করবেন।",
+        type: "number",
+        suffix: "বার",
+      },
+      {
+        path: "payments.help_note_bn",
+        label: "গ্রাহকের জন্য নির্দেশনা (বাংলা)",
+        type: "textarea",
+      },
+      {
+        path: "payments.help_note_en",
+        label: "গ্রাহকের জন্য নির্দেশনা (English)",
+        type: "textarea",
+      },
+    ],
+  },
+  {
     key: "premium",
     title: "প্রিমিয়াম ও লাইভ ক্যামেরা",
     desc: "ট্রায়ালের দৈর্ঘ্য ও একসাথে কতজন দেখতে পারবেন।",

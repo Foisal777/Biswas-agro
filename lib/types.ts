@@ -159,6 +159,13 @@ export type OrderItem = {
   image: string | null;
 };
 
+export type PaymentRejectEntry = {
+  ref: string | null;
+  reason: string;
+  rejected_at: string;
+  rejected_by?: string | null;
+};
+
 export type Order = {
   id: string;
   order_no: string;
@@ -181,6 +188,9 @@ export type Order = {
   payment_method: PaymentMethod;
   payment_status: PaymentStatus;
   payment_ref: string | null;
+  payment_reject_count?: number;
+  payment_reject_reason?: string | null;
+  payment_reject_history?: PaymentRejectEntry[] | null;
   status: OrderStatus;
   cancel_reason?: string | null;
   admin_note?: string | null;

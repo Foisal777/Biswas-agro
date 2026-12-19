@@ -184,6 +184,34 @@ export type AnnouncementSettings = {
   show_mobile: boolean;
 };
 
+/* ----------------------------------------------------------- payments */
+
+export type PaymentSettings = {
+  /** Max consecutive wrong TrxID / sender-number rejections before locking resubmits. */
+  max_reject_attempts: number;
+  help_note_bn: string;
+  help_note_en: string;
+};
+
+export const defaultPaymentSettings: PaymentSettings = {
+  max_reject_attempts: 3,
+  help_note_bn:
+    "সঠিক Sender Number ও TrxID দেখে আবার জমা দিন। কোনো সমস্যা হলে আমাদের হেল্পলাইনে কল বা মেসেজ করুন।",
+  help_note_en:
+    "Double-check your Sender Number and TrxID before resubmitting. Contact our helpline if you need assistance.",
+};
+
+export const getPaymentSettings = cache(async (): Promise<PaymentSettings> => {
+  const row = await readRow("payments");
+  const d = defaultPaymentSettings;
+  const rawMax = num(row.max_reject_attempts, d.max_reject_attempts);
+  return {
+    max_reject_attempts: Math.min(10, Math.max(1, Math.round(rawMax || d.max_reject_attempts))),
+    help_note_bn: str(row.help_note_bn, d.help_note_bn),
+    help_note_en: str(row.help_note_en, d.help_note_en),
+  };
+});
+
 function textList(value: unknown, fallback: string[]): string[] {
   if (!Array.isArray(value)) return fallback;
   // An explicitly emptied list is a decision: keep it empty.

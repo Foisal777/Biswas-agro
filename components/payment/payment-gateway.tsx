@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import {
+  AlertTriangle,
   ArrowLeft,
   BadgeCheck,
   Check,
@@ -10,12 +11,13 @@ import {
   Clock,
   Copy,
   Loader2,
+  MessageCircle,
   Phone,
   ShieldCheck,
   ShoppingBag,
   XCircle,
 } from "lucide-react";
-import { money } from "@/lib/format";
+import { money, toBn } from "@/lib/format";
 import { useLocale } from "@/lib/locale";
 import { useToast } from "@/lib/toast";
 import type { PaymentMethodRow } from "@/lib/types";
@@ -112,6 +114,12 @@ type Props = {
   canPoll: boolean;
   trackHref: string;
   helpline?: string | null;
+  whatsapp?: string | null;
+  initialRejectCount?: number;
+  initialMaxAttempts?: number;
+  initialRejectReason?: string | null;
+  helpNoteBn?: string;
+  helpNoteEn?: string;
 };
 
 export function PaymentGateway({
@@ -126,18 +134,40 @@ export function PaymentGateway({
   canPoll,
   trackHref,
   helpline,
+  whatsapp,
+  initialRejectCount = 0,
+  initialMaxAttempts = 3,
+  initialRejectReason = null,
+  helpNoteBn,
+  helpNoteEn,
 }: Props) {
   const { t, isBn } = useLocale();
   const toast = useToast();
   const theme = getBrandTheme(method.code);
 
   const parsedRef = parsePaymentRef(initialPaymentRef);
+  const [rejectCount, setRejectCount] = useState(initialRejectCount);
+  const [maxAttempts, setMaxAttempts] = useState(Math.max(1, initialMaxAttempts));
+  const [rejectReason, setRejectReason] = useState<string | null>(initialRejectReason);
+  const [wasRejected, setWasRejected] = useState(initialPaymentStatus === "failed");
+
   const [phase, setPhase] = useState<"step1" | "step2" | "processing" | "paid" | "failed">(() => {
     if (initialPaymentStatus === "paid" || initialPaymentStatus === "active") return "paid";
-    if (initialPaymentStatus === "failed" || initialPaymentStatus === "cancelled") return "failed";
+    if (initialPaymentStatus === "failed" || initialPaymentStatus === "cancelled") {
+      return initialRejectCount >= Math.max(1, initialMaxAttempts) || initialPaymentStatus === "cancelled"
+        ? "failed"
+        : "step1";
+    }
     if (initialPaymentRef) return "processing";
     return "step1";
   });
+
+  const remainingAttempts = Math.max(0, maxAttempts - rejectCount);
+  const helplineDigits = (helpline || "").replace(/[^\d+]/g, "");
+  const waDigits = (whatsapp || helpline || "").replace(/[^\d]/g, "");
+  const helpNote = isBn
+    ? helpNoteBn || "সঠিক Sender Number ও TrxID দেখে আবার জমা দিন। কোনো সমস্যা হলে আমাদের হেল্পলাইনে কল বা মেসেজ করুন।"
+    : helpNoteEn || "Double-check your Sender Number and TrxID before resubmitting. Contact our helpline if you need assistance.";
 
   const [sender, setSender] = useState(parsedRef.sender || initialPhone);
   const [sentAmount, setSentAmount] = useState(amount != null ? String(Math.round(amount * 100) / 100) : "");
@@ -163,14 +193,39 @@ export function PaymentGateway({
         if (sender.trim()) params.set("phone", sender.trim());
         const res = await fetch(`/api/payments/status?${params.toString()}`, { cache: "no-store" });
         if (!res.ok) return;
-        const json = (await res.json()) as { data?: { payment_status?: string } };
+        const json = (await res.json()) as {
+          data?: {
+            payment_status?: string;
+            order_status?: string;
+            reject_count?: number;
+            max_attempts?: number;
+            reject_reason?: string | null;
+            locked?: boolean;
+          };
+        };
         const st = json.data?.payment_status;
         if (!alive || !st) return;
+        if (typeof json.data?.reject_count === "number") setRejectCount(json.data.reject_count);
+        if (typeof json.data?.max_attempts === "number" && json.data.max_attempts > 0) {
+          setMaxAttempts(json.data.max_attempts);
+        }
+        if (json.data?.reject_reason !== undefined) setRejectReason(json.data.reject_reason);
+
         if (st === "paid" || st === "active") {
           setPhase("paid");
+          setWasRejected(false);
           toast.success(t("পেমেন্ট সফল হয়েছে!", "Payment successful!"));
-        } else if (st === "failed" || st === "cancelled") {
-          setPhase("failed");
+        } else if (st === "failed" || st === "cancelled" || json.data?.order_status === "cancelled") {
+          setWasRejected(true);
+          if (json.data?.locked || st === "cancelled" || json.data?.order_status === "cancelled") {
+            setPhase("failed");
+          } else {
+            setPhase("step1");
+            toast.error(
+              t("পেমেন্ট তথ্য মেলেনি — আবার চেষ্টা করুন", "Payment details didn't match — retry"),
+              json.data?.reject_reason || undefined
+            );
+          }
         }
       } catch {
         /* transient network blip — retry on next tick */
@@ -235,8 +290,16 @@ export function PaymentGateway({
         }),
       });
       const json = (await res.json()) as { ok?: boolean; message?: string };
-      if (!res.ok) throw new Error(json.message ?? t("জমা দেওয়া যায়নি", "Submission failed"));
+      if (!res.ok) {
+        if (res.status === 423) {
+          setRejectCount(maxAttempts);
+          setWasRejected(true);
+          setPhase("failed");
+        }
+        throw new Error(json.message ?? t("জমা দেওয়া যায়নি", "Submission failed"));
+      }
       setTrxId(cleanedTrx);
+      setWasRejected(false);
       setPhase("processing");
       toast.success(
         t("পেমেন্ট তথ্য জমা হয়েছে", "Payment submitted"),
@@ -351,32 +414,57 @@ export function PaymentGateway({
             </div>
           </div>
         ) : phase === "failed" ? (
-          /* ── PHASE: FAILED / REJECTED ───────────────────────────────────── */
+          /* ── PHASE: LOCKED / MAX RETRIES REACHED ────────────────────────── */
           <div className="px-6 py-8 text-center" style={{ background: "linear-gradient(155deg, #DC2626 0%, #991B1B 100%)" }}>
             <span className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-white text-red-600 shadow-lg">
               <XCircle className="h-9 w-9" />
             </span>
             <h2 className="mt-4 text-[19px] font-extrabold text-white">
-              {t("পেমেন্ট যাচাই হয়নি", "Payment Verification Failed")}
+              {rejectCount >= maxAttempts
+                ? t(
+                    `সর্বোচ্চ ভুল চেষ্টা শেষ (${toBn(rejectCount)}/${toBn(maxAttempts)})`,
+                    `Maximum attempts reached (${rejectCount}/${maxAttempts})`
+                  )
+                : t("পেমেন্ট যাচাই হয়নি", "Payment Verification Failed")}
             </h2>
-            <p className="mt-1.5 text-[12.5px] leading-relaxed text-red-50">
-              {t(
-                "প্রেরিত TrxID মিল পাওয়া যায়নি বা পেমেন্ট বাতিল হয়েছে। অনুগ্রহ করে অর্ডার স্ট্যাটাস দেখুন অথবা সাপোর্টে যোগাযোগ করুন।",
-                "The submitted TrxID could not be verified or the payment was declined. Please check your order status or contact support."
-              )}
-            </p>
+            {rejectReason ? (
+              <p className="mt-2 rounded-lg bg-white/15 px-3 py-2 text-[12px] font-medium text-white">
+                {t(`কারণ: ${rejectReason}`, `Reason: ${rejectReason}`)}
+              </p>
+            ) : null}
+            <p className="mt-2 text-[12px] leading-relaxed text-red-50">{helpNote}</p>
             <div className="mt-5 flex flex-col gap-2">
-              <Link
-                href={trackHref}
-                className="w-full rounded-xl bg-white px-4 py-3 text-[13px] font-bold text-red-800 shadow transition hover:bg-red-50"
-              >
-                {t("অর্ডার দেখুন", "View Order")}
-              </Link>
+              {helplineDigits ? (
+                <a
+                  href={`tel:${helplineDigits}`}
+                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-white px-4 py-3 text-[13px] font-bold text-red-800 shadow transition hover:bg-red-50"
+                >
+                  <Phone className="h-4 w-4" />
+                  {t(`হেল্পলাইনে কল করুন (${helpline})`, `Call Helpline (${helpline})`)}
+                </a>
+              ) : null}
+              {waDigits ? (
+                <a
+                  href={`https://wa.me/${waDigits}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-[12.5px] font-bold text-white shadow transition hover:bg-emerald-700"
+                >
+                  <MessageCircle className="h-4 w-4" />
+                  {t("WhatsApp-এ কথা বলুন", "Chat on WhatsApp")}
+                </a>
+              ) : null}
               <Link
                 href="/contact"
                 className="w-full rounded-xl border border-white/35 px-4 py-2.5 text-[12.5px] font-semibold text-white transition hover:bg-white/10"
               >
-                {t("সাপোর্টে যোগাযোগ করুন", "Contact Support")}
+                {t("সাপোর্টে মেসেজ করুন", "Contact Support")}
+              </Link>
+              <Link
+                href={trackHref}
+                className="w-full rounded-xl px-4 py-2 text-[12px] font-medium text-white/90 underline underline-offset-2 hover:text-white"
+              >
+                {t("অর্ডার দেখুন", "View Order")}
               </Link>
             </div>
           </div>
@@ -439,6 +527,49 @@ export function PaymentGateway({
           /* ── PHASES: STEP 1 & STEP 2 (Boxed SSLCommerz / bKash Flow) ────── */
           <form onSubmit={phase === "step1" ? goToStep2 : submitPayment}>
             <div className="space-y-4 px-5 py-5 text-white sm:px-6" style={{ background: theme.gradient }}>
+              {/* Wrong-details retry banner */}
+              {wasRejected && rejectCount > 0 && rejectCount < maxAttempts ? (
+                <div className="rounded-xl border border-amber-200/70 bg-amber-50 p-3.5 text-left text-amber-950 shadow-md">
+                  <div className="flex items-start gap-2">
+                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+                    <div className="min-w-0 flex-1 text-[11.5px] leading-relaxed">
+                      <p className="font-extrabold">
+                        {t(
+                          `আগের পেমেন্ট তথ্য মেলেনি — আবার জমা দিন (চেষ্টা ${toBn(rejectCount)}/${toBn(maxAttempts)} · বাকি ${toBn(remainingAttempts)} বার)`,
+                          `Previous details didn't match — retry (${rejectCount}/${maxAttempts} · ${remainingAttempts} left)`
+                        )}
+                      </p>
+                      {rejectReason ? (
+                        <p className="mt-0.5 font-semibold text-amber-900">
+                          {t(`কারণ: ${rejectReason}`, `Reason: ${rejectReason}`)}
+                        </p>
+                      ) : null}
+                      <p className="mt-1 text-[11px] text-amber-800">{helpNote}</p>
+                      <div className="mt-2 flex flex-wrap gap-2">
+                        {helplineDigits ? (
+                          <a
+                            href={`tel:${helplineDigits}`}
+                            className="inline-flex items-center gap-1 rounded-lg bg-amber-900 px-2.5 py-1 text-[10.5px] font-bold text-white"
+                          >
+                            <Phone className="h-3 w-3" /> {t("হেল্পলাইন", "Helpline")}
+                          </a>
+                        ) : null}
+                        {waDigits ? (
+                          <a
+                            href={`https://wa.me/${waDigits}`}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1 rounded-lg bg-emerald-700 px-2.5 py-1 text-[10.5px] font-bold text-white"
+                          >
+                            <MessageCircle className="h-3 w-3" /> WhatsApp
+                          </a>
+                        ) : null}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              ) : null}
+
               {/* Step progress indicator */}
               <div className="flex items-center justify-center gap-2 text-[11px] font-semibold text-white/90">
                 <span className={`rounded-full px-2.5 py-0.5 ${phase === "step1" ? "bg-white text-neutral-900" : "bg-white/25 text-white"}`}>
