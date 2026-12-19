@@ -1,10 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Mail, Send } from "lucide-react";
+import { Check, Loader2, Mail, Send } from "lucide-react";
 import { useLocale } from "@/lib/locale";
 import { useToast } from "@/lib/toast";
-import { Spinner } from "@/components/ui";
 
 /* ==========================================================================
    NewsletterSignup — "সাপ্তাহিক তাজা খবর"
@@ -78,7 +77,7 @@ export function NewsletterSignup({ variant = "section" }: { variant?: "section" 
         className="btn-primary shrink-0 !px-4 sm:!px-5"
         aria-label={t("সাবস্ক্রাইব করুন", "Subscribe")}
       >
-        {loading ? <Spinner /> : done ? <Check className="h-4 w-4" /> : <Send className="h-4 w-4" />}
+        {loading ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : done ? <Check className="h-4 w-4" /> : <Send className="h-4 w-4" />}
         <span className="hidden sm:inline">{t("সাবস্ক্রাইব", "Subscribe")}</span>
       </button>
     </form>

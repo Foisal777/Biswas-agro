@@ -67,22 +67,24 @@ export function CategoryStrip({ categories }: { categories: StripCategory[] }) {
       schedule();
     };
 
-    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(measure) : null;
-    ro?.observe(el);
+    let ro: ResizeObserver | null = null;
+    let io: IntersectionObserver | null = null;
 
-    const io =
-      typeof IntersectionObserver !== "undefined"
-        ? new IntersectionObserver(([entry]) => {
-            inView = entry.isIntersecting;
-            schedule();
-          })
-        : null;
-    io?.observe(el);
-
-    /* Wait until the initial load settles before starting gentle drift so
-       scrollLeft writes never compete with first paint / mobile Lighthouse TBT. */
+    /* Wait until the initial load settles before creating observers or
+       measuring scrollWidth/clientWidth — ResizeObserver fires synchronously on
+       observe, so attaching it at mount forced layout during the TBT window. */
     const startDelay = setTimeout(() => {
       readyToScroll = true;
+      ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(measure) : null;
+      ro?.observe(el);
+      io =
+        typeof IntersectionObserver !== "undefined"
+          ? new IntersectionObserver(([entry]) => {
+              inView = entry.isIntersecting;
+              schedule();
+            })
+          : null;
+      io?.observe(el);
       measure();
     }, 5000);
 

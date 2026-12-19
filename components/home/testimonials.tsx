@@ -1,11 +1,19 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useCallback, useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight, Quote } from "lucide-react";
 import { useLocale } from "@/lib/locale";
-import { SectionHeader, StarRating } from "@/components/ui";
-import { ReviewForm } from "@/components/review-form";
+import {
+  ServerSectionHeader as SectionHeader,
+  ServerStarRating as StarRating,
+} from "@/components/home/server-ui";
 import type { Review } from "@/lib/types";
+
+const ReviewForm = dynamic(
+  () => import("@/components/review-form").then((m) => m.ReviewForm),
+  { ssr: false }
+);
 
 export function Testimonials({ reviews }: { reviews: Review[] }) {
   const { t } = useLocale();

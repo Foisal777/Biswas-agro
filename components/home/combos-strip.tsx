@@ -7,7 +7,10 @@ import { useCart } from "@/lib/cart";
 import { useLocale } from "@/lib/locale";
 import { useToast } from "@/lib/toast";
 import { money } from "@/lib/format";
-import { SectionHeader, ViewAll } from "@/components/ui";
+import {
+  ServerSectionHeader as SectionHeader,
+  ServerViewAll as ViewAll,
+} from "@/components/home/server-ui";
 import type { Combo } from "@/lib/types";
 
 export function CombosStrip({ combos }: { combos: Combo[] }) {

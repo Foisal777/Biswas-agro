@@ -238,7 +238,6 @@ export function SiteHeader({
           onClose={() => setMenuOpen(false)}
           onOpenCart={() => setCartOpen(true)}
           categories={categories}
-          user={user ? { name: user.name } : null}
         />
       ) : null}
 

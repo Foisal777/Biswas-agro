@@ -1,7 +1,8 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import {
   CalendarDays,
@@ -10,6 +11,7 @@ import {
   Headset,
   Info,
   Layers,
+  LogOut,
   MapPin,
   MessageSquare,
   MessageCircle,
@@ -17,6 +19,7 @@ import {
   Package,
   Percent,
   Search,
+  ShieldCheck,
   ShoppingBag,
   Sprout,
   Store,
@@ -24,10 +27,13 @@ import {
   Video,
   X,
 } from "lucide-react";
+import { useAuth } from "@/components/auth/auth-provider";
 import { nav } from "@/lib/site";
 import { useCart } from "@/lib/cart";
 import { useLocale } from "@/lib/locale";
+import { ADMIN_BASE } from "@/lib/paths";
 import { useStoreInfo } from "@/lib/store-info";
+import { useToast } from "@/lib/toast";
 import { Logo } from "./icon-logo";
 import { SearchBox } from "./shop/search-box";
 
@@ -92,22 +98,40 @@ export function MobileNav({
   onClose,
   onOpenCart,
   categories,
-  user,
 }: {
   open: boolean;
   onClose: () => void;
   /** opens the cart drawer that lives in the header */
   onOpenCart: () => void;
   categories: Cat[];
-  user: { name: string | null } | null;
 }) {
   const { t, toggle, locale } = useLocale();
+  const { user, signOut } = useAuth();
+  const toast = useToast();
+  const router = useRouter();
   const store = useStoreInfo();
   const pathname = usePathname();
   const cart = useCart();
   const [catsOpen, setCatsOpen] = useState(false);
   const [searching, setSearching] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
   const panelRef = useRef<HTMLElement | null>(null);
+
+  async function handleSignOut() {
+    if (signingOut) return;
+    setSigningOut(true);
+    try {
+      await signOut();
+      toast.success(t("লগআউট হয়েছে", "Signed out"));
+      onClose();
+      router.push("/");
+      router.refresh();
+    } catch (err) {
+      toast.error(t("লগআউট ব্যর্থ", "Sign-out failed"), (err as Error).message);
+    } finally {
+      setSigningOut(false);
+    }
+  }
 
   /* Escape closes; Tab is trapped inside; the page behind is locked. */
   useEffect(() => {
@@ -258,19 +282,32 @@ export function MobileNav({
         <div className="relative px-3 pb-1.5 pt-0.5">
           {user ? (
             <Link
-              href="/account"
+              href="/account/profile"
               onClick={onClose}
               className="mob-item flex items-center gap-2.5 rounded-2xl border border-white/80 bg-white/70 px-2.5 py-2 shadow-neu-xs transition hover:bg-white active:scale-[0.99]"
               style={{ ["--d" as string]: delay() }}
             >
-              <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-neu-accent text-[13px] font-bold text-white shadow-neu-accent-sm">
-                {(user.name ?? "গ").slice(0, 1)}
-              </span>
+              {user.avatarUrl ? (
+                <Image
+                  src={user.avatarUrl}
+                  alt={user.name ?? ""}
+                  width={32}
+                  height={32}
+                  unoptimized
+                  className="h-8 w-8 shrink-0 rounded-full object-cover"
+                />
+              ) : (
+                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-neu-accent text-[13px] font-bold text-white shadow-neu-accent-sm">
+                  {(user.name ?? user.email ?? "U").trim().charAt(0).toUpperCase()}
+                </span>
+              )}
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-[12.5px] font-semibold text-neu-ink">
                   {user.name ?? t("আমার অ্যাকাউন্ট", "My account")}
                 </span>
-                <span className="block truncate text-[10px] text-neu-muted">{t("অর্ডার, প্রোফাইল ও ঠিকানা", "Orders, profile & addresses")}</span>
+                <span className="block truncate text-[10px] text-neu-muted">
+                  {user.email ?? t("অর্ডার, প্রোফাইল ও ঠিকানা", "Orders, profile & addresses")}
+                </span>
               </span>
               <ChevronRight className="h-3.5 w-3.5 shrink-0 text-neu-accent" />
             </Link>
@@ -457,14 +494,23 @@ export function MobileNav({
 
           {/* signed-in shortcuts */}
           {user ? (
-            <section className="mt-3">
+            <section className="mt-2.5">
               <p
-                className="mob-item px-3 pb-1.5 pt-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-neu-faint"
+                className="mob-item px-2.5 pb-1 pt-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-neu-faint"
                 style={{ ["--d" as string]: delay() }}
               >
                 {t("আমার অ্যাকাউন্ট", "My account")}
               </p>
               <div className="space-y-0.5">
+                {user.isSeller || user.role === "seller" ? (
+                  <AccountLink
+                    href="/seller"
+                    onNavigate={onClose}
+                    Icon={Store}
+                    label={t("সেলার ড্যাশবোর্ড", "Seller dashboard")}
+                    delay={delay()}
+                  />
+                ) : null}
                 <AccountLink
                   href="/account/orders"
                   onNavigate={onClose}
@@ -479,6 +525,29 @@ export function MobileNav({
                   label={t("উইশলিস্ট", "Wishlist")}
                   delay={delay()}
                 />
+                {user.role === "admin" ? (
+                  <AccountLink
+                    href={ADMIN_BASE}
+                    onNavigate={onClose}
+                    Icon={ShieldCheck}
+                    label={t("অ্যাডমিন প্যানেল", "Admin panel")}
+                    delay={delay()}
+                  />
+                ) : null}
+                <button
+                  type="button"
+                  onClick={handleSignOut}
+                  disabled={signingOut}
+                  className="mob-item flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-[13px] font-medium text-[#c0392b] transition hover:bg-red-500/10 disabled:opacity-60"
+                  style={{ ["--d" as string]: delay() }}
+                >
+                  <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-red-500/10 text-[#c0392b]">
+                    <LogOut className="h-4 w-4" />
+                  </span>
+                  <span className="flex-1 truncate">
+                    {signingOut ? t("বের হচ্ছে…", "Signing out…") : t("লগআউট", "Log out")}
+                  </span>
+                </button>
               </div>
             </section>
           ) : null}
@@ -577,11 +646,11 @@ function AccountLink({
     <Link
       href={href}
       onClick={onNavigate}
-      className="mob-item flex items-center gap-3 rounded-2xl px-3 py-2.5 text-[14px] font-medium text-neu-ink/80 transition hover:bg-white/50 hover:text-neu-ink"
+      className="mob-item flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-[13px] font-medium text-neu-ink/80 transition hover:bg-white/50 hover:text-neu-ink"
       style={{ ["--d" as string]: delay }}
     >
-      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-white/60 text-neu-accent">
-        <Icon className="h-[17px] w-[17px]" />
+      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-white/60 text-neu-accent">
+        <Icon className="h-4 w-4" />
       </span>
       <span className="flex-1 truncate">{label}</span>
       <ChevronRight className="h-3.5 w-3.5 text-neu-faint" />
