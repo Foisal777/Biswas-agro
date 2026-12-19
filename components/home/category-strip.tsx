@@ -42,7 +42,9 @@ export function CategoryStrip({ categories }: { categories: StripCategory[] }) {
     let paused = false;
     let inView = false;
     let readyToScroll = false;
-    let maxScroll = Math.max(0, el.scrollWidth - el.clientWidth);
+    // Defer scrollWidth/clientWidth measurement until ResizeObserver/startDelay
+    // so mounting the strip never triggers a synchronous forced layout reflow.
+    let maxScroll = 0;
     let resume: ReturnType<typeof setTimeout> | undefined;
     let frame = 0;
     let last = 0;
@@ -81,7 +83,7 @@ export function CategoryStrip({ categories }: { categories: StripCategory[] }) {
        scrollLeft writes never compete with first paint / mobile Lighthouse TBT. */
     const startDelay = setTimeout(() => {
       readyToScroll = true;
-      schedule();
+      measure();
     }, 5000);
 
     const onVis = () => schedule();

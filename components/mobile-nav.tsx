@@ -186,7 +186,7 @@ export function MobileNav({
       aria-labelledby="mob-nav-title"
     >
       <button
-        className="mob-scrim absolute inset-0 bg-neu-ink/40 backdrop-blur-[3px]"
+        className="mob-scrim absolute inset-0 bg-neu-ink/35"
         onClick={onClose}
         aria-label={t("বন্ধ করুন", "Close menu")}
         tabIndex={-1}
@@ -195,95 +195,94 @@ export function MobileNav({
       <aside
         ref={panelRef}
         tabIndex={-1}
-        className="mob-drawer absolute inset-y-0 left-0 flex w-[90%] max-w-[400px] flex-col overflow-hidden rounded-r-[30px] border-r border-white/80 shadow-neu-lg"
+        className="mob-drawer absolute inset-y-0 left-0 flex w-[76%] min-w-[256px] max-w-[288px] flex-col overflow-hidden rounded-r-[24px] border-r border-white/80 shadow-neu-lg"
         style={{
           background: "linear-gradient(158deg, #F4F7FB 0%, #E9EEF6 45%, #E3E8F0 100%)",
           paddingTop: "env(safe-area-inset-top)",
         }}
       >
-        <div aria-hidden className="pointer-events-none absolute -left-16 -top-20 h-56 w-56 rounded-full bg-neu-accent/10 blur-[70px]" />
+        <div aria-hidden className="pointer-events-none absolute -left-16 -top-20 h-44 w-44 rounded-full bg-neu-accent/10 blur-[60px]" />
         <div
           aria-hidden
           className="pointer-events-none absolute inset-y-0 right-0 w-px bg-gradient-to-b from-transparent via-white/70 to-transparent"
         />
 
         {/* ── header ─────────────────────────────────────────────── */}
-        <div className="relative flex items-center justify-between gap-3 px-4 pb-2 pt-4">
-          <div className="flex min-h-[44px] min-w-0 items-center">
+        <div className="relative flex items-center justify-between gap-2 px-3 pb-1.5 pt-3">
+          <div className="flex min-h-[38px] min-w-0 items-center">
             {/* `showText` off: the wordmark is drawn here so the shop name
                 follows the admin panel, and the Logo's own link is not nested
                 inside another link. */}
-            <Logo size={38} href={null} showText={false} />
-            <div className="ml-2.5 min-w-0">
-              <h2 id="mob-nav-title" className="truncate text-[15px] font-bold leading-tight text-neu-ink">
+            <Logo size={32} href={null} showText={false} />
+            <div className="ml-2 min-w-0">
+              <h2 id="mob-nav-title" className="truncate text-[13.5px] font-bold leading-tight text-neu-ink">
                 {t(store.name, store.name_en)}
               </h2>
-              <p className="truncate text-[10px] text-neu-faint">
+              <p className="truncate text-[9.5px] text-neu-faint">
                 {t("খামার থেকে আপনার ঘরে", "Farm to family")}
               </p>
             </div>
           </div>
-          <div className="flex shrink-0 items-center gap-1.5">
+          <div className="flex shrink-0 items-center gap-1">
             {/* Language sits in the drawer HEADER, beside the close button:
                 no scrolling, no accordion, one tap. The sign says which
                 language you get, so a customer who cannot read Bangla can
                 find "English" immediately. */}
             <button
               onClick={toggle}
-              className="neu-raised flex h-11 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[11.5px] font-bold text-neu-accent-strong transition active:scale-95"
+              className="neu-raised flex h-9 shrink-0 items-center gap-1 rounded-full px-2 text-[10.5px] font-bold text-neu-accent-strong transition active:scale-95"
               aria-label={
                 locale === "bn"
                   ? "ভাষা পরিবর্তন করুন — English"
                   : "Change language — বাংলা"
               }
             >
-              <Globe className="h-4 w-4 shrink-0" />
+              <Globe className="h-3.5 w-3.5 shrink-0" />
               {/* The word is always visible, even on a 320 px phone: it names
                   the language the tap gives you, so "English" is readable to
-                  someone who cannot read the Bangla menu — which is the whole
-                  point of putting it here instead of under the link list. */}
+                  someone who cannot read the Bangla menu. */}
               <span className="whitespace-nowrap">{locale === "bn" ? "English" : "বাংলা"}</span>
             </button>
             <button
               data-autofocus
               onClick={onClose}
-              className="neu-icon-btn h-11 w-11 shrink-0"
+              className="neu-icon-btn h-9 w-9 shrink-0"
               aria-label={t("বন্ধ করুন", "Close menu")}
             >
-              <X className="h-[18px] w-[18px]" />
+              <X className="h-4 w-4" />
             </button>
           </div>
         </div>
 
         {/* ── account / sign-in ─────────────────────────────────── */}
-        <div className="relative px-4 pb-2 pt-1">
+        <div className="relative px-3 pb-1.5 pt-0.5">
           {user ? (
             <Link
               href="/account"
               onClick={onClose}
-              className="mob-item flex items-center gap-3 rounded-2xl border border-white/80 bg-white/70 px-3 py-2.5 shadow-neu-xs transition hover:bg-white active:scale-[0.99]"
+              className="mob-item flex items-center gap-2.5 rounded-2xl border border-white/80 bg-white/70 px-2.5 py-2 shadow-neu-xs transition hover:bg-white active:scale-[0.99]"
               style={{ ["--d" as string]: delay() }}
             >
-              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-neu-accent text-[14px] font-bold text-white shadow-neu-accent-sm">
+              <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-neu-accent text-[13px] font-bold text-white shadow-neu-accent-sm">
                 {(user.name ?? "গ").slice(0, 1)}
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-[13.5px] font-semibold text-neu-ink">
+                <span className="block truncate text-[12.5px] font-semibold text-neu-ink">
                   {user.name ?? t("আমার অ্যাকাউন্ট", "My account")}
                 </span>
-                <span className="block text-[10.5px] text-neu-muted">{t("অর্ডার, প্রোফাইল ও ঠিকানা", "Orders, profile & addresses")}</span>
+                <span className="block truncate text-[10px] text-neu-muted">{t("অর্ডার, প্রোফাইল ও ঠিকানা", "Orders, profile & addresses")}</span>
               </span>
-              <ChevronRight className="h-4 w-4 shrink-0 text-neu-accent" />
+              <ChevronRight className="h-3.5 w-3.5 shrink-0 text-neu-accent" />
             </Link>
           ) : (
             <div className="mob-item grid grid-cols-[1fr_auto] gap-1.5" style={{ ["--d" as string]: delay() }}>
-              <Link href="/login" onClick={onClose} className="btn-primary min-h-[46px] px-3 text-[13.5px]">
+              <Link href="/login" onClick={onClose} className="btn-primary min-h-[40px] px-2.5 text-[12.5px]">
                 {t("লগইন করুন", "Sign in")}
               </Link>
               <Link
                 href="/login?mode=signup"
                 onClick={onClose}
-                className="btn-outline min-h-[46px] px-4 text-[13.5px]"
+                className="btn-outline min-h-[40px] px-3 text-[12.5px]"
               >
                 {t("সাইন আপ", "Sign up")}
               </Link>
@@ -292,7 +291,7 @@ export function MobileNav({
         </div>
 
         {/* ── quick actions ─────────────────────────────────────── */}
-        <div className="relative grid grid-cols-4 gap-1.5 px-4 pb-2 pt-1">
+        <div className="relative grid grid-cols-4 gap-1 px-3 pb-1.5 pt-0.5">
           <QuickAction
             label={t("কার্ট", "Cart")}
             Icon={ShoppingBag}
@@ -309,7 +308,7 @@ export function MobileNav({
         </div>
 
         {/* ── search ─────────────────────────────────────────────── */}
-        <div className="relative px-4 pb-1.5">
+        <div className="relative px-3 pb-1">
           {searching ? (
             <div className="mob-item">
               <SearchBox autoFocus onSubmitted={onClose} />
@@ -317,54 +316,54 @@ export function MobileNav({
           ) : (
             <button
               onClick={() => setSearching(true)}
-              className="mob-item neu-inset-sm flex h-11 w-full items-center gap-2.5 rounded-2xl px-3.5 text-left text-[13px] text-neu-muted transition hover:text-neu-ink"
+              className="mob-item neu-inset-sm flex h-9 w-full items-center gap-2 rounded-xl px-3 text-left text-[12.5px] text-neu-muted transition hover:text-neu-ink"
               style={{ ["--d" as string]: delay() }}
             >
-              <Search className="h-4 w-4 shrink-0 text-neu-faint" />
+              <Search className="h-3.5 w-3.5 shrink-0 text-neu-faint" />
               {t("পণ্য খুঁজুন…", "Search products…")}
             </button>
           )}
         </div>
 
         {/* ── scrollable body ────────────────────────────────────── */}
-        <div className="mob-scroll relative flex-1 overflow-y-auto overscroll-contain px-4 pb-6">
+        <div className="mob-scroll relative flex-1 overflow-y-auto overscroll-contain px-3 pb-5">
           {/* categories accordion */}
           <button
             onClick={() => setCatsOpen((v) => !v)}
             aria-expanded={catsOpen}
             aria-controls="mob-categories"
-            className={`mob-item mt-1 flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left transition ${
+            className={`mob-item mt-1 flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left transition ${
               catsOpen ? "bg-white/80 shadow-neu-xs" : "hover:bg-white/50"
             }`}
             style={{ ["--d" as string]: delay() }}
           >
-            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-neu-accent-soft text-neu-accent-strong">
-              <ShoppingBag className="h-[17px] w-[17px]" />
+            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-neu-accent-soft text-neu-accent-strong">
+              <ShoppingBag className="h-4 w-4" />
             </span>
             <span className="min-w-0 flex-1">
-              <span className="block text-[14px] font-semibold text-neu-ink">{t("ক্যাটাগরি", "Categories")}</span>
-              <span className="block text-[11px] text-neu-muted">
+              <span className="block text-[13px] font-semibold text-neu-ink">{t("ক্যাটাগরি", "Categories")}</span>
+              <span className="block text-[10.5px] text-neu-muted">
                 {categories.length > 0
                   ? t(`${categories.length} টি বিভাগ`, `${categories.length} departments`)
                   : t("সব বিভাগ একসাথে", "Browse every department")}
               </span>
             </span>
             <ChevronRight
-              className={`h-4 w-4 shrink-0 text-neu-faint transition-transform duration-300 ${catsOpen ? "rotate-90" : ""}`}
+              className={`h-3.5 w-3.5 shrink-0 text-neu-faint transition-transform duration-300 ${catsOpen ? "rotate-90" : ""}`}
             />
           </button>
 
           <div className="mob-collapse" data-open={catsOpen}>
             <div>
-              <div id="mob-categories" className="grid grid-cols-2 gap-1.5 px-1 pb-2 pt-2">
+              <div id="mob-categories" className="grid grid-cols-2 gap-1 px-0.5 pb-1.5 pt-1.5">
                 {categories.map((c) => (
                   <Link
                     key={c.slug}
                     href={`/categories/${c.slug}`}
                     onClick={onClose}
-                    className="flex min-h-[44px] items-center gap-2 rounded-xl border border-white/70 bg-white/45 px-2.5 py-2 text-[12.5px] text-neu-ink transition hover:border-neu-accent/40 hover:bg-white/80 hover:text-neu-accent-strong active:scale-[0.98]"
+                    className="flex min-h-[38px] items-center gap-1.5 rounded-xl border border-white/70 bg-white/45 px-2 py-1.5 text-[11.5px] text-neu-ink transition hover:border-neu-accent/40 hover:bg-white/80 hover:text-neu-accent-strong active:scale-[0.98]"
                   >
-                    <span className="text-base leading-none" aria-hidden>
+                    <span className="text-sm leading-none" aria-hidden>
                       {c.icon ?? "🌿"}
                     </span>
                     <span className="line-clamp-2 leading-tight">{t(c.name_bn, c.name_en)}</span>
@@ -373,7 +372,7 @@ export function MobileNav({
                 <Link
                   href="/categories"
                   onClick={onClose}
-                  className="col-span-2 mt-0.5 flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-neu-accent-soft px-2.5 py-2 text-[12px] font-semibold text-neu-accent-strong transition hover:bg-neu-accent hover:text-white"
+                  className="col-span-2 mt-0.5 flex min-h-[38px] items-center justify-center gap-1 rounded-xl bg-neu-accent-soft px-2 py-1.5 text-[11.5px] font-semibold text-neu-accent-strong transition hover:bg-neu-accent hover:text-white"
                 >
                   {t("সব ক্যাটাগরি দেখুন", "View all categories")}
                   <ChevronRight className="h-3.5 w-3.5" />
@@ -382,41 +381,38 @@ export function MobileNav({
             </div>
           </div>
 
-          {/* Live farms sits directly below the Categories accordion (it used
-              to be the last link of the "খামার" group, far down the menu). It
-              is the one thing that sets this shop apart, so it gets its own
-              full-width row with a live dot instead of a 14 px text link. */}
+          {/* Live farms */}
           <Link
             href="/live"
             onClick={onClose}
             aria-current={isActive("/live") ? "page" : undefined}
-            className={`mob-item mt-1.5 flex w-full items-center gap-3 rounded-2xl border px-3 py-2.5 text-left transition active:scale-[0.99] ${
+            className={`mob-item mt-1 flex w-full items-center gap-2.5 rounded-xl border px-2.5 py-2 text-left transition active:scale-[0.99] ${
               isActive("/live")
                 ? "border-neu-accent/40 bg-neu-accent-soft shadow-neu-xs"
                 : "border-white/70 bg-white/60 hover:bg-white"
             }`}
             style={{ ["--d" as string]: delay() }}
           >
-            <span className="relative grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-neu-accent-soft text-neu-accent-strong">
-              <Video className="h-[17px] w-[17px]" />
+            <span className="relative grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-neu-accent-soft text-neu-accent-strong">
+              <Video className="h-4 w-4" />
               <span className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-red-500 ring-2 ring-white" />
             </span>
             <span className="min-w-0 flex-1">
-              <span className="block text-[14px] font-semibold text-neu-ink">
+              <span className="block text-[13px] font-semibold text-neu-ink">
                 {t("লাইভ খামার", "Live farms")}
               </span>
-              <span className="block text-[11px] text-neu-muted">
+              <span className="block truncate text-[10.5px] text-neu-muted">
                 {t("ক্যামেরায় সরাসরি দেখুন", "Watch the farms live")}
               </span>
             </span>
-            <ChevronRight className="h-4 w-4 shrink-0 text-neu-faint" />
+            <ChevronRight className="h-3.5 w-3.5 shrink-0 text-neu-faint" />
           </Link>
 
           {/* grouped links */}
           {GROUPS.filter((g) => g.items.length > 0).map((group) => (
-            <section key={group.titleBn} className="mt-3">
+            <section key={group.titleBn} className="mt-2.5">
               <p
-                className="mob-item px-3 pb-1.5 pt-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-neu-faint"
+                className="mob-item px-2.5 pb-1 pt-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-neu-faint"
                 style={{ ["--d" as string]: delay() }}
               >
                 {t(group.titleBn, group.titleEn)}
@@ -430,7 +426,7 @@ export function MobileNav({
                       href={href}
                       onClick={onClose}
                       aria-current={active ? "page" : undefined}
-                      className={`mob-item group relative flex items-center gap-3 rounded-2xl px-3 py-2.5 transition active:scale-[0.99] ${
+                      className={`mob-item group relative flex items-center gap-2.5 rounded-xl px-2.5 py-2 transition active:scale-[0.99] ${
                         active ? "bg-neu-raised text-neu-accent-strong shadow-neu-xs" : "text-neu-ink/80 hover:bg-white/50 hover:text-neu-ink"
                       }`}
                       style={{ ["--d" as string]: delay() }}
@@ -442,15 +438,15 @@ export function MobileNav({
                         />
                       ) : null}
                       <span
-                        className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl transition-colors ${
+                        className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg transition-colors ${
                           active
                             ? "bg-neu-accent-soft text-neu-accent-strong"
                             : "bg-white/60 text-neu-accent/70 group-hover:bg-neu-accent-soft group-hover:text-neu-accent-strong"
                         }`}
                       >
-                        <Icon className="h-[17px] w-[17px]" />
+                        <Icon className="h-4 w-4" />
                       </span>
-                      <span className="min-w-0 flex-1 truncate text-[14px] font-medium">{t(labelBn, labelEn)}</span>
+                      <span className="min-w-0 flex-1 truncate text-[13px] font-medium">{t(labelBn, labelEn)}</span>
                       <ChevronRight className="h-3.5 w-3.5 shrink-0 text-neu-faint transition-transform duration-300 group-hover:translate-x-0.5 group-hover:text-neu-accent" />
                     </Link>
                   );
@@ -526,14 +522,14 @@ function QuickAction({
   delay: string;
 }) {
   const className =
-    "mob-item relative flex flex-col items-center gap-1 rounded-2xl border border-white/80 bg-white/60 px-1 py-2 text-[10.5px] font-medium text-neu-ink shadow-neu-xs transition hover:bg-white active:scale-[0.97]";
+    "mob-item relative flex flex-col items-center gap-1 rounded-xl border border-white/80 bg-white/60 px-0.5 py-1.5 text-[10px] font-medium text-neu-ink shadow-neu-xs transition hover:bg-white active:scale-[0.97]";
 
   const body = (
     <>
-      <span className="relative grid h-9 w-9 place-items-center rounded-xl bg-neu-accent-soft text-neu-accent-strong">
-        <Icon className="h-[17px] w-[17px]" />
+      <span className="relative grid h-8 w-8 place-items-center rounded-lg bg-neu-accent-soft text-neu-accent-strong">
+        <Icon className="h-4 w-4" />
         {badge ? (
-          <span className="absolute -right-1.5 -top-1.5 grid h-[17px] min-w-[17px] place-items-center rounded-full bg-neu-ink px-1 text-[9px] font-bold leading-none text-white">
+          <span className="absolute -right-1 -top-1 grid h-4 min-w-4 place-items-center rounded-full bg-neu-ink px-1 text-[9px] font-bold leading-none text-white">
             {badge}
           </span>
         ) : null}
