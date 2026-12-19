@@ -1,41 +1,26 @@
 "use client";
 
 import { useEffect } from "react";
+import { isChunkLoadError, recoverFromStaleChunks } from "@/lib/chunk-recovery";
 
 /* ==========================================================================
-   Service-worker registration
+   Service-worker registration & stale-chunk recovery
    --------------------------------------------------------------------------
-   • only in production builds (a dev SW caches HMR chunks and fights you)
-   • never registers inside the Capacitor shell (file:// has no SW support)
-
-   THE PART THAT MATTERS: GETTING A STUCK VISITOR OUT
-   --------------------------------------------------------------------------
-   The worker (now `app/sw.js/sw.js`, served through app/sw.js/route.ts so its
-   cache name carries the deployment id) used to serve build chunks out of a
-   cache named by a hand-written constant. After a deploy the HTML was new but the chunks
-   were the previous build's, so React failed while hydrating and every page
-   showed "কিছু একটা ভুল হয়েছে" until site data was cleared by hand. A hard
-   refresh did not help — the worker answered before the network did.
-
-   Two safeguards live here, because the worker alone cannot rescue a browser
-   that is already running the broken version:
-
-     1. BUILD ID WATCH — `NEXT_PUBLIC_BUILD_ID` (next.config.ts falls back to
-        Vercel's commit SHA, then to a timestamp) is compared with the last one
-        this browser saw. A change means a new deployment: unregister every
-        worker, delete every cache, and reload once. That is a one-time cost per
-        deploy for users who have the PWA installed, and it guarantees they are
-        never a chunk version behind.
-
-     2. RECOVERY ON ERROR — if the app throws during the first few seconds and
-        a worker is controlling the page, the most likely cause is exactly this
-        class of mismatch. We do the same cleanup and reload once (guarded by
-        sessionStorage so a genuine bug cannot become a reload loop). The
-        error boundary stays the last resort instead of the first responder.
-
-   Registration itself now waits for `load`, asks for `updateViaCache: "none"`
-   so `sw.js` is re-fetched from the network rather than HTTP-cached, and
-   activates a waiting worker immediately.
+   • Only in production builds (a dev SW caches HMR chunks and fights you)
+   • Never registers inside the Capacitor shell (file:// has no SW support)
+   • Keeps one healthy worker active instead of unregistering/reloading on
+     every deploy or activation:
+       1. BUILD ID WATCH: when `NEXT_PUBLIC_BUILD_ID` advances, delete only
+          stale `ba-*` caches and update the worker in place. The browser is
+          already running the new build's HTML and chunks, so no full-page
+          reload is needed.
+       2. CHUNK-ERROR RECOVERY: if a `/_next/static/` script fails to load or
+          a genuine chunk-load error fires during boot (while a SW controls the
+          page), delegate to `recoverFromStaleChunks()` (guarded to once per
+          build by `sessionStorage`).
+       3. `sw-activated`: only clear caches that do not belong to the newly
+          activated shell — never unregister the new worker or force a reload
+          mid-interaction.
    ========================================================================== */
 
 declare global {
@@ -45,144 +30,103 @@ declare global {
 }
 
 const BUILD_KEY = "ba_build_id";
-const RECOVERY_KEY = "ba_sw_recovery";
 
 /** The deployment this page was built for. Regenerated on every build. */
 const BUILD_ID = process.env.NEXT_PUBLIC_BUILD_ID ?? "dev";
+const CURRENT_SHELL = `ba-${BUILD_ID}`;
 
-async function purgeEverything() {
-  if ("serviceWorker" in navigator) {
-    const regs = await navigator.serviceWorker.getRegistrations().catch(() => []);
-    await Promise.all(regs.map((r) => r.unregister().catch(() => false)));
-  }
-  if ("caches" in window) {
-    const keys = await caches.keys().catch(() => [] as string[]);
-    await Promise.all(keys.map((k) => caches.delete(k).catch(() => false)));
-  }
+async function pruneStaleCaches(keepPrefix: string) {
+  if (!("caches" in window)) return;
+  const keys = await caches.keys().catch(() => [] as string[]);
+  await Promise.all(
+    keys
+      .filter((k) => k.startsWith("ba-") && !k.startsWith(keepPrefix))
+      .map((k) => caches.delete(k).catch(() => false))
+  );
 }
 
 export function PWARegister() {
   useEffect(() => {
     if (typeof window === "undefined") return;
     if (!("serviceWorker" in navigator)) return;
-    // Dev builds must never register: HMR chunks are not content-hashed.
     if (process.env.NODE_ENV !== "production") return;
     if (window.Capacitor?.isNativePlatform?.()) return;
 
-    /* ── 1. a new deployment invalidates every worker and cache ─────────── */
+    /* ── 1. record new build and prune older ba-* caches in place ───────── */
     let lastSeen: string | null = null;
     try {
       lastSeen = window.localStorage.getItem(BUILD_KEY);
       window.localStorage.setItem(BUILD_KEY, BUILD_ID);
     } catch {
-      /* storage blocked — fall through to the normal registration path */
+      /* storage blocked — continue normally */
     }
-
     if (lastSeen && lastSeen !== BUILD_ID) {
-      // One reload per deploy. `purgeEverything` is awaited before it so the
-      // next request is guaranteed to come from the network.
-      void purgeEverything().then(() => {
-        window.location.reload();
-      });
-      return;
+      void pruneStaleCaches(CURRENT_SHELL);
     }
 
-    /* ── 2. an error right after boot with a worker in control = mismatch ─ */
-    const onEarlyError = () => {
-      if (!navigator.serviceWorker.controller) return;
-      try {
-        if (window.sessionStorage.getItem(RECOVERY_KEY) === BUILD_ID) return;
-        window.sessionStorage.setItem(RECOVERY_KEY, BUILD_ID);
-      } catch {
-        return;
-      }
-      void purgeEverything().then(() => window.location.reload());
-    };
-    const timer = window.setTimeout(() => {
-      // After the app is interactive, an error is a real bug, not a stale chunk.
-      window.removeEventListener("error", onEarlyError);
-    }, 8000);
-    window.addEventListener("error", onEarlyError);
-    window.addEventListener("unhandledrejection", onEarlyError);
-    // A chunk that fails to load arrives as a resource error, which does not
-    // fire on `window` — this listener is added in the capture phase below.
-
-    /* ── 3. the worker says it just took over ──────────────────────────────
-       `sw.js` posts { type: "sw-activated", shell } from its activate handler,
-       with a comment saying the page should offer a single reload. Nothing was
-       listening, so a newly activated worker changed nothing for the visitor
-       until they happened to reload — the stale page stayed stale. This is that
-       missing listener: if a DIFFERENT worker now controls a page that this
-       component loaded under another one, one reload applies it. */
-    const onWorkerMessage = (event: MessageEvent) => {
-      if (!event.data || event.data.type !== "sw-activated") return;
-      const activated = String(event.data.shell ?? "");
-      if (!activated) return;
-      /* Only reload when the shell this page was built for does not match the
-         one that just activated — the normal first install posts the same one
-         and must not cause a gratuitous reload. */
-      try {
-        if (window.sessionStorage.getItem(RECOVERY_KEY) === BUILD_ID) return;
-        window.sessionStorage.setItem(RECOVERY_KEY, BUILD_ID);
-      } catch {
-        return;
-      }
-      void purgeEverything().then(() => window.location.reload());
-    };
-    if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.addEventListener("message", onWorkerMessage);
-    }
-
-    const register = () => {
-      navigator.serviceWorker
-        .register("/sw.js", { scope: "/", updateViaCache: "none" })
-        .then((registration) => {
-          /* A worker that is installed but waiting will not take over until
-             every tab closes; that is the state that keeps serving the old
-             build. Activate it now. */
-          registration.waiting?.postMessage({ type: "skip-waiting" });
-          registration.addEventListener("updatefound", () => {
-            const worker = registration.installing;
-            worker?.addEventListener("statechange", () => {
-              if (worker.state === "activated" && navigator.serviceWorker.controller) {
-                // A fresh worker is now in control; one reload applies it.
-                try {
-                  if (window.sessionStorage.getItem(RECOVERY_KEY) === BUILD_ID) return;
-                  window.sessionStorage.setItem(RECOVERY_KEY, BUILD_ID);
-                } catch {
-                  return;
-                }
-                window.location.reload();
-              }
-            });
-          });
-        })
-        .catch((error) => console.warn("[pwa] service worker registration failed:", error));
+    /* ── 2. recover only on genuine chunk-load failures ─────────────────── */
+    const recoverIfChunkMismatch = (reason?: unknown) => {
+      if (reason !== undefined && !isChunkLoadError(reason)) return;
+      // Guarded to once per build in sessionStorage; also rescues stale
+      // deploy-transition tabs on routes bypassed by the SW (e.g. /login).
+      void recoverFromStaleChunks();
     };
 
-    /* Chunk-load failures surface as `error` events on the <script> element and
-       do not bubble; capture gets them anyway. This is the exact signature of a
-       stale-chunk mismatch, so it uses the same recovery. */
+    const onWindowError = (event: ErrorEvent) => {
+      recoverIfChunkMismatch(event.error ?? event.message);
+    };
+    const onUnhandledRejection = (event: PromiseRejectionEvent) => {
+      recoverIfChunkMismatch(event.reason);
+    };
     const onResourceError = (event: Event) => {
       const target = event.target as HTMLElement | null;
       if (!target || target.tagName !== "SCRIPT") return;
       const src = (target as HTMLScriptElement).src || "";
       if (!src.includes("/_next/static/")) return;
-      onEarlyError();
+      recoverIfChunkMismatch();
     };
+
+    const timer = window.setTimeout(() => {
+      window.removeEventListener("error", onWindowError);
+      window.removeEventListener("unhandledrejection", onUnhandledRejection);
+    }, 8000);
+    window.addEventListener("error", onWindowError);
+    window.addEventListener("unhandledrejection", onUnhandledRejection);
     window.addEventListener("error", onResourceError, true);
+
+    /* ── 3. prune caches when a newer worker takes over ─────────────────── */
+    const onWorkerMessage = (event: MessageEvent) => {
+      if (!event.data || event.data.type !== "sw-activated") return;
+      const activated = String(event.data.shell ?? "");
+      if (!activated || !activated.startsWith("ba-") || activated === CURRENT_SHELL) return;
+      // Keep the newly activated worker registered and let it serve future
+      // navigations cleanly instead of thrashing the current tab.
+      void pruneStaleCaches(activated);
+    };
+    navigator.serviceWorker.addEventListener("message", onWorkerMessage);
+
+    const register = () => {
+      navigator.serviceWorker
+        .register("/sw.js", { scope: "/", updateViaCache: "none" })
+        .then((registration) => {
+          registration.waiting?.postMessage({ type: "skip-waiting" });
+          if (lastSeen && lastSeen !== BUILD_ID) {
+            void registration.update().catch(() => undefined);
+          }
+        })
+        .catch((error) => console.warn("[pwa] service worker registration failed:", error));
+    };
 
     if (document.readyState === "complete") register();
     else window.addEventListener("load", register, { once: true });
 
     return () => {
       window.clearTimeout(timer);
-      window.removeEventListener("error", onEarlyError);
-      window.removeEventListener("unhandledrejection", onEarlyError);
+      window.removeEventListener("error", onWindowError);
+      window.removeEventListener("unhandledrejection", onUnhandledRejection);
       window.removeEventListener("error", onResourceError, true);
-      if ("serviceWorker" in navigator) {
-        navigator.serviceWorker.removeEventListener("message", onWorkerMessage);
-      }
+      window.removeEventListener("load", register);
+      navigator.serviceWorker.removeEventListener("message", onWorkerMessage);
     };
   }, []);
 
