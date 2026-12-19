@@ -35,7 +35,11 @@ export function HomeCartDelegator() {
 
   useEffect(() => {
     const onClick = (ev: MouseEvent) => {
-      const target = ev.target as HTMLElement | null;
+      const rawTarget = ev.target;
+      const target =
+        rawTarget instanceof Element
+          ? rawTarget
+          : (rawTarget as Node | null)?.parentElement ?? null;
       if (!target) return;
 
       const decBtn = target.closest<HTMLButtonElement>("button[data-qa-dec]");

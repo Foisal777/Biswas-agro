@@ -40,9 +40,11 @@ export function AuthProvider({
   children: ReactNode;
 }) {
   const [user, setUser] = useState<SessionUser | null>(initialUser);
-  const [loading, setLoading] = useState(
-    !initialUser && isSupabasePublicConfigured && hasSupabaseSessionCookie()
-  );
+  /* Always start `false` so SSR HTML and initial client hydration match even
+     when a browser carries an `sb-*-auth-token` cookie (storefront layouts pass
+     `initialUser={null}` for edge caching). Reading `document.cookie` inside
+     `useState` caused React hydration mismatch #418 on logged-in visits. */
+  const [loading, setLoading] = useState(false);
 
   /*
    * "এই ডিভাইসে লগইন রাখুন" unchecked → session-only login.
@@ -129,6 +131,7 @@ export function AuthProvider({
       return;
     }
 
+    if (!initialUserId) setLoading(true);
     let disposed = false;
     let unsubscribe: (() => void) | null = null;
 

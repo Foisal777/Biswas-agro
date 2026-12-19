@@ -13,16 +13,24 @@ import {
   ShoppingBag,
 } from "lucide-react";
 import { useCart } from "@/lib/cart";
+import { isChunkLoadError, recoverFromStaleChunks } from "@/lib/chunk-recovery";
 import { useLocale } from "@/lib/locale";
 import { nav } from "@/lib/site";
 import { UserMenu } from "./account/user-menu";
 import { SearchBox } from "./shop/search-box";
 
+function retryChunk<T>(loader: () => Promise<T>): Promise<T> {
+  return loader().catch((err) => {
+    if (isChunkLoadError(err)) void recoverFromStaleChunks();
+    throw err;
+  });
+}
+
 /* Drawers stay off the initial layout JS bundle until first open. */
-const CartDrawer = dynamic(() => import("./cart-drawer").then((m) => m.CartDrawer), {
+const CartDrawer = dynamic(() => retryChunk(() => import("./cart-drawer").then((m) => m.CartDrawer)), {
   ssr: false,
 });
-const MobileNav = dynamic(() => import("./mobile-nav").then((m) => m.MobileNav), {
+const MobileNav = dynamic(() => retryChunk(() => import("./mobile-nav").then((m) => m.MobileNav)), {
   ssr: false,
 });
 

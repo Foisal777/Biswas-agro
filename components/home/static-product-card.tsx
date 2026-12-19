@@ -109,7 +109,7 @@ export function StaticProductCard({ product }: { product: CardProduct }) {
                 aria-disabled={soldOut}
                 className="btn-primary btn-sm !px-3.5 !py-2.5 whitespace-nowrap aria-disabled:opacity-80"
               >
-                <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                <svg className="pointer-events-none h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                   <use href="#ba-bag" />
                 </svg>
                 <span data-qa-label="" className="sr-only sm:not-sr-only">
