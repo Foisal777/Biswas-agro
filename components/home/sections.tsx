@@ -2,8 +2,11 @@ import { REMOTE_IMAGES } from "@/lib/remote-images";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, Clock, ShieldCheck, Snowflake } from "lucide-react";
-import { ProductGrid } from "@/components/product-card";
-import { SectionHeader, ViewAll } from "@/components/ui";
+import { StaticProductCard } from "@/components/home/static-product-card";
+import {
+  ServerSectionHeader as SectionHeader,
+  ServerViewAll as ViewAll,
+} from "@/components/home/server-ui";
 import dynamic from "next/dynamic";
 import { LocalizedText } from "@/components/i18n/localized-text";
 import { TrustStrip } from "@/components/home/trust-strip";
@@ -167,7 +170,11 @@ export function FeaturedProducts({
         action={<ViewAll href="/products" label="সব পণ্য" />}
       />
       {products.length ? (
-        <ProductGrid products={products.map(toCardProduct)} />
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4">
+          {products.map((p) => (
+            <StaticProductCard key={p.id} product={toCardProduct(p)} />
+          ))}
+        </div>
       ) : (
         <p className="rounded-xl border border-dashed border-neu-line/70 p-8 text-center text-[13.5px] text-sand-100/70">
           <LocalizedText
@@ -248,7 +255,11 @@ export function FreshPicks({ products }: { products: Product[] }) {
         subtitle="মৌসুমের সেরা সংগ্রহ — সীমিত সময়ের জন্য।"
         action={<ViewAll href="/products?sort=newest" label="সব নতুন" />}
       />
-      <ProductGrid products={products.map(toCardProduct)} />
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4">
+        {products.map((p) => (
+          <StaticProductCard key={p.id} product={toCardProduct(p)} />
+        ))}
+      </div>
     </section></Reveal>
     </>
   );

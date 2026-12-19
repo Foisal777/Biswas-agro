@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 
-import { ProductCard } from "@/components/product-card";
+import { StaticProductCard } from "@/components/home/static-product-card";
 import { getCategories, getProducts } from "@/lib/data";
 import { toBn } from "@/lib/format";
 import { toCardProduct } from "@/lib/types";
@@ -97,7 +97,7 @@ export async function CategoryRails() {
             {/* 2 columns on a phone, 4 on a laptop — balanced rows with lower DOM weight. */}
             <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
               {items.slice(0, PER_RAIL).map((product) => (
-                <ProductCard key={product.id} product={toCardProduct(product)} />
+                <StaticProductCard key={product.id} product={toCardProduct(product)} />
               ))}
             </div>
           </div>
