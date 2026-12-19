@@ -335,7 +335,7 @@ export function AdminShell({
 
       <div className="min-w-0 flex-1">
         <header
-          className="sticky top-0 z-40 px-3 pt-3 sm:px-5"
+          className="sticky top-0 z-40 bg-neu-bg px-3 pb-1.5 pt-3 sm:px-5"
           style={{ paddingTop: "max(0.75rem, env(safe-area-inset-top))" }}
         >
           <div className="neu-bar flex h-14 items-center gap-2.5 rounded-xl px-3 sm:px-4">
