@@ -39,14 +39,22 @@ export function CategoryStrip({ categories }: { categories: StripCategory[] }) {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 
     let paused = false;
-    let inView = true;
+    let inView = false;
+    let readyToScroll = false;
     let maxScroll = Math.max(0, el.scrollWidth - el.clientWidth);
     let resume: ReturnType<typeof setTimeout> | undefined;
     let frame = 0;
     let last = 0;
 
     const schedule = () => {
-      if (!frame && inView && !paused && maxScroll > 0 && document.visibilityState === "visible") {
+      if (
+        !frame &&
+        readyToScroll &&
+        inView &&
+        !paused &&
+        maxScroll > 0 &&
+        document.visibilityState === "visible"
+      ) {
         frame = requestAnimationFrame(tick);
       }
     };
@@ -68,6 +76,13 @@ export function CategoryStrip({ categories }: { categories: StripCategory[] }) {
         : null;
     io?.observe(el);
 
+    /* Wait until the initial load settles before starting gentle drift so
+       scrollLeft writes never compete with first paint / mobile Lighthouse TBT. */
+    const startDelay = setTimeout(() => {
+      readyToScroll = true;
+      schedule();
+    }, 5000);
+
     const onVis = () => schedule();
     document.addEventListener("visibilitychange", onVis);
 
@@ -85,7 +100,7 @@ export function CategoryStrip({ categories }: { categories: StripCategory[] }) {
 
     const tick = (now: number) => {
       frame = 0;
-      if (paused || !inView || maxScroll <= 0 || document.visibilityState !== "visible") return;
+      if (!readyToScroll || paused || !inView || maxScroll <= 0 || document.visibilityState !== "visible") return;
       if (now - last > 32) {
         last = now;
         el.scrollLeft += 0.6;
@@ -100,10 +115,10 @@ export function CategoryStrip({ categories }: { categories: StripCategory[] }) {
     el.addEventListener("pointerleave", release, { passive: true });
     el.addEventListener("focusin", hold);
     el.addEventListener("focusout", release);
-    schedule();
 
     return () => {
       cancelAnimationFrame(frame);
+      clearTimeout(startDelay);
       if (resume) clearTimeout(resume);
       ro?.disconnect();
       io?.disconnect();
@@ -167,6 +182,8 @@ export function CategoryStrip({ categories }: { categories: StripCategory[] }) {
                 <img
                   src={c.image}
                   alt=""
+                  width={44}
+                  height={44}
                   loading="lazy"
                   decoding="async"
                   className="h-full w-full object-cover"
