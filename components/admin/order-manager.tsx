@@ -329,15 +329,15 @@ export function OrderManager({
             <tbody className="divide-y divide-white/[0.04]">
               {filtered.map((o) => (
                 <tr key={o.id} className="cursor-pointer hover:bg-white/[0.02]" onClick={() => setSelected(o)}>
-                  <td className="px-3 py-2.5">
-                    <p className="font-mono text-[11px] text-leaf-200">{o.order_no}</p>
+                  <td className="whitespace-nowrap px-3 py-2.5">
+                    <p className="font-mono text-[11px] font-semibold text-leaf-200">{o.order_no}</p>
                     <p className="text-[9.5px] text-sand-100/30">{formatDateTimeBn(o.created_at)}</p>
                   </td>
-                  <td className="px-2 py-2.5">
+                  <td className="whitespace-nowrap px-2 py-2.5">
                     <p className="truncate">{o.customer_name}</p>
                     <p className="text-[9.5px] text-sand-100/30">{o.phone}</p>
                   </td>
-                  <td className="px-2 py-2.5">
+                  <td className="whitespace-nowrap px-2 py-2.5">
                     <p>{o.district}</p>
                     <p className="text-[9.5px] text-sand-100/30">{o.upazila}</p>
                   </td>

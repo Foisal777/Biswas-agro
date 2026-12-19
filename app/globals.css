@@ -325,7 +325,7 @@
 
   /* Floating navigation bar */
   .neu-bar {
-    background-image: linear-gradient(145deg, rgba(238, 242, 248, 0.94) 0%, rgba(227, 232, 240, 0.94) 100%);
+    background-image: linear-gradient(145deg, rgba(238, 242, 248, 0.99) 0%, rgba(227, 232, 240, 0.99) 100%);
     border: 1px solid rgba(255, 255, 255, 0.85);
     box-shadow:
       10px 10px 26px rgba(163, 177, 198, 0.45),
@@ -1755,17 +1755,30 @@ svg {
   }
 }
 
-/* Momentum scrolling + contained overscroll for drawers and chip strips */
-.overflow-y-auto,
-.overflow-x-auto {
+/* Momentum scrolling + axis-scoped overscroll:
+   - Vertical drawers/modals (.overflow-y-auto) contain vertical overscroll so
+     scrolling inside a modal never drags the page underneath.
+   - Horizontal tables & chip strips (.overflow-x-auto, .table-scroll) ONLY
+     contain X overscroll (preventing accidental browser back/forward swipes)
+     and MUST allow Y scroll gestures to chain straight to the page — setting
+     `overscroll-behavior: contain` on them trapped vertical touch scrolling
+     whenever a user touched the middle of a table on mobile. */
+.overflow-x-auto,
+.table-scroll {
   -webkit-overflow-scrolling: touch;
-  overscroll-behavior: contain;
+  overscroll-behavior-x: contain;
+  overscroll-behavior-y: auto;
+  touch-action: pan-x pan-y;
+}
+
+.overflow-y-auto {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: contain;
 }
 
 /* Any table scrolls within its own wrapper on small screens */
 .table-scroll {
   overflow-x: auto;
-  -webkit-overflow-scrolling: touch;
   max-width: 100%;
 }
 /* Admin tables already sit in overflow-x-auto wrappers; the wrapper must
