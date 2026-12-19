@@ -12,7 +12,6 @@ import {
   Clock,
   MessageCircle,
   Phone,
-  CreditCard,
   Landmark,
   Lock,
   MapPin,
@@ -466,17 +465,19 @@ export function CheckoutFlow({
 
   /** The single CTA in the sticky summary walks the three steps. */
   function advance() {
-    if (step === 1) {
-      if (validateStep1()) {
-        /* Fire and forget: the address is saved while the customer is already
-           choosing a payment method. A failed save must not stop the order. */
-        void persistAddress();
-        setStep(2);
-      } else {
-        toast.error(t("ঠিকানা পূরণ করুন", "Complete your address"), t("প্রয়োজনীয় ঘরগুলো দিন", "Fill in the required fields"));
+      // Scroll to top of the active step so mobile users immediately see it.
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      if (step === 1) {
+        if (validateStep1()) {
+          /* Fire and forget: the address is saved while the customer is already
+             choosing a payment method. A failed save must not stop the order. */
+          void persistAddress();
+          setStep(2);
+        } else {
+          toast.error(t("ঠিকানা পূরণ করুন", "Complete your address"), t("প্রয়োজনীয় ঘরগুলো দিন", "Fill in the required fields"));
+        }
+        return;
       }
-      return;
-    }
     if (step === 2) {
       if (!payment) {
         toast.error(t("পেমেন্ট মাধ্যম বেছে নিন", "Pick a payment method"));
@@ -543,9 +544,9 @@ export function CheckoutFlow({
       const { order_no } = json.data;
       cart.clear();
 
-      // COD needs no payment step; every other method shows the receiving
-      // number + instructions on the payment page.
-      if (payment === "cod") {
+      // COD needs no payment step; every other method redirects straight to
+      // our SSLCommerz / bKash-style payment gateway page.
+      if (payment === "cod" || selectedMethod?.kind === "cod") {
         window.location.href = `/order-success?order=${order_no}`;
       } else {
         window.location.href = `/payment/${encodeURIComponent(payment)}?order=${order_no}`;
@@ -604,8 +605,8 @@ export function CheckoutFlow({
           </h1>
           <p className="mt-2 max-w-2xl text-[13px] leading-relaxed text-neu-muted">
             {t(
-              "তিনটি ধাপে শেষ — ঠিকানা, পেমেন্ট মাধ্যম, তারপর নিশ্চিতকরণ। পেমেন্টের তথ্য আমরা কখনো সংরক্ষণ করি না।",
-              "Three short steps — address, payment method, then confirm. We never store your payment details."
+              "৪টি সহজ ধাপে শেষ — ঠিকানা, পেমেন্ট মাধ্যম, অর্ডার রিভিউ এবং নিশ্চিতকরণ। পেমেন্টের তথ্য আমরা কখনো সংরক্ষণ করি না।",
+              "Four simple steps — address, payment method, review, then confirm. We never store your payment details."
             )}
           </p>
         </div>
@@ -672,25 +673,31 @@ export function CheckoutFlow({
 
       {/* ── main grid ──────────────────────────────────────────────────── */}
       <div className="mx-auto grid max-w-[1180px] grid-cols-1 gap-6 px-3 py-6 sm:px-6 lg:grid-cols-[1fr_390px]">
-        {/* LEFT: the three steps */}
+        {/* LEFT: true single-step focused wizard (only active step renders) */}
         <div className="flex flex-col gap-5">
-          {/* ── 1. delivery address ─────────────────────────────────────── */}
-          <section className={`card overflow-hidden transition-opacity ${step !== 1 ? "opacity-70" : ""}`}>
+          {step > 1 ? (
+            <button
+              type="button"
+              onClick={() => {
+                setStep((s) => (s > 1 ? ((s - 1) as Step) : 1));
+                window.scrollTo({ top: 0, behavior: "smooth" });
+              }}
+              className="inline-flex w-fit items-center gap-1 text-[12.5px] font-semibold text-neu-accent-strong hover:underline"
+            >
+              ← {t("আগের ধাপে ফিরে যান", "Back to previous step")}
+            </button>
+          ) : null}
+
+          {/* ── 1. delivery address (ONLY shown on Step 1) ─────────────── */}
+          {step === 1 ? (
+          <section className="card overflow-hidden">
             <CardHeader
               n="1"
               title={t("ডেলিভারি ঠিকানা", "Delivery address")}
               sub={t("পণ্য কোথায় পাঠাবো?", "Where should we deliver?")}
-              action={
-                step !== 1 ? (
-                  <button onClick={() => setStep(1)} className="text-[12px] font-semibold text-neu-accent-strong hover:underline">
-                    {t("পরিবর্তন", "Edit")}
-                  </button>
-                ) : undefined
-              }
             />
 
-            {step === 1 ? (
-              <div className="space-y-3.5 p-5 sm:p-6">
+            <div className="space-y-3.5 p-5 sm:p-6">
                 {/* saved addresses from the customer's Supabase record */}
                 {addresses.length ? (
                   <div className="flex flex-wrap gap-2">
@@ -868,41 +875,16 @@ export function CheckoutFlow({
                   </span>
                 </label>
               </div>
-            ) : (
-              <div className="p-5 sm:p-6">
-                <dl className="grid gap-y-1.5 text-[13px]">
-                  <dt className="text-[11px] font-semibold uppercase tracking-wider text-neu-faint">
-                    {t("পাঠানো হবে", "Delivering to")}
-                  </dt>
-                  <dd className="mt-0.5 font-semibold text-neu-ink">{form.customer_name} · {form.phone}</dd>
-                  {form.email ? <dd className="text-neu-muted">{form.email}</dd> : null}
-                  <dd className="mt-1 text-neu-ink/80">
-                    {form.division} · {form.district} · {form.upazila}
-                  </dd>
-                  <dd className="text-neu-muted">{form.address}</dd>
-                  {form.delivery_note ? (
-                    <dd className="mt-1 inline-flex w-fit items-center gap-1 rounded-full bg-neu-accent/10 px-2.5 py-1 text-[11.5px] text-neu-accent-strong">
-                      📝 {form.delivery_note}
-                    </dd>
-                  ) : null}
-                </dl>
-              </div>
-            )}
           </section>
+          ) : null}
 
-          {/* ── 2. payment method ──────────────────────────────────────── */}
-          <section className={`card overflow-hidden transition-opacity ${step !== 2 ? "opacity-70" : ""}`}>
+          {/* ── 2. payment method (ONLY shown on Step 2) ───────────────── */}
+          {step === 2 ? (
+          <section className="card overflow-hidden">
             <CardHeader
               n="2"
               title={t("পেমেন্ট মাধ্যম", "Payment method")}
               sub={t("অ্যাডমিন প্যানেল থেকে চালু করা মাধ্যমগুলো", "The methods enabled in the admin panel")}
-              action={
-                step > 2 ? (
-                  <button onClick={() => setStep(2)} className="text-[12px] font-semibold text-neu-accent-strong hover:underline">
-                    {t("পরিবর্তন", "Edit")}
-                  </button>
-                ) : undefined
-              }
             />
 
             {/* Virtual balance — deliberately ABOVE the payment methods: the
@@ -994,7 +976,6 @@ export function CheckoutFlow({
               </div>
             ) : null}
 
-            {step === 2 ? (
               <div className="space-y-3 p-5 sm:p-6">
                 {methods.map((m) => {
                   const selected = m.code === payment;
@@ -1177,36 +1158,16 @@ export function CheckoutFlow({
                   ) : null}
                 </div>
               </div>
-            ) : (
-              <div className="p-5 sm:p-6">
-                <div className="flex items-center gap-3 rounded-xl border border-neu-line/60 bg-neu-surface p-3.5">
-                  <span className="relative grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-xl text-lg">
-                    {selectedMethod?.logo_url && canOptimize(selectedMethod.logo_url) ? (
-                      <Image src={selectedMethod.logo_url} alt="" fill className="object-contain p-1" sizes="44px" />
-                    ) : (
-                      <MethodIcon code={selectedMethod?.code ?? ""} className="h-[18px] w-[18px] text-neu-accent-strong" />
-                    )}
-                  </span>
-                  <div className="min-w-0">
-                    <p className="text-[14px] font-bold text-neu-ink">
-                      {selectedMethod ? (isBn ? selectedMethod.name_bn : selectedMethod.name_en || selectedMethod.name_bn) : "—"}
-                    </p>
-                    {selectedMethod?.kind !== "cod" && selectedMethod?.account_number ? (
-                      <p className="mt-0.5 truncate font-mono text-[12px] text-neu-accent-strong">{selectedMethod.account_number}</p>
-                    ) : null}
-                  </div>
-                </div>
-              </div>
-            )}
           </section>
+          ) : null}
 
-          {/* ── 3. review ──────────────────────────────────────────────── */}
+          {/* ── 3. review (ONLY Review Your Order — no Address/Payment cards) ── */}
           {step === 3 ? (
             <section className="card overflow-hidden">
               <CardHeader
                 n="3"
                 title={t("অর্ডার রিভিউ", "Review your order")}
-                sub={t("ঠিকানা, পেমেন্ট ও পণ্য একসাথে দেখে নিন", "Address, payment and items in one place")}
+                sub={t("আপনার অর্ডার করা পণ্য ও মূল্য দেখে নিন", "Verify the items and totals in your order")}
                 action={
                   <span className="chip !py-1 !text-[11px] text-neu-muted">
                     {t("পড়ে নিন", "Read-only")}
@@ -1214,29 +1175,14 @@ export function CheckoutFlow({
                 }
               />
               <div className="space-y-3.5 p-5 sm:p-6">
-                <Recap label={t("ডেলিভারি", "Delivery")} icon={<MapPin className="h-4 w-4 text-neu-accent" />}>
-                  <p className="text-[13px] font-semibold text-neu-ink">{form.customer_name} · {form.phone}</p>
-                  <p className="mt-0.5 text-[12.5px] text-neu-muted">{form.division} · {form.district} · {form.upazila}</p>
-                  <p className="mt-0.5 text-[12.5px] text-neu-muted">{form.address}</p>
-                </Recap>
-
-                <Recap label={t("পেমেন্ট", "Payment")} icon={<CreditCard className="h-4 w-4 text-neu-accent" />}>
-                  <p className="text-[13px] font-semibold text-neu-ink">
-                    {selectedMethod ? (isBn ? selectedMethod.name_bn : selectedMethod.name_en || selectedMethod.name_bn) : "—"}
-                  </p>
-                  {selectedMethod?.kind !== "cod" && selectedMethod?.account_number ? (
-                    <p className="mt-0.5 font-mono text-[12px] text-neu-accent-strong">{selectedMethod.account_number}</p>
-                  ) : null}
-                </Recap>
-
                 <Recap
                   label={`${t("পণ্য", "Items")} (${cart.items.length})`}
                   icon={<ShoppingBag className="h-4 w-4 text-neu-accent" />}
                 >
-                  <ul className="space-y-1.5">
+                  <ul className="space-y-2">
                     {cart.items.map((l) => (
-                      <li key={l.id} className="flex items-center justify-between gap-3 text-[12.5px]">
-                        <span className="min-w-0 truncate text-neu-ink/80">
+                      <li key={l.id} className="flex items-center justify-between gap-3 text-[13px]">
+                        <span className="min-w-0 truncate text-neu-ink/85">
                           {isBn ? l.nameBn : l.nameEn}
                           <span className="text-neu-faint"> × {l.quantity}</span>
                         </span>
@@ -1246,11 +1192,40 @@ export function CheckoutFlow({
                   </ul>
                 </Recap>
 
+                <div className="space-y-1.5 rounded-xl border border-neu-line/60 bg-neu-sunken/35 px-4 py-3 text-[12.5px]">
+                  <div className="flex justify-between text-neu-muted">
+                    <span>{t("উপমোট", "Subtotal")}</span>
+                    <span className="font-semibold text-neu-ink">{money(cart.subtotal, isBn)}</span>
+                  </div>
+                  <div className="flex justify-between text-neu-muted">
+                    <span>{t("ডেলিভারি চার্জ", "Delivery")}</span>
+                    <span className="font-semibold text-neu-ink">
+                      {delivery === 0 ? t("ফ্রি", "Free") : money(delivery, isBn)}
+                    </span>
+                  </div>
+                  {discount > 0 ? (
+                    <div className="flex justify-between text-neu-accent-strong">
+                      <span>{t("কুপন ছাড়", "Discount")}</span>
+                      <span className="font-semibold">− {money(discount, isBn)}</span>
+                    </div>
+                  ) : null}
+                  {walletUsed > 0 ? (
+                    <div className="flex justify-between text-neu-accent-strong">
+                      <span>{t("ওয়ালেট থেকে", "From wallet")}</span>
+                      <span className="font-semibold">− {money(walletUsed, isBn)}</span>
+                    </div>
+                  ) : null}
+                  <div className="flex justify-between border-t border-neu-line/60 pt-2 text-[14px] font-bold text-neu-ink">
+                    <span>{t("মোট পরিশোধযোগ্য", "Total payable")}</span>
+                    <span className="text-neu-accent-strong">{money(payable, isBn)}</span>
+                  </div>
+                </div>
+
                 <p className="flex items-center gap-1.5 text-[11px] text-neu-muted">
                   <ShieldCheck className="h-3.5 w-3.5 text-neu-accent" />
                   {t(
-                    "অর্ডার দেওয়ার পর পেমেন্ট নির্দেশনা দেখতে পাবেন",
-                    "You'll see payment instructions after placing the order"
+                    "পরবর্তী ধাপে ঠিকানা ও পেমেন্ট তথ্য দেখে অর্ডার নিশ্চিত করতে পারবেন।",
+                    "Next you'll confirm delivery address, payment method, and place your order."
                   )}
                 </p>
               </div>
@@ -1275,7 +1250,7 @@ export function CheckoutFlow({
                     {
                       label: t("ডেলিভারি হবে", "Delivering to"),
                       value: `${form.customer_name} · ${form.phone}`,
-                      sub: `${form.division} · ${form.district} · ${form.upazila}`,
+                      sub: `${form.division} · ${form.district} · ${form.upazila} — ${form.address}${form.delivery_note ? ` (${form.delivery_note})` : ""}`,
                       changeTo: 1 as Step,
                     },
                     {
@@ -1608,10 +1583,10 @@ function CheckoutShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-dvh bg-neu-bg font-sans text-neu-ink">
       <header
-        className="sticky top-0 z-40 px-3 sm:px-6"
-        style={{ paddingTop: "max(0.75rem, env(safe-area-inset-top))" }}
+        className="sticky top-0 z-40 border-b border-forest-900/10 bg-[#faf6ec]/95 px-3 pb-2.5 backdrop-blur-md sm:px-6"
+        style={{ paddingTop: "max(0.65rem, env(safe-area-inset-top))" }}
       >
-        <div className="neu-bar mx-auto flex max-w-[1180px] items-center justify-between rounded-xl px-4 py-3 sm:px-5">
+        <div className="mx-auto flex max-w-[1180px] items-center justify-between rounded-xl border border-neu-line/70 bg-white px-4 py-2.5 shadow-sm sm:px-5">
           <Link href="/" className="flex items-center gap-2.5">
             <Logo size={34} href={null} />
           </Link>

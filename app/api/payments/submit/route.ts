@@ -208,11 +208,12 @@ export async function POST(req: Request) {
     switch (result?.result) {
       case "claimed": {
         const refNo = body.order_no?.toUpperCase() || body.sub_no?.toUpperCase() || target.id;
+        const amountLabel = body.amount != null ? ` · পরিমাণ: ৳${body.amount}` : "";
         await Promise.allSettled([
           notifyAdmins({
             kind: "payment",
             title: `নতুন TrxID জমা — ${refNo}`,
-            body: `মাধ্যম: ${target.payment_method ?? "online"} · TrxID: ${result.ref ?? ref}`,
+            body: `মাধ্যম: ${target.payment_method ?? "online"}${amountLabel} · TrxID: ${result.ref ?? ref}`,
             link: target.table === "orders" ? adminHref("orders") : adminHref("premium"),
           }),
           ...(target.user_id
