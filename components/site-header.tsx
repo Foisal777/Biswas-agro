@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import {
   ChevronDown,
+  ChevronRight,
   Globe,
   Heart,
   Menu,
@@ -290,16 +291,18 @@ export function SiteHeader({
         />
       ) : null}
 
-      {/* Floating right-edge sticky cart tab (Ghorer Bazar style — richer & larger on desktop, animates on both + and −) */}
-      <div className="print:hidden pointer-events-none fixed right-0 top-1/2 z-40 h-0 w-0">
+      {/* Compact floating bottom-right cart capsule — sits cleanly above the
+          support bubble so it never covers middle-screen article copy, and
+          keeps all GPU add/remove burst animations intact. */}
+      <div className="print:hidden pointer-events-none fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] right-3.5 z-40 sm:bottom-[calc(5rem+env(safe-area-inset-bottom))] sm:right-4">
         {cartBurst.active ? (
           <span
             key={`delta-${cartBurst.key}`}
             aria-hidden
-            className={`pointer-events-none absolute right-4 z-50 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-extrabold shadow-lg ring-2 ring-white sm:right-6 sm:text-[12px] lg:right-8 lg:text-[13px] ${
+            className={`pointer-events-none absolute z-50 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-extrabold shadow-lg ring-2 ring-white ${
               cartBurst.mode === "add"
-                ? "cart-plus-float -top-16 bg-limeleaf text-forest-950 sm:-top-20"
-                : "cart-minus-float top-10 bg-rose-500 text-white sm:top-14"
+                ? "cart-plus-float -top-9 right-1 bg-limeleaf text-forest-950"
+                : "cart-minus-float right-full top-2 mr-2 bg-rose-500 text-white"
             }`}
           >
             {cartBurst.mode === "add" ? "+" : "−"}
@@ -311,7 +314,9 @@ export function SiteHeader({
           type="button"
           onClick={() => setCartOpen(true)}
           aria-label={t(`কার্ট খুলুন — ${cart.count}টি পণ্য`, `Open cart — ${cart.count} items`)}
-          className={`pointer-events-auto group absolute right-0 top-0 flex w-[72px] -translate-y-1/2 flex-col items-center overflow-hidden rounded-l-2xl border border-r-0 border-forest-900/15 shadow-[0_10px_28px_-8px_rgba(14,79,40,0.45)] transition-all duration-200 hover:-translate-x-0.5 hover:shadow-[0_16px_38px_-8px_rgba(14,79,40,0.6)] active:scale-95 sm:w-[94px] lg:w-[116px] lg:rounded-l-[22px] lg:border-2 lg:border-r-0 lg:border-white/25 lg:hover:-translate-x-1 ${
+          className={`pointer-events-auto group relative flex h-12 items-center rounded-[18px] border border-limeleaf/30 bg-gradient-to-br from-[#1d7a47] via-[#0f522f] to-[#082f1b] text-white shadow-[0_12px_28px_-8px_rgba(8,47,27,0.72),inset_0_1px_0_rgba(255,255,255,0.22)] transition-all duration-200 hover:-translate-y-0.5 hover:border-limeleaf/55 hover:shadow-[0_16px_34px_-8px_rgba(8,47,27,0.85),inset_0_1px_0_rgba(255,255,255,0.28)] active:scale-95 ${
+            cart.count > 0 ? "w-auto gap-2 pl-1.5 pr-3" : "w-12 justify-center"
+          } ${
             cartBurst.active
               ? cartBurst.mode === "add"
                 ? "cart-tab-hop"
@@ -324,51 +329,57 @@ export function SiteHeader({
             <span
               key={`glow-${cartBurst.key}`}
               aria-hidden
-              className={`pointer-events-none absolute inset-0 z-20 mix-blend-screen ${
+              className={`pointer-events-none absolute inset-0 z-20 rounded-[18px] mix-blend-screen ${
                 cartBurst.mode === "add"
-                  ? "cart-blink-glow bg-gradient-to-b from-limeleaf/70 via-amber-300/45 to-limeleaf/50"
-                  : "cart-blink-minus bg-gradient-to-b from-rose-400/75 via-amber-400/45 to-rose-500/55"
+                  ? "cart-blink-glow bg-gradient-to-tr from-limeleaf/75 via-amber-300/45 to-limeleaf/55"
+                  : "cart-blink-minus bg-gradient-to-tr from-rose-400/75 via-amber-400/45 to-rose-500/55"
               }`}
             />
           ) : null}
 
-          <span className="relative z-10 flex w-full flex-col items-center gap-1 bg-gradient-to-b from-forest-700 via-forest-800 to-forest-950 px-2 py-2.5 text-white sm:gap-1.5 sm:px-3 sm:py-3.5 lg:gap-1.5 lg:px-3.5 lg:py-4">
-            {cart.count > 0 ? (
-              <span className="absolute right-1.5 top-1.5 flex h-2.5 w-2.5 lg:right-2.5 lg:top-2.5 lg:h-3 lg:w-3" aria-hidden>
-                <span className="cart-dot-ping absolute inline-flex h-full w-full rounded-full bg-limeleaf opacity-75" />
-                <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-limeleaf ring-2 ring-forest-900 lg:h-3 lg:w-3" />
-              </span>
-            ) : null}
-            <span
-              key={`bag-${cartBurst.key}`}
-              className={`grid place-items-center transition-transform duration-200 group-hover:scale-105 lg:h-11 lg:w-11 lg:rounded-2xl lg:bg-white/15 lg:ring-1 lg:ring-white/25 ${
-                cartBurst.active ? "cart-bag-wiggle" : ""
-              }`}
-            >
-              <ShoppingBag className="h-5 w-5 sm:h-6 sm:w-6 lg:h-[26px] lg:w-[26px]" aria-hidden />
-            </span>
-            <span
-              key={`cnt-${cartBurst.key}`}
-              className={`whitespace-nowrap text-[10.5px] font-bold leading-tight sm:text-[12px] lg:text-[13px] ${
-                cartBurst.active ? "cart-count-pop" : ""
-              }`}
-            >
-              {locale === "en"
-                ? `${cart.count} ${cart.count === 1 ? "Item" : "Items"}`
-                : `${toBn(cart.count)}টি পণ্য`}
-            </span>
-            <span className="hidden whitespace-nowrap text-[10px] font-semibold tracking-wide text-limeleaf/95 lg:block">
-              {t("কার্ট দেখুন →", "View Cart →")}
-            </span>
-          </span>
           <span
-            key={`sum-${cartBurst.key}`}
-            className={`relative z-10 w-full whitespace-nowrap border-t border-forest-900/10 bg-[#faf6ec] px-1.5 py-1.5 text-center text-[11px] font-extrabold leading-tight text-forest-950 sm:px-2 sm:py-2 sm:text-[13px] lg:py-2.5 lg:text-[15px] ${
-              cartBurst.active ? "cart-count-pop" : ""
-            }`}
+            key={`bag-${cartBurst.key}`}
+            className={`relative z-10 grid place-items-center transition-transform duration-200 group-hover:scale-105 ${
+              cart.count > 0
+                ? "h-9 w-9 shrink-0 rounded-[13px] bg-white/15 ring-1 ring-white/20"
+                : "h-full w-full"
+            } ${cartBurst.active ? "cart-bag-wiggle" : ""}`}
           >
-            {money(cart.subtotal, locale === "bn")}
+            <ShoppingBag className="h-[19px] w-[19px] text-[#faf6ec]" strokeWidth={1.9} aria-hidden />
+            {cart.count > 0 ? (
+              <span
+                key={`cnt-${cartBurst.key}`}
+                className={`absolute -right-1.5 -top-1.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-limeleaf px-1 text-[10px] font-black leading-none text-forest-950 shadow-sm ring-2 ring-[#0b4225] ${
+                  cartBurst.active ? "cart-count-pop" : ""
+                }`}
+              >
+                {locale === "en" ? cart.count : toBn(cart.count)}
+              </span>
+            ) : (
+              <span
+                aria-hidden
+                className="absolute right-2.5 top-2.5 h-1.5 w-1.5 rounded-full bg-limeleaf/75 ring-2 ring-[#0f522f]"
+              />
+            )}
           </span>
+
+          {cart.count > 0 ? (
+            <span className="relative z-10 flex items-center gap-1">
+              <span
+                key={`sum-${cartBurst.key}`}
+                className={`whitespace-nowrap text-[13px] font-extrabold tabular-nums leading-none text-[#faf6ec] ${
+                  cartBurst.active ? "cart-count-pop" : ""
+                }`}
+              >
+                {money(cart.subtotal, locale === "bn")}
+              </span>
+              <ChevronRight
+                className="h-3.5 w-3.5 text-limeleaf/90 transition-transform duration-200 group-hover:translate-x-0.5"
+                strokeWidth={2.2}
+                aria-hidden
+              />
+            </span>
+          ) : null}
         </button>
       </div>
 

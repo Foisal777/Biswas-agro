@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { Megaphone, Phone } from "lucide-react";
 import { useLocale } from "@/lib/locale";
-import { site } from "@/lib/site";
+import { useStoreInfo } from "@/lib/store-info";
 import type { AnnouncementSettings } from "@/lib/site-settings";
 
 /* ==========================================================================
@@ -27,6 +27,7 @@ function isExternal(href: string): boolean {
 
 export function AnnouncementMarquee({ settings }: { settings: AnnouncementSettings }) {
   const { isBn } = useLocale();
+  const store = useStoreInfo();
 
   const messages = (isBn ? settings.messages_bn : settings.messages_en)
     .map((m) => m.trim())
@@ -104,12 +105,12 @@ export function AnnouncementMarquee({ settings }: { settings: AnnouncementSettin
         {/* a small phone chip stays put on the right so a customer can always
             call without waiting for the number to scroll past */}
         <a
-          href={`tel:${site.phone}`}
+          href={`tel:${store.phone}`}
           className="ml-auto hidden shrink-0 items-center gap-1.5 border-l border-neu-accent/15 bg-white/85 px-3 text-[11.5px] font-semibold text-neu-accent-strong transition hover:text-neu-ink sm:flex"
         >
           <Phone className="h-3 w-3" aria-hidden />
           <span className="sr-only">{isBn ? "ফোনে কল করুন " : "Call us "}</span>
-          {site.phoneDisplay}
+          {store.phone_display}
         </a>
 
         {/* icon on the very left, purely decorative */}

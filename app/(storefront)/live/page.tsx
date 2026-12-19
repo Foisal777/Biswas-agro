@@ -7,7 +7,7 @@ import { FarmTypeIcon } from "@/components/icons/farm-type-icon";
 import { listFarms, farmTypeLabelBn, isAnythingLive } from "@/lib/farms";
 import { listPlans } from "@/lib/premium";
 import { SectionHeader } from "@/components/ui";
-import { site } from "@/lib/site";
+import { getStoreSettings } from "@/lib/site-settings";
 import { alternatesFor } from "@/lib/seo";
 
 export const revalidate = 300;
@@ -26,7 +26,11 @@ export const metadata: Metadata = {
 export const dynamic = "force-dynamic";
 
 export default async function LiveHubPage() {
-  const [farms, plans] = await Promise.all([listFarms({}), listPlans(true)]);
+  const [farms, plans, store] = await Promise.all([
+    listFarms({}),
+    listPlans(true),
+    getStoreSettings(),
+  ]);
   const online = farms.reduce((n, f) => n + (f.online_cameras ?? 0), 0);
   const cameras = farms.reduce((n, f) => n + (f.camera_count ?? 0), 0);
   /* Channels are counted apart from cameras — see `setCameraCounts` in
@@ -304,7 +308,7 @@ export default async function LiveHubPage() {
           ))}
         </div>
         <p className="mt-8 text-center text-[12px] text-sand-100/60">
-          প্রশ্ন আছে? কল করুন <a href={`tel:${site.phone}`} className="text-mint">{site.phone}</a>
+          প্রশ্ন আছে? কল করুন <a href={`tel:${store.phone}`} className="text-mint">{store.phone_display}</a>
         </p>
       </section>
     </div>

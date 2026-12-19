@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import { FaqAccordion } from "@/components/faq-accordion";
-import { site } from "@/lib/site";
+import { getStoreSettings } from "@/lib/site-settings";
 import { alternatesFor, breadcrumbLd, faqLd, jsonLdScript } from "@/lib/seo";
 import { withSeo } from "@/lib/seo-db";
 import { getFaqGroups } from "@/lib/cms";
@@ -29,7 +29,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export const revalidate = 300;
 
 export default async function FaqPage() {
-  const groups = await getFaqGroups();
+  const [groups, store] = await Promise.all([getFaqGroups(), getStoreSettings()]);
 
   /* FAQPage rich result — every question here must be visible on the page
      (Google penalises markup that has no matching on-page content). */
@@ -56,7 +56,7 @@ export default async function FaqPage() {
         <span className="eyebrow mb-3">সাহায্য কেন্দ্র</span>
         <h1 className="text-[26px] font-bold sm:text-4xl">সাধারণ প্রশ্ন ও উত্তর</h1>
         <p className="mt-2.5 text-[14px] leading-relaxed text-sand-100/70">
-          আপনার প্রশ্নের উত্তর এখানে না পেলে আমাদের হোয়াটসঅ্যাপ ({site.phoneDisplay}) এ মেসেজ করুন — দ্রুত উত্তর পাবেন।
+          আপনার প্রশ্নের উত্তর এখানে না পেলে আমাদের হোয়াটসঅ্যাপ ({store.phone_display}) এ মেসেজ করুন — দ্রুত উত্তর পাবেন।
         </p>
       </header>
 
@@ -74,7 +74,7 @@ export default async function FaqPage() {
           <p className="text-[13px] text-sand-100/65">আরও প্রশ্ন আছে? আমরা সরাসরি কথা বলতে পারি।</p>
           <div className="flex gap-2">
             <Link href="/contact" className="btn-primary btn-sm">যোগাযোগ করুন</Link>
-            <a href={`https://wa.me/${site.whatsapp}`} target="_blank" rel="noopener noreferrer" className="btn-ghost btn-sm">
+            <a href={`https://wa.me/${store.whatsapp}`} target="_blank" rel="noopener noreferrer" className="btn-ghost btn-sm">
               হোয়াটসঅ্যাপ
             </a>
           </div>

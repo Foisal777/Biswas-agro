@@ -6,7 +6,7 @@ import { Award, FlaskConical, Home, Leaf, Package, ShieldCheck, Snowflake, Sprou
 import { getFarmers } from "@/lib/data";
 import { FarmerCard } from "@/components/farm/farmer-card";
 import { SectionHeader } from "@/components/ui";
-import { site } from "@/lib/site";
+import { getStoreSettings } from "@/lib/site-settings";
 import { alternatesFor } from "@/lib/seo";
 
 export const revalidate = 600;
@@ -36,7 +36,7 @@ const promises = [
 ];
 
 export default async function FarmPage() {
-  const farmers = await getFarmers();
+  const [farmers, store] = await Promise.all([getFarmers(), getStoreSettings()]);
 
   return (
     <div>
@@ -169,7 +169,7 @@ export default async function FarmPage() {
           </div>
           <div className="flex gap-2">
             <Link href="/contact" className="btn-mint">যোগাযোগ</Link>
-            <a href={`tel:${site.phone}`} className="btn-ghost">কল করুন</a>
+            <a href={`tel:${store.phone}`} className="btn-ghost">কল করুন</a>
           </div>
         </div>
       </section>
