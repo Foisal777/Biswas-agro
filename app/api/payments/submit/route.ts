@@ -9,6 +9,8 @@ import {
   tooMany,
 } from "@/lib/api";
 import { paymentSubmitSchema } from "@/lib/validation";
+import { notify, notifyAdmins } from "@/lib/notify";
+import { adminHref } from "@/lib/paths";
 
 export const dynamic = "force-dynamic";
 
@@ -204,11 +206,32 @@ export async function POST(req: Request) {
     const result = claim as { result?: string; ref?: string } | null;
 
     switch (result?.result) {
-      case "claimed":
+      case "claimed": {
+        const refNo = body.order_no?.toUpperCase() || body.sub_no?.toUpperCase() || target.id;
+        await Promise.allSettled([
+          notifyAdmins({
+            kind: "payment",
+            title: `নতুন TrxID জমা — ${refNo}`,
+            body: `মাধ্যম: ${target.payment_method ?? "online"} · TrxID: ${result.ref ?? ref}`,
+            link: target.table === "orders" ? adminHref("orders") : adminHref("premium"),
+          }),
+          ...(target.user_id
+            ? [
+                notify({
+                  userId: target.user_id,
+                  kind: "payment",
+                  title: `পেমেন্ট তথ্য জমা হয়েছে — ${refNo}`,
+                  body: `TrxID: ${result.ref ?? ref} — যাচাইয়ের পর আপনাকে জানানো হবে।`,
+                  link: target.table === "orders" ? "/account/orders" : "/account/premium",
+                }),
+              ]
+            : []),
+        ]);
         return ok({
           ref: result.ref ?? ref,
           message: "TrxID জমা দেওয়া হয়েছে — অ্যাডমিন যাচাই করবেন",
         });
+      }
       case "already":
         /* Same order, same TrxID — the customer double-tapped or came back to
            the page. Nothing changed and nothing is wrong. */

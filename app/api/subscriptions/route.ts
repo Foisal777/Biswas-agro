@@ -5,6 +5,8 @@ import { clientKey, created, currentUser, fail, handleError, ok, rateLimit, tooM
 import { subscriptionSchema } from "@/lib/validation";
 import { subNumber } from "@/lib/format";
 import { getPackages } from "@/lib/data";
+import { notify, notifyAdmins } from "@/lib/notify";
+import { adminHref } from "@/lib/paths";
 
 export const dynamic = "force-dynamic";
 
@@ -43,6 +45,27 @@ export async function POST(req: Request) {
       .single();
 
     if (error) throw error;
+
+    await Promise.allSettled([
+      notifyAdmins({
+        kind: "order",
+        title: `নতুন ফুড প্ল্যান সাবস্ক্রিপশন #${sub.sub_no}`,
+        body: `${data.customer_name} · ${pkg.name_bn} · ৳${pkg.price_monthly}/মাস`,
+        link: adminHref("subscriptions"),
+      }),
+      ...(user?.id
+        ? [
+            notify({
+              userId: user.id,
+              kind: "order",
+              title: `সাবস্ক্রিপশন #${sub.sub_no} চালু হয়েছে`,
+              body: `${pkg.name_bn} — শুরুর তারিখ: ${data.start_date}`,
+              link: "/account/subscriptions",
+            }),
+          ]
+        : []),
+    ]);
+
     return created(sub);
   } catch (error) {
     return handleError(error);

@@ -1,6 +1,8 @@
 import { db } from "@/lib/db";
 import { clientKey, created, handleError, rateLimit, sanitizeText, tooMany } from "@/lib/api";
 import { contactSchema } from "@/lib/validation";
+import { notifyAdmins } from "@/lib/notify";
+import { adminHref } from "@/lib/paths";
 
 export const dynamic = "force-dynamic";
 
@@ -19,6 +21,12 @@ export async function POST(req: Request) {
     });
 
     if (error) throw error;
+    await notifyAdmins({
+      kind: "system",
+      title: `নতুন মেসেজ: ${sanitizeText(data.name, 60)}`,
+      body: sanitizeText(data.message, 120),
+      link: adminHref("messages"),
+    }).catch(() => {});
     return created({ received: true });
   } catch (error) {
     return handleError(error);
