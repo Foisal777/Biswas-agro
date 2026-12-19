@@ -37,21 +37,24 @@ export function ContactBubbleMount() {
     };
 
     if (typeof w.requestIdleCallback === "function") {
-      idleId = w.requestIdleCallback(load, { timeout: 2500 });
+      idleId = w.requestIdleCallback(load, { timeout: 6000 });
     } else {
-      timer = setTimeout(load, 1800);
+      timer = setTimeout(load, 5000);
     }
 
-    /* Someone tapping a product photo is proof the page is alive; load the
-       bubble then rather than making them wait out the idle deadline. */
-    const onFirstTouch = () => load();
-    window.addEventListener("pointerdown", onFirstTouch, { once: true, passive: true });
+    /* Load immediately on any real user interaction (touch, scroll, or key). */
+    const onFirstAction = () => load();
+    window.addEventListener("pointerdown", onFirstAction, { once: true, passive: true });
+    window.addEventListener("scroll", onFirstAction, { once: true, passive: true });
+    window.addEventListener("keydown", onFirstAction, { once: true, passive: true });
 
     return () => {
       cancelled = true;
       if (idleId !== undefined) w.cancelIdleCallback?.(idleId);
       if (timer) clearTimeout(timer);
-      window.removeEventListener("pointerdown", onFirstTouch);
+      window.removeEventListener("pointerdown", onFirstAction);
+      window.removeEventListener("scroll", onFirstAction);
+      window.removeEventListener("keydown", onFirstAction);
     };
   }, []);
 

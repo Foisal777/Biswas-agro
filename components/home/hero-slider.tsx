@@ -137,7 +137,7 @@ export function HeroSlider({ slides, autoplayMs = 6000, showArrows = true, showD
       ref={container}
       aria-roledescription="carousel"
       aria-label="হোমপেজ স্লাইডার"
-      className="relative isolate overflow-hidden px-2 pt-2 sm:px-4 sm:pt-4"
+      className="relative isolate w-full overflow-hidden bg-forest-950"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
       onFocusCapture={() => setPaused(true)}
@@ -159,10 +159,8 @@ export function HeroSlider({ slides, autoplayMs = 6000, showArrows = true, showD
       }}
       tabIndex={0}
     >
-      {/* the whole carousel is one raised, rounded card */}
-      <div className="relative overflow-hidden rounded-[2rem] border border-forest-900/10 bg-forest-950 shadow-[0_30px_60px_-24px_rgba(15,61,34,0.45)] sm:rounded-[2.5rem]">
-      {/* ---- media ---- */}
-      <div className="relative h-[clamp(320px,52vw,560px)] w-full">
+      {/* Full-bleed edge-to-edge banner with a compact responsive height */}
+      <div className="relative h-[250px] w-full overflow-hidden bg-forest-950 sm:h-[300px] lg:h-[360px] xl:h-[390px]">
         {slides.map((item, i) => {
           const active = i === index;
           const shouldMount = i === 0 || hydratedAll || active;
@@ -192,8 +190,8 @@ export function HeroSlider({ slides, autoplayMs = 6000, showArrows = true, showD
                 />
               ) : mobile ? (
                 <>
-                  {/* Art direction: a phone gets the portrait crop, never the
-                      1920px desktop file. */}
+                  {/* Art direction: a phone gets the portrait crop and a tight
+                      sizes hint so 3x DPR phones never pull a 1280px+ file. */}
                   <Image
                     src={mobile}
                     alt={item.alt_bn ?? item.title_bn}
@@ -202,12 +200,8 @@ export function HeroSlider({ slides, autoplayMs = 6000, showArrows = true, showD
                     fetchPriority={i === 0 ? "high" : undefined}
                     quality={70}
                     loading={i === 0 ? undefined : "lazy"}
-                    /* No blur placeholder on the LCP slide: it is preloaded and
-                       arrives before the first paint, while the blur→sharp swap
-                       forces a React state update and a second repaint — that
-                       repaint is what pushed LCP out on a throttled phone. */
-                    sizes="(max-width: 640px) 100vw, (max-width: 1280px) 100vw, 1920px"
-                    className="object-cover sm:object-center"
+                    sizes="(max-width: 480px) 420px, (max-width: 768px) 768px, (max-width: 1280px) 1280px, 1920px"
+                    className="object-cover object-center"
                   />
                 </>
               ) : (
@@ -230,32 +224,34 @@ export function HeroSlider({ slides, autoplayMs = 6000, showArrows = true, showD
 
         {/* ---- copy ---- */}
         <div className="absolute inset-0 z-[3] flex">
-          <div className={`container-x flex flex-col justify-center gap-3 py-8 ${position} ${tone}`}>
+          <div className={`container-x flex flex-col justify-center pb-10 pt-4 sm:py-6 ${position} ${tone}`}>
+            {/* Skip fade-up animation on the initial slide so the <h1> and CTAs
+                paint at opacity: 1 immediately (no LCP/FCP/Speed Index delay). */}
             <div
               key={slide.id}
-              className="max-w-xl animate-[fade-up_.55s_cubic-bezier(.22,1,.36,1)_both]"
+              className={`max-w-xl ${hydratedAll || index !== 0 ? "animate-[fade-up_.45s_cubic-bezier(.22,1,.36,1)_both]" : ""}`}
             >
-              <h1 className="text-[clamp(1.55rem,4.6vw,3.1rem)] font-extrabold leading-[1.15] tracking-tight drop-shadow-[0_2px_18px_rgba(0,0,0,.45)]">
+              <h1 className="text-[clamp(1.3rem,3.6vw,2.65rem)] font-extrabold leading-[1.15] tracking-tight drop-shadow-[0_2px_14px_rgba(0,0,0,.45)]">
                 {slide.title_bn}
               </h1>
 
               {slide.subtitle_bn ? (
-                <p className="mt-2 max-w-md text-[clamp(.82rem,1.9vw,1.02rem)] leading-relaxed text-white/95">
+                <p className="mt-1.5 line-clamp-2 max-w-md text-[clamp(.78rem,1.6vw,.98rem)] leading-relaxed text-white/95 sm:mt-2">
                   {slide.subtitle_bn}
                 </p>
               ) : null}
 
-              <div className={`mt-4 flex flex-wrap gap-2 ${slide.text_position === "center" ? "justify-center" : slide.text_position === "right" ? "justify-end" : ""}`}>
+              <div className={`mt-3 flex flex-wrap gap-2 sm:mt-4 ${slide.text_position === "center" ? "justify-center" : slide.text_position === "right" ? "justify-end" : ""}`}>
                 {slide.cta_label_bn && slide.cta_href ? (
-                  <Link href={slide.cta_href} className="btn-primary min-h-[44px] px-5 text-[13.5px]">
+                  <Link href={slide.cta_href} className="btn-primary min-h-[44px] px-5 text-[13.5px] !shadow-none">
                     {slide.cta_label_bn}
-                    <ArrowRight className="h-4 w-4" />
+                    <ArrowRight className="h-4 w-4" aria-hidden />
                   </Link>
                 ) : null}
                 {slide.secondary_label_bn && slide.secondary_href ? (
                   <Link
                     href={slide.secondary_href}
-                    className="btn min-h-[44px] border border-white/60 bg-black/45 px-5 text-[13.5px] text-white hover:bg-black/60"
+                    className="btn min-h-[44px] border border-white/60 bg-black/45 px-5 text-[13.5px] text-white !shadow-none hover:bg-black/65"
                   >
                     {slide.secondary_label_bn}
                   </Link>
@@ -275,17 +271,17 @@ export function HeroSlider({ slides, autoplayMs = 6000, showArrows = true, showD
               type="button"
               onClick={prev}
               aria-label="আগের স্লাইড"
-              className="neu-icon-btn absolute left-3 top-1/2 z-[4] hidden h-10 w-10 -translate-y-1/2 !bg-neu-surface/90 sm:grid"
+              className="absolute left-3 top-1/2 z-[4] hidden h-9 w-9 -translate-y-1/2 place-items-center rounded-full border border-white/30 bg-black/45 text-white transition hover:bg-black/65 sm:grid"
             >
-              <ChevronLeft className="h-5 w-5" />
+              <ChevronLeft className="h-5 w-5" aria-hidden />
             </button>
             <button
               type="button"
               onClick={next}
               aria-label="পরের স্লাইড"
-              className="neu-icon-btn absolute right-3 top-1/2 z-[4] hidden h-10 w-10 -translate-y-1/2 !bg-neu-surface/90 sm:grid"
+              className="absolute right-3 top-1/2 z-[4] hidden h-9 w-9 -translate-y-1/2 place-items-center rounded-full border border-white/30 bg-black/45 text-white transition hover:bg-black/65 sm:grid"
             >
-              <ChevronRight className="h-5 w-5" />
+              <ChevronRight className="h-5 w-5" aria-hidden />
             </button>
           </>
         ) : null}
@@ -321,14 +317,13 @@ export function HeroSlider({ slides, autoplayMs = 6000, showArrows = true, showD
                 type="button"
                 onClick={() => setPaused((p) => !p)}
                 aria-label={paused ? "চালু করুন" : "বিরতি"}
-                className="neu-icon-btn h-9 w-9 !bg-neu-surface/90"
+                className="grid h-8 w-8 place-items-center rounded-full border border-white/35 bg-black/45 text-white transition hover:bg-black/65"
               >
-                {paused ? <Play className="h-3.5 w-3.5" /> : <Pause className="h-3.5 w-3.5" />}
+                {paused ? <Play className="h-3.5 w-3.5" aria-hidden /> : <Pause className="h-3.5 w-3.5" aria-hidden />}
               </button>
             </div>
           </div>
         ) : null}
-      </div>
       </div>
     </section>
   );

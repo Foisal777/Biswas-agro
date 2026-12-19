@@ -26,6 +26,12 @@ type ProfileRow = {
   is_seller?: boolean | null;
 };
 
+/** True when a Supabase SSR session cookie exists in the browser. */
+function hasSupabaseSessionCookie(): boolean {
+  if (typeof document === "undefined") return false;
+  return /(?:^|;\s*)sb-[^=;]*-auth-token/.test(document.cookie);
+}
+
 export function AuthProvider({
   initialUser,
   children,
@@ -34,7 +40,9 @@ export function AuthProvider({
   children: ReactNode;
 }) {
   const [user, setUser] = useState<SessionUser | null>(initialUser);
-  const [loading, setLoading] = useState(!initialUser && isSupabasePublicConfigured);
+  const [loading, setLoading] = useState(
+    !initialUser && isSupabasePublicConfigured && hasSupabaseSessionCookie()
+  );
 
   /*
    * "এই ডিভাইসে লগইন রাখুন" unchecked → session-only login.
@@ -43,10 +51,10 @@ export function AuthProvider({
    * here, not in the login form, also covers a tab that was merely reopened.
    */
   useEffect(() => {
-    if (!isSupabasePublicConfigured) return;
+    if (!isSupabasePublicConfigured || !hasSupabaseSessionCookie()) return;
     let disposed = false;
-    // supabase-js is ~180 KB, so it is imported only when a session actually
-    // has to be ended — never on the first paint of a page.
+    // supabase-js is ~180 KB, so skip importing it completely for anonymous
+    // visitors who have no session cookie.
     void (async () => {
       const { createClient, readRememberSession } = await import("@/lib/supabase/client");
       if (disposed || readRememberSession() !== false) return;
@@ -109,8 +117,14 @@ export function AuthProvider({
     }
   }, []);
 
+  const initialUserId = initialUser?.id ?? null;
+
   useEffect(() => {
-    if (!isSupabasePublicConfigured) {
+    /* Anonymous first-time visitors have no sb-*-auth-token cookie, so avoid
+       downloading and executing the ~180 KB Supabase SDK on mobile page load.
+       Signed-in visitors (or anyone arriving after login) always have the
+       cookie and immediately hydrate their live session & avatar. */
+    if (!isSupabasePublicConfigured || (!initialUserId && !hasSupabaseSessionCookie())) {
       setLoading(false);
       return;
     }
@@ -132,7 +146,7 @@ export function AuthProvider({
         setLoading(false);
         return;
       }
-      if (data.user.id !== initialUser?.id) {
+      if (data.user.id !== initialUserId) {
         const next = await loadProfile(data.user);
         if (!disposed) setUser(next);
       }
@@ -173,7 +187,7 @@ export function AuthProvider({
       disposed = true;
       unsubscribe?.();
     };
-  }, [initialUser?.id, loadProfile]);
+  }, [initialUserId, loadProfile]);
 
   const refresh = useCallback(async () => {
     if (!isSupabasePublicConfigured) return;
