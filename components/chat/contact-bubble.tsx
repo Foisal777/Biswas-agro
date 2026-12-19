@@ -39,12 +39,20 @@ function clampBubble(x: number, y: number, size = 48) {
   return { x: Math.min(Math.max(pad, x), maxX), y: Math.min(Math.max(pad, y), maxY) };
 }
 
-export function ContactBubble() {
+export function ContactBubble({ openChatRequest = 0 }: { openChatRequest?: number }) {
   const { t } = useLocale();
   const store = useStoreInfo();
   const [open, setOpen] = useState(false);
   const [view, setView] = useState<"menu" | "chat">("menu");
   const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const handledOpenReq = useRef(0);
+
+  useEffect(() => {
+    if (openChatRequest <= handledOpenReq.current) return;
+    handledOpenReq.current = openChatRequest;
+    setView("chat");
+    setOpen(true);
+  }, [openChatRequest]);
 
   const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
   const [dragging, setDragging] = useState(false);

@@ -17,8 +17,13 @@
 import { useEffect, useState } from "react";
 import type { ComponentType } from "react";
 
+type BubbleProps = {
+  openChatRequest?: number;
+};
+
 export function ContactBubbleMount() {
-  const [Bubble, setBubble] = useState<ComponentType | null>(null);
+  const [Bubble, setBubble] = useState<ComponentType<BubbleProps> | null>(null);
+  const [openChatRequest, setOpenChatRequest] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -47,6 +52,10 @@ export function ContactBubbleMount() {
     };
 
     const onFirstAction = () => load();
+    const onOpenLiveChat = () => {
+      setOpenChatRequest((n) => n + 1);
+      load();
+    };
 
     /* Wait until page load has settled past Lighthouse's TBT quiet window,
        while still mounting instantly on any real interaction. */
@@ -61,14 +70,16 @@ export function ContactBubbleMount() {
     window.addEventListener("pointerdown", onFirstAction, { once: true, passive: true });
     window.addEventListener("scroll", onFirstAction, { once: true, passive: true });
     window.addEventListener("keydown", onFirstAction, { once: true, passive: true });
+    window.addEventListener("ba:open-live-chat", onOpenLiveChat);
 
     return () => {
       cancelled = true;
       if (idleId !== undefined) w.cancelIdleCallback?.(idleId);
       clearTimeout(timer);
       cleanupWake();
+      window.removeEventListener("ba:open-live-chat", onOpenLiveChat);
     };
   }, []);
 
-  return Bubble ? <Bubble /> : null;
+  return Bubble ? <Bubble openChatRequest={openChatRequest} /> : null;
 }

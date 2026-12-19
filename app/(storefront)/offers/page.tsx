@@ -1,12 +1,15 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Copy, Sparkles, Tag, Truck } from "lucide-react";
+import { currentUser } from "@/lib/api";
 import { db } from "@/lib/db";
 import { money } from "@/lib/format";
 import type { Coupon } from "@/lib/types";
 import { alternatesFor } from "@/lib/seo";
 
-export const revalidate = 300;
+/* Dynamic so each signed-in account immediately stops seeing coupons they
+   have already redeemed, while other accounts and guests still see them. */
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "অফার ও কুপন কোড",
@@ -20,9 +23,8 @@ async function loadCoupons(): Promise<Coupon[]> {
       .from("coupons")
       .select("*")
       .eq("is_active", true)
-      /* `assigned` / `influencer` codes are handed to named accounts. The
-         page is public and cached for 5 minutes — publishing them here would
-         defeat the whole restriction. */
+      /* `assigned` / `influencer` codes are handed to named accounts.
+         Publishing them on the public offers page would defeat the restriction. */
       .eq("audience", "all")
       .order("value", { ascending: false });
     return (data ?? []) as Coupon[];
@@ -31,16 +33,53 @@ async function loadCoupons(): Promise<Coupon[]> {
   }
 }
 
+async function loadUserRedemptionCounts(userId: string, couponIds: string[]): Promise<Map<string, number>> {
+  const counts = new Map<string, number>();
+  if (!couponIds.length) return counts;
+  try {
+    const { data } = await db()
+      .from("coupon_redemptions")
+      .select("coupon_id")
+      .eq("user_id", userId)
+      .in("coupon_id", couponIds);
+    for (const row of data ?? []) {
+      counts.set(row.coupon_id, (counts.get(row.coupon_id) ?? 0) + 1);
+    }
+  } catch {
+    /* On transient error, fall back to showing active public coupons; checkout
+       still enforces coupon_allows_user() server-side. */
+  }
+  return counts;
+}
+
 export default async function OffersPage() {
-  /* An expired or used-up code must not look available. The window and the
-     cap are checked here because this page is a plain read — the real gate is
-     coupon_allows_user() at checkout. */
+  /* An expired, globally exhausted, or already-used (by this account) code
+     must not look available. The real gate remains coupon_allows_user() at
+     checkout. */
   const now = Date.now();
-  const coupons = (await loadCoupons()).filter((c) => {
+  const [user, rawCoupons] = await Promise.all([
+    currentUser().catch(() => null),
+    loadCoupons(),
+  ]);
+
+  const activeCoupons = rawCoupons.filter((c) => {
     if (c.starts_at && new Date(c.starts_at).getTime() > now) return false;
     if (c.expires_at && new Date(c.expires_at).getTime() < now) return false;
     if (c.usage_limit != null && Number(c.used_count ?? 0) >= Number(c.usage_limit)) return false;
     return true;
+  });
+
+  const usedByMe = user?.id
+    ? await loadUserRedemptionCounts(
+        user.id,
+        activeCoupons.map((c) => c.id)
+      )
+    : new Map<string, number>();
+
+  const coupons = activeCoupons.filter((c) => {
+    const used = usedByMe.get(c.id) ?? 0;
+    const perUserLimit = Math.max(1, Number(c.per_user_limit ?? 1));
+    return used < perUserLimit;
   });
 
   return (
@@ -56,31 +95,50 @@ export default async function OffersPage() {
       </header>
 
       <div className="mt-7 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {coupons.map((c) => (
-          <article key={c.id} className="card relative overflow-hidden p-5">
-            <div className="pointer-events-none absolute -right-8 -top-8 h-24 w-24 rounded-full bg-leaf-500/10 blur-2xl" />
-            <div className="flex items-start justify-between gap-2">
-              <span className="grid h-10 w-10 place-items-center rounded-xl bg-leaf-600/15 text-leaf-300">
-                <Tag className="h-5 w-5" />
-              </span>
-              <span className="badge bg-leaf-600/20 text-leaf-700">
-                {c.type === "percent" ? `${Number(c.value)}% ছাড়` : `${money(Number(c.value), true)} ছাড়`}
-              </span>
-            </div>
+        {coupons.map((c) => {
+          const perUserLimit = Math.max(1, Number(c.per_user_limit ?? 1));
+          return (
+            <article key={c.id} className="card relative overflow-hidden p-5">
+              <div className="pointer-events-none absolute -right-8 -top-8 h-24 w-24 rounded-full bg-leaf-500/10 blur-2xl" />
+              <div className="flex items-start justify-between gap-2">
+                <span className="grid h-10 w-10 place-items-center rounded-xl bg-leaf-600/15 text-leaf-300">
+                  <Tag className="h-5 w-5" />
+                </span>
+                <span className="badge bg-leaf-600/20 text-leaf-700">
+                  {c.type === "percent" ? `${Number(c.value)}% ছাড়` : `${money(Number(c.value), true)} ছাড়`}
+                </span>
+              </div>
 
-            <p className="mt-3 font-mono text-lg font-bold tracking-wider text-leaf-200">{c.code}</p>
+              <p className="mt-3 font-mono text-lg font-bold tracking-wider text-leaf-200">{c.code}</p>
+              <p className="mt-1 text-[12px] leading-relaxed text-sand-100/70">
+                ন্যূনতম অর্ডার {money(Number(c.min_order), true)}
+                {c.max_discount ? ` · সর্বোচ্চ ছাড় ${money(Number(c.max_discount), true)}` : ""}
+              </p>
+              <p className="mt-1 text-[11px] text-sand-100/60">
+                {c.usage_limit ? `মোট ${c.usage_limit} জন ব্যবহার করতে পারবেন · ` : ""}
+                {perUserLimit === 1
+                  ? "প্রতি অ্যাকাউন্টে একবার"
+                  : `প্রতি অ্যাকাউন্টে ${perUserLimit} বার`}
+              </p>
+
+              <CopyCode code={c.code} />
+            </article>
+          );
+        })}
+
+        {coupons.length === 0 ? (
+          <article className="card flex flex-col justify-center p-5 sm:col-span-2 lg:col-span-2">
+            <span className="grid h-10 w-10 place-items-center rounded-xl bg-leaf-600/10 text-leaf-300">
+              <Tag className="h-5 w-5" />
+            </span>
+            <p className="mt-3 text-[14.5px] font-bold">এই মুহূর্তে আপনার জন্য নতুন কোনো কুপন নেই</p>
             <p className="mt-1 text-[12px] leading-relaxed text-sand-100/70">
-              ন্যূনতম অর্ডার {money(Number(c.min_order), true)}
-              {c.max_discount ? ` · সর্বোচ্চ ছাড় ${money(Number(c.max_discount), true)}` : ""}
+              {user?.id
+                ? "আপনি চলমান সব কুপন ইতিমধ্যে ব্যবহার করেছেন। নতুন অফার এলে এখানে দেখা যাবে।"
+                : "নতুন অফার এলে এখানে দেখা যাবে।"}
             </p>
-            <p className="mt-1 text-[11px] text-sand-100/60">
-              {c.usage_limit ? `মোট ${c.usage_limit} জন ব্যবহার করতে পারবেন · ` : ""}
-              প্রতি অ্যাকাউন্টে একবার
-            </p>
-
-            <CopyCode code={c.code} />
           </article>
-        ))}
+        ) : null}
 
         <article className="card flex flex-col justify-center border-neu-accent/25 bg-gradient-to-br from-neu-accent-soft to-neu-raised p-5">
           <span className="grid h-10 w-10 place-items-center rounded-xl bg-leaf-500/25 text-leaf-200">

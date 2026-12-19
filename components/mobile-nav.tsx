@@ -14,7 +14,6 @@ import {
   LogOut,
   MapPin,
   MessageSquare,
-  MessageCircle,
   Newspaper,
   Package,
   Percent,
@@ -43,7 +42,7 @@ import { SearchBox } from "./shop/search-box";
    customer actually does, in the order they reach for it:
 
      account    → signed in: orders / profile · signed out: sign in / sign up
-     quick      → cart, track an order, offers, WhatsApp (the four things
+     quick      → cart, track an order, offers, live chat (the four things
                   people open the menu for on a phone)
      ক্যাটাগরি   → accordion, closed by default, 2-column tiles
      কিনুন      → combos, subscriptions, marketplace
@@ -198,10 +197,6 @@ export function MobileNav({
   let step = 0;
   const delay = () => `${110 + step++ * 30}ms`;
 
-  const waLink = `https://wa.me/${store.whatsapp}?text=${encodeURIComponent(
-    t(`আসসালামু আলাইকুম, ${store.name} থেকে অর্ডার করতে চাই।`, `Hello ${store.name_en}, I'd like to place an order.`)
-  )}`;
-
   return (
     <div
       className="fixed inset-0 z-[90] lg:hidden"
@@ -342,7 +337,17 @@ export function MobileNav({
           />
           <QuickAction label={t("ট্র্যাক", "Track")} href="/track" onNavigate={onClose} Icon={MapPin} delay={delay()} />
           <QuickAction label={t("অফার", "Offers")} href="/offers" onNavigate={onClose} Icon={Percent} delay={delay()} />
-          <QuickAction label={t("হোয়াটসঅ্যাপ", "WhatsApp")} href={waLink} external onNavigate={onClose} Icon={MessageCircle} delay={delay()} />
+          <QuickAction
+            label={t("লাইভ চ্যাট", "Live chat")}
+            Icon={Headset}
+            onClick={() => {
+              onClose();
+              window.setTimeout(() => {
+                window.dispatchEvent(new CustomEvent("ba:open-live-chat"));
+              }, 60);
+            }}
+            delay={delay()}
+          />
         </div>
 
         {/* ── search ─────────────────────────────────────────────── */}
