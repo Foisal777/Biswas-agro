@@ -5,7 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { ArrowRight, ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
-import { unsplashCropUrl } from "@/lib/remote-images";
+import { heroImageSrcSets } from "@/lib/remote-images";
 import type { HeroSlide } from "@/lib/types";
 
 /* Lazy-load the decorative desktop-only 3D ring so it stays off the mobile
@@ -113,12 +113,27 @@ export function HeroSlider({ slides, autoplayMs = 6000, showArrows = true, showD
   useEffect(() => {
     if (count < 2 || paused || reduceMotion) return;
 
-    const timer = setInterval(() => {
-      // A hidden tab should not burn through slides while nobody is watching.
-      if (document.visibilityState === "visible") next();
-    }, Math.max(2500, autoplayMs));
+    const delay = Math.max(2500, autoplayMs);
+    let timer: ReturnType<typeof setInterval> | undefined;
+    const startAutoplay = () => {
+      if (timer) return;
+      timer = setInterval(() => {
+        // A hidden tab should not burn through slides while nobody is watching.
+        if (document.visibilityState === "visible") next();
+      }, delay);
+    };
 
-    return () => clearInterval(timer);
+    // Never advance slides (and download slide 2) before the page finishes loading.
+    if (document.readyState === "complete") {
+      startAutoplay();
+    } else {
+      window.addEventListener("load", startAutoplay, { once: true });
+    }
+
+    return () => {
+      window.removeEventListener("load", startAutoplay);
+      if (timer) clearInterval(timer);
+    };
   }, [count, paused, reduceMotion, autoplayMs, next]);
 
   /* ---- keyboard ---------------------------------------------------------- */
@@ -201,35 +216,30 @@ export function HeroSlider({ slides, autoplayMs = 6000, showArrows = true, showD
                 />
               ) : mobile ? (
                 (() => {
-                  const desktopBase = item.image_url || mobile;
-                  const mob1x = unsplashCropUrl(mobile, 480, 292, 62);
-                  const mob15 = unsplashCropUrl(mobile, 720, 438, 52);
-                  const mob2x = unsplashCropUrl(mobile, 824, 500, 45);
-                  const tab1x = unsplashCropUrl(desktopBase, 768, 300, 65);
-                  const tab15 = unsplashCropUrl(desktopBase, 1152, 450, 56);
-                  const desk1x = unsplashCropUrl(desktopBase, 1440, 390, 70);
-                  const desk2x = unsplashCropUrl(desktopBase, 1920, 520, 62);
+                  const sets = heroImageSrcSets(item.image_mobile_url, item.image_url);
 
                   // Serve Unsplash hero photos straight from their edge CDN at exact
                   // banner crops in WebP (bypasses cold /_next/image AVIF encode).
-                  if (mob1x && mob15 && mob2x && tab1x && tab15 && desk1x && desk2x) {
+                  if (sets) {
                     return (
                       <picture className="block h-full w-full">
                         <source
                           media="(max-width: 480px)"
                           type="image/webp"
-                          srcSet={`${mob1x} 1x, ${mob15} 1.5x, ${mob2x} 2x`}
+                          srcSet={sets.mobile}
                         />
                         <source
                           media="(max-width: 768px)"
                           type="image/webp"
-                          srcSet={`${tab1x} 1x, ${tab15} 1.5x`}
+                          srcSet={sets.tablet}
                         />
-                        <source type="image/webp" srcSet={`${desk1x} 1x, ${desk2x} 2x`} />
+                        <source type="image/webp" srcSet={sets.desktop} />
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
-                          src={desk1x}
+                          src={sets.fallback}
                           alt={item.alt_bn ?? item.title_bn}
+                          width={1440}
+                          height={390}
                           fetchPriority={i === 0 ? "high" : undefined}
                           loading={i === 0 ? "eager" : "lazy"}
                           decoding="async"

@@ -68,3 +68,44 @@ export function unsplashCropUrl(
     return null;
   }
 }
+
+export type HeroSrcSets = {
+  mobile: string;
+  tablet: string;
+  desktop: string;
+  fallback: string;
+};
+
+/**
+ * Responsive exact-crop WebP srcSets shared by <HeroSlider /> and the
+ * byte-1 <link rel="preload"> hints in app/(storefront)/page.tsx.
+ * Mobile crops match the 250px-tall banner closely (412/618/720px) so a
+ * 412px phone on Slow 4G downloads ~30–40% fewer hero bytes than 480/720/824.
+ */
+export function heroImageSrcSets(
+  mobileUrl: string | null | undefined,
+  desktopUrl: string | null | undefined
+): HeroSrcSets | null {
+  const mobile = mobileUrl || desktopUrl;
+  const desktopBase = desktopUrl || mobile;
+  if (!mobile || !desktopBase) return null;
+
+  const mob1x = unsplashCropUrl(mobile, 412, 250, 58);
+  const mob15 = unsplashCropUrl(mobile, 618, 375, 46);
+  const mob2x = unsplashCropUrl(mobile, 720, 438, 38);
+  const tab1x = unsplashCropUrl(desktopBase, 768, 300, 62);
+  const tab15 = unsplashCropUrl(desktopBase, 1152, 450, 52);
+  const desk1x = unsplashCropUrl(desktopBase, 1440, 390, 68);
+  const desk2x = unsplashCropUrl(desktopBase, 1920, 520, 58);
+
+  if (!mob1x || !mob15 || !mob2x || !tab1x || !tab15 || !desk1x || !desk2x) {
+    return null;
+  }
+
+  return {
+    mobile: `${mob1x} 1x, ${mob15} 1.5x, ${mob2x} 2x`,
+    tablet: `${tab1x} 1x, ${tab15} 1.5x`,
+    desktop: `${desk1x} 1x, ${desk2x} 2x`,
+    fallback: desk1x,
+  };
+}
