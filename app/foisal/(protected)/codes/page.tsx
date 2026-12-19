@@ -1,11 +1,12 @@
 import { db, isDbConfigured } from "@/lib/db";
-import { CodeManager, type AccessCodeRow } from "@/components/admin/code-manager";
+import { CodeManager } from "@/components/admin/code-manager";
+import { hydrateAccessCodes, type AccessCodeItem, type RawAccessCode } from "@/lib/access-codes";
 import { listPlans } from "@/lib/premium";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminCodesPage() {
-  let rows: AccessCodeRow[] = [];
+  let rows: AccessCodeItem[] = [];
 
   if (isDbConfigured()) {
     try {
@@ -14,7 +15,7 @@ export default async function AdminCodesPage() {
         .select("*")
         .order("issued_at", { ascending: false })
         .limit(300);
-      rows = (data ?? []) as AccessCodeRow[];
+      rows = await hydrateAccessCodes((data ?? []) as RawAccessCode[]);
     } catch {
       /* offline */
     }
@@ -22,15 +23,11 @@ export default async function AdminCodesPage() {
 
   const plans = await listPlans(false).catch(() => []);
 
-  const unused = rows.filter((r) => r.status === "unused").length;
-  const used = rows.filter((r) => r.status === "used").length;
-
   return (
     <CodeManager
       initial={rows}
       plans={plans.map((p) => ({ id: p.id, label: `${p.name_bn} (${p.duration_days} দিন)` }))}
       dbReady={isDbConfigured()}
-      counts={{ unused, used }}
     />
   );
 }

@@ -120,7 +120,10 @@ export async function PUT(req: Request) {
       note: `BATCH-${new Date().toISOString().slice(0, 10)}`,
     }));
 
-    const { data, error } = await db().from("access_codes").insert(rows as TablesInsert<"access_codes">[]).select("code");
+    const { data, error } = await db()
+      .from("access_codes")
+      .insert(rows as TablesInsert<"access_codes">[])
+      .select("id, code, status, plan_id, user_id, subscription_id, note, expires_at, used_at, issued_at, meta");
     if (error) throw error;
 
     await db().from("audit_log").insert({
@@ -131,7 +134,11 @@ export async function PUT(req: Request) {
       meta: { count, planId: planId ?? null, validDays },
     });
 
-    return created({ codes: (data ?? []).map((r) => r.code) });
+    const inserted = data ?? [];
+    return created({
+      codes: inserted.map((r) => r.code),
+      rows: inserted.map((r) => ({ ...r, meta: {}, redeemers: [] })),
+    });
   } catch (error) {
     return handleError(error);
   }

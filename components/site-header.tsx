@@ -251,22 +251,33 @@ export function SiteHeader({
         />
       ) : null}
 
-      {/* Floating right-edge sticky cart tab (Ghorer Bazar style) */}
+      {/* Floating right-edge sticky cart tab (Ghorer Bazar style — richer & larger on desktop) */}
       <button
         type="button"
         onClick={() => setCartOpen(true)}
         aria-label={t(`কার্ট খুলুন — ${cart.count}টি পণ্য`, `Open cart — ${cart.count} items`)}
-        className="print:hidden fixed right-0 top-1/2 z-40 flex w-[72px] -translate-y-1/2 flex-col items-center overflow-hidden rounded-l-2xl border border-r-0 border-forest-900/15 shadow-[0_10px_28px_-8px_rgba(14,79,40,0.45)] transition-transform hover:scale-[1.03] active:scale-95 sm:w-[82px]"
+        className="print:hidden group fixed right-0 top-1/2 z-40 flex w-[72px] -translate-y-1/2 flex-col items-center overflow-hidden rounded-l-2xl border border-r-0 border-forest-900/15 shadow-[0_10px_28px_-8px_rgba(14,79,40,0.45)] transition-all duration-200 hover:-translate-x-0.5 hover:shadow-[0_16px_38px_-8px_rgba(14,79,40,0.6)] active:scale-95 sm:w-[94px] lg:w-[116px] lg:rounded-l-[22px] lg:border-2 lg:border-r-0 lg:border-white/25 lg:hover:-translate-x-1"
       >
-        <span className="flex w-full flex-col items-center gap-0.5 bg-gradient-to-b from-forest-700 to-forest-900 px-2 py-2.5 text-white">
-          <ShoppingBag className="h-5 w-5" aria-hidden />
-          <span className="whitespace-nowrap text-[10.5px] font-bold leading-tight sm:text-[11px]">
+        <span className="relative flex w-full flex-col items-center gap-1 bg-gradient-to-b from-forest-700 via-forest-800 to-forest-950 px-2 py-2.5 text-white sm:gap-1.5 sm:px-3 sm:py-3.5 lg:gap-1.5 lg:px-3.5 lg:py-4">
+          {cart.count > 0 ? (
+            <span
+              className="absolute right-1.5 top-1.5 h-2.5 w-2.5 rounded-full bg-limeleaf ring-2 ring-forest-900 lg:right-2.5 lg:top-2.5 lg:h-3 lg:w-3"
+              aria-hidden
+            />
+          ) : null}
+          <span className="grid place-items-center transition-transform duration-200 group-hover:scale-105 lg:h-11 lg:w-11 lg:rounded-2xl lg:bg-white/15 lg:ring-1 lg:ring-white/25">
+            <ShoppingBag className="h-5 w-5 sm:h-6 sm:w-6 lg:h-[26px] lg:w-[26px]" aria-hidden />
+          </span>
+          <span className="whitespace-nowrap text-[10.5px] font-bold leading-tight sm:text-[12px] lg:text-[13px]">
             {locale === "en"
               ? `${cart.count} ${cart.count === 1 ? "Item" : "Items"}`
               : `${toBn(cart.count)}টি পণ্য`}
           </span>
+          <span className="hidden whitespace-nowrap text-[10px] font-semibold tracking-wide text-limeleaf/95 lg:block">
+            {t("কার্ট দেখুন →", "View Cart →")}
+          </span>
         </span>
-        <span className="w-full whitespace-nowrap bg-[#faf6ec] px-1.5 py-1.5 text-center text-[11px] font-extrabold leading-tight text-forest-900 sm:text-[12px]">
+        <span className="w-full whitespace-nowrap border-t border-forest-900/10 bg-[#faf6ec] px-1.5 py-1.5 text-center text-[11px] font-extrabold leading-tight text-forest-950 sm:px-2 sm:py-2 sm:text-[13px] lg:py-2.5 lg:text-[15px]">
           {money(cart.subtotal, locale === "bn")}
         </span>
       </button>
