@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect } from "react";
+import { AlertTriangle } from "lucide-react";
 import { ADMIN_BASE } from "@/lib/paths";
 
 /* Admin error boundary — tells the admin what to do (reload / run SQL file)
@@ -14,9 +15,7 @@ export default function AdminError({ error, reset }: { error: Error & { digest?:
 
   return (
     <div className="mx-auto max-w-xl py-16 text-center">
-      <span className="text-4xl" aria-hidden>
-        ⚠️
-      </span>
+      <AlertTriangle className="mx-auto h-6 w-6 text-amber-500" strokeWidth={1.75} aria-hidden />
       <h1 className="mt-4 text-xl font-bold">প্যানেলের এই অংশটি লোড হয়নি</h1>
       <p className="mt-2 text-[13px] leading-relaxed text-sand-100/70">
         ডেটাবেস সংযোগ বা একটি কুয়েরি ব্যর্থ হয়েছে। আবার চেষ্টা করুন। বারবার হলে{" "}

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { Leaf } from "lucide-react";
 import { StarRating, Spinner } from "@/components/ui";
 import type { ReviewTag } from "@/lib/types";
 
@@ -203,8 +204,8 @@ export function SupplierReviewForm({
                     className="h-14 w-14 shrink-0 rounded-lg object-cover"
                   />
                 ) : (
-                  <div className="grid h-14 w-14 shrink-0 place-items-center rounded-lg bg-white/[0.05] text-lg">
-                    🥬
+                  <div className="grid h-14 w-14 shrink-0 place-items-center rounded-lg bg-white/[0.05] text-neu-accent/70">
+                    <Leaf className="h-5 w-5" strokeWidth={1.75} aria-hidden />
                   </div>
                 )}
 

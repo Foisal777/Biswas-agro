@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { BadgeCheck, Banknote, Camera, TrendingUp } from "lucide-react";
+import { BadgeCheck, Banknote, Camera, CheckCircle2, Clock, TrendingUp } from "lucide-react";
 import { currentUser } from "@/lib/api";
 import { getSellerByUser } from "@/lib/sellers";
 import { SellerApplyForm } from "@/components/seller/apply-form";
@@ -59,7 +59,11 @@ export default async function SellerApplyPage() {
         </div>
       ) : existing ? (
         <div className="card p-8 text-center">
-          <p className="text-2xl">{existing.status === "approved" ? "🎉" : "⏳"}</p>
+          {existing.status === "approved" ? (
+            <CheckCircle2 className="mx-auto h-6 w-6 text-leaf-700" strokeWidth={1.75} aria-hidden />
+          ) : (
+            <Clock className="mx-auto h-6 w-6 text-amber-600" strokeWidth={1.75} aria-hidden />
+          )}
           <p className="mt-2 text-[14px] font-semibold text-neu-ink">
             {existing.status === "approved" ? "আপনি অনুমোদিত বিক্রেতা" : "আপনার আবেদন যাচাই চলছে"}
           </p>

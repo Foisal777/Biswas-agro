@@ -33,6 +33,7 @@ import { useLocale } from "@/lib/locale";
 import { ADMIN_BASE } from "@/lib/paths";
 import { useStoreInfo } from "@/lib/store-info";
 import { useToast } from "@/lib/toast";
+import { CategoryIcon } from "@/components/icons/category-icon";
 import { Logo } from "./icon-logo";
 import { SearchBox } from "./shop/search-box";
 
@@ -406,9 +407,7 @@ export function MobileNav({
                     onClick={onClose}
                     className="flex min-h-[38px] items-center gap-1.5 rounded-xl border border-white/70 bg-white/45 px-2 py-1.5 text-[11.5px] text-neu-ink transition hover:border-neu-accent/40 hover:bg-white/80 hover:text-neu-accent-strong active:scale-[0.98]"
                   >
-                    <span className="text-sm leading-none" aria-hidden>
-                      {c.icon ?? "🌿"}
-                    </span>
+                    <CategoryIcon icon={c.icon} slug={c.slug} className="h-5 w-5 shrink-0 text-neu-accent" />
                     <span className="line-clamp-2 leading-tight">{t(c.name_bn, c.name_en)}</span>
                   </Link>
                 ))}

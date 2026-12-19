@@ -1,5 +1,6 @@
 import type { CSSProperties, ReactNode } from "react";
 import Image from "next/image";
+import { FileText } from "lucide-react";
 
 /* ==========================================================================
    components/receipt/receipt-sheet.tsx — the ONE printed receipt
@@ -242,7 +243,7 @@ export function ReceiptSheet({ data }: { data: ReceiptSheetData }) {
             </div>
             {data.customer.note ? (
               <div style={{ marginTop: 2, fontSize: 7.5, color: "#8a5a00", background: "#fff7e0", border: "1px solid #f0dfa8", borderRadius: 3, padding: "2px 5px" }}>
-                📝 {data.customer.note}
+                <FileText className="mr-1 inline h-4 w-4 shrink-0 align-text-bottom" strokeWidth={1.75} aria-hidden />{data.customer.note}
               </div>
             ) : null}
           </div>

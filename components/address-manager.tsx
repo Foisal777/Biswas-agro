@@ -203,7 +203,7 @@ export function AddressManager({ initial }: { initial: Address[] }) {
       ) : null}
 
       {!addresses.length && !open ? (
-        <EmptyState icon="📍" title="কোনো ঠিকানা নেই" body="ডেলিভারি দ্রুত করতে একটি ঠিকানা সংরক্ষণ করুন।" />
+        <EmptyState icon={<MapPin className="h-6 w-6" strokeWidth={1.75} aria-hidden />} title="কোনো ঠিকানা নেই" body="ডেলিভারি দ্রুত করতে একটি ঠিকানা সংরক্ষণ করুন।" />
       ) : null}
     </div>
   );

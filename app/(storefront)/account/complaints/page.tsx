@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { Metadata } from "next";
+import { LifeBuoy } from "lucide-react";
 import { currentUser } from "@/lib/api";
 import {
   getComplaintsForUser,
@@ -25,7 +26,7 @@ export default async function ComplaintsPage() {
   if (!items.length) {
     return (
       <EmptyState
-        icon="🛟"
+          icon={<LifeBuoy className="h-6 w-6" strokeWidth={1.75} aria-hidden />}
         title="কোনো অভিযোগ নেই"
         body="কোনো পণ্যে সমস্যা হলে অর্ডার থেকে “সমস্যা জানান” চাপুন — আমরা ২৪ ঘণ্টায় উত্তর দিই।"
         action={

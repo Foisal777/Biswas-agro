@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, Minus, Plus, ShoppingBag, Trash2 } from "lucide-react";
+import { ArrowRight, Leaf, Minus, Plus, ShoppingBag, ShoppingCart, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { AlertTriangle } from "lucide-react";
 import { useCart } from "@/lib/cart";
@@ -129,7 +129,7 @@ export default function CartPage() {
       {cart.items.length === 0 ? (
         <div className="mt-8">
           <EmptyState
-            icon="🛒"
+            icon={<ShoppingCart className="h-6 w-6" strokeWidth={1.75} aria-hidden />}
             title={t("আপনার কার্ট খালি", "Your cart is empty")}
             body={t("খামার থেকে তাজা পণ্য বেছে নিয়ে শুরু করুন।", "Start by picking something fresh from our farms.")}
             action={<Link href="/products" className="btn-primary">পণ্য দেখুন</Link>}
@@ -147,7 +147,9 @@ export default function CartPage() {
                   {line.image ? (
                     <Image src={line.image} alt="" fill sizes="96px" className="object-cover" />
                   ) : (
-                    <span className="grid h-full place-items-center text-2xl">🌿</span>
+                    <span className="grid h-full place-items-center text-neu-accent/70">
+                      <Leaf className="h-6 w-6" strokeWidth={1.75} aria-hidden />
+                    </span>
                   )}
                 </Link>
 

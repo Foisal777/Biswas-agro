@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Loader2, Minus, Plus, ShoppingBag, Trash2 } from "lucide-react";
+import { Leaf, Loader2, Minus, Plus, ShoppingBag, Trash2 } from "lucide-react";
 import { useToast } from "@/lib/toast";
 import { useCart } from "@/lib/cart";
 import { money, toBn } from "@/lib/format";
@@ -209,7 +209,9 @@ export function ComboBuilder({
                   {p.image ? (
                     <Image src={p.image} alt="" fill sizes="120px" className="object-cover" />
                   ) : (
-                    <div className="grid h-full place-items-center text-xl">🥬</div>
+                            <div className="grid h-full place-items-center text-neu-accent/70">
+                              <Leaf className="h-5 w-5" strokeWidth={1.75} aria-hidden />
+                            </div>
                   )}
                 </div>
                 <p className="line-clamp-2 min-h-[30px] text-[11.5px] leading-tight text-neu-ink/90">{p.name_bn}</p>

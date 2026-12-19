@@ -1,5 +1,7 @@
 "use client";
 
+import { Phone } from "lucide-react";
+import { SiteIcon } from "@/components/icons/site-icon";
 import { useLocale } from "@/lib/locale";
 import { trustBadges } from "@/lib/site";
 
@@ -10,14 +12,14 @@ export function TrustStrip() {
       <div className="container-x no-scrollbar flex items-center justify-start gap-6 overflow-x-auto py-3.5 sm:justify-between">
         {trustBadges.map((b) => (
           <div key={b.bn} className="flex shrink-0 items-center gap-2">
-            <span className="text-base" aria-hidden>{b.icon}</span>
+            <SiteIcon name={b.icon} className="h-5 w-5 shrink-0 text-neu-accent" />
             <span className="whitespace-nowrap text-[12px] font-medium text-neu-ink/75">
               {t(b.bn, b.en)}
             </span>
           </div>
         ))}
         <div className="hidden items-center gap-2 lg:flex">
-          <span className="text-base" aria-hidden>📞</span>
+          <Phone className="h-5 w-5 shrink-0 text-neu-accent" strokeWidth={1.75} aria-hidden />
           <span className="whitespace-nowrap text-[12px] font-medium text-neu-ink/75">
             {t("সকাল ৭টা–রাত ১০টা সাপোর্ট", "Support 7am–10pm")}
           </span>

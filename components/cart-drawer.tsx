@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect } from "react";
-import { Minus, Plus, ShoppingBag, Trash2, X } from "lucide-react";
+import { Leaf, Minus, PartyPopper, Plus, ShoppingBag, ShoppingCart, Trash2, X } from "lucide-react";
 import { useCart } from "@/lib/cart";
 import { useDeliveryConfig } from "@/lib/delivery-settings";
 import { useLocale } from "@/lib/locale";
@@ -58,7 +58,7 @@ export function CartDrawer({ open, onClose }: { open: boolean; onClose: () => vo
         {cart.items.length === 0 ? (
           <div className="flex flex-1 items-center justify-center p-6">
             <EmptyState
-              icon="🛒"
+              icon={<ShoppingCart className="h-6 w-6" strokeWidth={1.75} aria-hidden />}
               title={t("কার্ট এখন খালি", "Your cart is empty")}
               body={t(
                 "খামার থেকে তাজা পণ্য বেছে নিয়ে কার্টে যোগ করুন।",
@@ -77,7 +77,12 @@ export function CartDrawer({ open, onClose }: { open: boolean; onClose: () => vo
               <div className="mb-1.5 flex items-center justify-between text-[11.5px]">
                 <span className="text-neu-muted">
                   {cart.subtotal >= freeDeliveryTarget
-                    ? t("🎉 ফ্রি ডেলিভারি পেয়েছেন!", "🎉 You unlocked free delivery!")
+                    ? (
+                        <span className="inline-flex items-center gap-1.5 text-neu-accent-strong">
+                          <PartyPopper className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden />
+                          {t("ফ্রি ডেলিভারি পেয়েছেন!", "You unlocked free delivery!")}
+                        </span>
+                      )
                     : t(
                         `ফ্রি ডেলিভারির জন্য আরও ${money(freeDeliveryTarget - cart.subtotal, true)}`,
                         `${money(freeDeliveryTarget - cart.subtotal, false)} more for free delivery`
@@ -104,7 +109,9 @@ export function CartDrawer({ open, onClose }: { open: boolean; onClose: () => vo
                     {line.image ? (
                       <Image src={line.image} alt="" fill sizes="64px" className="object-cover" />
                     ) : (
-                      <span className="grid h-full place-items-center">🌿</span>
+                      <span className="grid h-full place-items-center text-neu-accent/70">
+                        <Leaf className="h-5 w-5" strokeWidth={1.75} aria-hidden />
+                      </span>
                     )}
                   </Link>
 

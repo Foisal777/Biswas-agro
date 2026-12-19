@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Clock } from "lucide-react";
+import { Clock, Leaf } from "lucide-react";
 import { money } from "@/lib/format";
 import { readRecentlyFull, type RecentItem } from "./track-view";
 
@@ -41,7 +41,9 @@ export function RecentlyViewedStrip({ title = "সম্প্রতি দে�
                   unoptimized
                 />
               ) : (
-                <span className="grid h-full place-items-center text-2xl">🥬</span>
+                  <span className="grid h-full place-items-center text-neu-accent/70">
+                    <Leaf className="h-6 w-6" strokeWidth={1.75} aria-hidden />
+                  </span>
               )}
             </div>
             <div className="p-2">

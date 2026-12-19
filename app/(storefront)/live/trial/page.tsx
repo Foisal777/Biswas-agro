@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Repeat, Timer, Video } from "lucide-react";
 import { listPlans } from "@/lib/premium";
 import { TrialStarter } from "@/components/live/trial-starter";
 import { alternatesFor } from "@/lib/seo";
@@ -33,14 +34,14 @@ export default async function TrialPage() {
 
       <div className="mt-8 grid gap-3 sm:grid-cols-3">
         {[
-          { icon: "🎥", title: "সব ক্যামেরা", body: "ট্রায়ালেও সব খামারের ক্যামেরা দেখা যায়" },
-          { icon: "⏱️", title: "১০ মিনিট", body: "স্বয়ংক্রিয়ভাবে শেষ হবে, চার্জ নেই" },
-          { icon: "🔁", title: "একবারই", body: "প্রতি ডিভাইসে একবার ফ্রি ট্রায়াল" },
-        ].map((item) => (
-          <div key={item.title} className="rounded-xl border border-white/8 bg-white/[0.02] p-4 text-center">
-            <span className="text-lg">{item.icon}</span>
-            <p className="mt-1.5 text-[12.5px] font-bold text-neu-ink">{item.title}</p>
-            <p className="mt-0.5 text-[11px] text-sand-100/70">{item.body}</p>
+          { Icon: Video, title: "সব ক্যামেরা", body: "ট্রায়ালেও সব খামারের ক্যামেরা দেখা যায়" },
+          { Icon: Timer, title: "১০ মিনিট", body: "স্বয়ংক্রিয়ভাবে শেষ হবে, চার্জ নেই" },
+          { Icon: Repeat, title: "একবারই", body: "প্রতি ডিভাইসে একবার ফ্রি ট্রায়াল" },
+        ].map(({ Icon, title, body }) => (
+          <div key={title} className="rounded-xl border border-white/8 bg-white/[0.02] p-4 text-center">
+            <Icon className="mx-auto h-5 w-5 text-neu-accent" strokeWidth={1.75} aria-hidden />
+            <p className="mt-1.5 text-[12.5px] font-bold text-neu-ink">{title}</p>
+            <p className="mt-0.5 text-[11px] text-sand-100/70">{body}</p>
           </div>
         ))}
       </div>

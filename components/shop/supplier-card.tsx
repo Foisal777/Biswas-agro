@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
 import {
+  ArrowUpRight,
   BadgeCheck,
   CalendarDays,
   ChevronRight,
@@ -77,7 +78,9 @@ export function SupplierCard({ supplier }: { supplier: SupplierInfo }) {
                 unoptimized
               />
             ) : (
-              <span className="grid h-full w-full place-items-center text-2xl">🌾</span>
+              <span className="grid h-full w-full place-items-center text-neu-accent/70">
+                <Sprout className="h-6 w-6" strokeWidth={1.75} aria-hidden />
+              </span>
             )}
           </div>
 
@@ -218,7 +221,10 @@ export function SupplierCard({ supplier }: { supplier: SupplierInfo }) {
                     rel="noopener noreferrer"
                     className="block bg-ink-850 px-3 py-1.5 text-center text-[11px] text-leaf-300 hover:underline"
                   >
-                    {t("OpenStreetMap-এ খুলুন", "Open in OpenStreetMap")} ↗
+                    <span className="inline-flex items-center justify-center gap-1">
+                      {t("OpenStreetMap-এ খুলুন", "Open in OpenStreetMap")}
+                      <ArrowUpRight className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden />
+                    </span>
                   </a>
                 </div>
               ) : null}

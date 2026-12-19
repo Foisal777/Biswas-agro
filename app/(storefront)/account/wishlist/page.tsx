@@ -37,7 +37,9 @@ export default async function WishlistPage() {
             পছন্দের তালিকা
           </h2>
           <p className="mt-1 text-[12px] leading-relaxed text-sand-100/70">
-            পণ্যের পেজে <span className="text-red-300">♥</span> বাটনে চাপ দিলে পণ্যটি এখানে সংরক্ষিত
+            পণ্যের পেজে{" "}
+          <Heart className="inline h-4 w-4 align-text-bottom text-red-400" strokeWidth={1.75} aria-label="পছন্দ" />{" "}
+          বাটনে চাপ দিলে পণ্যটি এখানে সংরক্ষিত
             থাকবে এবং যেকোনো ডিভাইস থেকে দেখা যাবে।
           </p>
         </div>
@@ -54,7 +56,7 @@ export default async function WishlistPage() {
       ) : (
         <EmptyState
           title="তালিকা খালি"
-          body="পছন্দের পণ্য খুঁজে বের করে ♥ চাপুন — এখানে জমা হবে।"
+            body="পছন্দের পণ্য খুঁজে বের করে হৃদয় (লাইক) বাটনে চাপুন — এখানে জমা হবে।"
           action={
             <Link href="/products" className="btn-primary">
               পণ্য দেখুন

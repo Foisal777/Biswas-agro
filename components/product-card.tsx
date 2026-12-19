@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
-import { Check, Minus, Plus, ShoppingBag } from "lucide-react";
+import { Check, Leaf, MapPin, Minus, Plus, ShoppingBag } from "lucide-react";
 import { useCart } from "@/lib/cart";
 import { useLocale } from "@/lib/locale";
 import { useToast } from "@/lib/toast";
@@ -69,8 +69,8 @@ export function ProductCard({ product, priority = false }: { product: CardProduc
               className="object-cover transition-transform duration-500 group-hover:scale-105"
             />
           ) : (
-            <span className="grid h-full place-items-center text-4xl" role="img" aria-label={t(product.name_bn, product.name_en)}>
-              🌿
+            <span className="grid h-full place-items-center text-neu-accent/70" role="img" aria-label={t(product.name_bn, product.name_en)}>
+              <Leaf className="h-6 w-6" strokeWidth={1.75} aria-hidden />
             </span>
           )}
         </Link>
@@ -112,8 +112,9 @@ export function ProductCard({ product, priority = false }: { product: CardProduc
         </h3>
 
         {product.farm_source_bn ? (
-          <p className="mt-1 line-clamp-1 text-[11.5px] text-neu-muted">
-            📍 {product.farm_source_bn}
+          <p className="mt-1 flex items-center gap-1 text-[11.5px] text-neu-muted">
+            <MapPin className="h-4 w-4 shrink-0 text-neu-accent" strokeWidth={1.75} aria-hidden />
+            <span className="line-clamp-1">{product.farm_source_bn}</span>
           </p>
         ) : null}
 

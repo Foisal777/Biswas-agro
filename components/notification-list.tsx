@@ -2,7 +2,18 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { BellOff, CheckCheck } from "lucide-react";
+import {
+  Bell,
+  BellOff,
+  CheckCheck,
+  Leaf,
+  Package,
+  Sparkles,
+  Store,
+  Truck,
+  Video,
+  type LucideIcon,
+} from "lucide-react";
 
 type Item = {
   id: string;
@@ -14,14 +25,14 @@ type Item = {
   created_at: string;
 };
 
-const KIND_ICON: Record<string, string> = {
-  order: "📦",
-  status: "🚚",
-  premium: "✨",
-  seller: "🏪",
-  product: "🌿",
-  camera: "📹",
-  system: "🔔",
+const KIND_ICON: Record<string, LucideIcon> = {
+  order: Package,
+  status: Truck,
+  premium: Sparkles,
+  seller: Store,
+  product: Leaf,
+  camera: Video,
+  system: Bell,
 };
 
 export function NotificationList({ initial }: { initial: Item[] }) {
@@ -82,7 +93,16 @@ export function NotificationList({ initial }: { initial: Item[] }) {
         {items.map((item) => {
           const content = (
             <>
-              <span className="mt-0.5 text-base">{KIND_ICON[item.kind] ?? "🔔"}</span>
+              {(() => {
+                const Icon = KIND_ICON[item.kind] ?? Bell;
+                return (
+                  <Icon
+                    className="mt-0.5 h-5 w-5 shrink-0 text-neu-accent"
+                    strokeWidth={1.75}
+                    aria-hidden
+                  />
+                );
+              })()}
               <span className="min-w-0 flex-1">
                 <span className="flex items-start gap-2">
                   <span className={`text-[12.5px] ${item.is_read ? "font-medium text-neu-muted" : "font-semibold text-neu-ink"}`}>

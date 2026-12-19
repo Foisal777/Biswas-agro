@@ -6,12 +6,17 @@ import {
   Banknote,
   CreditCard,
   Image as ImageIcon,
+  Landmark,
   Link2,
   Plus,
   Power,
+  Rocket,
   Save,
+  Smartphone,
   Trash2,
+  Wallet,
   X,
+  type LucideIcon,
 } from "lucide-react";
 import { useLocale } from "@/lib/locale";
 import { adminHref } from "@/lib/paths";
@@ -410,7 +415,9 @@ export function PaymentMethodManager({
         </div>
       ) : methods.length === 0 ? (
         <div className="card p-8 text-center">
-          <span className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-leaf-600/15 text-2xl">💳</span>
+          <span className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-leaf-600/15 text-leaf-700">
+            <CreditCard className="h-6 w-6" strokeWidth={1.75} aria-hidden />
+          </span>
           <p className="mt-3 text-[14px] font-semibold">{t("কোনো পেমেন্ট মেথড নেই", "No payment methods yet")}</p>
           <p className="mt-1 text-[12.5px] text-sand-100/70">
             {t("প্রথম মেথডটি যোগ করুন — চেকআউট তখন থেকেই কাজ করতে শুরু করবে।", "Add your first method — checkout will work from that moment.")}
@@ -444,7 +451,10 @@ export function PaymentMethodManager({
                             // eslint-disable-next-line @next/next/no-img-element
                             <img src={m.logo_url} alt={m.name_bn} className="h-full w-full object-contain" />
                           ) : (
-                            <span aria-hidden>{METHOD_EMOJI[m.code] ?? "💳"}</span>
+                            (() => {
+                              const Icon = METHOD_ICON[m.code] ?? CreditCard;
+                              return <Icon className="h-5 w-5 text-neu-accent" strokeWidth={1.75} aria-hidden />;
+                            })()
                           )}
                         </span>
                         <div className="min-w-0">
@@ -571,14 +581,14 @@ export function PaymentMethodManager({
   );
 }
 
-const METHOD_EMOJI: Record<string, string> = {
-  bkash: "🟢",
-  nagad: "🟡",
-  rocket: "🚀",
-  upay: "💳",
-  bank: "🏦",
-  cod: "💵",
-  sslcommerz: "🏦",
+const METHOD_ICON: Record<string, LucideIcon> = {
+  bkash: Smartphone,
+  nagad: Wallet,
+  rocket: Rocket,
+  upay: CreditCard,
+  bank: Landmark,
+  cod: Banknote,
+  sslcommerz: Landmark,
 };
 
 function MethodEditor({

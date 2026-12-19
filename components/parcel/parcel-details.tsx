@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { CheckCircle2, MapPin, Package, Phone, Store, Truck } from "lucide-react";
+import { CheckCircle2, FileText, MapPin, Package, Phone, Store, Truck } from "lucide-react";
 import { money, paymentLabelBn, toBn } from "@/lib/format";
 import { orderStatusLabelBn } from "@/lib/sellers";
 import { MarkDelivered } from "@/components/admin/mark-delivered";
@@ -188,7 +188,7 @@ export function ParcelDetails({ data }: { data: ParcelScanData }) {
               </p>
               {order.delivery_note ? (
                 <p className="mt-2 rounded-lg bg-amber-500/10 px-2.5 py-1.5 text-[11.5px] text-amber-700">
-                  📝 {order.delivery_note}
+                  <FileText className="mr-1 inline h-4 w-4 shrink-0 align-text-bottom" strokeWidth={1.75} aria-hidden />{order.delivery_note}
                 </p>
               ) : null}
               </section>

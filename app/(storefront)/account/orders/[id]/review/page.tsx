@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
+import { Clock } from "lucide-react";
 import { currentUser } from "@/lib/api";
 import { getReviewableItems, getReviewTags } from "@/lib/reviews";
 import { SupplierReviewForm, type ReviewItemSeed } from "@/components/shop/supplier-review-form";
@@ -37,7 +38,7 @@ export default async function OrderReviewPage({ params }: Ctx) {
   if (!items.length) {
     return (
       <EmptyState
-        icon="🕒"
+          icon={<Clock className="h-6 w-6" strokeWidth={1.75} aria-hidden />}
         title={delivered ? "এই অর্ডারে রিভিউ করার মতো পণ্য নেই" : "অর্ডারটি এখনো ডেলিভারি হয়নি"}
         body={
           delivered

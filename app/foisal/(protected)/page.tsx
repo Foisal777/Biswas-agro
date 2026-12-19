@@ -129,7 +129,7 @@ export default async function AdminDashboard() {
     <div className="space-y-5">
       {dbError ? (
         <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-3.5 text-[12px] leading-relaxed text-amber-800">
-          ⚠️ <BiText bn="ডেটাবেস সংযোগ পাওয়া যায়নি — ক্যাটালগ ডেটা দিয়ে ড্যাশবোর্ড দেখানো হচ্ছে।" en="Database unreachable — showing fallback catalog data." />
+          <AlertTriangle className="mr-1.5 inline h-5 w-5 shrink-0 align-text-bottom" strokeWidth={1.75} aria-hidden /><BiText bn="ডেটাবেস সংযোগ পাওয়া যায়নি — ক্যাটালগ ডেটা দিয়ে ড্যাশবোর্ড দেখানো হচ্ছে।" en="Database unreachable — showing fallback catalog data." />
           <br />
           <span className="font-mono text-[10.5px] opacity-70">{dbError}</span>
         </div>

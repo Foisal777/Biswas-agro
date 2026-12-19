@@ -1,6 +1,14 @@
 "use client";
 
 import { useState } from "react";
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Clock,
+  HelpCircle,
+  Scale,
+  Shuffle,
+} from "lucide-react";
 import { Spinner } from "@/components/ui";
 
 /* ==========================================================================
@@ -12,11 +20,11 @@ import { Spinner } from "@/components/ui";
    ========================================================================== */
 
 const PROBLEMS = [
-  { value: "spoiled", label: "পচা / নষ্ট", icon: "🥀" },
-  { value: "short_weight", label: "কম ওজন", icon: "⚖️" },
-  { value: "wrong_item", label: "ভুল পণ্য", icon: "🔀" },
-  { value: "late", label: "দেরি হয়েছে", icon: "⏱️" },
-  { value: "other", label: "অন্য কিছু", icon: "❓" },
+  { value: "spoiled", label: "পচা / নষ্ট", Icon: AlertTriangle },
+  { value: "short_weight", label: "কম ওজন", Icon: Scale },
+  { value: "wrong_item", label: "ভুল পণ্য", Icon: Shuffle },
+  { value: "late", label: "দেরি হয়েছে", Icon: Clock },
+  { value: "other", label: "অন্য কিছু", Icon: HelpCircle },
 ] as const;
 
 const RESOLUTIONS = [
@@ -123,7 +131,7 @@ export function ComplaintForm({
   if (ticket) {
     return (
       <div className="rounded-xl border border-leaf-400/30 bg-leaf-600/10 p-4 text-center">
-        <p className="text-[22px]">✅</p>
+        <CheckCircle2 className="mx-auto h-6 w-6 text-leaf-300" strokeWidth={1.75} aria-hidden />
         <p className="mt-1 text-[13.5px] font-semibold text-leaf-100">
           অভিযোগ জমা হয়েছে — টিকিট #{ticket.ticketNo}
         </p>
@@ -147,21 +155,25 @@ export function ComplaintForm({
       <fieldset className="mt-2.5">
         <legend className="mb-1.5 text-[11.5px] text-sand-100/70">কী সমস্যা হয়েছে?</legend>
         <div className="flex flex-wrap gap-1.5">
-          {PROBLEMS.map((p) => (
-            <button
-              key={p.value}
-              type="button"
-              aria-pressed={problem === p.value}
-              onClick={() => setProblem(p.value)}
-              className={`badge h-9 px-2.5 text-[11.5px] transition ${
-                problem === p.value
-                  ? "bg-amber-500/20 text-amber-100 ring-1 ring-amber-400/40"
-                  : "bg-white/[0.05] text-sand-100/60 hover:bg-white/[0.09]"
-              }`}
-            >
-              <span aria-hidden>{p.icon}</span> {p.label}
-            </button>
-          ))}
+          {PROBLEMS.map((p) => {
+            const Icon = p.Icon;
+            return (
+              <button
+                key={p.value}
+                type="button"
+                aria-pressed={problem === p.value}
+                onClick={() => setProblem(p.value)}
+                className={`badge h-9 gap-1.5 px-2.5 text-[11.5px] transition ${
+                  problem === p.value
+                    ? "bg-amber-500/20 text-amber-100 ring-1 ring-amber-400/40"
+                    : "bg-white/[0.05] text-sand-100/60 hover:bg-white/[0.09]"
+                }`}
+              >
+                <Icon className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden />
+                {p.label}
+              </button>
+            );
+          })}
         </div>
       </fieldset>
 

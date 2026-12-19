@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { ChevronDown } from "lucide-react";
+import { SiteIcon } from "@/components/icons/site-icon";
 import { useLocale } from "@/lib/locale";
 import { ServerSectionHeader as SectionHeader } from "@/components/home/server-ui";
 
@@ -63,12 +64,12 @@ export function WhyChooseUs({ items }: { items: Item[] }) {
                   className="flex w-full items-center gap-3 px-4 py-3.5 text-left sm:px-5"
                 >
                   <span
-                    className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl text-base transition-colors ${
-                      isOpen ? "bg-leaf-600/20" : "bg-neu-sunken/60"
+                    className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl transition-colors ${
+                      isOpen ? "bg-leaf-600/20 text-leaf-700" : "bg-neu-sunken/60 text-neu-accent"
                     }`}
                     aria-hidden
                   >
-                    {item.icon}
+                    <SiteIcon name={item.icon} className="h-5 w-5" />
                   </span>
 
                   <span className="min-w-0 flex-1">

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { AlertTriangle } from "lucide-react";
 import {
   clearBuildCacheAndReload,
   isChunkLoadError,
@@ -73,8 +74,8 @@ export default function GlobalError({
             boxShadow: "0 18px 42px -24px rgba(15,61,34,0.28)",
           }}
         >
-          <div aria-hidden style={{ fontSize: "40px", lineHeight: 1 }}>
-            🥕
+          <div aria-hidden style={{ display: "flex", justifyContent: "center", color: "#15803d" }}>
+            <AlertTriangle size={24} strokeWidth={1.75} />
           </div>
           {recovering ? (
             <>

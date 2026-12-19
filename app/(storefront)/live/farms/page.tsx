@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { MapPin, Search } from "lucide-react";
-import { listFarms, farmTypeLabelBn, farmTypeIcon } from "@/lib/farms";
+import { FarmTypeIcon } from "@/components/icons/farm-type-icon";
+import { listFarms, farmTypeLabelBn } from "@/lib/farms";
 import { FarmDirectory } from "@/components/live/farm-directory";
 import { alternatesFor } from "@/lib/seo";
 import { withSeo } from "@/lib/seo-db";
@@ -84,9 +85,10 @@ export default async function FarmDirectoryPage({
             <Link
               key={t}
               href={href}
-              className={`chip shrink-0 whitespace-nowrap ${type === t ? "chip-active" : ""}`}
+              className={`chip shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 ${type === t ? "chip-active" : ""}`}
             >
-              {t === "all" ? "🗺️ সব খামার" : `${farmTypeIcon[t]} ${farmTypeLabelBn[t]}`}
+              <FarmTypeIcon type={t} className="h-4 w-4 shrink-0" />
+              <span>{t === "all" ? "সব খামার" : farmTypeLabelBn[t]}</span>
             </Link>
           );
         })}
@@ -123,7 +125,7 @@ export default async function FarmDirectoryPage({
 
       {farms.length === 0 && (
         <div className="card mt-6 p-10 text-center">
-          <p className="text-2xl">🔍</p>
+          <Search className="mx-auto h-6 w-6 text-neu-muted" strokeWidth={1.75} aria-hidden />
           <p className="mt-3 text-sm text-sand-100/70">কোনো খামার পাওয়া যায়নি</p>
           <Link href="/live/farms" className="btn-ghost btn-sm mt-4">
             ফিল্টার মুছুন

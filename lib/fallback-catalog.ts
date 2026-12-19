@@ -22,15 +22,15 @@ import type { Category, Combo, Package, Product } from "./types";
 const NOW = "2026-01-01T00:00:00.000Z";
 
 export const FALLBACK_CATEGORIES: Category[] = [
-  { id: "shakshobji", slug: "shakshobji", name_bn: "তাজা শাকসবজি", name_en: "Fresh Vegetables", description_bn: null, icon: "🥬", image: REMOTE_IMAGES.vegetables, sort_order: 1, is_active: true, created_at: NOW },
-  { id: "folmul", slug: "folmul", name_bn: "ফলমূল", name_en: "Fruits", description_bn: null, icon: "🥭", image: REMOTE_IMAGES.fruits, sort_order: 2, is_active: true, created_at: NOW },
-  { id: "deshi-dim", slug: "deshi-dim", name_bn: "দেশি ডিম", name_en: "Eggs", description_bn: null, icon: "🥚", image: REMOTE_IMAGES.eggs, sort_order: 3, is_active: true, created_at: NOW },
-  { id: "mangsho", slug: "mangsho", name_bn: "মাংস ও পোল্ট্রি", name_en: "Meat & Poultry", description_bn: null, icon: "🥩", image: REMOTE_IMAGES.meat, sort_order: 4, is_active: true, created_at: NOW },
-  { id: "mach", slug: "mach", name_bn: "মাছ", name_en: "Fish", description_bn: null, icon: "🐟", image: REMOTE_IMAGES.fish, sort_order: 5, is_active: true, created_at: NOW },
-  { id: "dudh-dudhgiyo", slug: "dudh-dudhgiyo", name_bn: "দুধ ও দুগ্ধজাত পণ্য", name_en: "Milk & Dairy", description_bn: null, icon: "🥛", image: REMOTE_IMAGES.dairy, sort_order: 6, is_active: true, created_at: NOW },
-  { id: "chal-dal-mosla", slug: "chal-dal-mosla", name_bn: "চাল, ডাল, তেল ও মসলা", name_en: "Rice, Lentils, Oil & Spices", description_bn: null, icon: "🌾", image: REMOTE_IMAGES.staples, sort_order: 7, is_active: true, created_at: NOW },
-  { id: "modhu-organic", slug: "modhu-organic", name_bn: "মধু ও অর্গানিক পণ্য", name_en: "Honey & Organic", description_bn: null, icon: "🍯", image: REMOTE_IMAGES.honey, sort_order: 8, is_active: true, created_at: NOW },
-  { id: "krishi-upokoron", slug: "krishi-upokoron", name_bn: "কৃষি উপকরণ", name_en: "Agri Inputs", description_bn: null, icon: "🌱", image: REMOTE_IMAGES.agri, sort_order: 9, is_active: true, created_at: NOW },
+  { id: "shakshobji", slug: "shakshobji", name_bn: "তাজা শাকসবজি", name_en: "Fresh Vegetables", description_bn: null, icon: "leaf", image: REMOTE_IMAGES.vegetables, sort_order: 1, is_active: true, created_at: NOW },
+  { id: "folmul", slug: "folmul", name_bn: "ফলমূল", name_en: "Fruits", description_bn: null, icon: "apple", image: REMOTE_IMAGES.fruits, sort_order: 2, is_active: true, created_at: NOW },
+  { id: "deshi-dim", slug: "deshi-dim", name_bn: "দেশি ডিম", name_en: "Eggs", description_bn: null, icon: "egg", image: REMOTE_IMAGES.eggs, sort_order: 3, is_active: true, created_at: NOW },
+  { id: "mangsho", slug: "mangsho", name_bn: "মাংস ও পোল্ট্রি", name_en: "Meat & Poultry", description_bn: null, icon: "beef", image: REMOTE_IMAGES.meat, sort_order: 4, is_active: true, created_at: NOW },
+  { id: "mach", slug: "mach", name_bn: "মাছ", name_en: "Fish", description_bn: null, icon: "fish", image: REMOTE_IMAGES.fish, sort_order: 5, is_active: true, created_at: NOW },
+  { id: "dudh-dudhgiyo", slug: "dudh-dudhgiyo", name_bn: "দুধ ও দুগ্ধজাত পণ্য", name_en: "Milk & Dairy", description_bn: null, icon: "milk", image: REMOTE_IMAGES.dairy, sort_order: 6, is_active: true, created_at: NOW },
+  { id: "chal-dal-mosla", slug: "chal-dal-mosla", name_bn: "চাল, ডাল, তেল ও মসলা", name_en: "Rice, Lentils, Oil & Spices", description_bn: null, icon: "wheat", image: REMOTE_IMAGES.staples, sort_order: 7, is_active: true, created_at: NOW },
+  { id: "modhu-organic", slug: "modhu-organic", name_bn: "মধু ও অর্গানিক পণ্য", name_en: "Honey & Organic", description_bn: null, icon: "droplets", image: REMOTE_IMAGES.honey, sort_order: 8, is_active: true, created_at: NOW },
+  { id: "krishi-upokoron", slug: "krishi-upokoron", name_bn: "কৃষি উপকরণ", name_en: "Agri Inputs", description_bn: null, icon: "sprout", image: REMOTE_IMAGES.agri, sort_order: 9, is_active: true, created_at: NOW },
 ];
 
 export const FALLBACK_PRODUCTS: Product[] = [

@@ -3,6 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
 import { ChevronRight } from "lucide-react";
+import { CategoryIcon } from "@/components/icons/category-icon";
 import { BiText } from "@/components/i18n/bi-text";
 import { decodeRouteParam, toBn } from "@/lib/format";
 import { getCategories, getProducts, lookupCategoryBySlug, resolveCategoryAlias } from "@/lib/data";
@@ -139,8 +140,9 @@ export default async function CategoryPage({ params }: { params: Promise<{ slug:
             </span>
           </nav>
 
-          <span className="eyebrow mb-3">
-            <span aria-hidden>{category.icon}</span> {category.name_en}
+          <span className="eyebrow mb-3 inline-flex items-center gap-1.5">
+            <CategoryIcon icon={category.icon} slug={category.slug} className="h-5 w-5 shrink-0" />
+            {category.name_en}
           </span>
           <h1 className="text-[28px] font-bold text-white sm:text-4xl">
             <BiText bn={category.name_bn} en={category.name_en} />

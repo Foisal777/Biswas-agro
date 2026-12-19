@@ -170,7 +170,7 @@ export async function PATCH(req: Request) {
         userId: before.user_id,
         audience: "user",
         kind: "premium",
-        title: "প্রিমিয়াম সক্রিয় হয়েছে 🎉",
+            title: "প্রিমিয়াম সক্রিয় হয়েছে",
         body: `আপনার ${before.plan_name_bn} প্ল্যানের পেমেন্ট যাচাই হয়েছে। ${expires.toLocaleDateString(
           "bn-BD"
         )} পর্যন্ত সব লাইভ ক্যামেরা দেখতে পারবেন (${before.sub_no})।`,

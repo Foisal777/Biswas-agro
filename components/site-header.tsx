@@ -12,6 +12,7 @@ import {
   Search,
   ShoppingBag,
 } from "lucide-react";
+import { CategoryIcon } from "@/components/icons/category-icon";
 import { useCart } from "@/lib/cart";
 import { isChunkLoadError, recoverFromStaleChunks } from "@/lib/chunk-recovery";
 import { money, toBn } from "@/lib/format";
@@ -175,7 +176,7 @@ export function SiteHeader({
                         href={`/categories/${c.slug}`}
                         className="flex items-center gap-2.5 rounded-2xl px-3 py-2.5 text-[13px] text-neu-ink transition hover:bg-white/70 hover:text-neu-accent-strong"
                       >
-                        <span className="text-base" aria-hidden>{c.icon ?? "🌿"}</span>
+                        <CategoryIcon icon={c.icon} slug={c.slug} className="h-5 w-5 shrink-0 text-neu-accent" />
                         <span className="font-medium">{t(c.name_bn, c.name_en)}</span>
                       </Link>
                     ))}

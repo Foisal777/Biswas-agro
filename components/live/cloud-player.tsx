@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { AlertTriangle, Lock, Radio } from "lucide-react";
 import type { StreamMode } from "@/lib/stream-mode";
 
 /* ==========================================================================
@@ -213,7 +214,7 @@ export function CloudPlayer({
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-gradient-to-b from-black/70 via-black/80 to-black/90 px-6 text-center">
           {status === "locked" ? (
             <div className="space-y-3">
-              <span className="text-2xl">🔒</span>
+              <Lock className="mx-auto h-6 w-6 text-white/90" strokeWidth={1.75} aria-hidden />
               <p className="text-sm font-medium text-white/90">{message}</p>
               <div className="flex flex-wrap items-center justify-center gap-2">
                 <a
@@ -237,7 +238,11 @@ export function CloudPlayer({
             </>
           ) : (
             <>
-              <span className="text-2xl">{status === "offline" ? "📡" : "⚠️"}</span>
+              {status === "offline" ? (
+                <Radio className="h-6 w-6 text-white/80" strokeWidth={1.75} aria-hidden />
+              ) : (
+                <AlertTriangle className="h-6 w-6 text-amber-400" strokeWidth={1.75} aria-hidden />
+              )}
               <p className="text-sm font-medium text-white/90">{message}</p>
               <button
                 type="button"

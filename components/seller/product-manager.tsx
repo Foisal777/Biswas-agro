@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { Loader2, Pencil, Plus, Trash2, X } from "lucide-react";
+import { Leaf, Loader2, Pencil, Plus, Trash2, X } from "lucide-react";
 import { useToast } from "@/lib/toast";
 import { money, toBn } from "@/lib/format";
 import type { Product } from "@/lib/types";
@@ -190,7 +190,9 @@ export function SellerProductManager({
                     className="object-cover"
                   />
                 ) : (
-                  <div className="grid h-full place-items-center text-lg">🥬</div>
+                    <div className="grid h-full place-items-center text-neu-accent/70">
+                      <Leaf className="h-5 w-5" strokeWidth={1.75} aria-hidden />
+                    </div>
                 )}
               </div>
 

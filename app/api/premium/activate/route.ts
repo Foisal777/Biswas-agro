@@ -88,7 +88,7 @@ export async function POST(req: Request) {
     await notify({
       userId: sub.user_id,
       kind: "premium",
-      title: "প্রিমিয়াম সক্রিয় হয়েছে 🎉",
+          title: "প্রিমিয়াম সক্রিয় হয়েছে",
       body: `আপনার ${sub.tier === "full" ? "ফুল অ্যাক্সেস" : "বেসিক"} প্ল্যান ${
         expires.toLocaleDateString("bn-BD")
       } পর্যন্ত সক্রিয়। এখন সব লাইভ ক্যামেরা দেখতে পারবেন।`,

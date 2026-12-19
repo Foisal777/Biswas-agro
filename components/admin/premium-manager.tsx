@@ -168,7 +168,7 @@ export function PremiumManager({ initial }: { initial: AdminPremiumSub[] }) {
 
       if (payload.action === "approve") {
         success(
-          "প্রিমিয়াম চালু হয়েছে ✅",
+          "প্রিমিয়াম চালু হয়েছে",
           `${sub.sub_no} — গ্রাহক এখনই লাইভ ক্যামেরা দেখতে পারবেন`
         );
         setApproving(null);
@@ -259,7 +259,7 @@ export function PremiumManager({ initial }: { initial: AdminPremiumSub[] }) {
       {/* list */}
       {filtered.length === 0 ? (
         <div className="card px-4 py-10 text-center">
-          <p className="text-2xl">🧾</p>
+          <Receipt className="mx-auto h-6 w-6 text-neu-muted" strokeWidth={1.75} aria-hidden />
           <p className="mt-2 text-[13px] font-semibold text-neu-ink">
             {filter === "pending" ? "এখন কোনো পেমেন্ট যাচাইয়ের অপেক্ষায় নেই" : "এই তালিকায় কিছু নেই"}
           </p>

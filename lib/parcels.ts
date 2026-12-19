@@ -170,7 +170,7 @@ async function notifyReviewInvite(orderId: string, orderNo: string) {
     userId: order.user_id as string,
     audience: "user",
     kind: "order",
-    title: "পণ্য পেয়েছেন? রিভিউ দিন ⭐",
+        title: "পণ্য পেয়েছেন? রিভিউ দিন",
     body: `অর্ডার ${orderNo} ডেলিভারি সম্পন্ন। প্রতিটি সেলার ও পণ্যকে আলাদাভাবে রেটিং দিন — ৭ দিনের মধ্যে সম্পাদনা করা যাবে।`,
     link: `/account/orders/${orderId}/review`,
     meta: { orderId, orderNo, cta: "review" },

@@ -54,7 +54,10 @@ export default async function PlansPage({
     <div className="container-x py-10 sm:py-14">
       {params.activated && (
         <div className="mb-6 rounded-xl border border-mint/35 bg-leaf-900/35 p-4 text-center">
-          <p className="text-[13.5px] font-bold text-mint">🎉 পেমেন্ট সফল — আপনার প্রিমিয়াম সক্রিয় হয়েছে</p>
+          <p className="flex items-center gap-2 text-[13.5px] font-bold text-mint">
+            <Sparkles className="h-5 w-5 shrink-0" strokeWidth={1.75} aria-hidden />
+            <span>পেমেন্ট সফল — আপনার প্রিমিয়াম সক্রিয় হয়েছে</span>
+          </p>
           <Link href="/live/farms" className="mt-1 inline-block text-[12px] text-mint/80 hover:underline">
             এখনই লাইভ ক্যামেরা দেখুন →
           </Link>

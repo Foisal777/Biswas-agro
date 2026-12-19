@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { ArrowRight, CalendarDays, Check, Sparkles } from "lucide-react";
+import { ArrowRight, CalendarDays, Check, CheckCircle2, Sparkles } from "lucide-react";
 import { useLocale } from "@/lib/locale";
 import { useToast } from "@/lib/toast";
 import { money, todayISO } from "@/lib/format";
@@ -80,7 +80,9 @@ export function SubscriptionForm({ packages }: { packages: Package[] }) {
   if (success) {
     return (
       <div className="card mx-auto mt-10 max-w-xl p-8 text-center">
-        <span className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-leaf-600/20 text-2xl">🎉</span>
+        <span className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-leaf-600/20 text-leaf-700">
+          <CheckCircle2 className="h-6 w-6" strokeWidth={1.75} aria-hidden />
+        </span>
         <h2 className="mt-4 text-xl font-bold">অভিনন্দন! আপনার সাবস্ক্রিপশন চালু হয়েছে</h2>
         <p className="mt-2 text-[13.5px] leading-relaxed text-sand-100/60">
           সাবস্ক্রিপশন নম্বর: <strong className="text-leaf-200">{success.sub_no}</strong>

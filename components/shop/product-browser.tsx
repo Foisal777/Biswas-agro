@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { SlidersHorizontal, X } from "lucide-react";
+import { Search, SlidersHorizontal, X } from "lucide-react";
+import { CategoryIcon } from "@/components/icons/category-icon";
 import { useLocale } from "@/lib/locale";
 import { ProductCard } from "@/components/product-card";
 import { EmptyState, Pagination } from "@/components/ui";
@@ -127,7 +128,7 @@ export function ProductBrowser({
                 onClick={() => { setCategory(c.slug); setPage(1); }}
                 className={`chip ${category === c.slug ? "chip-active" : ""}`}
               >
-                <span aria-hidden>{c.icon}</span>
+                <CategoryIcon icon={c.icon} slug={c.slug} className="h-5 w-5 shrink-0" />
                 {t(c.name_bn, c.name_en)}
               </button>
             ))}
@@ -256,7 +257,7 @@ export function ProductBrowser({
             </>
           ) : (
             <EmptyState
-              icon="🔍"
+              icon={<Search className="h-6 w-6" strokeWidth={1.75} aria-hidden />}
               title={t("কোনো পণ্য পাওয়া যায়নি", "No products found")}
               body={t("ফিল্টার বদলে আবার চেষ্টা করুন অথবা অন্য কিছু খুঁজুন।", "Try changing filters or searching for something else.")}
               action={<button onClick={reset} className="btn-ghost btn-sm">{t("ফিল্টার রিসেট", "Reset filters")}</button>}

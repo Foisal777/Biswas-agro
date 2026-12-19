@@ -99,7 +99,9 @@ async function MarketSellers() {
                       className="object-cover"
                     />
                   ) : (
-                    <div className="grid h-full place-items-center text-3xl">🏡</div>
+                    <div className="grid h-full place-items-center text-neu-accent/70">
+                      <Store className="h-6 w-6" strokeWidth={1.75} aria-hidden />
+                    </div>
                   )}
                   <div className="absolute inset-0 bg-gradient-to-t from-scrim via-transparent to-transparent" />
                   {seller.logo ? (

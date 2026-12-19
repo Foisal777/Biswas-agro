@@ -5,6 +5,7 @@ import { CheckCircle2, Package, Phone, Truck } from "lucide-react";
 import { getOrderByNo } from "@/lib/data";
 import { canViewOrder } from "@/lib/order-access";
 import { formatDateBn, money } from "@/lib/format";
+import { SiteIcon } from "@/components/icons/site-icon";
 import { orderStatusSteps } from "@/lib/site";
 
 /* Private surface — keep it out of the index and out of snippets. */
@@ -79,7 +80,7 @@ export default async function OrderSuccessPage({
                           active ? "bg-leaf-500 text-ink-900" : "bg-ink-700 text-sand-100/60"
                         }`}
                       >
-                        {s.icon}
+                        <SiteIcon name={s.icon} className="h-5 w-5" />
                       </span>
                       <span className={`mt-1.5 text-[10px] leading-tight ${active ? "text-leaf-200" : "text-sand-100/60"}`}>
                         {s.bn}

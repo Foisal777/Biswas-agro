@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Edit3, Plus, Trash2, X } from "lucide-react";
+import { CategoryIcon } from "@/components/icons/category-icon";
 import { useToast } from "@/lib/toast";
 import { formatDateBn, money, toBn } from "@/lib/format";
 import { Spinner } from "@/components/ui";
@@ -86,7 +87,11 @@ function Cell({ row, col }: { row: Record<string, unknown>; col: Column }) {
 
   switch (col.format) {
     case "icon":
-      return <span className="text-lg">{String(raw ?? "🌿")}</span>;
+      return (
+      <span className="inline-flex items-center justify-center text-neu-accent">
+        <CategoryIcon icon={raw ? String(raw) : "leaf"} className="h-5 w-5" />
+      </span>
+    );
 
     case "money":
       // null is "not set" (e.g. no original price) — not zero taka

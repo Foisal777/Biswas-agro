@@ -5,6 +5,7 @@ import { CheckCircle2, Clock, MapPin, PackageSearch, XCircle } from "lucide-reac
 import { useLocale } from "@/lib/locale";
 import { useToast } from "@/lib/toast";
 import { formatDateTimeBn, money } from "@/lib/format";
+import { SiteIcon } from "@/components/icons/site-icon";
 import { orderStatusSteps } from "@/lib/site";
 import { Spinner } from "./ui";
 import type { Order, OrderItem } from "@/lib/types";
@@ -132,7 +133,7 @@ export function TrackForm({ initialOrder }: { initialOrder: string }) {
                         done ? "bg-leaf-500 text-ink-900" : "bg-ink-700 text-sand-100/60"
                       } ${current ? "ring-4 ring-leaf-500/20" : ""}`}
                     >
-                      {done ? <CheckCircle2 className="h-4 w-4" /> : s.icon}
+                      {done ? <CheckCircle2 className="h-5 w-5" strokeWidth={1.75} aria-hidden /> : <SiteIcon name={s.icon} className="h-5 w-5" />}
                     </span>
                     <div className="min-w-0 flex-1">
                       <p className={`text-[13px] font-semibold ${done ? "text-sand-100" : "text-sand-100/60"}`}>
