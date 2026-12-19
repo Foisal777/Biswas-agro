@@ -55,10 +55,12 @@ export function SiteHeader({
   const [cartOpen, setCartOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [catOpen, setCatOpen] = useState(false);
+  const [cartPeek, setCartPeek] = useState(false);
+  const drawerTouchXRef = useRef<number | null>(null);
 
-  /* Cart-add / remove celebration: hop + lime glow (+N) or dip + coral glow (−N).
-     Initialized only once localStorage hydrates (`cart.ready`) so page load
-     never triggers a false hop or adds any paint cost to Speed Index. */
+  /* Cart-add / remove celebration: hop + lime glow (+N) or dip + coral glow (−N),
+     and temporarily slide the upper-right drawer handle out so the updated
+     count/subtotal peeks cleanly before tucking back against the edge. */
   const prevCartCountRef = useRef<number | null>(null);
   const [cartBurst, setCartBurst] = useState<{
     key: number;
@@ -82,16 +84,23 @@ export function SiteHeader({
     prevCartCountRef.current = cart.count;
     if (diff === 0) return;
 
+    setCartPeek(true);
     setCartBurst((prev) => ({
       key: prev.key + 1,
       delta: Math.abs(diff),
       mode: diff > 0 ? "add" : "remove",
       active: true,
     }));
-    const timer = window.setTimeout(() => {
+    const flashTimer = window.setTimeout(() => {
       setCartBurst((prev) => ({ ...prev, active: false }));
     }, 1100);
-    return () => window.clearTimeout(timer);
+    const peekTimer = window.setTimeout(() => {
+      setCartPeek(false);
+    }, 2400);
+    return () => {
+      window.clearTimeout(flashTimer);
+      window.clearTimeout(peekTimer);
+    };
   }, [cart.count, cart.ready]);
 
   useEffect(() => {
@@ -291,97 +300,131 @@ export function SiteHeader({
         />
       ) : null}
 
-      {/* Compact floating bottom-right cart capsule — sits cleanly above the
-          support bubble so it never covers middle-screen article copy, and
-          keeps all GPU add/remove burst animations intact. */}
-      <div className="print:hidden pointer-events-none fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] right-3.5 z-40 sm:bottom-[calc(5rem+env(safe-area-inset-bottom))] sm:right-4">
-        {cartBurst.active ? (
-          <span
-            key={`delta-${cartBurst.key}`}
-            aria-hidden
-            className={`pointer-events-none absolute z-50 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-extrabold shadow-lg ring-2 ring-white ${
-              cartBurst.mode === "add"
-                ? "cart-plus-float -top-9 right-1 bg-limeleaf text-forest-950"
-                : "cart-minus-float right-full top-2 mr-2 bg-rose-500 text-white"
-            }`}
-          >
-            {cartBurst.mode === "add" ? "+" : "−"}
-            {locale === "en" ? cartBurst.delta : toBn(cartBurst.delta)}
-          </span>
-        ) : null}
-
-        <button
-          type="button"
-          onClick={() => setCartOpen(true)}
-          aria-label={t(`কার্ট খুলুন — ${cart.count}টি পণ্য`, `Open cart — ${cart.count} items`)}
-          className={`pointer-events-auto group relative flex h-12 items-center rounded-[18px] border border-limeleaf/30 bg-gradient-to-br from-[#1d7a47] via-[#0f522f] to-[#082f1b] text-white shadow-[0_12px_28px_-8px_rgba(8,47,27,0.72),inset_0_1px_0_rgba(255,255,255,0.22)] transition-all duration-200 hover:-translate-y-0.5 hover:border-limeleaf/55 hover:shadow-[0_16px_34px_-8px_rgba(8,47,27,0.85),inset_0_1px_0_rgba(255,255,255,0.28)] active:scale-95 ${
-            cart.count > 0 ? "w-auto gap-2 pl-1.5 pr-3" : "w-12 justify-center"
-          } ${
-            cartBurst.active
-              ? cartBurst.mode === "add"
-                ? "cart-tab-hop"
-                : "cart-tab-drop"
-              : ""
-          }`}
+      {/* Upper-right slide-out cart drawer handle — sits cleanly below the
+          sticky header (zero overlap with BackToTop or the support bubble).
+          Tucks flush against the right edge when idle; auto-peeks on cart
+          updates, glides out on hover, and opens CartDrawer on tap or swipe-left. */}
+      {!cartOpen ? (
+        <div
+          className="print:hidden pointer-events-none fixed right-0 z-40"
+          style={{ top: "calc(env(safe-area-inset-top) + 6.75rem)" }}
         >
-          {/* Pilik-pilik flash overlay — lime/amber on add, coral/amber on minus (pure GPU opacity) */}
           {cartBurst.active ? (
             <span
-              key={`glow-${cartBurst.key}`}
+              key={`delta-${cartBurst.key}`}
               aria-hidden
-              className={`pointer-events-none absolute inset-0 z-20 rounded-[18px] mix-blend-screen ${
+              className={`pointer-events-none absolute right-2 z-50 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-extrabold shadow-lg ring-2 ring-white ${
                 cartBurst.mode === "add"
-                  ? "cart-blink-glow bg-gradient-to-tr from-limeleaf/75 via-amber-300/45 to-limeleaf/55"
-                  : "cart-blink-minus bg-gradient-to-tr from-rose-400/75 via-amber-400/45 to-rose-500/55"
+                  ? "cart-plus-float -top-7 bg-limeleaf text-forest-950"
+                  : "cart-minus-float top-11 bg-rose-500 text-white"
               }`}
-            />
+            >
+              {cartBurst.mode === "add" ? "+" : "−"}
+              {locale === "en" ? cartBurst.delta : toBn(cartBurst.delta)}
+            </span>
           ) : null}
 
-          <span
-            key={`bag-${cartBurst.key}`}
-            className={`relative z-10 grid place-items-center transition-transform duration-200 group-hover:scale-105 ${
-              cart.count > 0
-                ? "h-9 w-9 shrink-0 rounded-[13px] bg-white/15 ring-1 ring-white/20"
-                : "h-full w-full"
-            } ${cartBurst.active ? "cart-bag-wiggle" : ""}`}
+          <button
+            type="button"
+            onClick={() => {
+              setCartPeek(false);
+              setCartOpen(true);
+            }}
+            onTouchStart={(e) => {
+              drawerTouchXRef.current = e.touches[0]?.clientX ?? null;
+            }}
+            onTouchEnd={(e) => {
+              const startX = drawerTouchXRef.current;
+              drawerTouchXRef.current = null;
+              const endX = e.changedTouches[0]?.clientX;
+              if (startX !== null && typeof endX === "number" && startX - endX >= 24) {
+                setCartPeek(false);
+                setCartOpen(true);
+              }
+            }}
+            aria-label={t(`কার্ট ড্রয়ার খুলুন — ${cart.count}টি পণ্য`, `Open cart drawer — ${cart.count} items`)}
+            className={`pointer-events-auto group relative flex h-[46px] touch-pan-y items-center rounded-l-[16px] border border-r-0 border-limeleaf/35 bg-gradient-to-br from-[#1d7a47] via-[#0f522f] to-[#082f1b] text-white shadow-[0_10px_26px_-8px_rgba(8,47,27,0.7),inset_0_1px_0_rgba(255,255,255,0.22)] transition-transform duration-300 ease-out will-change-transform hover:translate-x-0 hover:border-limeleaf/60 focus-visible:translate-x-0 active:scale-[0.98] ${
+              cartPeek ? "translate-x-0" : "translate-x-[calc(100%-48px)]"
+            } ${
+              cartBurst.active
+                ? cartBurst.mode === "add"
+                  ? "cart-tab-hop"
+                  : "cart-tab-drop"
+                : ""
+            }`}
           >
-            <ShoppingBag className="h-[19px] w-[19px] text-[#faf6ec]" strokeWidth={1.9} aria-hidden />
-            {cart.count > 0 ? (
+            {/* Pilik-pilik flash overlay — lime/amber on add, coral/amber on minus (pure GPU opacity) */}
+            {cartBurst.active ? (
               <span
-                key={`cnt-${cartBurst.key}`}
-                className={`absolute -right-1.5 -top-1.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-limeleaf px-1 text-[10px] font-black leading-none text-forest-950 shadow-sm ring-2 ring-[#0b4225] ${
-                  cartBurst.active ? "cart-count-pop" : ""
+                key={`glow-${cartBurst.key}`}
+                aria-hidden
+                className={`pointer-events-none absolute inset-0 z-20 rounded-l-[16px] mix-blend-screen ${
+                  cartBurst.mode === "add"
+                    ? "cart-blink-glow bg-gradient-to-tr from-limeleaf/75 via-amber-300/45 to-limeleaf/55"
+                    : "cart-blink-minus bg-gradient-to-tr from-rose-400/75 via-amber-400/45 to-rose-500/55"
                 }`}
-              >
-                {locale === "en" ? cart.count : toBn(cart.count)}
-              </span>
-            ) : (
+              />
+            ) : null}
+
+            {/* Always-visible drawer pull-handle (48px wide when tucked) */}
+            <span className="relative z-10 flex h-full w-12 shrink-0 items-center justify-center gap-1.5 pl-1.5 pr-2">
               <span
                 aria-hidden
-                className="absolute right-2.5 top-2.5 h-1.5 w-1.5 rounded-full bg-limeleaf/75 ring-2 ring-[#0f522f]"
+                className="h-5 w-[3px] shrink-0 rounded-full bg-limeleaf/80 transition-colors group-hover:bg-limeleaf"
               />
-            )}
-          </span>
-
-          {cart.count > 0 ? (
-            <span className="relative z-10 flex items-center gap-1">
               <span
-                key={`sum-${cartBurst.key}`}
-                className={`whitespace-nowrap text-[13px] font-extrabold tabular-nums leading-none text-[#faf6ec] ${
-                  cartBurst.active ? "cart-count-pop" : ""
+                key={`bag-${cartBurst.key}`}
+                className={`relative grid place-items-center ${
+                  cartBurst.active ? "cart-bag-wiggle" : ""
                 }`}
               >
-                {money(cart.subtotal, locale === "bn")}
+                <ShoppingBag className="h-[18px] w-[18px] text-[#faf6ec]" strokeWidth={1.9} aria-hidden />
+                {cart.count > 0 ? (
+                  <span
+                    key={`cnt-${cartBurst.key}`}
+                    className={`absolute -right-2 -top-2 grid h-4 min-w-4 place-items-center rounded-full bg-limeleaf px-1 text-[9.5px] font-black leading-none text-forest-950 shadow-sm ring-[1.5px] ring-[#0c4426] ${
+                      cartBurst.active ? "cart-count-pop" : ""
+                    }`}
+                  >
+                    {locale === "en" ? cart.count : toBn(cart.count)}
+                  </span>
+                ) : (
+                  <span
+                    aria-hidden
+                    className="absolute -right-0.5 -top-0.5 h-1.5 w-1.5 rounded-full bg-limeleaf/80 ring-1 ring-[#0f522f]"
+                  />
+                )}
+              </span>
+            </span>
+
+            {/* Slide-out drawer summary (peeks on add/remove, hover, or keyboard focus) */}
+            <span className="relative z-10 flex items-center gap-2 border-l border-white/15 pl-2.5 pr-3">
+              <span className="flex flex-col items-start text-left leading-tight">
+                <span className="whitespace-nowrap text-[10px] font-semibold text-limeleaf/90">
+                  {cart.count > 0
+                    ? locale === "en"
+                      ? `${cart.count} ${cart.count === 1 ? "item" : "items"}`
+                      : `${toBn(cart.count)}টি পণ্য`
+                    : t("কার্ট খালি", "Empty cart")}
+                </span>
+                <span
+                  key={`sum-${cartBurst.key}`}
+                  className={`whitespace-nowrap text-[12.5px] font-extrabold tabular-nums text-[#faf6ec] ${
+                    cartBurst.active ? "cart-count-pop" : ""
+                  }`}
+                >
+                  {cart.count > 0 ? money(cart.subtotal, locale === "bn") : t("খুলুন", "Open")}
+                </span>
               </span>
               <ChevronRight
-                className="h-3.5 w-3.5 text-limeleaf/90 transition-transform duration-200 group-hover:translate-x-0.5"
+                className="h-3.5 w-3.5 shrink-0 text-limeleaf/90 transition-transform duration-200 group-hover:translate-x-0.5"
                 strokeWidth={2.2}
                 aria-hidden
               />
             </span>
-          ) : null}
-        </button>
-      </div>
+          </button>
+        </div>
+      ) : null}
 
       {cartOpen ? <CartDrawer open={cartOpen} onClose={() => setCartOpen(false)} /> : null}
     </>
