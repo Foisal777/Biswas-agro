@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { useCart } from "@/lib/cart";
+import { toBn } from "@/lib/format";
 import { useLocale } from "@/lib/locale";
 import { useToast } from "@/lib/toast";
 
@@ -122,30 +123,35 @@ export function HomeCartDelegator() {
 
       if (qty > 0 && addBtn) {
         const max = Number(slot.getAttribute("data-qa-max") ?? 0);
+        // `.btn-primary` + `flex` overrides the UA `[hidden]` rule, so hide via
+        // class + inline style too — never render Add to Cart beside the stepper.
         addBtn.hidden = true;
+        addBtn.classList.add("hidden");
+        addBtn.style.display = "none";
         if (!stepper) {
           stepper = document.createElement("div");
           stepper.setAttribute("data-qa-stepper", "1");
           stepper.className =
-            "neu-inset-xs flex w-full items-center justify-between gap-1 rounded-full p-0.5";
+            "flex min-h-[42px] w-full items-center justify-between rounded-xl bg-gradient-to-r from-forest-900 via-forest-800 to-forest-900 p-1 text-white shadow-[0_8px_18px_-8px_rgba(14,79,40,0.65)] ring-1 ring-forest-950/15";
 
           const dec = document.createElement("button");
           dec.type = "button";
           dec.setAttribute("data-qa-dec", id);
           dec.className =
-            "grid h-9 min-h-[38px] w-9 min-w-[38px] place-items-center rounded-full text-sm font-bold text-neu-accent-strong transition hover:bg-white/80";
+            "grid h-[34px] w-10 shrink-0 place-items-center rounded-lg bg-white/15 text-[20px] font-bold leading-none text-white transition hover:bg-white/25 active:scale-95";
           dec.textContent = "−";
 
           const count = document.createElement("span");
           count.setAttribute("data-qa-count", "1");
-          count.className = "min-w-6 text-center text-xs font-bold text-neu-ink";
+          count.className =
+            "min-w-8 text-center text-[15px] font-extrabold tabular-nums tracking-tight text-white";
 
           const inc = document.createElement("button");
           inc.type = "button";
           inc.setAttribute("data-qa-inc", id);
           inc.setAttribute("data-qa-max", String(max));
           inc.className =
-            "grid h-9 min-h-[38px] w-9 min-w-[38px] place-items-center rounded-full text-sm font-bold text-neu-accent-strong transition hover:bg-white/80 disabled:opacity-30";
+            "grid h-[34px] w-10 shrink-0 place-items-center rounded-lg bg-white/15 text-[20px] font-bold leading-none text-white transition hover:bg-white/25 active:scale-95 disabled:opacity-35";
           inc.textContent = "+";
 
           stepper.append(dec, count, inc);
@@ -159,11 +165,13 @@ export function HomeCartDelegator() {
           inc.setAttribute("aria-label", incLabel);
           inc.disabled = max > 0 && qty >= max;
         }
-        if (count) count.textContent = String(qty);
+        if (count) count.textContent = locale === "bn" ? toBn(qty) : String(qty);
       } else {
         if (stepper) stepper.remove();
         if (addBtn) {
           addBtn.hidden = false;
+          addBtn.classList.remove("hidden");
+          addBtn.style.display = "";
           const labelSpan = addBtn.querySelector<HTMLElement>("[data-qa-label]");
           if (labelSpan && !labelSpan.querySelector(".loc-bn")) {
             labelSpan.textContent = addLabel;

@@ -54,13 +54,19 @@ export function SiteHeader({
   const [searchOpen, setSearchOpen] = useState(false);
   const [catOpen, setCatOpen] = useState(false);
 
-  /* Cart-add celebration: bounce + blink ("pilik pilik") + floating +N badge.
+  /* Cart-add / remove celebration: hop + lime glow (+N) or dip + coral glow (−N).
      Initialized only once localStorage hydrates (`cart.ready`) so page load
      never triggers a false hop or adds any paint cost to Speed Index. */
   const prevCartCountRef = useRef<number | null>(null);
-  const [cartBurst, setCartBurst] = useState<{ key: number; delta: number; active: boolean }>({
+  const [cartBurst, setCartBurst] = useState<{
+    key: number;
+    delta: number;
+    mode: "add" | "remove";
+    active: boolean;
+  }>({
     key: 0,
     delta: 0,
+    mode: "add",
     active: false,
   });
 
@@ -70,11 +76,16 @@ export function SiteHeader({
       prevCartCountRef.current = cart.count;
       return;
     }
-    const delta = cart.count - prevCartCountRef.current;
+    const diff = cart.count - prevCartCountRef.current;
     prevCartCountRef.current = cart.count;
-    if (delta <= 0) return;
+    if (diff === 0) return;
 
-    setCartBurst((prev) => ({ key: prev.key + 1, delta, active: true }));
+    setCartBurst((prev) => ({
+      key: prev.key + 1,
+      delta: Math.abs(diff),
+      mode: diff > 0 ? "add" : "remove",
+      active: true,
+    }));
     const timer = window.setTimeout(() => {
       setCartBurst((prev) => ({ ...prev, active: false }));
     }, 1100);
@@ -278,15 +289,20 @@ export function SiteHeader({
         />
       ) : null}
 
-      {/* Floating right-edge sticky cart tab (Ghorer Bazar style — richer & larger on desktop, bounces & blinks on add) */}
+      {/* Floating right-edge sticky cart tab (Ghorer Bazar style — richer & larger on desktop, animates on both + and −) */}
       <div className="print:hidden pointer-events-none fixed right-0 top-1/2 z-40 h-0 w-0">
         {cartBurst.active ? (
           <span
-            key={`plus-${cartBurst.key}`}
+            key={`delta-${cartBurst.key}`}
             aria-hidden
-            className="cart-plus-float pointer-events-none absolute -top-16 right-4 z-50 whitespace-nowrap rounded-full bg-limeleaf px-2.5 py-1 text-[11px] font-extrabold text-forest-950 shadow-lg ring-2 ring-white sm:-top-20 sm:right-6 sm:text-[12px] lg:right-8 lg:text-[13px]"
+            className={`pointer-events-none absolute right-4 z-50 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-extrabold shadow-lg ring-2 ring-white sm:right-6 sm:text-[12px] lg:right-8 lg:text-[13px] ${
+              cartBurst.mode === "add"
+                ? "cart-plus-float -top-16 bg-limeleaf text-forest-950 sm:-top-20"
+                : "cart-minus-float top-10 bg-rose-500 text-white sm:top-14"
+            }`}
           >
-            +{locale === "en" ? cartBurst.delta : toBn(cartBurst.delta)}
+            {cartBurst.mode === "add" ? "+" : "−"}
+            {locale === "en" ? cartBurst.delta : toBn(cartBurst.delta)}
           </span>
         ) : null}
 
@@ -295,15 +311,23 @@ export function SiteHeader({
           onClick={() => setCartOpen(true)}
           aria-label={t(`কার্ট খুলুন — ${cart.count}টি পণ্য`, `Open cart — ${cart.count} items`)}
           className={`pointer-events-auto group absolute right-0 top-0 flex w-[72px] -translate-y-1/2 flex-col items-center overflow-hidden rounded-l-2xl border border-r-0 border-forest-900/15 shadow-[0_10px_28px_-8px_rgba(14,79,40,0.45)] transition-all duration-200 hover:-translate-x-0.5 hover:shadow-[0_16px_38px_-8px_rgba(14,79,40,0.6)] active:scale-95 sm:w-[94px] lg:w-[116px] lg:rounded-l-[22px] lg:border-2 lg:border-r-0 lg:border-white/25 lg:hover:-translate-x-1 ${
-            cartBurst.active ? "cart-tab-hop" : ""
+            cartBurst.active
+              ? cartBurst.mode === "add"
+                ? "cart-tab-hop"
+                : "cart-tab-drop"
+              : ""
           }`}
         >
-          {/* Pilik-pilik flash overlay — pure GPU opacity, zero layout shift */}
+          {/* Pilik-pilik flash overlay — lime/amber on add, coral/amber on minus (pure GPU opacity) */}
           {cartBurst.active ? (
             <span
               key={`glow-${cartBurst.key}`}
               aria-hidden
-              className="cart-blink-glow pointer-events-none absolute inset-0 z-20 bg-gradient-to-b from-limeleaf/70 via-amber-300/45 to-limeleaf/50 mix-blend-screen"
+              className={`pointer-events-none absolute inset-0 z-20 mix-blend-screen ${
+                cartBurst.mode === "add"
+                  ? "cart-blink-glow bg-gradient-to-b from-limeleaf/70 via-amber-300/45 to-limeleaf/50"
+                  : "cart-blink-minus bg-gradient-to-b from-rose-400/75 via-amber-400/45 to-rose-500/55"
+              }`}
             />
           ) : null}
 
