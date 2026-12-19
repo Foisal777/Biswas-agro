@@ -1609,12 +1609,70 @@
   50% { translate: 0 -10px; }
 }
 
+/* ── Floating Cart tab "pilik pilik" & bounce (GPU-only: transform + opacity) ── */
+@keyframes cart-tab-hop {
+  0%   { transform: translate3d(0, -50%, 0) scale(1); }
+  16%  { transform: translate3d(-10px, calc(-50% - 10px), 0) scale(1.09); }
+  34%  { transform: translate3d(0, calc(-50% + 4px), 0) scale(0.96); }
+  50%  { transform: translate3d(-6px, calc(-50% - 6px), 0) scale(1.06); }
+  68%  { transform: translate3d(0, calc(-50% + 2px), 0) scale(0.99); }
+  84%  { transform: translate3d(-2px, calc(-50% - 2px), 0) scale(1.02); }
+  100% { transform: translate3d(0, -50%, 0) scale(1); }
+}
+@keyframes cart-bag-wiggle {
+  0%, 100% { transform: rotate(0deg) scale(1); }
+  15%      { transform: rotate(-14deg) scale(1.15); }
+  32%      { transform: rotate(14deg) scale(1.15); }
+  50%      { transform: rotate(-10deg) scale(1.08); }
+  68%      { transform: rotate(9deg) scale(1.06); }
+  84%      { transform: rotate(-4deg) scale(1.02); }
+}
+@keyframes cart-blink-glow {
+  0%   { opacity: 0; }
+  14%  { opacity: 0.92; }
+  28%  { opacity: 0.14; }
+  44%  { opacity: 0.88; }
+  60%  { opacity: 0.12; }
+  76%  { opacity: 0.65; }
+  100% { opacity: 0; }
+}
+@keyframes cart-plus-float {
+  0%   { opacity: 0; transform: translate3d(0, 8px, 0) scale(0.65); }
+  18%  { opacity: 1; transform: translate3d(-12px, -6px, 0) scale(1.12); }
+  75%  { opacity: 1; transform: translate3d(-18px, -28px, 0) scale(1); }
+  100% { opacity: 0; transform: translate3d(-22px, -42px, 0) scale(0.9); }
+}
+@keyframes cart-dot-ping {
+  0%   { transform: scale(1); opacity: 0.85; }
+  70%  { transform: scale(2.35); opacity: 0; }
+  100% { transform: scale(2.35); opacity: 0; }
+}
+@keyframes cart-count-pop {
+  0%   { transform: scale(1); }
+  30%  { transform: scale(1.26); }
+  60%  { transform: scale(0.94); }
+  100% { transform: scale(1); }
+}
+
+.cart-tab-hop      { animation: cart-tab-hop 900ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.cart-bag-wiggle   { animation: cart-bag-wiggle 850ms ease-in-out both; }
+.cart-blink-glow   { animation: cart-blink-glow 950ms ease-out both; }
+.cart-plus-float   { animation: cart-plus-float 1050ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.cart-dot-ping     { animation: cart-dot-ping 2.2s cubic-bezier(0, 0, 0.2, 1) infinite; }
+.cart-count-pop    { animation: cart-count-pop 480ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+
 @media (prefers-reduced-motion: reduce) {
   .hero-ring,
   .hero-ring-compact,
   .hero-float-a,
   .hero-float-b,
-  .hero-float-c {
+  .hero-float-c,
+  .cart-tab-hop,
+  .cart-bag-wiggle,
+  .cart-blink-glow,
+  .cart-plus-float,
+  .cart-dot-ping,
+  .cart-count-pop {
     animation: none !important;
   }
   .hero-parallax {
