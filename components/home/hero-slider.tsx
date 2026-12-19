@@ -5,6 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { ArrowRight, ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
+import { unsplashCropUrl } from "@/lib/remote-images";
 import type { HeroSlide } from "@/lib/types";
 
 /* Lazy-load the decorative desktop-only 3D ring so it stays off the mobile
@@ -62,24 +63,33 @@ export function HeroSlider({ slides, autoplayMs = 6000, showArrows = true, showD
 
   useEffect(() => {
     const mq = window.matchMedia("(min-width: 1024px)");
-    const sync = () => setShowRing(mq.matches);
-    // Defer mount until idle so the 4 decorative ring images never compete with the LCP hero image.
-    const w = window as Window & {
-      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
-      cancelIdleCallback?: (id: number) => void;
+    if (!mq.matches) return;
+    let mounted = false;
+    const mount = () => {
+      if (mounted) return;
+      mounted = true;
+      setShowRing(mq.matches);
+      cleanupWake();
     };
-    let idleId: number | undefined;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    if (typeof w.requestIdleCallback === "function") {
-      idleId = w.requestIdleCallback(sync, { timeout: 1500 });
-    } else {
-      timer = setTimeout(sync, 600);
-    }
-    mq.addEventListener("change", sync);
+    const cleanupWake = () => {
+      window.removeEventListener("pointermove", mount);
+      window.removeEventListener("scroll", mount);
+      window.removeEventListener("keydown", mount);
+    };
+    // Keep the decorative 3D ring out of the initial desktop load / TBT window:
+    // mount immediately on interaction, or after 5 s once the page has settled.
+    const timer = setTimeout(mount, 5000);
+    window.addEventListener("pointermove", mount, { passive: true, once: true });
+    window.addEventListener("scroll", mount, { passive: true, once: true });
+    window.addEventListener("keydown", mount, { passive: true, once: true });
+    const onChange = () => {
+      if (mounted) setShowRing(mq.matches);
+    };
+    mq.addEventListener("change", onChange);
     return () => {
-      if (idleId !== undefined) w.cancelIdleCallback?.(idleId);
-      if (timer) clearTimeout(timer);
-      mq.removeEventListener("change", sync);
+      clearTimeout(timer);
+      cleanupWake();
+      mq.removeEventListener("change", onChange);
     };
   }, []);
 
@@ -189,21 +199,59 @@ export function HeroSlider({ slides, autoplayMs = 6000, showArrows = true, showD
                   preload={i === 0 ? "auto" : "none"}
                 />
               ) : mobile ? (
-                <>
-                  {/* Art direction: a phone gets the portrait crop and a tight
-                      sizes hint so 3x DPR phones never pull a 1280px+ file. */}
-                  <Image
-                    src={mobile}
-                    alt={item.alt_bn ?? item.title_bn}
-                    fill
-                    priority={i === 0}
-                    fetchPriority={i === 0 ? "high" : undefined}
-                    quality={70}
-                    loading={i === 0 ? undefined : "lazy"}
-                    sizes="(max-width: 480px) 420px, (max-width: 768px) 768px, (max-width: 1280px) 1280px, 1920px"
-                    className="object-cover object-center"
-                  />
-                </>
+                (() => {
+                  const desktopBase = item.image_url || mobile;
+                  const mob1x = unsplashCropUrl(mobile, 480, 292, 62);
+                  const mob15 = unsplashCropUrl(mobile, 720, 438, 52);
+                  const mob2x = unsplashCropUrl(mobile, 824, 500, 45);
+                  const tab1x = unsplashCropUrl(desktopBase, 768, 300, 65);
+                  const tab15 = unsplashCropUrl(desktopBase, 1152, 450, 56);
+                  const desk1x = unsplashCropUrl(desktopBase, 1440, 390, 70);
+                  const desk2x = unsplashCropUrl(desktopBase, 1920, 520, 62);
+
+                  // Serve Unsplash hero photos straight from their edge CDN at exact
+                  // banner crops in WebP (bypasses cold /_next/image AVIF encode).
+                  if (mob1x && mob15 && mob2x && tab1x && tab15 && desk1x && desk2x) {
+                    return (
+                      <picture className="block h-full w-full">
+                        <source
+                          media="(max-width: 480px)"
+                          type="image/webp"
+                          srcSet={`${mob1x} 1x, ${mob15} 1.5x, ${mob2x} 2x`}
+                        />
+                        <source
+                          media="(max-width: 768px)"
+                          type="image/webp"
+                          srcSet={`${tab1x} 1x, ${tab15} 1.5x`}
+                        />
+                        <source type="image/webp" srcSet={`${desk1x} 1x, ${desk2x} 2x`} />
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={desk1x}
+                          alt={item.alt_bn ?? item.title_bn}
+                          fetchPriority={i === 0 ? "high" : undefined}
+                          loading={i === 0 ? "eager" : "lazy"}
+                          decoding={i === 0 ? "sync" : "async"}
+                          className="h-full w-full object-cover object-center"
+                        />
+                      </picture>
+                    );
+                  }
+
+                  return (
+                    <Image
+                      src={mobile}
+                      alt={item.alt_bn ?? item.title_bn}
+                      fill
+                      priority={i === 0}
+                      fetchPriority={i === 0 ? "high" : undefined}
+                      quality={70}
+                      loading={i === 0 ? undefined : "lazy"}
+                      sizes="(max-width: 480px) 420px, (max-width: 768px) 768px, (max-width: 1280px) 1280px, 1920px"
+                      className="object-cover object-center"
+                    />
+                  );
+                })()
               ) : (
                 <div className="h-full w-full bg-leaf-radial" />
               )}

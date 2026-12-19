@@ -200,10 +200,12 @@ export function RingShowcase({
   const pausedRef = useRef(false);
   const drag = useRef<{ x: number; from: number } | null>(null);
   /* Resume the free spin from wherever the wheel currently is. */
+  const kickRef = useRef<() => void>(() => {});
   const resume = useCallback(() => {
     spinAngle.current = angle.current;
     target.current = angle.current;
     pausedRef.current = false;
+    kickRef.current();
   }, []);
 
   /* Whether a real drag started lives in a ref, not in state: pointerup can
@@ -363,11 +365,13 @@ export function RingShowcase({
     const el = stageEl.current;
     if (!el || typeof IntersectionObserver === "undefined") {
       inViewRef.current = true;
+      kickRef.current();
       return;
     }
     const io = new IntersectionObserver(
       ([entry]) => {
         inViewRef.current = entry.isIntersecting;
+        if (entry.isIntersecting) kickRef.current();
       },
       { rootMargin: "150px 0px" }
     );
@@ -375,38 +379,52 @@ export function RingShowcase({
     return () => io.disconnect();
   }, []);
 
-  /* A plain self-scheduling loop for the whole life of the component,
-     idling at near-zero cost whenever the ring is scrolled off screen. */
+  /* Demand-driven rAF loop: idles at literally zero CPU/rAF callbacks while
+     offscreen, paused, hidden, or settled after a step. */
   useEffect(() => {
     let id = 0;
     let last = 0;
+
+    const shouldRun = () => {
+      if (snap.current !== null) return true;
+      if (!inViewRef.current || tabHiddenRef.current || pausedRef.current) return false;
+      const enabled = (freeSpin.current || spin) && !reduce;
+      if (enabled) return true;
+      return Math.abs(target.current - angle.current) >= 0.06;
+    };
+
     const tick = (now: number) => {
-      /* Clamp to ONE frame, not to 64 ms: after a pause (hover, drag, hidden
-         tab) the first frame's `now - last` is the whole pause, and at 64 ms
-         the wheel lurched 2° — which compounded into the multi-card jumps this
-         wheel kept producing. 16.7 is a normal frame; anything larger is a
-         stall and motion should simply continue from where it was. */
+      id = 0;
       const dt = last ? Math.min(17, now - last) : 16.7;
       last = now;
-      if (inViewRef.current || snap.current !== null) {
-        frameRef.current(dt);
+      const keep = frameRef.current(dt);
+      if (keep && shouldRun()) {
+        id = requestAnimationFrame(tick);
+      } else {
+        last = 0;
       }
-      id = requestAnimationFrame(tick);
     };
-    id = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(id);
-  }, []);
+
+    const kick = () => {
+      if (!id && shouldRun()) {
+        last = 0;
+        id = requestAnimationFrame(tick);
+      }
+    };
+
+    kickRef.current = kick;
+    kick();
+    return () => {
+      kickRef.current = () => {};
+      if (id) cancelAnimationFrame(id);
+    };
+  }, [reduce, spin]);
 
   /* Explicit nudge for the places that used to call `start()`: an arrow, a
-     card tap, a drag release. Kept as a state bump because `go()` runs before
-     some of the geometry is committed. */
-  /* Explicit nudge for the places that used to call `start()`: an arrow, a
-     card tap, a drag release. `target` is a ref, so a state bump is what tells
-     the driver effect to look again. The loop itself stays single-owner. */
+     card tap, a drag release. */
   const start = useCallback(() => {
-    /* The loop runs for the life of the component; nothing to start. Kept as a
-       named no-op-with-a-paint so every caller reads the same. */
     paint();
+    kickRef.current();
   }, [paint]);
 
   /* ------------------------------------------------------------- navigation */
@@ -579,6 +597,7 @@ export function RingShowcase({
   useEffect(() => {
     const onVis = () => {
       tabHiddenRef.current = document.visibilityState === "hidden";
+      if (!tabHiddenRef.current) kickRef.current();
     };
     document.addEventListener("visibilitychange", onVis);
     return () => document.removeEventListener("visibilitychange", onVis);

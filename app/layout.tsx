@@ -114,20 +114,12 @@ export const viewport: Viewport = {
    built per request from the admin's contact block (see RootLayout). */
 
 /**
- * Storage / Realtime origin for the preconnect hint. NEXT_PUBLIC_* is inlined at
- * build time, so this is a compile-time constant — no request-time env read.
- * Absent (a fresh clone without .env.local) → the hint is skipped rather than
- * pointing the browser at a host that does not exist.
+ * Preconnect to Unsplash CDN for the LCP hero banner and category thumbs.
+ * Anonymous storefront loads never call Supabase directly from the browser
+ * (AuthProvider skips SDK hydration without a session cookie), so skipping
+ * the Supabase preconnect frees an early socket and removes an unused hint.
  */
-const SUPABASE_ORIGIN = (() => {
-  const raw = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  if (!raw) return null;
-  try {
-    return new URL(raw).origin;
-  } catch {
-    return null;
-  }
-})();
+const HERO_CDN_ORIGIN = "https://images.unsplash.com";
 
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
@@ -166,7 +158,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           one. These tags are hoisted into <head> by React 19 instead. */}
       {/* Self-hosted webfonts (app/fonts.css -> @fontsource/hind-siliguri) —
           zero external font round-trips. */}
-        {SUPABASE_ORIGIN ? <link rel="preconnect" href={SUPABASE_ORIGIN} /> : null}
+        <link rel="preconnect" href={HERO_CDN_ORIGIN} />
         <link rel="icon" href="/favicon.svg" type="image/svg+xml" sizes="any" />
         <meta name="theme-color" content="#E3E8F0" />
         <meta name="mobile-web-app-capable" content="yes" />
