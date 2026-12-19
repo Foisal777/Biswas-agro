@@ -138,24 +138,26 @@ export function ProductCard({ product, priority = false }: { product: CardProduc
 
           <div className="mt-2.5">
             {qty > 0 ? (
-              <div className="neu-inset-xs flex w-full items-center justify-between gap-1 rounded-full p-0.5">
+              <div className="flex min-h-[42px] w-full items-center justify-between rounded-xl bg-gradient-to-r from-forest-900 via-forest-800 to-forest-900 p-1 text-white shadow-[0_8px_18px_-8px_rgba(14,79,40,0.65)] ring-1 ring-forest-950/15">
                 <button
                   type="button"
                   onClick={() => cart.setQty(product.id, qty - 1)}
-                  className="grid h-9 min-h-[38px] w-9 min-w-[38px] place-items-center rounded-full text-neu-accent-strong transition hover:bg-white/80"
+                  className="grid h-[34px] w-10 shrink-0 place-items-center rounded-lg bg-white/15 text-white transition hover:bg-white/25 active:scale-95"
                   aria-label={t("কমান", "Decrease")}
                 >
-                  <Minus className="h-3.5 w-3.5" />
+                  <Minus className="h-4 w-4 stroke-[2.5]" />
                 </button>
-                <span className="min-w-6 text-center text-xs font-bold text-neu-ink">{qty}</span>
+                <span className="min-w-8 text-center text-[15px] font-extrabold tabular-nums tracking-tight text-white">
+                  {isBn ? qty.toLocaleString("bn-BD") : qty}
+                </span>
                 <button
                   type="button"
                   onClick={() => cart.setQty(product.id, qty + 1)}
                   disabled={qty >= product.stock}
-                  className="grid h-9 min-h-[38px] w-9 min-w-[38px] place-items-center rounded-full text-neu-accent-strong transition hover:bg-white/80 disabled:opacity-30"
+                  className="grid h-[34px] w-10 shrink-0 place-items-center rounded-lg bg-white/15 text-white transition hover:bg-white/25 active:scale-95 disabled:opacity-35"
                   aria-label={t("বাড়ান", "Increase")}
                 >
-                  <Plus className="h-3.5 w-3.5" />
+                  <Plus className="h-4 w-4 stroke-[2.5]" />
                 </button>
               </div>
             ) : (
@@ -164,7 +166,7 @@ export function ProductCard({ product, priority = false }: { product: CardProduc
                 onClick={addToCart}
                 disabled={soldOut}
                 aria-disabled={soldOut || adding}
-                className="btn-primary btn-sm flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-xl !px-3 !py-2 text-[12px] font-semibold whitespace-nowrap aria-disabled:opacity-75 sm:text-[12.5px]"
+                className="btn-primary btn-sm flex min-h-[42px] w-full items-center justify-center gap-1.5 rounded-xl !px-3 !py-2 text-[12px] font-semibold whitespace-nowrap aria-disabled:opacity-75 sm:text-[12.5px]"
               >
                 {adding ? (
                   <Check className="h-4 w-4 shrink-0" aria-hidden />
