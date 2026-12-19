@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { useCart } from "@/lib/cart";
 import { isChunkLoadError, recoverFromStaleChunks } from "@/lib/chunk-recovery";
+import { money, toBn } from "@/lib/format";
 import { useLocale } from "@/lib/locale";
 import { nav } from "@/lib/site";
 import { UserMenu } from "./account/user-menu";
@@ -228,20 +229,6 @@ export function SiteHeader({
               {/* Identity comes from AuthProvider (Supabase session); the server
                   prop only carries the premium badge. */}
               <UserMenu premium={user?.premium ?? false} />
-
-              <button
-                type="button"
-                onClick={() => setCartOpen(true)}
-                className="neu-icon-btn relative h-11 w-11 lg:h-10 lg:w-10"
-                aria-label={t(`কার্ট, ${cart.count}টি পণ্য`, `Cart, ${cart.count} items`)}
-              >
-                <ShoppingBag className="h-[18px] w-[18px]" />
-                {cart.count > 0 ? (
-                  <span className="absolute -right-0.5 -top-0.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-neu-accent px-1 text-[10px] font-bold text-white shadow-neu-xs">
-                    {cart.count}
-                  </span>
-                ) : null}
-              </button>
             </div>
           </div>
 
@@ -263,6 +250,26 @@ export function SiteHeader({
           categories={categories}
         />
       ) : null}
+
+      {/* Floating right-edge sticky cart tab (Ghorer Bazar style) */}
+      <button
+        type="button"
+        onClick={() => setCartOpen(true)}
+        aria-label={t(`কার্ট খুলুন — ${cart.count}টি পণ্য`, `Open cart — ${cart.count} items`)}
+        className="print:hidden fixed right-0 top-1/2 z-40 flex w-[72px] -translate-y-1/2 flex-col items-center overflow-hidden rounded-l-2xl border border-r-0 border-forest-900/15 shadow-[0_10px_28px_-8px_rgba(14,79,40,0.45)] transition-transform hover:scale-[1.03] active:scale-95 sm:w-[82px]"
+      >
+        <span className="flex w-full flex-col items-center gap-0.5 bg-gradient-to-b from-forest-700 to-forest-900 px-2 py-2.5 text-white">
+          <ShoppingBag className="h-5 w-5" aria-hidden />
+          <span className="whitespace-nowrap text-[10.5px] font-bold leading-tight sm:text-[11px]">
+            {locale === "en"
+              ? `${cart.count} ${cart.count === 1 ? "Item" : "Items"}`
+              : `${toBn(cart.count)}টি পণ্য`}
+          </span>
+        </span>
+        <span className="w-full whitespace-nowrap bg-[#faf6ec] px-1.5 py-1.5 text-center text-[11px] font-extrabold leading-tight text-forest-900 sm:text-[12px]">
+          {money(cart.subtotal, locale === "bn")}
+        </span>
+      </button>
 
       {cartOpen ? <CartDrawer open={cartOpen} onClose={() => setCartOpen(false)} /> : null}
     </>

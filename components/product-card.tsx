@@ -122,44 +122,37 @@ export function ProductCard({ product, priority = false }: { product: CardProduc
         </div>
 
         <div className="mt-auto pt-3">
-          {/* On a two-up phone grid the stepper used to squeeze this column
-              until the price broke one character per line. Price keeps its width
-              (`min-w-0` + `nowrap`) and the stepper is `shrink-0`, so at worst
-              the row wraps — the text never collapses vertically again. */}
-          <div className="flex flex-wrap items-end justify-between gap-x-2 gap-y-1.5">
-            <div className="min-w-0 flex-1 whitespace-nowrap leading-tight">
-              <p className="text-[15px] font-bold text-neu-accent-strong sm:text-[17px]">
-                {money(product.price, isBn)}
-                <span className="ml-1 whitespace-nowrap text-[11px] font-medium text-neu-faint">
-                  /{product.unit}
-                </span>
+          <div className="min-w-0 whitespace-nowrap leading-tight">
+            <p className="text-[15.5px] font-bold text-neu-accent-strong sm:text-[17px]">
+              {money(product.price, isBn)}
+              <span className="ml-1 whitespace-nowrap text-[11px] font-medium text-neu-faint">
+                /{product.unit}
+              </span>
+            </p>
+            {product.compare_price && product.compare_price > product.price ? (
+              <p className="text-[11px] text-neu-faint line-through">
+                {money(product.compare_price, isBn)}
               </p>
-              {product.compare_price && product.compare_price > product.price ? (
-                <p className="text-[11px] text-neu-faint line-through">
-                  {money(product.compare_price, isBn)}
-                </p>
-              ) : null}
-            </div>
+            ) : null}
+          </div>
 
+          <div className="mt-2.5">
             {qty > 0 ? (
-              <div className="neu-inset-xs mt-1.5 flex w-full shrink-0 items-center justify-between gap-1 rounded-full p-0.5 sm:mt-0 sm:w-auto sm:justify-start">
-                {/* full-width on phones: − on the left, qty in the middle, + on the
-                    right. The minus used to be clipped by the card edge, so the
-                    owner could not tell the stepper existed at all. */}
+              <div className="neu-inset-xs flex w-full items-center justify-between gap-1 rounded-full p-0.5">
                 <button
                   type="button"
                   onClick={() => cart.setQty(product.id, qty - 1)}
-                  className="grid h-9 w-9 min-h-[44px] min-w-[44px] place-items-center rounded-full text-neu-accent-strong transition hover:bg-white/80 sm:min-h-9 sm:min-w-9"
+                  className="grid h-9 min-h-[38px] w-9 min-w-[38px] place-items-center rounded-full text-neu-accent-strong transition hover:bg-white/80"
                   aria-label={t("কমান", "Decrease")}
                 >
                   <Minus className="h-3.5 w-3.5" />
                 </button>
-                <span className="min-w-5 text-center text-xs font-bold text-neu-ink">{qty}</span>
+                <span className="min-w-6 text-center text-xs font-bold text-neu-ink">{qty}</span>
                 <button
                   type="button"
                   onClick={() => cart.setQty(product.id, qty + 1)}
                   disabled={qty >= product.stock}
-                  className="grid h-9 w-9 min-h-[44px] min-w-[44px] place-items-center rounded-full text-neu-accent-strong transition hover:bg-white/80 disabled:opacity-30 sm:min-h-9 sm:min-w-9"
+                  className="grid h-9 min-h-[38px] w-9 min-w-[38px] place-items-center rounded-full text-neu-accent-strong transition hover:bg-white/80 disabled:opacity-30"
                   aria-label={t("বাড়ান", "Increase")}
                 >
                   <Plus className="h-3.5 w-3.5" />
@@ -171,14 +164,14 @@ export function ProductCard({ product, priority = false }: { product: CardProduc
                 onClick={addToCart}
                 disabled={soldOut}
                 aria-disabled={soldOut || adding}
-                className="btn-primary btn-sm !px-3.5 !py-2.5 whitespace-nowrap aria-disabled:opacity-80"
+                className="btn-primary btn-sm flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-xl !px-3 !py-2 text-[12px] font-semibold whitespace-nowrap aria-disabled:opacity-75 sm:text-[12.5px]"
               >
                 {adding ? (
-                  <Check className="h-4 w-4" aria-hidden />
+                  <Check className="h-4 w-4 shrink-0" aria-hidden />
                 ) : (
-                  <ShoppingBag className="h-4 w-4" aria-hidden />
+                  <ShoppingBag className="h-4 w-4 shrink-0" aria-hidden />
                 )}
-                <span className="sr-only sm:not-sr-only">{t("কার্টে যোগ", "Add")}</span>
+                <span>{soldOut ? t("স্টকে নেই", "Sold out") : t("কার্টে যোগ করুন", "Add to Cart")}</span>
               </button>
             )}
           </div>
