@@ -41,7 +41,7 @@ for (const role of CONFIGURABLE_ROLES) {
   const sql = new Set(sqlByRole[role] ?? []);
   const ts = new Set(tsByRole[role] ?? []);
 
-  if (!sql.size) fail(`${role}: nothing came back from role_permission_defaults()`);
+  if (!sql.size && ts.size) fail(`${role}: nothing came back from role_permission_defaults()`);
 
   for (const permission of sql) {
     if (!known.has(permission)) {

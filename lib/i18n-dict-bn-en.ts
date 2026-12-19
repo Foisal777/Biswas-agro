@@ -497,6 +497,82 @@ export const EXACT_BN_EN: Record<string, string> = {
   "ঢাকায় ডেলিভারি": "Dhaka Delivery",
   "৮ ঘণ্টা": "8 Hours",
   "৮ ঘণ্টার মধ্যে ঢাকায় ডেলিভারি": "8-hour delivery inside Dhaka",
+
+  // ── Admin Shell & Navigation ────────────────────────────────────────────
+  "অ্যাডমিন প্যানেল": "Admin Panel",
+  "অ্যাডমিন নেভিগেশন": "Admin navigation",
+  "ওভারভিউ": "Overview",
+  "ড্যাশবোর্ড": "Dashboard",
+  "বিক্রয়": "Sales",
+  "অর্ডার": "Orders",
+  "ফুড প্ল্যান": "Food Plans",
+  "সাবস্ক্রিপশন": "Subscriptions",
+  "কাস্টমার": "Customers",
+  "ওয়ালেট ও রেফারেল": "Wallet & Referrals",
+  "রিপোর্ট": "Reports",
+  "মাধ্যম ও নম্বর": "Methods & Numbers",
+  "প্ল্যান": "Plans",
+  "অ্যাক্সেস কোড": "Access Codes",
+  "ক্যামেরা": "Cameras",
+  "মার্কেটপ্লেস": "Marketplace",
+  "সেলার": "Sellers",
+  "বিক্রয় ও পেমেন্ট": "Sales & Payouts",
+  "কোয়ালিটি স্কোর": "Quality Score",
+  "ক্যামেরা রিকোয়েস্ট": "Camera Requests",
+  "ক্যাটালগ": "Catalog",
+  "রিভিউ ট্যাগ": "Review Tags",
+  "অভিযোগ": "Complaints",
+  "মেসেজ ইনবক্স": "Contact Inbox",
+  "লাইভ চ্যাট": "Live Chat",
+  "সাইট সাজান": "Site Design",
+  "হোমপেজ সেকশন": "Homepage Sections",
+  "সোশ্যাল লিংক": "Social Links",
+  "মার্কেটিং": "Marketing",
+  "কুপন": "Coupons",
+  "ওয়ালেটের সীমা ও কমিশন": "Wallet Limits & Commission",
+  "ব্যানার": "Banners",
+  "সাইড পেজ": "Static Pages",
+  "নিউজলেটার": "Newsletter",
+  "মিডিয়া": "Media",
+  "টিম ও সিস্টেম": "Team & System",
+  "টিম ও রোল": "Team & Roles",
+  "প্যানেল অ্যাক্সেস": "Panel Access",
+  "অডিট লগ": "Audit Log",
+  "ডেলিভারি জোন": "Delivery Zones",
+  "সাইট সেটিংস": "Site Settings",
+  "সিস্টেম চেক": "System Check",
+  "ওয়েবসাইট দেখুন": "View Website",
+  "লগআউট": "Log Out",
+  "লাইভ": "Live",
+  "DEV মোড": "DEV Mode",
+  "অ্যাডমিন": "Admin",
+  "ম্যানেজার": "Manager",
+  "স্টাফ": "Staff",
+  "ডেলিভারি ম্যান": "Delivery Man",
+  "কনটেন্ট": "Content",
+  "রিপোর্ট ও নিরাপত্তা": "Reports & Security",
+  "অর্ডার ও পেমেন্ট": "Orders & Payments",
+  "গ্রাহক ও সেলার": "Customers & Sellers",
+  "গ্রাহকসেবা": "Customer Service",
+  "ডিফল্টে ফেরাও": "Reset",
+  "সেভ": "Save",
+  "সেভ করুন": "Save",
+  "সাবধান": "Sensitive",
+  "সদস্য": "Member",
+  "রোল": "Role",
+  "যোগদান": "Joined",
+  "বিদ্যমান ব্যবহারকারী": "Existing User",
+  "ইমেইলে ইনভাইট": "Invite by Email",
+  "ইনভাইট পাঠান": "Send Invite",
+  "স্থগিত": "Suspended",
+  "স্থগিত করুন": "Suspend",
+  "সক্রিয় করুন": "Activate",
+  "কাস্টমার (প্যানেল বন্ধ)": "Customer (no panel access)",
+  "প্যানেল অ্যাক্সেস নেই": "No panel access",
+  "কোন রোল প্যানেলের কোন অংশে ঢুকতে পারবে — সেটা এখান থেকেই ঠিক করুন, কোড ছোঁয়া লাগবে না।":
+    "Choose which parts of the panel each role can access — no code changes needed.",
+  "আপনি দেখতে পারছেন, কিন্তু বদলাতে পারবেন না — শুধু অ্যাডমিন এই সেটিং বদলায়।":
+    "Read-only view — only an Admin can change these settings.",
   "সকালে তোলা, সন্ধ্যায় আপনার দরজায়": "Harvested at dawn, delivered by evening",
   "কোল্ড-চেইন": "Cold-chain",
   "কোল্ড-চেইন প্যাকিং": "Cold-chain packing",
@@ -566,22 +642,18 @@ export const EXACT_BN_EN: Record<string, string> = {
   "কম্বো পাওয়া যায়নি": "No combos found",
   "নিজের কম্বো বানান": "Build your own combo",
   "মাসিক ফুড সাবস্ক্রিপশন": "Monthly Food Subscription",
-  "সাবস্ক্রিপশন": "Subscription",
   "সাপ্তাহিক": "Weekly",
   "মাসিক": "Monthly",
   "মাস": "Month",
   "বক্স": "Box",
   "অফার ও কুপন কোড": "Offers & Coupon Codes",
   "কুপন ও অফার": "Coupons & Offers",
-  "মার্কেটপ্লেস": "Marketplace",
   "সাপ্তাহিক তাজা খবর": "Weekly Fresh Updates",
   "আপনি আগেই সাবস্ক্রাইব করেছেন": "You're already subscribed",
-  "লাইভ": "Live",
   "লাইভ টিভি": "Live TV",
   "লাইভ ফুটেজ": "Live Footage",
   "লাইভ ক্যামেরা": "Live Camera",
   "এখন লাইভ নেই": "Not live right now",
-  "ক্যামেরা": "Camera",
   "ফ্রি ট্রায়াল": "Free trial",
   "১০ মিনিট ফ্রি": "10 minutes free",
   "লাইভ দেখতে লগইন করুন": "Log in to watch live",
@@ -644,10 +716,7 @@ export const EXACT_BN_EN: Record<string, string> = {
   "গ্রাহক": "Customer",
   "গ্রাহক রিভিউ": "Customer Reviews",
   "রিভিউ দিন": "Write a review",
-  "অভিযোগ": "Complaints",
-  "সেলার": "Seller",
   "সেলার ড্যাশবোর্ড": "Seller Dashboard",
-  "অ্যাডমিন": "Admin",
   "আজ": "Today",
   "শুরু": "Start",
   "ও": "and",
@@ -931,7 +1000,6 @@ export const EXACT_BN_EN: Record<string, string> = {
   "প্রতি ২ সপ্তাহে": "Every 2 weeks",
   "মাসে ১ বার": "Once a month",
   "সাবস্ক্রিপশন সারাংশ": "Subscription summary",
-  "সদস্য": "Members",
   "জন": "people",
   "ফ্রিকোয়েন্সি": "Frequency",
   "মাসিক মূল্য": "Monthly price",
@@ -1239,17 +1307,24 @@ export function translateBnToEn(raw: string): string {
   const exactAfter = EXACT_BN_EN[out.trim()];
   if (exactAfter !== undefined) return leading + exactAfter + trailing;
 
-  // 3. Longest-first phrase & word glossary substitution with Bengali word boundaries
-  //    so short tokens like "ও", "না", "চাল", "সব" never corrupt longer words.
+  // 3. Longest-first phrase & word glossary substitution with Bengali word boundaries.
+  //    CRITICAL: Only accept the candidate if ZERO Bengali characters remain!
+  //    Never emit broken mixed Banglish (e.g. "কোড ছোঁয়া লাগবে No.") on untranslated sentences.
+  let cand = out;
   for (const [bn, en] of COMPILED_PHRASES) {
-    if (out.includes(bn.sourceText)) {
-      out = out.replace(bn.re, en);
+    if (cand.includes(bn.sourceText)) {
+      cand = cand.replace(bn.re, en);
     }
-    if (!BN_CHAR_RE.test(out)) break;
+    if (!BN_CHAR_RE.test(cand)) break;
+  }
+  const hasLeftoverBnLetter = /[\u0985-\u09B9\u09DC-\u09DF]/.test(cand);
+  if (!hasLeftoverBnLetter) {
+    out = cand;
   }
 
-  // 4. Always convert remaining Bengali digits & danda
-  out = toEnDigits(out).replace(/।/g, ".").replace(/  +/g, " ");
+  // 4. Always convert Bengali digits (keeping clean original sentence if untranslated)
+  out = toEnDigits(out).replace(/  +/g, " ");
+  if (!hasLeftoverBnLetter) out = out.replace(/।/g, ".");
 
   return leading + out + trailing;
 }

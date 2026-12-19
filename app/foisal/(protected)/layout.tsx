@@ -4,7 +4,7 @@ import { getSessionUser } from "@/lib/supabase/server";
 import { AdminShell } from "@/components/admin/admin-shell";
 import { can, isStaffRole, type Permission as Perm } from "@/lib/permissions";
 import { ADMIN_BASE, adminBaseOf, canOpenPanelPath } from "@/lib/paths";
-import { getRoleOverrides } from "@/lib/role-access";
+import { getCustomRoles, getRoleOverrides } from "@/lib/role-access";
 import { isDevAuthEnabled } from "@/lib/dev-auth";
 
 /* ==========================================================================
@@ -40,26 +40,22 @@ export default async function ProtectedAdminLayout({ children }: { children: Rea
      An admin never needs it, so an admin request does not pay for the query.
      Same cached read as middleware, so the two guards cannot disagree about
      which door opens. */
-  const overrides = user.role === "admin" ? null : await getRoleOverrides();
+  const [overrides, customRoles] = await Promise.all([
+    user.role === "admin" ? Promise.resolve(null) : getRoleOverrides(),
+    getCustomRoles(),
+  ]);
 
   if (user.role !== "admin") {
     const hold = (permission: Perm) => can(user, permission, overrides);
-    /* middleware.ts has already redirected the panel root for a non-admin, so
-       anything that reaches here is a real sub-page. This is the second copy of
-       the same rule on purpose: middleware can be bypassed by a direct server
-       render path, the API underneath re-checks again. */
-    if (!(isStaffRole(user.role) && canOpenPanelPath(pathname, hold)))
+    const allowedRole = isStaffRole(user.role, user.customRole);
+    if (!(allowedRole && canOpenPanelPath(pathname, hold)))
       redirect(
-        `${visitedBase}/login?error=${isStaffRole(user.role) ? "no_permission" : "not_admin"}&next=${encodeURIComponent(pathname)}`
+        `${visitedBase}/login?error=${allowedRole ? "no_permission" : "not_admin"}&next=${encodeURIComponent(pathname)}`
       );
   }
 
-  /* The shell is a client component and filters the sidebar with `can()`. It
-     needs the same overrides or it would hide a page the guards just allowed
-     (or worse, show one that 404s). Only the diff crosses the boundary — the
-     defaults stay in code. */
   return (
-    <AdminShell user={user} overrides={overrides} devMode={isDevAuthEnabled()}>
+    <AdminShell user={user} overrides={overrides} customRoles={customRoles} devMode={isDevAuthEnabled()}>
       {children}
     </AdminShell>
   );

@@ -1,33 +1,70 @@
 import { z } from "zod";
-import { db } from "@/lib/db";
+import { db, dbDynamic } from "@/lib/db";
 import { clientIp, fail, handleError, ok, requirePermission } from "@/lib/api";
 import { recordAudit } from "@/lib/audit";
-import { CONFIGURABLE_ROLES, PERMISSIONS, type Permission } from "@/lib/permissions";
+import {
+  CONFIGURABLE_ROLES,
+  PERMISSIONS,
+  RESERVED_ROLE_SLUGS,
+  ROLE_SLUG_RE,
+  isValidRoleSlug,
+  type Permission,
+} from "@/lib/permissions";
+import { getRoleAccessSummary } from "@/lib/role-access";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 /* ==========================================================================
-   /api/foisal/access — who may reach which part of the panel (migration 30)
+   /api/foisal/access — dynamic roles + per-role permissions
    --------------------------------------------------------------------------
-   GET   the catalogue (labels + groups) and what staff/manager hold now
-   PUT   replace one role's configuration (admin only)
-
-   Why a dedicated route rather than reusing /api/foisal/[resource]:
-   `[resource]` is a generic table editor and this is not a table — it is a
-   decision with rules (admin never changes, unknown permissions are refused,
-   the actor must really be an admin). Those rules live in the SQL function
-   `role_permissions_set()`, which re-checks everything the route checks. Two
-   independent layers, on purpose, like every other money-adjacent action here.
-
-   Reading is `team.read` (manager and up) so a manager can see their own remit.
-   Writing is `team.role`, which only an admin holds.
+   GET     catalog + defaults + overrides + built-in & custom roles summary
+   POST    create a new custom role (admin only, team.role)
+   PATCH   rename / update description of a custom role (admin only, team.role)
+   PUT     save permission grants/revokes for staff, manager, seller, or custom role
+   DELETE  ?deleteRole=<slug>  → delete custom role & demote assigned accounts
+           ?role=<slug>        → reset role permissions to default (or empty)
    ========================================================================== */
 
 const saveSchema = z.object({
-  role: z.enum(CONFIGURABLE_ROLES),
+  role: z.string().trim().toLowerCase().min(2).max(32),
   grants: z.array(z.string()).max(PERMISSIONS.length).default([]),
   revokes: z.array(z.string()).max(PERMISSIONS.length).default([]),
+});
+
+const createRoleSchema = z.object({
+  slug: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .optional()
+    .transform((v) => (v && v.length > 0 ? v : undefined)),
+  label_bn: z.string().trim().min(2, "রোলের বাংলা নাম লিখুন").max(60),
+  label_en: z
+    .string()
+    .trim()
+    .max(60)
+    .optional()
+    .or(z.literal("")),
+  description_bn: z
+    .string()
+    .trim()
+    .max(200)
+    .optional()
+    .or(z.literal("")),
+  clone_from: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .optional()
+    .or(z.literal("")),
+});
+
+const updateRoleSchema = z.object({
+  slug: z.string().trim().toLowerCase().min(2).max(32),
+  label_bn: z.string().trim().min(2, "রোলের বাংলা নাম লিখুন").max(60),
+  label_en: z.string().trim().max(60).optional().or(z.literal("")),
+  description_bn: z.string().trim().max(200).optional().or(z.literal("")),
 });
 
 type CatalogRow = {
@@ -42,25 +79,52 @@ type CatalogRow = {
 
 type OverrideRow = { role: string; permission: string; is_granted: boolean };
 
-/** The built-in defaults, straight from the database (migration 30 §3). */
+function slugifyRole(input: string): string {
+  const ascii = input
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "_")
+    .replace(/^_+|_+$/g, "")
+    .replace(/^[0-9]+/, "")
+    .slice(0, 32);
+  if (ascii.length >= 2 && ROLE_SLUG_RE.test(ascii) && !(RESERVED_ROLE_SLUGS as readonly string[]).includes(ascii)) {
+    return ascii;
+  }
+  return `role_${Date.now().toString(36).slice(-6)}`;
+}
+
+/** The built-in defaults, straight from the database. */
 async function defaults(): Promise<Record<string, string[]>> {
   const { data, error } = await db().rpc("role_permission_defaults" as never);
   if (error) throw error;
 
-  const out: Record<string, string[]> = { staff: [], manager: [] };
+  const out: Record<string, string[]> = { staff: [], manager: [], seller: [] };
   for (const row of (data ?? []) as { role: string; permission: string }[]) {
     (out[row.role] ??= []).push(row.permission);
   }
   return out;
 }
 
+async function catalogKeys(): Promise<Set<string>> {
+  const { data } = await db().from("permission_catalog").select("permission");
+  return new Set((data ?? []).map((r) => String(r.permission)));
+}
+
+async function isKnownConfigurableRole(slug: string): Promise<boolean> {
+  if (!isValidRoleSlug(slug)) return false;
+  if ((CONFIGURABLE_ROLES as readonly string[]).includes(slug)) return true;
+  const { data } = await dbDynamic()
+    .from("custom_roles")
+    .select("slug")
+    .eq("slug", slug)
+    .maybeSingle();
+  return Boolean(data);
+}
+
 export async function GET() {
   try {
-    /* team.read: manager and up. A staff account gets 403 rather than a peek
-       at the list of everything it may never have. */
     await requirePermission("team.read");
 
-    const [{ data: catalog, error: catalogError }, { data: overrides, error: overrideError }, base] =
+    const [{ data: catalog, error: catalogError }, { data: overrides, error: overrideError }, base, roles] =
       await Promise.all([
         db()
           .from("permission_catalog")
@@ -69,6 +133,7 @@ export async function GET() {
           .order("sort_order"),
         db().from("role_permissions").select("role, permission, is_granted"),
         defaults(),
+        getRoleAccessSummary(),
       ]);
 
     if (catalogError) throw catalogError;
@@ -78,8 +143,7 @@ export async function GET() {
       catalog: (catalog ?? []) as CatalogRow[],
       defaults: base,
       overrides: (overrides ?? []) as OverrideRow[],
-      /* An admin may change staff and manager. Never admin — the honest UI
-         shows why instead of hiding the row. */
+      roles,
       configurable: CONFIGURABLE_ROLES,
     });
   } catch (error) {
@@ -87,34 +151,164 @@ export async function GET() {
   }
 }
 
+/** Create a brand-new custom role (optionally cloning permissions from another role). */
+export async function POST(req: Request) {
+  try {
+    const actor = await requirePermission("team.role");
+    const parsed = createRoleSchema.parse(await req.json());
+
+    const slug = parsed.slug ? parsed.slug.replace(/[^a-z0-9_]/g, "_").replace(/^_+|_+$/g, "") : slugifyRole(parsed.label_en || parsed.label_bn);
+
+    if (!ROLE_SLUG_RE.test(slug)) {
+      return fail("রোল স্লাগ ছোট হাতের ইংরেজি অক্ষর, সংখ্যা বা _ দিয়ে ২–৩২ অক্ষরের হতে হবে (যেমন: delivery_man)", 422);
+    }
+    if ((RESERVED_ROLE_SLUGS as readonly string[]).includes(slug)) {
+      return fail("এই রোল নামটি সিস্টেমে সংরক্ষিত — অন্য একটি নাম দিন", 422);
+    }
+
+    const { data: existing } = await dbDynamic()
+      .from("custom_roles")
+      .select("slug")
+      .eq("slug", slug)
+      .maybeSingle();
+    if (existing) {
+      return fail("এই নামের রোল ইতিমধ্যেই আছে", 409);
+    }
+
+    const { data: createdRole, error: insertError } = await dbDynamic()
+      .from("custom_roles")
+      .insert({
+        slug,
+        label_bn: parsed.label_bn,
+        label_en: parsed.label_en || null,
+        description_bn: parsed.description_bn || null,
+        sort_order: 100,
+        created_by: actor.id,
+      })
+      .select("slug, label_bn, label_en, description_bn, sort_order")
+      .single();
+
+    if (insertError) throw insertError;
+
+    /* Optionally clone permissions from an existing role (`staff`, `manager`, `seller`, or custom role). */
+    let clonedPermissions: string[] = [];
+    if (parsed.clone_from && parsed.clone_from !== "none" && isValidRoleSlug(parsed.clone_from)) {
+      const [{ data: base }, { data: ov }, validCatalog] = await Promise.all([
+        db().rpc("role_permission_defaults" as never),
+        db().from("role_permissions").select("permission, is_granted").eq("role", parsed.clone_from),
+        catalogKeys(),
+      ]);
+      const effective = new Set<string>();
+      for (const row of (base ?? []) as { role: string; permission: string }[]) {
+        if (row.role === parsed.clone_from && validCatalog.has(row.permission)) effective.add(row.permission);
+      }
+      for (const row of (ov ?? []) as { permission: string; is_granted: boolean }[]) {
+        if (!validCatalog.has(row.permission)) continue;
+        if (row.is_granted) effective.add(row.permission);
+        else effective.delete(row.permission);
+      }
+      clonedPermissions = [...effective];
+
+      if (clonedPermissions.length > 0) {
+        const { error: permError } = await db().rpc("role_permissions_set" as never, {
+          p_role: slug,
+          p_grants: clonedPermissions,
+          p_revokes: [],
+          p_actor: actor.id,
+        } as never);
+        if (permError) console.warn("[access] clone permissions failed:", permError.message);
+      }
+    }
+
+    await recordAudit({
+      actor,
+      action: "create",
+      entity: "custom_roles",
+      entityId: slug,
+      diff: { label_bn: parsed.label_bn, label_en: parsed.label_en || null, clonedPermissions },
+      ip: clientIp(req),
+      userAgent: req.headers.get("user-agent"),
+    }).catch(() => undefined);
+
+    return ok({ role: createdRole, effective: clonedPermissions }, { status: 201 });
+  } catch (error) {
+    return handleError(error);
+  }
+}
+
+/** Rename / update label or description of a custom role. */
+export async function PATCH(req: Request) {
+  try {
+    const actor = await requirePermission("team.role");
+    const parsed = updateRoleSchema.parse(await req.json());
+
+    if ((RESERVED_ROLE_SLUGS as readonly string[]).includes(parsed.slug)) {
+      return fail("সিস্টেম রোলের নাম বদলানো যায় না", 422);
+    }
+
+    const { data, error } = await dbDynamic()
+      .from("custom_roles")
+      .update({
+        label_bn: parsed.label_bn,
+        label_en: parsed.label_en || null,
+        description_bn: parsed.description_bn || null,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("slug", parsed.slug)
+      .select("slug, label_bn, label_en, description_bn")
+      .maybeSingle();
+
+    if (error) throw error;
+    if (!data) return fail("রোলটি পাওয়া যায়নি", 404);
+
+    await recordAudit({
+      actor,
+      action: "update",
+      entity: "custom_roles",
+      entityId: parsed.slug,
+      diff: { label_bn: parsed.label_bn, label_en: parsed.label_en || null, description_bn: parsed.description_bn || null },
+      ip: clientIp(req),
+      userAgent: req.headers.get("user-agent"),
+    }).catch(() => undefined);
+
+    return ok(data);
+  } catch (error) {
+    return handleError(error);
+  }
+}
+
 export async function PUT(req: Request) {
   try {
-    /* Admin only: team.role is the permission that lets someone re-shape what
-       other people can do. A manager must not be able to widen its own remit. */
     const actor = await requirePermission("team.role");
-
     const parsed = saveSchema.parse(await req.json());
 
-    /* Reject anything the catalogue does not know before touching the RPC, so
-       the caller gets a 422 naming the permission rather than a 500. */
-    const known = new Set<string>(PERMISSIONS);
-    const unknown = [...parsed.grants, ...parsed.revokes].filter((p) => !known.has(p));
+    if (parsed.role === "admin") {
+      return fail("অ্যাডমিন রোল বদলানো যায় না", 422);
+    }
+    if (!(await isKnownConfigurableRole(parsed.role))) {
+      return fail("রোলটি পাওয়া যায়নি", 404);
+    }
+
+    const validCatalog = await catalogKeys();
+    const knownAll = new Set<string>(PERMISSIONS);
+    const unknown = [...parsed.grants, ...parsed.revokes].filter((p) => !knownAll.has(p));
     if (unknown.length) {
       return fail(`অজানা অনুমতি: ${unknown.join(", ")}`, 422);
     }
 
+    const grants = parsed.grants.filter((p) => validCatalog.has(p));
+    const revokes = parsed.revokes.filter((p) => validCatalog.has(p));
+
     const { data, error } = await db().rpc("role_permissions_set" as never, {
       p_role: parsed.role,
-      p_grants: parsed.grants,
-      p_revokes: parsed.revokes,
+      p_grants: grants,
+      p_revokes: revokes,
       p_actor: actor.id,
     } as never);
 
     if (error) {
-      /* The RPC's own guards. Surfacing them verbatim beats a generic 500: the
-         panel shows the owner exactly which rule refused. */
       const message = error.message ?? "";
-      if (/PERMISSION_BAD_ROLE/.test(message)) return fail("অ্যাডমিন রোল বদলানো যায় না", 422);
+      if (/PERMISSION_BAD_ROLE/.test(message)) return fail("অ্যাডমিন রোল বা অজানা রোল বদলানো যায় না", 422);
       if (/PERMISSION_ADMIN_ONLY/.test(message)) return fail("শুধু অ্যাডমিন এই সেটিং বদলাতে পারে", 403);
       if (/PERMISSION_UNKNOWN/.test(message)) return fail("অজানা অনুমতি পাঠানো হয়েছে", 422);
       if (/PERMISSION_CONFLICT/.test(message)) return fail("একই অনুমতি দেওয়া ও কাড়া — একটাই বেছে নিন", 422);
@@ -127,8 +321,8 @@ export async function PUT(req: Request) {
       entity: "role_permissions",
       entityId: parsed.role,
       diff: {
-        grants: parsed.grants,
-        revokes: parsed.revokes,
+        grants,
+        revokes,
         effective: (data as { effective?: string[] } | null)?.effective ?? null,
       },
       ip: clientIp(req),
@@ -141,15 +335,68 @@ export async function PUT(req: Request) {
   }
 }
 
-/** Reset one role to the code defaults. Kept separate so it is one click, not
- *  "untick everything and hope". */
+/**
+ * DELETE:
+ *   ?deleteRole=<slug>  → permanently delete a custom role & demote affected users to customer
+ *   ?role=<slug>        → reset a role's permissions to defaults (or empty for seller/custom)
+ */
 export async function DELETE(req: Request) {
   try {
     const actor = await requirePermission("team.role");
+    const params = new URL(req.url).searchParams;
+    const deleteRole = (params.get("deleteRole") ?? "").trim().toLowerCase();
 
-    const role = new URL(req.url).searchParams.get("role") ?? "";
-    if (!(CONFIGURABLE_ROLES as readonly string[]).includes(role)) {
-      return fail("রোল সঠিক নয় (staff বা manager)", 422);
+    if (deleteRole) {
+      if ((RESERVED_ROLE_SLUGS as readonly string[]).includes(deleteRole)) {
+        return fail("সিস্টেম রোল (admin, staff, manager, seller) মুছে ফেলা যাবে না", 422);
+      }
+
+      const { data: existing } = await dbDynamic()
+        .from("custom_roles")
+        .select("slug, label_bn")
+        .eq("slug", deleteRole)
+        .maybeSingle();
+      if (!existing) return fail("রোলটি পাওয়া যায়নি", 404);
+
+      /* Safety first: demote anyone holding this custom role to `customer` BEFORE deleting
+         so nobody silently falls back to default `staff` permissions! */
+      const { data: affected } = await dbDynamic()
+        .from("profiles")
+        .select("id")
+        .eq("custom_role", deleteRole);
+
+      const affectedIds = ((affected ?? []) as { id: string }[]).map((r) => r.id);
+      if (affectedIds.length > 0) {
+        const { error: demoteError } = await dbDynamic()
+          .from("profiles")
+          .update({ role: "customer", custom_role: null })
+          .in("id", affectedIds);
+        if (demoteError) throw demoteError;
+      }
+
+      await db().from("role_permissions").delete().eq("role", deleteRole);
+      const { error: delError } = await dbDynamic()
+        .from("custom_roles")
+        .delete()
+        .eq("slug", deleteRole);
+      if (delError) throw delError;
+
+      await recordAudit({
+        actor,
+        action: "delete",
+        entity: "custom_roles",
+        entityId: deleteRole,
+        diff: { label_bn: (existing as { label_bn?: string }).label_bn, demotedUsers: affectedIds.length },
+        ip: clientIp(req),
+        userAgent: req.headers.get("user-agent"),
+      }).catch(() => undefined);
+
+      return ok({ deleted: deleteRole, demotedUsers: affectedIds.length });
+    }
+
+    const role = (params.get("role") ?? "").trim().toLowerCase();
+    if (!(await isKnownConfigurableRole(role))) {
+      return fail("রোল সঠিক নয়", 422);
     }
 
     const { data, error } = await db().rpc("role_permissions_reset" as never, {
@@ -174,7 +421,6 @@ export async function DELETE(req: Request) {
   }
 }
 
-/** Exposed for the page so the client component and the route agree on keys. */
 export type AccessPayload = {
   catalog: (CatalogRow & { permission: Permission })[];
   defaults: Record<string, string[]>;

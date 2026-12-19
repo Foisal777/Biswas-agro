@@ -125,9 +125,12 @@ export const PANEL_PAGE_PERMISSIONS: Record<string, Permission> = {
   seo: "seo.write",
   /* customer work */
   reviews: "reviews.moderate",
+  "review-tags": "reviews.moderate",
   complaints: "complaints.handle",
+  messages: "complaints.handle",
   chats: "chats.handle",
   customers: "customers.read",
+  newsletter: "content.write",
   /* marketplace */
   sellers: "sellers.read",
   "camera-requests": "cams.manage",

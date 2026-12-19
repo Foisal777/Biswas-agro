@@ -43,7 +43,13 @@ import {
 } from "lucide-react";
 import { Logo } from "@/components/icon-logo";
 import type { SessionUser } from "@/lib/session";
-import { can, roleLabelBn, type Permission, type RolePermissionOverrides } from "@/lib/permissions";
+import {
+  can,
+  roleLabelBn,
+  type CustomRoleRecord,
+  type Permission,
+  type RolePermissionOverrides,
+} from "@/lib/permissions";
 import { canOpenPanelPath } from "@/lib/paths";
 import { ADMIN_BASE, ADMIN_LOGIN_PATH, adminHref } from "@/lib/paths";
 import { IdleGuard } from "./idle-guard";
@@ -123,7 +129,9 @@ const navGroups: { title: string; items: NavItem[] }[] = [
       { href: adminHref("categories"), label: "ক্যাটাগরি", Icon: Tags, perm: "products.read" },
       { href: adminHref("combos"), label: "কম্বো বক্স", Icon: Package, perm: "combos.write" },
       { href: adminHref("reviews"), label: "রিভিউ", Icon: MessageSquare, perm: "reviews.moderate" },
+      { href: adminHref("review-tags"), label: "রিভিউ ট্যাগ", Icon: Tags, perm: "reviews.moderate" },
       { href: adminHref("complaints"), label: "অভিযোগ", Icon: AlertTriangle, perm: "complaints.handle" },
+      { href: adminHref("messages"), label: "মেসেজ ইনবক্স", Icon: MessageSquare, perm: "complaints.handle" },
       /* Live chat sits next to অভিযোগ because both are "a customer is talking
          to us". Every staff member sees it in the sidebar — reading is open,
          replying is what needs the claim. */
@@ -151,6 +159,7 @@ const navGroups: { title: string; items: NavItem[] }[] = [
       { href: adminHref("blog"), label: "ব্লগ", Icon: FileText, perm: "content.write" },
       { href: adminHref("cms"), label: "সাইড পেজ", Icon: BookOpen, perm: "content.write" },
       { href: adminHref("faq"), label: "প্রশ্ন-উত্তর", Icon: HelpCircle, perm: "content.write" },
+      { href: adminHref("newsletter"), label: "নিউজলেটার", Icon: Users, perm: "content.write" },
       { href: adminHref("media"), label: "মিডিয়া", Icon: Images, perm: "media.write" },
       { href: adminHref("seo"), label: "SEO", Icon: Search, perm: "seo.write" },
     ],
@@ -171,15 +180,13 @@ const navGroups: { title: string; items: NavItem[] }[] = [
 export function AdminShell({
   user,
   overrides,
+  customRoles = [],
   devMode = false,
   children,
 }: {
   user: SessionUser;
-  /** The admin's per-role configuration (migration 30). Only the diff against
-   *  the code defaults crosses to the browser; an admin passes null. */
   overrides?: RolePermissionOverrides | null;
-  /** True when the local stand-in session (lib/dev-auth.ts) is in use. Always
-   *  false in production — the layout computes it on the server. */
+  customRoles?: CustomRoleRecord[];
   devMode?: boolean;
   children: ReactNode;
 }) {
@@ -294,7 +301,7 @@ export function AdminShell({
           <div className="min-w-0 flex-1">
             <p className="truncate text-[11.5px] font-semibold text-neu-ink">{user.name ?? "Admin"}</p>
             <p className="truncate text-[9.5px] text-neu-muted">
-              {roleLabelBn(user.role)} · {user.email}
+              {roleLabelBn(user.role, user.customRole, customRoles)} · {user.email}
             </p>
           </div>
           <button

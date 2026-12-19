@@ -110,7 +110,7 @@ export async function requireUser(): Promise<SessionUser> {
  */
 export async function requireStaff(): Promise<SessionUser> {
   const user = await currentUser();
-  if (!user || !isStaffRole(user.role)) {
+  if (!user || !isStaffRole(user.role, user.customRole)) {
     const err = new Error("FORBIDDEN") as Error & { status?: number };
     err.status = user ? 403 : 401;
     throw err;

@@ -78,23 +78,44 @@ export const PERMISSIONS = [
 
 export type Permission = (typeof PERMISSIONS)[number];
 
-/** The two roles an admin may configure. `admin` is never configurable. */
-export const CONFIGURABLE_ROLES = ["staff", "manager"] as const;
+/** Built-in roles whose panel permissions an admin may configure. `admin` is never configurable. */
+export const CONFIGURABLE_ROLES = ["staff", "manager", "seller"] as const;
 export type ConfigurableRole = (typeof CONFIGURABLE_ROLES)[number];
+
+/** Safe regex matching any valid role slug stored in `custom_roles` or `role_permissions`. */
+export const ROLE_SLUG_RE = /^[a-z][a-z0-9_]{1,31}$/;
+export const RESERVED_ROLE_SLUGS = ["admin", "customer", "premium", "staff", "manager", "seller"] as const;
+
+export function isValidRoleSlug(slug: string | null | undefined): boolean {
+  return typeof slug === "string" && slug !== "admin" && ROLE_SLUG_RE.test(slug);
+}
+
+/**
+ * Custom role metadata stored in `public.custom_roles`.
+ */
+export type CustomRoleRecord = {
+  slug: string;
+  label_bn: string;
+  label_en: string | null;
+  description_bn: string | null;
+  sort_order: number;
+  created_at?: string;
+  updated_at?: string;
+};
 
 /**
  * What the admin has changed, as stored in `public.role_permissions`.
  *
- * Only the DIFFERENCES from the defaults below are present — an empty object
- * means "behave exactly like the code". That is deliberate: a role that has
- * never been configured must not freeze a snapshot of today's permission list,
- * or a permission added in a later release would silently never reach staff.
+ * For built-in `staff` / `manager`, only the DIFFERENCES from the defaults
+ * below are present. For `seller` and custom roles (e.g. `delivery_man`),
+ * defaults are EMPTY — only explicit `true` entries grant panel access.
  *
- *   { staff: { "settings.write": true, "products.write": false } }
+ *   {
+ *     staff: { "settings.write": true, "products.write": false },
+ *     delivery_man: { "orders.read": true, "orders.write": true },
+ *   }
  */
-export type RolePermissionOverrides = Partial<
-  Record<ConfigurableRole, Partial<Record<Permission, boolean>>>
->;
+export type RolePermissionOverrides = Record<string, Partial<Record<Permission, boolean>>>;
 
 const STAFF: Permission[] = [
   "admin.access",
@@ -155,18 +176,30 @@ const ROLE_PERMISSIONS: Record<string, ReadonlySet<Permission>> = {
 
 export const STAFF_ROLES: UserRole[] = ["staff", "manager", "admin"];
 
-export function isStaffRole(role: UserRole | null | undefined): boolean {
-  return !!role && STAFF_ROLES.includes(role);
+export function isStaffRole(role: UserRole | null | undefined, customRole?: string | null): boolean {
+  if (role && STAFF_ROLES.includes(role)) return true;
+  if (role === "seller") return true;
+  return Boolean(customRole && isValidRoleSlug(customRole));
+}
+
+/** Determine which permission key applies for this user (`customRole` replaces base defaults). */
+export function effectiveRoleKey(
+  role: UserRole | null | undefined,
+  customRole?: string | null
+): string | null {
+  if (!role) return null;
+  if (role === "admin") return "admin";
+  if (customRole && isValidRoleSlug(customRole)) return customRole;
+  return role;
 }
 
 /**
  * Does this session hold the permission? Unknown roles get nothing.
  *
  * `overrides` is the admin's configuration from `role_permissions`. It applies
- * to staff and manager ONLY — an admin's answer is always yes, so a stray row
- * for 'admin' could never lock the owner out of their own panel. Omitting the
- * argument gives the built-in defaults, which is what a caller that has not
- * loaded the configuration (or a unit test) should get.
+ * to staff, manager, seller, and custom roles — an admin's answer is always yes,
+ * so a stray row for 'admin' could never lock the owner out of their own panel.
+ * Custom roles and `seller` have NO built-in panel defaults (fail closed).
  */
 export function can(
   user: SessionUser | null | undefined,
@@ -174,67 +207,72 @@ export function can(
   overrides?: RolePermissionOverrides | null
 ): boolean {
   if (!user) return false;
-
-  /* admin is all-or-nothing by design: never configurable, never reducible. */
-  if (user.role === "admin") return true;
-
-  if (!isConfigurableRole(user.role)) {
-    const set = ROLE_PERMISSIONS[user.role];
-    return !!set && set.has(permission);
-  }
-
-  const decided = overrides?.[user.role]?.[permission];
-  if (typeof decided === "boolean") return decided;
-
-  const set = ROLE_PERMISSIONS[user.role];
-  return !!set && set.has(permission);
+  return canForRole(user.role, permission, overrides, user.customRole);
 }
 
 export function isConfigurableRole(role: string | null | undefined): role is ConfigurableRole {
-  return role === "staff" || role === "manager";
+  return role === "staff" || role === "manager" || role === "seller";
 }
 
-export function canAny(user: SessionUser | null | undefined, permissions: Permission[]): boolean {
-  return permissions.some((permission) => can(user, permission));
+export function canAny(
+  user: SessionUser | null | undefined,
+  permissions: Permission[],
+  overrides?: RolePermissionOverrides | null
+): boolean {
+  return permissions.some((permission) => can(user, permission, overrides));
 }
 
 /**
- * Same question as `can()`, asked with a bare role.
+ * Same question as `can()`, asked with a bare role (+ optional customRole slug).
  *
- * middleware runs on the Edge with only `profiles.role` in hand (it deliberately
- * does not fetch the whole session), and lib/paths.ts takes a predicate so it
- * never imports this file. Unknown roles get nothing — fail closed, exactly
- * like `can()`.
+ * middleware runs on the Edge with only `profiles.role` and `profiles.custom_role`
+ * in hand. Unknown roles and unconfigured custom roles get nothing — fail closed.
  */
 export function canForRole(
   role: UserRole | null | undefined,
   permission: string,
-  overrides?: RolePermissionOverrides | null
+  overrides?: RolePermissionOverrides | null,
+  customRole?: string | null
 ): boolean {
   if (!role) return false;
   if (role === "admin") return true;
-  if (!isConfigurableRole(role)) {
-    const set = ROLE_PERMISSIONS[role];
-    return !!set && set.has(permission as Permission);
-  }
-  const decided = overrides?.[role]?.[permission as Permission];
+
+  const key = effectiveRoleKey(role, customRole);
+  if (!key || key === "admin") return false;
+
+  const decided = overrides?.[key]?.[permission as Permission];
   if (typeof decided === "boolean") return decided;
-  const set = ROLE_PERMISSIONS[role];
+
+  /* Custom roles and `seller` NEVER inherit built-in staff defaults —
+     only permissions explicitly toggled on by the admin apply. */
+  if (customRole && isValidRoleSlug(customRole)) return false;
+
+  const set = ROLE_PERMISSIONS[key];
   return !!set && set.has(permission as Permission);
 }
 
 /**
  * The built-in defaults, as data — the TypeScript twin of the SQL function
- * `public.role_permission_defaults()` in migration 30.
- * `scripts/check-permissions.mjs` runs both and fails if they disagree, so the
- * list living in two places cannot drift silently.
+ * `public.role_permission_defaults()`. `seller` defaults to empty so nothing
+ * opens in the admin panel for sellers until an admin explicitly grants it.
  */
 export function rolePermissionDefaults(): Record<ConfigurableRole, Permission[]> {
-  return { staff: [...STAFF], manager: [...MANAGER] };
+  return { staff: [...STAFF], manager: [...MANAGER], seller: [] };
 }
 
 /** Bangla label for the role — used in the team table and the audit log. */
-export function roleLabelBn(role: UserRole): string {
+export function roleLabelBn(
+  role: UserRole | string,
+  customRole?: string | null,
+  customRoles?: readonly CustomRoleRecord[]
+): string {
+  if (customRole) {
+    const match = customRoles?.find((r) => r.slug === customRole);
+    if (match) return match.label_bn;
+    return customRole;
+  }
+  const directCustom = customRoles?.find((r) => r.slug === role);
+  if (directCustom) return directCustom.label_bn;
   switch (role) {
     case "admin":
       return "অ্যাডমিন";
@@ -253,6 +291,7 @@ export function roleLabelBn(role: UserRole): string {
 
 /** Human-readable description shown in the role picker. */
 export const ROLE_DESCRIPTIONS: { role: UserRole; label: string; hint: string }[] = [
+  { role: "seller", label: "সেলার", hint: "অ্যাডমিন যে অনুমতি দেবেন শুধু সেগুলোই (ডিফল্টে বন্ধ)" },
   { role: "staff", label: "স্টাফ", hint: "কনটেন্ট, পণ্য, রিভিউ — টাকা বা টিম নয়" },
   { role: "manager", label: "ম্যানেজার", hint: "স্টাফ + অর্ডার, পেমেন্ট, সেলার, রিপোর্ট" },
   { role: "admin", label: "অ্যাডমিন", hint: "সব কিছু, টিম ও সেটিংস সহ" },

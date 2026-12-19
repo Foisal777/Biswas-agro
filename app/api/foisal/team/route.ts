@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { db } from "@/lib/db";
+import { db, dbDynamic } from "@/lib/db";
 import { ADMIN_LOGIN_PATH } from "@/lib/paths";
 import { site } from "@/lib/site";
 import { created, fail, handleError, ok, requirePermission } from "@/lib/api";
@@ -7,31 +7,13 @@ import { clientIp } from "@/lib/api";
 import { recordAudit } from "@/lib/audit";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { isSupabaseAdminConfigured } from "@/lib/env";
+import { isValidRoleSlug, RESERVED_ROLE_SLUGS } from "@/lib/permissions";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-/* ==========================================================================
-   /api/foisal/team — section F
-   --------------------------------------------------------------------------
-   GET   list staff/manager/admin accounts (team.read)
-   POST  invite a new teammate (team.invite, admin only)
-
-   Two hard rules that make this safe to expose:
-
-     1. Nobody may grant a role above their own. `canActOn()` compares the
-        permission sets positionally, so a manager cannot mint an admin.
-     2. Nobody may change their own role or deactivate themselves — otherwise
-        the last admin can lock everyone (including themselves) out.
-   ========================================================================== */
-
-/* Rank map for "may I act on this account".
-   `customer` MUST be here with a rank of 0 — it is the row a promotion starts
-   from. It used to be missing, so `RANK["customer"] ?? 99` made every ordinary
-   customer rank ABOVE the admin, and the guard refused the single action this
-   screen exists for ("this account has no permission") while a staff→manager
-   change — a row that already had a rank — went through. */
 const RANK: Record<string, number> = { customer: 0, premium: 0, seller: 0, staff: 1, manager: 2, admin: 3 };
+const SYSTEM_ASSIGNABLE = ["customer", "seller", "staff", "manager", "admin"] as const;
 
 const inviteSchema = z.object({
   email: z.string().trim().toLowerCase().email("সঠিক ইমেইল দিন"),
@@ -42,20 +24,13 @@ const inviteSchema = z.object({
     .regex(/^01[3-9]\d{8}$/, "১১ ডিজিটের মোবাইল নম্বর দিন")
     .optional()
     .or(z.literal("")),
-  role: z.enum(["staff", "manager", "admin"]),
+  role: z.string().trim().toLowerCase().min(2).max(32),
 });
 
 const roleSchema = z.object({
   userId: z.string().uuid(),
-  /* "customer" is accepted on purpose: it is the only way to take the panel
-     away from someone again. Without it a mis-promoted account stays staff
-     forever (the alternative — deleting the account — loses their orders). */
-  role: z.enum(["customer", "staff", "manager", "admin"]).optional(),
+  role: z.string().trim().toLowerCase().min(2).max(32).optional(),
   is_active: z.boolean().optional(),
-  /* The name the CUSTOMER sees when this person picks up a live chat. A staff
-     account with no full_name used to appear as its email handle
-     ("foysaliqbal09"), which read as a person's name. Setting it here is how
-     the owner fixes that for an existing account — no email, no re-signup. */
   full_name: z.string().trim().min(2, "নাম অন্তত ২ অক্ষর").max(80, "নাম ৮০ অক্ষরের মধ্যে").optional(),
 });
 
@@ -63,6 +38,31 @@ function canActOn(actorRole: string, targetRole: string): boolean {
   const a = RANK[actorRole] ?? 0;
   const t = RANK[targetRole] ?? 99;
   return a > 0 && a >= t;
+}
+
+/** Resolve any requested role string (`staff`, `seller`, `delivery_man`, etc.)
+ *  into `{ baseRole, customRole }` stored on `public.profiles`. */
+async function resolveRoleAssignment(
+  requested: string,
+  allowCustomer: boolean
+): Promise<{ baseRole: "customer" | "seller" | "staff" | "manager" | "admin"; customRole: string | null } | null> {
+  if ((SYSTEM_ASSIGNABLE as readonly string[]).includes(requested)) {
+    if (requested === "customer" && !allowCustomer) return null;
+    return {
+      baseRole: requested as "customer" | "seller" | "staff" | "manager" | "admin",
+      customRole: null,
+    };
+  }
+  if (!isValidRoleSlug(requested) || (RESERVED_ROLE_SLUGS as readonly string[]).includes(requested)) {
+    return null;
+  }
+  const { data } = await dbDynamic()
+    .from("custom_roles")
+    .select("slug")
+    .eq("slug", requested)
+    .maybeSingle();
+  if (!data) return null;
+  return { baseRole: "staff", customRole: requested };
 }
 
 export async function GET() {
@@ -84,7 +84,10 @@ export async function POST(req: Request) {
     const actor = await requirePermission("team.invite");
     const body = inviteSchema.parse(await req.json());
 
-    if (!canActOn(actor.role, body.role)) {
+    const resolved = await resolveRoleAssignment(body.role, false);
+    if (!resolved) return fail("সঠিক রোল নির্বাচন করুন", 422);
+
+    if (!canActOn(actor.role, resolved.baseRole)) {
       return fail("নিজের চেয়ে বড় রোল দেওয়া যাবে না", 403);
     }
 
@@ -99,8 +102,6 @@ export async function POST(req: Request) {
       return fail("সার্ভিস রোল কী নেই", 503);
     }
 
-    // Invite sends Supabase's magic link (needs SMTP configured in the project);
-    // the profile row is what the admin login reads, so create it immediately.
     const { data: invited, error: inviteError } = await admin.auth.admin.inviteUserByEmail(body.email, {
       redirectTo: `${site.url}${ADMIN_LOGIN_PATH}`,
     });
@@ -118,19 +119,20 @@ export async function POST(req: Request) {
     const authId = invited?.user?.id;
     if (!authId) return fail("ইনভাইট তৈরি হয়েছে কিন্তু ইউজার আইডি পাওয়া যায়নি", 500);
 
-    const { data: profile, error: profileError } = await admin
+    const { data: profile, error: profileError } = await dbDynamic()
       .from("profiles")
       .upsert(
         {
           id: authId,
           full_name: body.full_name,
           phone: body.phone || null,
-          role: body.role,
+          role: resolved.baseRole,
+          custom_role: resolved.customRole,
           language: "bn",
         },
         { onConflict: "id" }
       )
-      .select("id, full_name, role")
+      .select("id, full_name, role, custom_role")
       .single();
 
     if (profileError) throw profileError;
@@ -140,7 +142,7 @@ export async function POST(req: Request) {
       action: "invite",
       entity: "profiles",
       entityId: authId,
-      diff: { email: body.email, role: body.role, full_name: body.full_name },
+      diff: { email: body.email, role: resolved.baseRole, custom_role: resolved.customRole, full_name: body.full_name },
       ip: clientIp(req),
       userAgent: req.headers.get("user-agent"),
     });
@@ -151,7 +153,6 @@ export async function POST(req: Request) {
   }
 }
 
-/** PATCH — change a role or suspend/reactivate an account. */
 export async function PATCH(req: Request) {
   try {
     const actor = await requirePermission("team.role");
@@ -161,61 +162,65 @@ export async function PATCH(req: Request) {
       return fail("নিজের রোল বা স্টেটাস নিজে বদলানো যাবে না", 403);
     }
 
-    const { data: target, error: readError } = await db()
+    const { data: target, error: readError } = await dbDynamic()
       .from("profiles")
-      .select("id, email, role, is_active")
+      .select("id, email, role, custom_role, is_active")
       .eq("id", body.userId)
       .maybeSingle();
     if (readError) throw readError;
     if (!target) return fail("টিম মেম্বার পাওয়া যায়নি", 404);
 
-    /* `db()` is the service client, and a missing role on an EXISTING account
-       means a plain customer — the very row we are trying to promote. Defaulting
-       to "customer" (rank 0) is what lets the guard below answer yes instead of
-       refusing the one action this screen exists for. */
-    const targetRole = String(target.role ?? "customer");
+    const targetRow = target as {
+      id: string;
+      email: string | null;
+      role: string | null;
+      custom_role?: string | null;
+      is_active: boolean | null;
+    };
+    const targetRole = String(targetRow.role ?? "customer");
 
     if (!canActOn(actor.role, targetRole)) {
       return fail("এই অ্যাকাউন্টের উপর আপনার অনুমতি নেই", 403);
     }
-    if (body.role && !canActOn(actor.role, body.role)) {
-      return fail("নিজের চেয়ে বড় রোল দেওয়া যাবে না", 403);
-    }
 
     const patch: {
-      role?: "customer" | "staff" | "manager" | "admin";
+      role?: "customer" | "seller" | "staff" | "manager" | "admin";
+      custom_role?: string | null;
       is_active?: boolean;
       full_name?: string;
     } = {};
-    if (body.role) patch.role = body.role;
+
+    if (body.role) {
+      const resolved = await resolveRoleAssignment(body.role, true);
+      if (!resolved) return fail("অজানা রোল নির্বাচন করা হয়েছে", 422);
+      if (!canActOn(actor.role, resolved.baseRole)) {
+        return fail("নিজের চেয়ে বড় রোল দেওয়া যাবে না", 403);
+      }
+      patch.role = resolved.baseRole;
+      patch.custom_role = resolved.customRole;
+    }
+
     if (typeof body.is_active === "boolean") patch.is_active = body.is_active;
     if (body.full_name) patch.full_name = body.full_name;
     if (!Object.keys(patch).length) return fail("পরিবর্তনের কিছু নেই", 400);
 
-    /* Renaming somebody is a team action, not a promotion; the rank guard above
-       already made sure the actor outranks the target. Keep the audit entry
-       honest about which of the three things changed. */
     const action = body.full_name && !body.role && typeof body.is_active !== "boolean" ? "rename" : body.role ? "role" : "suspend";
 
-    const { error } = await db().from("profiles").update(patch).eq("id", body.userId);
+    const { error } = await dbDynamic().from("profiles").update(patch).eq("id", body.userId);
     if (error) throw error;
 
-    // keep the sign-in identity in step — a suspended manager must not keep
-    // an admin-capable profile
     let admin = null;
     try {
       admin = supabaseAdmin();
     } catch {
-      /* service key missing: the users row above is still updated */
+      /* ignore */
     }
     if (admin) {
-      // app_metadata keeps the JWT claim in step with the profile row.
-      if (body.role) {
+      if (patch.role) {
         await admin.auth.admin.updateUserById(body.userId, {
-          app_metadata: { role: body.role },
+          app_metadata: { role: patch.role, custom_role: patch.custom_role ?? null },
         });
       }
-      // lift the ban again, or a reactivated teammate can never sign in
       if (body.is_active === true) {
         const { error: unbanError } = await admin.auth.admin.updateUserById(body.userId, {
           ban_duration: "none",
@@ -226,7 +231,7 @@ export async function PATCH(req: Request) {
         try {
           await admin.auth.admin.updateUserById(body.userId, { ban_duration: "876000h" });
         } catch {
-          /* non-fatal: the users.is_active flag still blocks the app */
+          /* ignore */
         }
       }
     }
@@ -236,7 +241,10 @@ export async function PATCH(req: Request) {
       action,
       entity: "profiles",
       entityId: body.userId,
-      diff: { from: { role: target.role, is_active: target.is_active }, to: patch },
+      diff: {
+        from: { role: targetRow.role, custom_role: targetRow.custom_role ?? null, is_active: targetRow.is_active },
+        to: patch,
+      },
       ip: clientIp(req),
       userAgent: req.headers.get("user-agent"),
     });

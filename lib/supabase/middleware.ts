@@ -2,7 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import type { SupabaseClient, User } from "@supabase/supabase-js";
 import { SUPABASE_PUBLIC_KEY, SUPABASE_URL, isSupabasePublicConfigured } from "@/lib/env";
-import { normalizeRole } from "@/lib/session";
+import { normalizeCustomRole, normalizeRole } from "@/lib/session";
 import { devAuthIdentity } from "@/lib/dev-auth";
 import { withDeadline } from "@/lib/fetch-deadline";
 import type { UserRole } from "@/lib/types";
@@ -30,6 +30,8 @@ export type SessionResult = {
   response: NextResponse;
   user: User | null;
   role: UserRole | null;
+  /** Optional admin-created role slug (`public.custom_roles.slug`). */
+  customRole: string | null;
   supabase: SupabaseClient | null;
   /** Why auth validation failed, when it did: a timeout/network error is NOT
    *  an expired session, and the login page must not claim it is. */
@@ -67,6 +69,7 @@ export async function updateSession(
       response,
       user: devUser,
       role: options.withRole ? dev.role : null,
+      customRole: null,
       supabase: null,
       authError: null,
       profileError: false,
@@ -74,7 +77,7 @@ export async function updateSession(
   }
 
   if (!isSupabasePublicConfigured) {
-    return { response, user: null, role: null, supabase: null, authError: null, profileError: false };
+    return { response, user: null, role: null, customRole: null, supabase: null, authError: null, profileError: false };
   }
 
   /* The admin door gets a longer budget than the storefront shell: bouncing
@@ -132,20 +135,12 @@ export async function updateSession(
     }
   }
 
-  if (!user) return { response, user: null, role: null, supabase, authError, profileError: false };
+  if (!user) return { response, user: null, role: null, customRole: null, supabase, authError, profileError: false };
   if (!options.withRole)
-    return { response, user, role: null, supabase, authError: null, profileError: false };
+    return { response, user, role: null, customRole: null, supabase, authError: null, profileError: false };
 
-  /* Role resolution, most authoritative first:
-       1. profiles row (role + is_active)
-       2. profiles row, role only — an older/hand-edited schema missing
-          is_active must not fail the whole select and demote an admin
-       3. auth app_metadata.role — written only by service-role/SQL
-          (MAKE_ADMINS.sql sets it), so it is trustworthy, and it covers a
-          missing profile row (user created before the trigger existed)
-     A query ERROR is reported via profileError instead of silently becoming
-     "customer", which is what made a real admin look like a broken login. */
   let role: UserRole = "customer";
+  let customRole: string | null = null;
   let profileError = false;
   const metadataRole = normalizeRole(
     (user.app_metadata as { role?: unknown } | undefined)?.role
@@ -153,34 +148,41 @@ export async function updateSession(
   try {
     let { data, error } = await supabase
       .from("profiles")
-      .select("role, is_active")
+      .select("role, custom_role, is_active")
       .eq("id", user.id)
       .maybeSingle();
     if (error) {
       const retry = await supabase
         .from("profiles")
-        .select("role")
+        .select("role, is_active")
         .eq("id", user.id)
         .maybeSingle();
       data = retry.data as typeof data;
       error = retry.error;
     }
     if (error) {
+      const retry2 = await supabase
+        .from("profiles")
+        .select("role")
+        .eq("id", user.id)
+        .maybeSingle();
+      data = retry2.data as typeof data;
+      error = retry2.error;
+    }
+    if (error) {
       profileError = true;
       console.error("[middleware] profiles role read failed:", error.message);
       role = metadataRole;
     } else {
-      const row = data as { role?: string; is_active?: boolean | null } | null;
+      const row = data as { role?: string; custom_role?: string | null; is_active?: boolean | null } | null;
       if (!row) {
         role = metadataRole;
       } else if (row.is_active === false) {
         role = "customer";
+        customRole = null;
       } else {
         role = normalizeRole(row.role);
-        /* Profile says customer but the service-written metadata says admin:
-           MAKE_ADMINS ran against a profile row that was later recreated by
-           the signup trigger (or vice versa). Metadata wins for panel roles
-           only — it can only be set with the secret key / direct SQL. */
+        customRole = role === "admin" ? null : normalizeCustomRole(row.custom_role);
         if (role === "customer" && metadataRole !== "customer") role = metadataRole;
       }
     }
@@ -190,5 +192,5 @@ export async function updateSession(
     role = metadataRole;
   }
 
-  return { response, user, role, supabase, authError: null, profileError };
+  return { response, user, role, customRole, supabase, authError: null, profileError };
 }
