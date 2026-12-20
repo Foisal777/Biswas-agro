@@ -8,7 +8,7 @@ import { BiText } from "@/components/i18n/bi-text";
 import { decodeRouteParam, toBn } from "@/lib/format";
 import { getCategories, getProducts, lookupCategoryBySlug, resolveCategoryAlias } from "@/lib/data";
 import { ProductBrowser } from "@/components/shop/product-browser";
-import { breadcrumbLd, dynamicAlternates, jsonLdScript } from "@/lib/seo";
+import { absoluteImageUrl, breadcrumbLd, dynamicAlternates, jsonLdScript } from "@/lib/seo";
 import { BackLink } from "@/components/back-link";
 import { site } from "@/lib/site";
 
@@ -91,9 +91,7 @@ export default async function CategoryPage({ params }: { params: Promise<{ slug:
             position: i + 1,
             name: prod.name_bn,
             url: `${site.url}/products/${prod.slug}`,
-            image: prod.image
-              ? prod.image.startsWith("http") ? prod.image : `${site.url}${prod.image}`
-              : undefined,
+            image: absoluteImageUrl(prod.image),
           })),
         },
       },

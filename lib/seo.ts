@@ -1,4 +1,4 @@
-import { REMOTE_IMAGES } from "@/lib/remote-images";
+import { REMOTE_IMAGES, normalizeImage } from "@/lib/remote-images";
 import type { Metadata } from "next";
 import { site } from "./site";
 import type { StoreSettings } from "./store-info-model";
@@ -26,6 +26,102 @@ export function absoluteUrl(path = "/"): string {
   if (!path || path === "/") return `${base}/`;
   const clean = path.startsWith("/") ? path : `/${path}`;
   return `${base}${clean}`;
+}
+
+/**
+ * Valid absolute http(s) image URL for JSON-LD, OpenGraph, and Twitter cards.
+ * - Normalises legacy /images/* seed paths to live remote URLs.
+ * - Leaves existing http(s) URLs intact instead of double-prefixing site.url.
+ * - Drops malformed URLs and non-http(s) schemes (data:, javascript:, etc.).
+ */
+export function absoluteImageUrl(src: string | null | undefined): string | undefined {
+  const normalised = normalizeImage(src);
+  if (!normalised) return undefined;
+
+  let candidate: string;
+  if (/^https?:\/\//i.test(normalised)) {
+    candidate = normalised;
+  } else if (normalised.startsWith("//")) {
+    candidate = `https:${normalised}`;
+  } else if (/^[a-z][a-z0-9+.-]*:/i.test(normalised)) {
+    return undefined;
+  } else {
+    candidate = absoluteUrl(normalised);
+  }
+
+  try {
+    const parsed = new URL(candidate);
+    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return undefined;
+    return parsed.toString();
+  } catch {
+    return undefined;
+  }
+}
+
+export type DeliveryRates = {
+  inside_dhaka: number;
+  outside_dhaka: number;
+  free_over: number;
+};
+
+/**
+ * Return policy aligned with /policies/refund (24-hour reporting window for
+ * damaged, wrong or short-weight goods, refunded with no return fee).
+ */
+export function merchantReturnPolicyLd() {
+  return {
+    "@type": "MerchantReturnPolicy",
+    applicableCountry: "BD",
+    returnPolicyCategory: "https://schema.org/MerchantReturnFiniteReturnWindow",
+    merchantReturnDays: 1,
+    returnMethod: "https://schema.org/ReturnByMail",
+    returnFees: "https://schema.org/FreeReturn",
+    merchantReturnLink: absoluteUrl("/policies/refund"),
+  };
+}
+
+/**
+ * Nationwide shipping details derived from the admin-managed delivery settings.
+ * Omits addressRegion because Google Search only supports subdivisions for
+ * US, AU and JP; uses maxValue when inside/outside Dhaka rates differ.
+ */
+export function shippingDetailsLd(price: number, delivery: DeliveryRates) {
+  const isFree =
+    Number.isFinite(delivery.free_over) && delivery.free_over > 0 && price >= delivery.free_over;
+  const inside = Number.isFinite(delivery.inside_dhaka) && delivery.inside_dhaka >= 0 ? delivery.inside_dhaka : 0;
+  const outside = Number.isFinite(delivery.outside_dhaka) && delivery.outside_dhaka >= 0 ? delivery.outside_dhaka : 0;
+  const minRate = Math.min(inside, outside);
+  const maxRate = Math.max(inside, outside);
+
+  const shippingRate = isFree
+    ? { "@type": "MonetaryAmount", value: 0, currency: "BDT" }
+    : minRate === maxRate
+      ? { "@type": "MonetaryAmount", value: maxRate, currency: "BDT" }
+      : { "@type": "MonetaryAmount", maxValue: maxRate, currency: "BDT" };
+
+  return {
+    "@type": "OfferShippingDetails",
+    shippingRate,
+    shippingDestination: {
+      "@type": "DefinedRegion",
+      addressCountry: "BD",
+    },
+    deliveryTime: {
+      "@type": "ShippingDeliveryTime",
+      handlingTime: {
+        "@type": "QuantitativeValue",
+        minValue: 0,
+        maxValue: 1,
+        unitCode: "DAY",
+      },
+      transitTime: {
+        "@type": "QuantitativeValue",
+        minValue: 0,
+        maxValue: 3,
+        unitCode: "DAY",
+      },
+    },
+  };
 }
 
 /** Trim a description to the ~155-160 characters Google renders. */
@@ -110,7 +206,7 @@ export function dynamicAlternates(path: string) {
 export function pageMetadata(seo: PageSeo): Metadata {
   const canonical = absoluteUrl(seo.path);
   const description = clampDescription(seo.description);
-  const image = seo.image ? (seo.image.startsWith("http") ? seo.image : `${site.url}${seo.image}`) : REMOTE_IMAGES.vegetables;
+  const image = absoluteImageUrl(seo.image) ?? REMOTE_IMAGES.vegetables;
   const languages = seo.noindex
     ? undefined
     : {

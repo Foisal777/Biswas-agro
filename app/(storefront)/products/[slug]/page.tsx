@@ -20,7 +20,15 @@ import { ReviewList } from "@/components/shop/review-list";
 import { getProductReviews } from "@/lib/reviews";
 import { SectionHeader, StarRating } from "@/components/ui";
 import { site } from "@/lib/site";
-import { dynamicAlternates, jsonLdScript } from "@/lib/seo";
+import { getDeliverySettings } from "@/lib/site-settings";
+import {
+  absoluteImageUrl,
+  absoluteUrl,
+  dynamicAlternates,
+  jsonLdScript,
+  merchantReturnPolicyLd,
+  shippingDetailsLd,
+} from "@/lib/seo";
 
 /* The page reads the session cookie (wishlist + premium state) on every
    request, so it cannot be served from the static shell: in Next 15 a cached
@@ -48,6 +56,8 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     product.description_bn?.slice(0, 160) ??
     `${product.name_bn} — খামার থেকে সরাসরি তাজা পণ্য। সারা বাংলাদেশে ডেলিভারি।`;
 
+  const ogImage = absoluteImageUrl(product.image);
+
   return {
     title,
     description,
@@ -55,11 +65,16 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     openGraph: {
       title: `${title} | ${site.nameBn}`,
       description,
-      images: product.image ? [{ url: product.image, alt: product.name_bn }] : undefined,
+      images: ogImage ? [{ url: ogImage, alt: product.name_bn }] : undefined,
       url: `/products/${product.slug}`,
       type: "website",
     },
-    twitter: { card: "summary_large_image", title, description },
+    twitter: {
+      card: "summary_large_image",
+      title,
+      description,
+      images: ogImage ? [ogImage] : undefined,
+    },
   };
 }
 
@@ -94,11 +109,12 @@ export default async function ProductPage({
   const product = found.value;
   if (!product) notFound();
 
-  const [categories, related, reviews, verified] = await Promise.all([
+  const [categories, related, reviews, verified, delivery] = await Promise.all([
     getCategories(),
     getRelatedProducts(product, 4),
     getApprovedReviews(product.id, 5),
     getProductReviews(product.id, { sort: "newest", limit: 5 }).catch(() => []),
+    getDeliverySettings(),
   ]);
 
   const category = categories.find((c) => c.id === product.category_id);
@@ -124,23 +140,37 @@ export default async function ProductPage({
     ? await getWishlistProductIds(session.id).catch(() => [])
     : [];
 
+  const productImages = Array.from(
+    new Set(
+      [product.image, ...(product.images ?? [])]
+        .map((src) => absoluteImageUrl(src))
+        .filter((url): url is string => Boolean(url))
+    )
+  );
+  const numericPrice = Number(product.price);
+  const priceValidUntil = `${new Date().getFullYear() + 1}-12-31`;
+
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "Product",
     name: product.name_bn,
     alternateName: product.name_en,
     description: product.description_bn,
-    image: product.image ? `${site.url}${product.image}` : undefined,
+    image: productImages.length ? productImages : undefined,
     sku: product.slug,
     brand: { "@type": "Brand", name: site.nameBn },
     offers: {
       "@type": "Offer",
-      url: `${site.url}/products/${product.slug}`,
+      url: absoluteUrl(`/products/${product.slug}`),
       priceCurrency: "BDT",
-      price: product.price,
+      price: numericPrice,
+      priceValidUntil,
+      itemCondition: "https://schema.org/NewCondition",
       availability:
         product.stock > 0 ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
       seller: { "@type": "Organization", name: site.nameBn },
+      hasMerchantReturnPolicy: merchantReturnPolicyLd(),
+      shippingDetails: shippingDetailsLd(numericPrice, delivery),
     },
     aggregateRating:
       product.review_count > 0
@@ -180,12 +210,12 @@ export default async function ProductPage({
     "@context": "https://schema.org",
     "@type": "BreadcrumbList",
     itemListElement: [
-      { "@type": "ListItem", position: 1, name: "হোম", item: site.url },
-      { "@type": "ListItem", position: 2, name: "সব পণ্য", item: `${site.url}/products` },
+      { "@type": "ListItem", position: 1, name: "হোম", item: absoluteUrl("/") },
+      { "@type": "ListItem", position: 2, name: "সব পণ্য", item: absoluteUrl("/products") },
       ...(category
-        ? [{ "@type": "ListItem", position: 3, name: category.name_bn, item: `${site.url}/categories/${category.slug}` }]
+        ? [{ "@type": "ListItem", position: 3, name: category.name_bn, item: absoluteUrl(`/categories/${category.slug}`) }]
         : []),
-      { "@type": "ListItem", position: 4, name: product.name_bn },
+      { "@type": "ListItem", position: category ? 4 : 3, name: product.name_bn },
     ],
   };
 

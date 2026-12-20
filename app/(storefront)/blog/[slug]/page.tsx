@@ -9,7 +9,7 @@ import { decodeRouteParam } from "@/lib/format";
 import { getBlogPosts, lookupBlogPost } from "@/lib/data";
 import { formatDateBn } from "@/lib/format";
 import { site } from "@/lib/site";
-import { breadcrumbLd, dynamicAlternates, jsonLdScript } from "@/lib/seo";
+import { absoluteImageUrl, breadcrumbLd, dynamicAlternates, jsonLdScript } from "@/lib/seo";
 
 /* Session-aware components on this page (wishlist, review form) read the
    session cookie per request. In Next 15 an ISR render that touches
@@ -136,7 +136,10 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
         "@id": `${site.url}/blog/${post.slug}#article`,
         headline: post.title_bn,
         description: post.excerpt_bn ?? undefined,
-        image: post.cover ? [post.cover.startsWith("http") ? post.cover : `${site.url}${post.cover}`] : undefined,
+        image: (() => {
+          const img = absoluteImageUrl(post.cover);
+          return img ? [img] : undefined;
+        })(),
         datePublished: post.published_at,
         dateModified: post.published_at,
         inLanguage: "bn-BD",

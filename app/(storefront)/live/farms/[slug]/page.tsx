@@ -9,7 +9,7 @@ import { decodeRouteParam } from "@/lib/format";
 import { lookupFarmBySlug, farmTypeLabelBn } from "@/lib/farms";
 import { FarmCameras } from "@/components/live/farm-cameras";
 import { FarmDetailMap } from "@/components/live/farm-detail-map";
-import { breadcrumbLd, dynamicAlternates, jsonLdScript } from "@/lib/seo";
+import { absoluteImageUrl, breadcrumbLd, dynamicAlternates, jsonLdScript } from "@/lib/seo";
 import { site } from "@/lib/site";
 
 /* Dynamic on purpose: the farm page reads the session for the premium camera
@@ -67,9 +67,7 @@ export default async function FarmDetailPage({ params }: { params: Promise<{ slu
         "@id": `${site.url}/live/farms/${farm.slug}#farm`,
         name: farm.name_bn,
         url: `${site.url}/live/farms/${farm.slug}`,
-        image: farm.cover
-          ? farm.cover.startsWith("http") ? farm.cover : `${site.url}${farm.cover}`
-          : REMOTE_IMAGES.farm,
+        image: absoluteImageUrl(farm.cover) ?? REMOTE_IMAGES.farm,
         description: farm.description_bn ?? farm.story_bn ?? undefined,
         address: {
           "@type": "PostalAddress",

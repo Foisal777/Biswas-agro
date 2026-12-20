@@ -43,6 +43,31 @@ export const CATEGORY_IMAGES: Record<string, string> = {
 export const DEFAULT_IMAGE = REMOTE_IMAGES.vegetables;
 export const DEFAULT_FARM_IMAGE = REMOTE_IMAGES.farm;
 
+/** Seed rows point at /images/cat/*.jpg or /images/hero/farm.jpg files this repo does not ship. */
+const LOCAL_IMAGE_MAP: Record<string, string> = {
+  vegetables: REMOTE_IMAGES.vegetables,
+  fruits: REMOTE_IMAGES.fruits,
+  eggs: REMOTE_IMAGES.eggs,
+  meat: REMOTE_IMAGES.meat,
+  fish: REMOTE_IMAGES.fish,
+  dairy: REMOTE_IMAGES.dairy,
+  staples: REMOTE_IMAGES.staples,
+  honey: REMOTE_IMAGES.honey,
+  agri: REMOTE_IMAGES.agri,
+  farm: REMOTE_IMAGES.farm,
+};
+
+export function normalizeImage(image: string | null | undefined): string | null {
+  if (!image) return null;
+  const trimmed = image.trim();
+  if (!trimmed) return null;
+  if (trimmed.startsWith("/images/")) {
+    const base = trimmed.split("/").pop()?.replace(/\.[a-z]+$/i, "") ?? "";
+    return LOCAL_IMAGE_MAP[base] ?? REMOTE_IMAGES.vegetables;
+  }
+  return trimmed;
+}
+
 /**
  * Rewrite an Unsplash URL to a tight exact-crop WebP variant.
  * Non-Unsplash URLs (e.g. Supabase Storage uploads) are returned untouched.
