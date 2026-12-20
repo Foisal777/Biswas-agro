@@ -1,8 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft,
+  ChevronUp,
   Clock,
   RotateCcw,
   Send,
@@ -52,6 +53,10 @@ type ChatState = {
 };
 
 const GUEST_KEY_STORE = "ba_chat_guest";
+/** Keep the compact widget clean by rendering the latest messages first;
+    older messages stay a tap away (and scroll seamlessly inside the box). */
+const INITIAL_VISIBLE_MESSAGES = 6;
+const LOAD_MORE_STEP = 12;
 
 function guestKey(): string {
   try {
@@ -89,9 +94,15 @@ export function LiveChatPanel({
   const [comment, setComment] = useState("");
   const [ratingBusy, setRatingBusy] = useState(false);
   const [ratingSaved, setRatingSaved] = useState(false);
+  const [visibleCount, setVisibleCount] = useState(INITIAL_VISIBLE_MESSAGES);
 
   const scroller = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
+  const prevChatIdRef = useRef<string | null>(null);
+  const prevLastMsgIdRef = useRef<string | null>(null);
+  const prevStatusRef = useRef<ChatState["status"] | null>(null);
+  const prependAnchorRef = useRef<number | null>(null);
+  const forceBottomRef = useRef(false);
 
   useEffect(() => {
     setGuest(guestKey());
@@ -172,10 +183,58 @@ export function LiveChatPanel({
     }
   }, [chat, now]);
 
+  // Reset progressive message window when switching to a different chat thread.
+  const chatId = chat?.id ?? null;
   useEffect(() => {
+    setVisibleCount(INITIAL_VISIBLE_MESSAGES);
+    prependAnchorRef.current = null;
+  }, [chatId]);
+
+  // Preserve reading position when prepending older messages; scroll to latest
+  // on initial load, thread switch, status change to closed, or new messages
+  // when already near the bottom.
+  const totalMessages = chat?.messages.length ?? 0;
+  const lastMsgId = totalMessages > 0 ? chat!.messages[totalMessages - 1].id : null;
+  const chatStatus = chat?.status ?? null;
+
+  useLayoutEffect(() => {
     const el = scroller.current;
-    if (el) el.scrollTop = el.scrollHeight;
-  }, [chat?.messages.length, chat?.status]);
+    if (!el) return;
+
+    const chatChanged = prevChatIdRef.current !== chatId;
+    const msgAppended = lastMsgId !== prevLastMsgIdRef.current;
+    const statusChanged = prevStatusRef.current !== chatStatus;
+    const nearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 96;
+
+    prevChatIdRef.current = chatId;
+    prevLastMsgIdRef.current = lastMsgId;
+    prevStatusRef.current = chatStatus;
+
+    if (prependAnchorRef.current !== null) {
+      const delta = el.scrollHeight - prependAnchorRef.current;
+      el.scrollTop = Math.max(0, el.scrollTop + delta);
+      prependAnchorRef.current = null;
+      return;
+    }
+
+    if (chatChanged || forceBottomRef.current || statusChanged || (msgAppended && nearBottom)) {
+      el.scrollTop = el.scrollHeight;
+      forceBottomRef.current = false;
+    }
+  }, [chatId, lastMsgId, chatStatus, visibleCount]);
+
+  const hiddenCount = Math.max(0, totalMessages - visibleCount);
+  const visibleMessages = useMemo(() => {
+    const list = chat?.messages ?? [];
+    if (list.length <= visibleCount) return list;
+    return list.slice(list.length - visibleCount);
+  }, [chat?.messages, visibleCount]);
+
+  const loadOlderMessages = () => {
+    const el = scroller.current;
+    if (el) prependAnchorRef.current = el.scrollHeight;
+    setVisibleCount((prev) => prev + LOAD_MORE_STEP);
+  };
 
   const minutesLeft = useMemo(() => {
     if (!chat || chat.status === "closed") return null;
@@ -216,6 +275,7 @@ export function LiveChatPanel({
       const json = await res.json();
       if (!res.ok || !json?.ok) throw new Error(json?.message ?? "বার্তা পাঠানো যায়নি");
       setText("");
+      forceBottomRef.current = true;
       setChat(json.data.chat);
     } catch (err) {
       setError((err as Error).message);
@@ -334,9 +394,9 @@ export function LiveChatPanel({
   })();
 
   return (
-    <div className="flex h-[min(78dvh,38rem)] max-h-[min(78dvh,38rem)] flex-col">
+    <div className="flex h-[clamp(16rem,56dvh,24.5rem)] max-h-[calc(100dvh-4.75rem)] flex-col sm:h-[clamp(19rem,62dvh,26.5rem)] sm:max-h-[calc(100dvh-6rem)]">
       {/* chat header */}
-      <div className="flex items-center justify-between gap-2 border-b border-neu-line/60 bg-neu-sunken/40 px-2.5 py-2.5">
+      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-neu-line/60 bg-neu-sunken/40 px-2.5 py-2">
         <div className="flex min-w-0 items-center gap-2">
           <button
             type="button"
@@ -380,47 +440,67 @@ export function LiveChatPanel({
       </div>
 
       {/* scrollable transcript + post-close feedback */}
-      <div ref={scroller} className="min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain touch-pan-y [-webkit-overflow-scrolling:touch] px-3 py-3">
+      <div
+        ref={scroller}
+        className="min-h-0 flex-1 space-y-1.5 overflow-y-auto overscroll-contain touch-pan-y [-webkit-overflow-scrolling:touch] px-2.5 py-2.5"
+      >
         {!chat?.messages.length ? (
-          <p className="rounded-xl bg-neu-sunken/50 px-3 py-2.5 text-[12px] leading-relaxed text-neu-muted">
+          <p className="rounded-xl bg-neu-sunken/50 px-3 py-2 text-[12px] leading-relaxed text-neu-muted">
             {t(
               "নিচে লিখুন — অর্ডার, পণ্য বা ডেলিভারি নিয়ে যেকোনো প্রশ্ন। চ্যাটে উত্তর দিলে এখানেই দেখতে পাবেন।",
               "Type below — anything about an order, a product or delivery. The answer appears right here."
             )}
           </p>
         ) : (
-          chat.messages.map((m) =>
-            m.system ? (
-              <p key={m.id} className="text-center text-[10.5px] leading-relaxed text-neu-faint">
-                {m.body}
-              </p>
-            ) : (
-              <div
-                key={m.id}
-                className={`flex ${m.role === "customer" ? "justify-end" : "justify-start"}`}
-              >
-                <div
-                  className={`max-w-[85%] rounded-2xl px-3 py-2 text-[12.5px] leading-relaxed ${
-                    m.role === "customer"
-                      ? "bg-neu-accent text-white"
-                      : "border border-neu-line/70 bg-neu-sunken/40 text-neu-ink"
-                  }`}
+          <>
+            {hiddenCount > 0 ? (
+              <div className="flex justify-center pb-1">
+                <button
+                  type="button"
+                  onClick={loadOlderMessages}
+                  className="inline-flex items-center gap-1 rounded-full border border-neu-line/80 bg-neu-sunken/70 px-3 py-1 text-[10.5px] font-semibold text-neu-accent-strong transition hover:bg-neu-accent/10 active:scale-[0.98]"
                 >
-                  {m.role === "staff" ? (
-                    <span className="mb-0.5 block text-[10px] font-bold opacity-70">
-                      {m.name ?? t("টিম", "Team")}
-                    </span>
-                  ) : null}
-                  {m.body}
-                </div>
+                  <ChevronUp className="h-3 w-3" aria-hidden />
+                  {t(
+                    `আগের মেসেজ দেখুন (${hiddenCount})`,
+                    `Load previous (${hiddenCount})`
+                  )}
+                </button>
               </div>
-            )
-          )
+            ) : null}
+            {visibleMessages.map((m) =>
+              m.system ? (
+                <p key={m.id} className="text-center text-[10.5px] leading-snug text-neu-faint">
+                  {m.body}
+                </p>
+              ) : (
+                <div
+                  key={m.id}
+                  className={`flex ${m.role === "customer" ? "justify-end" : "justify-start"}`}
+                >
+                  <div
+                    className={`max-w-[85%] rounded-2xl px-2.5 py-1.5 text-[12px] leading-relaxed ${
+                      m.role === "customer"
+                        ? "bg-neu-accent text-white"
+                        : "border border-neu-line/70 bg-neu-sunken/40 text-neu-ink"
+                    }`}
+                  >
+                    {m.role === "staff" ? (
+                      <span className="mb-0.5 block text-[10px] font-bold opacity-70">
+                        {m.name ?? t("টিম", "Team")}
+                      </span>
+                    ) : null}
+                    {m.body}
+                  </div>
+                </div>
+              )
+            )}
+          </>
         )}
 
         {/* Closed-chat feedback card: Satisfied / Unsatisfied + 1-5 stars + comment */}
         {chat && chat.status === "closed" ? (
-          <div className="mt-3 rounded-2xl border border-neu-line/70 bg-neu-sunken/45 p-3">
+          <div className="mt-2 rounded-2xl border border-neu-line/70 bg-neu-sunken/45 p-2.5">
             {ratingSaved ? (
               <div className="space-y-1 text-center">
                 <p className="text-[12px] font-bold text-neu-accent-strong">
@@ -451,7 +531,7 @@ export function LiveChatPanel({
                 </button>
               </div>
             ) : (
-              <div className="space-y-2.5">
+              <div className="space-y-2">
                 <p className="text-center text-[11.5px] font-bold text-neu-ink">
                   {t("আমাদের সেবা কেমন লেগেছে?", "How was our support?")}
                 </p>
@@ -570,7 +650,7 @@ export function LiveChatPanel({
       {/* status strip */}
       {status ? (
         <p
-          className={`border-t border-neu-line/60 px-3.5 py-2 text-[10.5px] leading-relaxed ${
+          className={`shrink-0 border-t border-neu-line/60 px-3 py-1.5 text-[10.5px] leading-snug ${
             status.tone === "live"
               ? "bg-neu-accent/10 font-semibold text-neu-accent-strong"
               : status.tone === "wait"
@@ -583,13 +663,13 @@ export function LiveChatPanel({
       ) : null}
 
       {error ? (
-        <p className="border-t border-red-500/20 bg-red-500/10 px-3.5 py-2 text-[11px] text-red-600">
+        <p className="shrink-0 border-t border-red-500/20 bg-red-500/10 px-3 py-1.5 text-[11px] text-red-600">
           {error}
         </p>
       ) : null}
 
       {/* composer — live chat sends normally; closed chat allows starting a fresh chat */}
-      <div className="border-t border-neu-line/60 p-2.5">
+      <div className="shrink-0 border-t border-neu-line/60 p-2">
         <div className="flex items-end gap-1.5">
           <textarea
             ref={inputRef}
