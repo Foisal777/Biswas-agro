@@ -2,10 +2,11 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Edit3, Plus, Trash2, Users, X } from "lucide-react";
+import { Edit3, Plus, Send, Trash2, Users, X } from "lucide-react";
 import { useToast } from "@/lib/toast";
 import { formatDateBn, money, toBn } from "@/lib/format";
 import { Spinner } from "@/components/ui";
+import { useAdminAccess } from "./admin-access-context";
 
 /* ==========================================================================
    Coupon manager
@@ -57,6 +58,7 @@ function dateOnly(value: unknown): string {
 export function CouponManager({ initial }: { initial: Row[] }) {
   const router = useRouter();
   const toast = useToast();
+  const { isAdmin, openRequestModal } = useAdminAccess();
 
   const [rows, setRows] = useState<Row[]>(initial);
   const [form, setForm] = useState<Row | null>(null);
@@ -231,13 +233,31 @@ export function CouponManager({ initial }: { initial: Row[] }) {
                     <button onClick={() => open(r)} className="rounded p-1.5 hover:bg-white/10" aria-label="সম্পাদনা">
                       <Edit3 className="h-3.5 w-3.5" />
                     </button>
-                    <button
-                      onClick={() => setConfirmId(String(r.id))}
-                      className="rounded p-1.5 text-red-300 hover:bg-red-500/10"
-                      aria-label="মুছুন"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
+                    {isAdmin ? (
+                      <button
+                        onClick={() => setConfirmId(String(r.id))}
+                        className="rounded p-1.5 text-red-300 hover:bg-red-500/10"
+                        aria-label="মুছুন"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    ) : (
+                      <button
+                        onClick={() =>
+                          openRequestModal({
+                            requestType: "delete",
+                            entity: "coupons",
+                            entityId: String(r.id),
+                            entityLabel: String(r.code ?? r.id),
+                          })
+                        }
+                        className="rounded p-1.5 text-sand-100/50 hover:bg-amber-500/15 hover:text-amber-700"
+                        aria-label="ডিলিট অনুরোধ"
+                        title="ডিলিট বা পরিবর্তনের অনুরোধ পাঠান"
+                      >
+                        <Send className="h-3.5 w-3.5" />
+                      </button>
+                    )}
                   </td>
                 </tr>
               );

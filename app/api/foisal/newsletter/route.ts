@@ -89,6 +89,9 @@ export async function PATCH(req: Request) {
 export async function DELETE(req: Request) {
   try {
     const actor = await requirePermission("content.write");
+    if (actor.role !== "admin") {
+      return fail("সাবস্ক্রাইবার ডিলিট করার অনুমতি শুধু মেইন অ্যাডমিনের। প্রয়োজনে অ্যাডমিনের কাছে অনুরোধ পাঠান।", 403);
+    }
     const id = new URL(req.url).searchParams.get("id") ?? "";
     if (!id) return fail("আইডি প্রয়োজন", 400);
 

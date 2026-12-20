@@ -2,10 +2,11 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Trash2, Mail, Phone, Clock } from "lucide-react";
+import { Trash2, Mail, Phone, Clock, Send } from "lucide-react";
 import { useToast } from "@/lib/toast";
 import { formatDateBn } from "@/lib/format";
 import { BiText } from "@/components/i18n/bi-text";
+import { useAdminAccess } from "./admin-access-context";
 
 export type ContactMessageRow = {
   id: string;
@@ -27,6 +28,7 @@ const STATUS_META: Record<string, { bn: string; en: string; cls: string }> = {
 export function MessagesManager({ initial }: { initial: ContactMessageRow[] }) {
   const router = useRouter();
   const toast = useToast();
+  const { isAdmin, openRequestModal } = useAdminAccess();
   const [rows, setRows] = useState(initial);
   const [filter, setFilter] = useState<string>("all");
   const [busy, setBusy] = useState<string | null>(null);
@@ -152,15 +154,34 @@ export function MessagesManager({ initial }: { initial: ContactMessageRow[] }) {
                       <option value="replied">উত্তর দেওয়া হয়েছে / Replied</option>
                       <option value="archived">আর্কাইভ / Archived</option>
                     </select>
-                    <button
-                      type="button"
-                      disabled={busy === row.id}
-                      onClick={() => void remove(row.id)}
-                      className="rounded-lg border border-red-500/30 bg-red-500/10 p-1.5 text-red-700 hover:bg-red-500/15"
-                      aria-label="Delete"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
+                    {isAdmin ? (
+                      <button
+                        type="button"
+                        disabled={busy === row.id}
+                        onClick={() => void remove(row.id)}
+                        className="rounded-lg border border-red-500/30 bg-red-500/10 p-1.5 text-red-700 hover:bg-red-500/15"
+                        aria-label="Delete"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          openRequestModal({
+                            requestType: "delete",
+                            entity: "contact_messages",
+                            entityId: row.id,
+                            entityLabel: row.name,
+                          })
+                        }
+                        className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-1.5 text-amber-700 hover:bg-amber-500/15"
+                        aria-label="Request delete"
+                        title="ডিলিট অনুরোধ পাঠান"
+                      >
+                        <Send className="h-3.5 w-3.5" />
+                      </button>
+                    )}
                   </div>
                 </div>
                 <p className="whitespace-pre-wrap rounded-xl bg-black/[0.03] px-3 py-2.5 text-[12.5px] leading-relaxed text-sand-100/85">

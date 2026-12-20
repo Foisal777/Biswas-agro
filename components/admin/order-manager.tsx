@@ -3,11 +3,12 @@
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { AlertTriangle, Ban, CheckCircle2, Download, Printer, QrCode, Search, Trash2, X, XCircle } from "lucide-react";
+import { AlertTriangle, Ban, CheckCircle2, Download, Printer, QrCode, Search, Send, Trash2, X, XCircle } from "lucide-react";
 import { useToast } from "@/lib/toast";
 import { formatDateTimeBn, money, toBn } from "@/lib/format";
 import type { Order } from "@/lib/types";
 import { adminHref } from "@/lib/paths";
+import { useAdminAccess } from "./admin-access-context";
 
 const statuses = [
   { key: "received", label: "গৃহীত", tone: "bg-white/[0.07] text-sand-100/70" },
@@ -36,6 +37,11 @@ export function OrderManager({
 }) {
   const router = useRouter();
   const toast = useToast();
+  const { isAdmin, can, openRequestModal } = useAdminAccess();
+  const canUpdateStatus = can("orders.write");
+  const canCancel = can("orders.refund");
+  const canManagePayments = can("orders.refund") || can("payments.manage");
+  const canExport = can("data.export");
 
   const [orders, setOrders] = useState(initial);
   const [query, setQuery] = useState("");
@@ -274,9 +280,11 @@ export function OrderManager({
           <h1 className="text-xl font-bold">অর্ডার ব্যবস্থাপনা</h1>
           <p className="text-[12px] text-sand-100/60">{toBn(orders.length)}টি অর্ডার</p>
         </div>
-        <button onClick={exportCsv} className="btn-ghost btn-sm">
-          <Download className="h-4 w-4" /> CSV রপ্তানি
-        </button>
+        {canExport ? (
+          <button onClick={exportCsv} className="btn-ghost btn-sm">
+            <Download className="h-4 w-4" /> CSV রপ্তানি
+          </button>
+        ) : null}
       </div>
 
       {!dbReady ? (
@@ -370,38 +378,61 @@ export function OrderManager({
                     <select
                       value={o.status}
                       onChange={(e) => requestStatus(o, e.target.value)}
-                      disabled={busy === o.id}
+                      disabled={busy === o.id || !canUpdateStatus}
                       className="input !w-auto !rounded-lg !px-2 !py-1 !text-[10.5px]"
                     >
-                      {statuses.map((s) => (
-                        <option key={s.key} value={s.key} className="bg-ink-800">{s.label}</option>
-                      ))}
+                      {statuses
+                        .filter((s) => s.key !== "cancelled" || canCancel || o.status === "cancelled")
+                        .map((s) => (
+                          <option key={s.key} value={s.key} className="bg-ink-800">{s.label}</option>
+                        ))}
                     </select>
                   </td>
                   <td className="px-3 py-2.5 text-right font-semibold">
                     <span className="inline-flex items-center gap-1.5">
                       {money(Number(o.total), true)}
-                      <Link
-                        href={adminHref(`orders/${o.order_no}/label`)}
-                        target="_blank"
-                        onClick={(e) => e.stopPropagation()}
-                        className="rounded-lg p-1.5 text-sand-100/60 hover:bg-leaf-600/15 hover:text-leaf-200"
-                        aria-label={`অর্ডার ${o.order_no}-এর রসিদ ও QR`}
-                        title="রসিদ / ইনভয়েস + QR"
-                      >
-                        <Printer className="h-3.5 w-3.5" />
-                      </Link>
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setDeleting(o);
-                        }}
-                        className="rounded-lg p-1.5 text-sand-100/30 hover:bg-red-500/15 hover:text-red-300"
-                        aria-label={`অর্ডার ${o.order_no} মুছুন`}
-                        title="অর্ডার মুছে ফেলুন"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
+                      {isAdmin ? (
+                        <Link
+                          href={adminHref(`orders/${o.order_no}/label`)}
+                          target="_blank"
+                          onClick={(e) => e.stopPropagation()}
+                          className="rounded-lg p-1.5 text-sand-100/60 hover:bg-leaf-600/15 hover:text-leaf-200"
+                          aria-label={`অর্ডার ${o.order_no}-এর রসিদ ও QR`}
+                          title="রসিদ / ইনভয়েস + QR"
+                        >
+                          <Printer className="h-3.5 w-3.5" />
+                        </Link>
+                      ) : null}
+                      {isAdmin ? (
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setDeleting(o);
+                          }}
+                          className="rounded-lg p-1.5 text-sand-100/30 hover:bg-red-500/15 hover:text-red-300"
+                          aria-label={`অর্ডার ${o.order_no} মুছুন`}
+                          title="অর্ডার মুছে ফেলুন"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      ) : (
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            openRequestModal({
+                              requestType: "delete",
+                              entity: "orders",
+                              entityId: o.id,
+                              entityLabel: o.order_no,
+                            });
+                          }}
+                          className="rounded-lg p-1.5 text-sand-100/50 hover:bg-amber-500/15 hover:text-amber-700"
+                          aria-label={`অর্ডার ${o.order_no} মুছতে/বদলাতে অ্যাডমিনকে অনুরোধ`}
+                          title="ডিলিট বা পরিবর্তনের অনুরোধ পাঠান"
+                        >
+                          <Send className="h-3.5 w-3.5" />
+                        </button>
+                      )}
                     </span>
                   </td>
                 </tr>
@@ -751,7 +782,7 @@ export function OrderManager({
             ) : null}
 
             <div className="mt-4 flex flex-wrap gap-2 print:hidden">
-              {selected.payment_status !== "paid" && selected.status !== "cancelled" ? (
+              {canManagePayments && selected.payment_status !== "paid" && selected.status !== "cancelled" ? (
                 <button
                   onClick={() => markPaid(selected)}
                   disabled={busy === selected.id}
@@ -773,7 +804,7 @@ export function OrderManager({
                     : `তথ্য মেলেনি (${toBn(selected.payment_reject_count ?? 0)}/${toBn(maxAttempts)})`}
                 </span>
               ) : null}
-              {selected.status !== "cancelled" && selected.payment_method !== "cod" && selected.payment_status !== "paid" ? (
+              {canManagePayments && selected.status !== "cancelled" && selected.payment_method !== "cod" && selected.payment_status !== "paid" ? (
                 <button
                   onClick={() => {
                     setReason("");
@@ -788,7 +819,7 @@ export function OrderManager({
                     : `ভুল তথ্য — রি-সাবমিট (${toBn((selected.payment_reject_count ?? 0) + 1)}/${toBn(maxAttempts)})`}
                 </button>
               ) : null}
-              {selected.status !== "cancelled" && (selected.payment_reject_count ?? 0) > 0 ? (
+              {canManagePayments && selected.status !== "cancelled" && (selected.payment_reject_count ?? 0) > 0 ? (
                 <button
                   onClick={() => void resetPaymentAttempts(selected)}
                   disabled={busy === selected.id}
@@ -797,7 +828,8 @@ export function OrderManager({
                   চেষ্টা রিসেট (০/{toBn(maxAttempts)})
                 </button>
               ) : null}
-              {selected.status !== "cancelled" &&
+              {canCancel &&
+              selected.status !== "cancelled" &&
               (selected.payment_method === "cod" || (selected.payment_reject_count ?? 0) >= maxAttempts) ? (
                 <button
                   onClick={() => {
@@ -810,27 +842,47 @@ export function OrderManager({
                   <XCircle className="h-3.5 w-3.5" /> অর্ডার বাতিল
                 </button>
               ) : null}
-              <button
-                onClick={() => setDeleting(selected)}
-                disabled={busy === selected.id}
-                className="btn-ghost btn-sm !border-red-500/30 !text-red-300 hover:!bg-red-500/10"
-              >
-                <Trash2 className="h-3.5 w-3.5" /> অর্ডার মুছুন
-              </button>
-              <Link
-                href={adminHref(`orders/${selected.order_no}/label`)}
-                className="btn-primary btn-sm"
-                target="_blank"
-              >
-                <Printer className="h-3.5 w-3.5" /> ইনভয়েস / রসিদ প্রিন্ট
-              </Link>
-              <Link
-                href={adminHref(`orders/${selected.order_no}/label`)}
-                className="btn-ghost btn-sm"
-                target="_blank"
-              >
-                <QrCode className="h-3.5 w-3.5" /> শিপিং লেবেল + QR
-              </Link>
+              {isAdmin ? (
+                <button
+                  onClick={() => setDeleting(selected)}
+                  disabled={busy === selected.id}
+                  className="btn-ghost btn-sm !border-red-500/30 !text-red-300 hover:!bg-red-500/10"
+                >
+                  <Trash2 className="h-3.5 w-3.5" /> অর্ডার মুছুন
+                </button>
+              ) : (
+                <button
+                  onClick={() =>
+                    openRequestModal({
+                      requestType: "delete",
+                      entity: "orders",
+                      entityId: selected.id,
+                      entityLabel: selected.order_no,
+                    })
+                  }
+                  className="btn-ghost btn-sm !border-amber-500/35 !text-amber-700 hover:!bg-amber-500/10"
+                >
+                  <Send className="h-3.5 w-3.5" /> ডিলিট / পরিবর্তনের অনুরোধ
+                </button>
+              )}
+              {isAdmin ? (
+                <>
+                  <Link
+                    href={adminHref(`orders/${selected.order_no}/label`)}
+                    className="btn-primary btn-sm"
+                    target="_blank"
+                  >
+                    <Printer className="h-3.5 w-3.5" /> ইনভয়েস / রসিদ প্রিন্ট
+                  </Link>
+                  <Link
+                    href={adminHref(`orders/${selected.order_no}/label`)}
+                    className="btn-ghost btn-sm"
+                    target="_blank"
+                  >
+                    <QrCode className="h-3.5 w-3.5" /> শিপিং লেবেল + QR
+                  </Link>
+                </>
+              ) : null}
             </div>
           </div>
         </div>

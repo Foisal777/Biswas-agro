@@ -2,9 +2,10 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Plus, Save, Trash2 } from "lucide-react";
+import { Plus, Save, Send, Trash2 } from "lucide-react";
 import { useToast } from "@/lib/toast";
 import { BiText } from "@/components/i18n/bi-text";
+import { useAdminAccess } from "./admin-access-context";
 
 export type ReviewTagRow = {
   slug: string;
@@ -19,6 +20,7 @@ const EMPTY: ReviewTagRow = { slug: "", label_bn: "", label_en: "", sentiment: "
 export function ReviewTagsManager({ initial }: { initial: ReviewTagRow[] }) {
   const router = useRouter();
   const toast = useToast();
+  const { isAdmin, openRequestModal } = useAdminAccess();
   const [rows, setRows] = useState(initial);
   const [form, setForm] = useState<ReviewTagRow>(EMPTY);
   const [editingSlug, setEditingSlug] = useState<string | null>(null);
@@ -196,15 +198,34 @@ export function ReviewTagsManager({ initial }: { initial: ReviewTagRow[] }) {
                       >
                         <BiText bn="এডিট" en="Edit" />
                       </button>
-                      <button
-                        type="button"
-                        disabled={busy === row.slug}
-                        onClick={() => void remove(row.slug)}
-                        className="rounded-lg border border-red-500/30 bg-red-500/10 p-1.5 text-red-700"
-                        aria-label="Delete"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
+                      {isAdmin ? (
+                        <button
+                          type="button"
+                          disabled={busy === row.slug}
+                          onClick={() => void remove(row.slug)}
+                          className="rounded-lg border border-red-500/30 bg-red-500/10 p-1.5 text-red-700"
+                          aria-label="Delete"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            openRequestModal({
+                              requestType: "delete",
+                              entity: "review_tags",
+                              entityId: row.slug,
+                              entityLabel: row.label_bn,
+                            })
+                          }
+                          className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-1.5 text-amber-700"
+                          aria-label="Request delete"
+                          title="ডিলিট অনুরোধ পাঠান"
+                        >
+                          <Send className="h-3.5 w-3.5" />
+                        </button>
+                      )}
                     </div>
                   </td>
                 </tr>

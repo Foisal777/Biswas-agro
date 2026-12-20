@@ -1,11 +1,12 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Edit3, Trash2, X } from "lucide-react";
+import { Edit3, Send, Trash2, X } from "lucide-react";
 import { useToast } from "@/lib/toast";
 import { formatDateBn, money, toBn } from "@/lib/format";
 import { Spinner } from "@/components/ui";
 import type { Subscription } from "@/lib/types";
+import { useAdminAccess } from "./admin-access-context";
 
 /* ==========================================================================
    Running monthly food subscriptions
@@ -65,6 +66,7 @@ function draftOf(r: Subscription): Draft {
 
 export function SubscriberTable({ initial, dbReady }: { initial: Subscription[]; dbReady: boolean }) {
   const toast = useToast();
+  const { isAdmin, openRequestModal } = useAdminAccess();
   const [rows, setRows] = useState(initial);
   const [filter, setFilter] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
@@ -239,14 +241,32 @@ export function SubscriberTable({ initial, dbReady }: { initial: Subscription[];
                     >
                       <Edit3 className="h-3.5 w-3.5" />
                     </button>
-                    <button
-                      onClick={() => setConfirmId(r.id)}
-                      className="rounded p-1.5 text-red-300 hover:bg-red-500/10"
-                      aria-label={`${r.customer_name} — মুছুন`}
-                      title="মুছুন"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
+                    {isAdmin ? (
+                      <button
+                        onClick={() => setConfirmId(r.id)}
+                        className="rounded p-1.5 text-red-300 hover:bg-red-500/10"
+                        aria-label={`${r.customer_name} — মুছুন`}
+                        title="মুছুন"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    ) : (
+                      <button
+                        onClick={() =>
+                          openRequestModal({
+                            requestType: "delete",
+                            entity: "subscriptions",
+                            entityId: r.id,
+                            entityLabel: `${r.sub_no} (${r.customer_name})`,
+                          })
+                        }
+                        className="rounded p-1.5 text-sand-100/50 hover:bg-amber-500/15 hover:text-amber-700"
+                        aria-label={`${r.customer_name} — অ্যাডমিনের কাছে অনুরোধ`}
+                        title="ডিলিট বা পরিবর্তনের অনুরোধ পাঠান"
+                      >
+                        <Send className="h-3.5 w-3.5" />
+                      </button>
+                    )}
                   </td>
                 </tr>
               ))}

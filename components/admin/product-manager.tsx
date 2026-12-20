@@ -3,12 +3,13 @@
 import Image from "next/image";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Edit3, ImagePlus, Plus, Search, Trash2, X } from "lucide-react";
+import { Edit3, ImagePlus, Plus, Search, Send, Trash2, X } from "lucide-react";
 import { useToast } from "@/lib/toast";
 import { money, toBn } from "@/lib/format";
 import { Spinner } from "@/components/ui";
 import { DemoCatalogueBanner } from "@/components/admin/demo-catalogue-banner";
 import type { Product } from "@/lib/types";
+import { useAdminAccess } from "./admin-access-context";
 
 type CategoryRef = { id: string; name_bn: string };
 
@@ -48,6 +49,7 @@ export function ProductManager({
 }) {
   const router = useRouter();
   const toast = useToast();
+  const { isAdmin, openRequestModal } = useAdminAccess();
 
   const [products, setProducts] = useState(initial);
   const [query, setQuery] = useState("");
@@ -285,14 +287,32 @@ export function ProductManager({
                       >
                         <Edit3 className="h-3.5 w-3.5" />
                       </button>
-                      {isDemoRow(p.id) ? null : confirmDelete === p.id ? (
-                        <span className="flex items-center gap-1">
-                          <button onClick={() => remove(p.id)} className="rounded-lg bg-red-500/20 px-2 py-1 text-[10px] text-red-200">নিশ্চিত</button>
-                          <button onClick={() => setConfirmDelete(null)} className="rounded-lg px-1.5 py-1 text-[10px] text-sand-100/70">না</button>
-                        </span>
+                      {isDemoRow(p.id) ? null : isAdmin ? (
+                        confirmDelete === p.id ? (
+                          <span className="flex items-center gap-1">
+                            <button onClick={() => remove(p.id)} className="rounded-lg bg-red-500/20 px-2 py-1 text-[10px] text-red-200">নিশ্চিত</button>
+                            <button onClick={() => setConfirmDelete(null)} className="rounded-lg px-1.5 py-1 text-[10px] text-sand-100/70">না</button>
+                          </span>
+                        ) : (
+                          <button onClick={() => setConfirmDelete(p.id)} className="rounded-lg p-1.5 text-sand-100/60 hover:bg-red-500/15 hover:text-red-300" aria-label="মুছুন">
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        )
                       ) : (
-                        <button onClick={() => setConfirmDelete(p.id)} className="rounded-lg p-1.5 text-sand-100/60 hover:bg-red-500/15 hover:text-red-300" aria-label="মুছুন">
-                          <Trash2 className="h-3.5 w-3.5" />
+                        <button
+                          onClick={() =>
+                            openRequestModal({
+                              requestType: "delete",
+                              entity: "products",
+                              entityId: p.id,
+                              entityLabel: p.name_bn,
+                            })
+                          }
+                          className="rounded-lg p-1.5 text-sand-100/50 hover:bg-amber-500/15 hover:text-amber-700"
+                          aria-label="মুছতে অ্যাডমিনের কাছে অনুরোধ"
+                          title="ডিলিট বা পরিবর্তনের অনুরোধ পাঠান"
+                        >
+                          <Send className="h-3.5 w-3.5" />
                         </button>
                       )}
                     </div>

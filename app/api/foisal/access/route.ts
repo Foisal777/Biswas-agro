@@ -343,6 +343,9 @@ export async function PUT(req: Request) {
 export async function DELETE(req: Request) {
   try {
     const actor = await requirePermission("team.role");
+    if (actor.role !== "admin") {
+      return fail("রোল বা পারমিশন ডিলিট/রিসেট করার অনুমতি শুধু মেইন অ্যাডমিনের।", 403);
+    }
     const params = new URL(req.url).searchParams;
     const deleteRole = (params.get("deleteRole") ?? "").trim().toLowerCase();
 

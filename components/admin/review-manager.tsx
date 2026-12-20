@@ -3,9 +3,10 @@
 import { useMemo, useState } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { Eye, EyeOff, Star, Trash2 } from "lucide-react";
+import { Eye, EyeOff, Send, Star, Trash2 } from "lucide-react";
 import { useToast } from "@/lib/toast";
 import { formatDateBn, toBn } from "@/lib/format";
+import { useAdminAccess } from "./admin-access-context";
 
 /* ==========================================================================
    ReviewManager — every customer review in one list
@@ -47,6 +48,7 @@ export function ReviewManager({
 }) {
   const router = useRouter();
   const toast = useToast();
+  const { isAdmin, openRequestModal } = useAdminAccess();
   const [rows, setRows] = useState(initial);
   const [filter, setFilter] = useState<"all" | "published" | "hidden" | "low">("all");
   const [busy, setBusy] = useState<string | null>(null);
@@ -249,14 +251,31 @@ export function ReviewManager({
                   </a>
                 ) : null}
 
-                <button
-                  type="button"
-                  onClick={() => void remove(row)}
-                  disabled={busy === row.id}
-                  className="btn-ghost btn-sm min-h-[40px] !text-red-300 hover:!bg-red-500/10"
-                >
-                  <Trash2 className="h-3.5 w-3.5" /> মুছুন
-                </button>
+                {isAdmin ? (
+                  <button
+                    type="button"
+                    onClick={() => void remove(row)}
+                    disabled={busy === row.id}
+                    className="btn-ghost btn-sm min-h-[40px] !text-red-300 hover:!bg-red-500/10"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" /> মুছুন
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      openRequestModal({
+                        requestType: "delete",
+                        entity: "reviews",
+                        entityId: row.id,
+                        entityLabel: row.author_name ?? row.products?.name_bn ?? row.id,
+                      })
+                    }
+                    className="btn-ghost btn-sm min-h-[40px] !text-amber-700 hover:!bg-amber-500/10"
+                  >
+                    <Send className="h-3.5 w-3.5" /> ডিলিট অনুরোধ
+                  </button>
+                )}
               </div>
             </li>
           ))}

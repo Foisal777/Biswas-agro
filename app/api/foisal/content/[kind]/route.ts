@@ -168,6 +168,9 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ kind:
     if (!config) return fail("অজানা ধরন", 404);
 
     const actor = await requirePermission(config.permission);
+    if (actor.role !== "admin") {
+      return fail("মুছে ফেলার অনুমতি শুধু মেইন অ্যাডমিনের। প্রয়োজনে অ্যাডমিনের কাছে অনুরোধ পাঠান।", 403);
+    }
     const id = new URL(req.url).searchParams.get("id");
     if (!id) return fail("আইডি দিন", 422);
 

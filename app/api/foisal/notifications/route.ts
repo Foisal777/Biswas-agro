@@ -90,6 +90,9 @@ export async function GET() {
           sectionCounts.orders = n;
         })
       );
+    }
+
+    if (isAdmin || hold("subscriptions.manage")) {
       tasks.push(
         safeCount(async () =>
           await client
@@ -101,6 +104,19 @@ export async function GET() {
             .ilike("link", "%/subscriptions%")
         ).then((n) => {
           sectionCounts.subscriptions = n;
+        })
+      );
+    }
+
+    if (isAdmin) {
+      tasks.push(
+        safeCount(async () =>
+          await dyn
+            .from("admin_change_requests")
+            .select("id", { count: "exact", head: true })
+            .eq("status", "pending")
+        ).then((n) => {
+          sectionCounts.requests = n;
         })
       );
     }
