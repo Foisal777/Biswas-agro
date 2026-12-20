@@ -1845,3 +1845,51 @@ html[data-locale="en"] .loc-bn {
 html:not([data-locale="en"]) .loc-en {
   display: none !important;
 }
+
+/* ── Category strip seamless infinite marquee ────────────────────────────────
+   Runs purely on the GPU compositor (translate3d) — zero JS timers, zero layout
+   reflow, zero TBT cost. Two identical halves sit side-by-side with per-item
+   padding-right (no flex gap) so the -50% seam is pixel-perfect. */
+@keyframes cat-marquee-scroll {
+  0%   { transform: translate3d(0, 0, 0); }
+  100% { transform: translate3d(-50%, 0, 0); }
+}
+
+.cat-marquee-viewport {
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 3%, #000 97%, transparent);
+  mask-image: linear-gradient(to right, transparent, #000 3%, #000 97%, transparent);
+}
+
+.cat-marquee-track {
+  display: flex;
+  width: max-content;
+  will-change: transform;
+  animation: cat-marquee-scroll 42s linear infinite;
+}
+
+.cat-marquee-viewport:hover .cat-marquee-track,
+.cat-marquee-viewport:focus-within .cat-marquee-track,
+.cat-marquee-viewport[data-paused="true"] .cat-marquee-track {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cat-marquee-viewport {
+    overflow-x: auto;
+    -webkit-mask-image: none;
+    mask-image: none;
+    scrollbar-width: none;
+  }
+  .cat-marquee-viewport::-webkit-scrollbar {
+    display: none;
+  }
+  .cat-marquee-track {
+    animation: none !important;
+    transform: none !important;
+    will-change: auto;
+  }
+  .cat-marquee-dup {
+    display: none !important;
+  }
+}
