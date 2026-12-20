@@ -78,6 +78,7 @@ const PERM_LABEL_EN: Record<string, { label: string; hint: string }> = {
   "reviews.moderate": { label: "Moderate Reviews", hint: "Show, hide, or remove customer reviews" },
   "complaints.handle": { label: "Handle Complaints & Inbox", hint: "Resolve complaints and contact messages" },
   "chats.handle": { label: "Live Chat", hint: "Claim and reply to customer chats" },
+  "orders.lookup": { label: "Order & Customer Lookup", hint: "Search full order and customer details by phone or order ID" },
   "cams.manage": { label: "Cameras & Farms", hint: "Add, edit, or toggle farm livestreams" },
 };
 

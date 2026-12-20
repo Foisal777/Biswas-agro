@@ -1,17 +1,27 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, Send, ShieldCheck, X } from "lucide-react";
+import {
+  ArrowLeft,
+  Clock,
+  RotateCcw,
+  Send,
+  ShieldCheck,
+  Star,
+  ThumbsDown,
+  ThumbsUp,
+  X,
+} from "lucide-react";
 import { useLocale } from "@/lib/locale";
 import { useRealtimeTable } from "@/lib/use-realtime";
 
 /* ==========================================================================
    components/chat/live-chat-panel.tsx
    --------------------------------------------------------------------------
-   Dedicated in-widget live chat screen opened when the customer clicks
-   "সরাসরি কথা বলুন" inside ContactBubble. Splitting this into its own lazy
-   chunk keeps the realtime / Supabase client completely out of the initial
-   contact menu and off the critical mobile load path.
+   Customer live-chat widget with:
+     • 30-min post-close history visibility (auto-clears after 30 min)
+     • 20-min "Open chat again" reopen button (resumes same conversation)
+     • Post-close rating card (Satisfied / Unsatisfied + 1–5★ + optional note)
    ========================================================================== */
 
 type ChatMessage = {
@@ -29,7 +39,15 @@ type ChatState = {
   claimed_by_name: string | null;
   reply_window_min: number;
   last_customer_at: string;
+  closed_at: string | null;
   closed_reason: string | null;
+  reopen_until: string | null;
+  history_expires_at: string | null;
+  can_reopen: boolean;
+  rating: number | null;
+  rating_sentiment: "satisfied" | "unsatisfied" | null;
+  rating_comment: string | null;
+  rated_at: string | null;
   messages: ChatMessage[];
 };
 
@@ -60,9 +78,18 @@ export function LiveChatPanel({
   const [chat, setChat] = useState<ChatState | null>(null);
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
+  const [reopening, setReopening] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const [guest, setGuest] = useState("");
+
+  // Rating state for closed chats
+  const [sentiment, setSentiment] = useState<"satisfied" | "unsatisfied" | null>(null);
+  const [stars, setStars] = useState<number>(5);
+  const [comment, setComment] = useState("");
+  const [ratingBusy, setRatingBusy] = useState(false);
+  const [ratingSaved, setRatingSaved] = useState(false);
+
   const scroller = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
 
@@ -92,6 +119,25 @@ export function LiveChatPanel({
     void load();
   }, [load]);
 
+  // Sync saved rating state whenever chat changes
+  useEffect(() => {
+    if (!chat) {
+      setSentiment(null);
+      setStars(5);
+      setComment("");
+      setRatingSaved(false);
+      return;
+    }
+    if (chat.rated_at) {
+      setSentiment(chat.rating_sentiment);
+      setStars(chat.rating ?? (chat.rating_sentiment === "unsatisfied" ? 2 : 5));
+      setComment(chat.rating_comment ?? "");
+      setRatingSaved(true);
+    } else {
+      setRatingSaved(false);
+    }
+  }, [chat]);
+
   useRealtimeTable({
     table: "support_messages",
     enabled: Boolean(guest),
@@ -118,10 +164,18 @@ export function LiveChatPanel({
     };
   }, [load, withGuest]);
 
+  // Auto-hide closed chat history once the 30-min visibility window expires.
+  useEffect(() => {
+    if (!chat || chat.status !== "closed" || !chat.history_expires_at) return;
+    if (now >= new Date(chat.history_expires_at).getTime()) {
+      setChat(null);
+    }
+  }, [chat, now]);
+
   useEffect(() => {
     const el = scroller.current;
     if (el) el.scrollTop = el.scrollHeight;
-  }, [chat?.messages.length]);
+  }, [chat?.messages.length, chat?.status]);
 
   const minutesLeft = useMemo(() => {
     if (!chat || chat.status === "closed") return null;
@@ -129,6 +183,20 @@ export function LiveChatPanel({
     const elapsed = Math.max(0, (now - last) / 60000);
     return Math.max(0, Math.ceil(chat.reply_window_min - elapsed));
   }, [chat, now]);
+
+  const historyMinutesLeft = useMemo(() => {
+    if (!chat || chat.status !== "closed" || !chat.history_expires_at) return null;
+    const ms = new Date(chat.history_expires_at).getTime() - now;
+    return Math.max(0, Math.ceil(ms / 60_000));
+  }, [chat, now]);
+
+  const reopenMinutesLeft = useMemo(() => {
+    if (!chat || chat.status !== "closed" || !chat.reopen_until) return 0;
+    const ms = new Date(chat.reopen_until).getTime() - now;
+    return Math.max(0, Math.ceil(ms / 60_000));
+  }, [chat, now]);
+
+  const canReopenNow = Boolean(chat && chat.status === "closed" && reopenMinutesLeft > 0);
 
   async function send() {
     const body = text.trim();
@@ -157,9 +225,73 @@ export function LiveChatPanel({
   }
 
   async function endChat() {
-    await fetch(withGuest("/api/support/chat"), { method: "PATCH" }).catch(() => {});
-    setChat(null);
-    void load();
+    setError(null);
+    try {
+      const res = await fetch(withGuest("/api/support/chat"), { method: "PATCH" });
+      const json = await res.json();
+      if (json?.ok && json.data?.chat) {
+        setChat(json.data.chat as ChatState);
+      } else {
+        void load();
+      }
+    } catch {
+      void load();
+    }
+  }
+
+  async function reopenChat() {
+    if (!chat || reopening) return;
+    setReopening(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/support/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "reopen",
+          chatId: chat.id,
+          guest: guest || undefined,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json?.ok) throw new Error(json?.message ?? "চ্যাট পুনরায় চালু করা যায়নি");
+      setChat(json.data.chat as ChatState);
+      setTimeout(() => inputRef.current?.focus(), 60);
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setReopening(false);
+    }
+  }
+
+  async function submitRating(nextSentiment?: "satisfied" | "unsatisfied") {
+    if (!chat || ratingBusy) return;
+    const chosen = nextSentiment ?? sentiment;
+    if (!chosen) return;
+    setRatingBusy(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/support/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "rate",
+          chatId: chat.id,
+          guest: guest || undefined,
+          sentiment: chosen,
+          rating: nextSentiment ? (nextSentiment === "satisfied" ? Math.max(stars, 4) : Math.min(stars, 2)) : stars,
+          comment: comment.trim() || undefined,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json?.ok) throw new Error(json?.message ?? "রেটিং পাঠানো যায়নি");
+      setChat(json.data.chat as ChatState);
+      setRatingSaved(true);
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setRatingBusy(false);
+    }
   }
 
   const status = (() => {
@@ -170,10 +302,13 @@ export function LiveChatPanel({
         text:
           chat.closed_reason === "timeout"
             ? t(
-                "নির্ধারিত সময়ে উত্তর দেওয়া হয়নি — চ্যাটটি বন্ধ হয়েছে। আবার লিখলেই নতুন করে যুক্ত হব।",
-                "Nobody answered in time, so this chat closed. Send a message to start again."
+                `নির্ধারিত সময়ে উত্তর দেওয়া হয়নি — চ্যাটটি বন্ধ হয়েছে।${historyMinutesLeft ? ` এই হিস্ট্রি ${historyMinutesLeft} মিনিট পর মুছে যাবে।` : ""}`,
+                `Nobody answered in time, so this chat closed.${historyMinutesLeft ? ` History clears in ${historyMinutesLeft} min.` : ""}`
               )
-            : t("চ্যাটটি বন্ধ হয়েছে।", "This chat is closed."),
+            : t(
+                `চ্যাটটি বন্ধ হয়েছে।${historyMinutesLeft ? ` এই হিস্ট্রি ${historyMinutesLeft} মিনিট পর আপনার এখান থেকে অটো মুছে যাবে।` : ""}`,
+                `This chat is closed.${historyMinutesLeft ? ` History auto-clears here in ${historyMinutesLeft} min.` : ""}`
+              ),
       };
     }
     if (chat.status === "claimed") {
@@ -199,8 +334,8 @@ export function LiveChatPanel({
   })();
 
   return (
-    <div className="flex max-h-[min(74vh,34rem)] flex-col">
-      {/* chat page header with back arrow */}
+    <div className="flex max-h-[min(78vh,38rem)] flex-col">
+      {/* chat header */}
       <div className="flex items-center justify-between gap-2 border-b border-neu-line/60 bg-neu-sunken/40 px-2.5 py-2.5">
         <div className="flex min-w-0 items-center gap-2">
           <button
@@ -214,13 +349,23 @@ export function LiveChatPanel({
           <div className="min-w-0">
             <p className="flex items-center gap-1.5 text-[13px] font-bold text-neu-ink">
               <span className="relative flex h-2 w-2 shrink-0" aria-hidden>
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#25D366]/70" />
-                <span className="relative inline-flex h-2 w-2 rounded-full bg-[#25D366]" />
+                <span
+                  className={`absolute inline-flex h-full w-full rounded-full ${
+                    chat?.status === "closed" ? "bg-neu-faint/40" : "animate-ping bg-[#25D366]/70"
+                  }`}
+                />
+                <span
+                  className={`relative inline-flex h-2 w-2 rounded-full ${
+                    chat?.status === "closed" ? "bg-neu-faint" : "bg-[#25D366]"
+                  }`}
+                />
               </span>
               {t("লাইভ চ্যাট", "Live chat")}
             </p>
             <p className="truncate text-[10.5px] text-neu-muted">
-              {t("সত্যিকারের মানুষ উত্তর দেন", "A real person replies")}
+              {chat?.status === "closed" && historyMinutesLeft !== null
+                ? t(`হিস্ট্রি ${historyMinutesLeft} মিনিট পর্যন্ত থাকবে`, `History visible for ${historyMinutesLeft}m`)
+                : t("সত্যিকারের মানুষ উত্তর দেন", "A real person replies")}
             </p>
           </div>
         </div>
@@ -234,7 +379,7 @@ export function LiveChatPanel({
         </button>
       </div>
 
-      {/* full-height scrollable transcript */}
+      {/* scrollable transcript + post-close feedback */}
       <div ref={scroller} className="min-h-[14rem] flex-1 space-y-2 overflow-y-auto overscroll-contain px-3 py-3">
         {!chat?.messages.length ? (
           <p className="rounded-xl bg-neu-sunken/50 px-3 py-2.5 text-[12px] leading-relaxed text-neu-muted">
@@ -273,6 +418,147 @@ export function LiveChatPanel({
           )
         )}
 
+        {/* Closed-chat feedback card: Satisfied / Unsatisfied + 1-5 stars + comment */}
+        {chat && chat.status === "closed" ? (
+          <div className="mt-3 rounded-2xl border border-neu-line/70 bg-neu-sunken/45 p-3">
+            {ratingSaved ? (
+              <div className="space-y-1 text-center">
+                <p className="text-[12px] font-bold text-neu-accent-strong">
+                  {t("ধন্যবাদ! আপনার মতামত সংরক্ষিত হয়েছে।", "Thank you! Your feedback has been saved.")}
+                </p>
+                <div className="flex items-center justify-center gap-1.5 text-[11px] text-neu-muted">
+                  <span>
+                    {chat.rating_sentiment === "satisfied"
+                      ? t("সন্তুষ্ট (ভালো)", "Satisfied")
+                      : t("অসন্তুষ্ট (খারাপ)", "Unsatisfied")}
+                  </span>
+                  {chat.rating ? (
+                    <span className="inline-flex items-center gap-0.5 font-semibold text-amber-600">
+                      <Star className="h-3 w-3 fill-amber-500 text-amber-500" />
+                      {chat.rating}/5
+                    </span>
+                  ) : null}
+                </div>
+                {chat.rating_comment ? (
+                  <p className="text-[11px] italic text-neu-muted">“{chat.rating_comment}”</p>
+                ) : null}
+                <button
+                  type="button"
+                  onClick={() => setRatingSaved(false)}
+                  className="text-[10.5px] font-semibold text-neu-accent-strong underline-offset-2 hover:underline"
+                >
+                  {t("মতামত বদলান", "Edit rating")}
+                </button>
+              </div>
+            ) : (
+              <div className="space-y-2.5">
+                <p className="text-center text-[11.5px] font-bold text-neu-ink">
+                  {t("আমাদের সেবা কেমন লেগেছে?", "How was our support?")}
+                </p>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSentiment("satisfied");
+                      setStars((prev) => (prev >= 4 ? prev : 5));
+                    }}
+                    className={`flex items-center justify-center gap-1.5 rounded-xl border px-2 py-2 text-[11.5px] font-semibold transition ${
+                      sentiment === "satisfied"
+                        ? "border-emerald-500/50 bg-emerald-500/15 text-emerald-700"
+                        : "border-neu-line/70 bg-neu-bg text-neu-ink hover:bg-white/60"
+                    }`}
+                  >
+                    <ThumbsUp className="h-3.5 w-3.5" />
+                    {t("ভালো (Satisfied)", "Satisfied")}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSentiment("unsatisfied");
+                      setStars((prev) => (prev <= 2 ? prev : 2));
+                    }}
+                    className={`flex items-center justify-center gap-1.5 rounded-xl border px-2 py-2 text-[11.5px] font-semibold transition ${
+                      sentiment === "unsatisfied"
+                        ? "border-red-500/50 bg-red-500/15 text-red-700"
+                        : "border-neu-line/70 bg-neu-bg text-neu-ink hover:bg-white/60"
+                    }`}
+                  >
+                    <ThumbsDown className="h-3.5 w-3.5" />
+                    {t("খারাপ (Unsatisfied)", "Unsatisfied")}
+                  </button>
+                </div>
+
+                {sentiment ? (
+                  <>
+                    <div className="flex items-center justify-center gap-1">
+                      {[1, 2, 3, 4, 5].map((value) => (
+                        <button
+                          key={value}
+                          type="button"
+                          onClick={() => {
+                            setStars(value);
+                            setSentiment(value >= 3 ? "satisfied" : "unsatisfied");
+                          }}
+                          aria-label={`${value} star`}
+                          className="p-0.5"
+                        >
+                          <Star
+                            className={`h-5 w-5 transition ${
+                              value <= stars
+                                ? "fill-amber-400 text-amber-500"
+                                : "text-neu-line hover:text-amber-400"
+                            }`}
+                          />
+                        </button>
+                      ))}
+                    </div>
+                    <textarea
+                      value={comment}
+                      onChange={(e) => setComment(e.target.value)}
+                      rows={2}
+                      maxLength={500}
+                      placeholder={t("কোনো মন্তব্য থাকলে লিখুন (ঐচ্ছিক)…", "Optional comment…")}
+                      className="w-full resize-none rounded-xl border border-neu-line/70 bg-neu-bg px-2.5 py-1.5 text-[11.5px] text-neu-ink outline-none focus:border-neu-accent/60"
+                    />
+                    <button
+                      type="button"
+                      disabled={ratingBusy}
+                      onClick={() => void submitRating()}
+                      className="w-full rounded-xl bg-neu-accent py-2 text-[12px] font-semibold text-white transition hover:bg-neu-accent-strong disabled:opacity-50"
+                    >
+                      {ratingBusy ? t("সংরক্ষণ হচ্ছে…", "Saving…") : t("রেটিং পাঠান", "Submit rating")}
+                    </button>
+                  </>
+                ) : null}
+              </div>
+            )}
+
+            {/* Reopen button (within 20 minutes of closing) */}
+            {canReopenNow ? (
+              <div className="mt-2.5 border-t border-neu-line/50 pt-2.5">
+                <button
+                  type="button"
+                  disabled={reopening}
+                  onClick={() => void reopenChat()}
+                  className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-neu-accent/40 bg-neu-accent/10 py-2 text-[12px] font-semibold text-neu-accent-strong transition hover:bg-neu-accent/20 disabled:opacity-50"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  {reopening
+                    ? t("চালু হচ্ছে…", "Reopening…")
+                    : t("আবার কথা বলুন (Open chat again)", "Open chat again")}
+                </button>
+                <p className="mt-1 flex items-center justify-center gap-1 text-[10px] text-neu-faint">
+                  <Clock className="h-2.5 w-2.5" />
+                  {t(
+                    `${reopenMinutesLeft} মিনিটের মধ্যে এই চ্যাটটি পুনরায় চালু করতে পারবেন`,
+                    `You can reopen this chat for ${reopenMinutesLeft} more min`
+                  )}
+                </p>
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+
         {chat && chat.status !== "closed" && chat.messages.length > 0 ? (
           <p className="flex items-center justify-center gap-1 pt-0.5 text-[10.5px] text-neu-faint">
             <ShieldCheck className="h-3 w-3" aria-hidden />
@@ -302,7 +588,7 @@ export function LiveChatPanel({
         </p>
       ) : null}
 
-      {/* composer — lives solely inside this live chat view */}
+      {/* composer — live chat sends normally; closed chat allows starting a fresh chat */}
       <div className="border-t border-neu-line/60 p-2.5">
         <div className="flex items-end gap-1.5">
           <textarea
@@ -318,7 +604,11 @@ export function LiveChatPanel({
             rows={1}
             maxLength={2000}
             id="ba-chat-input"
-            placeholder={t("আপনার প্রশ্ন লিখুন…", "Type your question…")}
+            placeholder={
+              chat?.status === "closed"
+                ? t("নতুন চ্যাট শুরু করতে লিখুন…", "Write to start a new chat…")
+                : t("আপনার প্রশ্ন লিখুন…", "Type your question…")
+            }
             className="max-h-24 min-h-9 flex-1 resize-none rounded-xl border border-neu-line/70 bg-neu-bg px-3 py-2 text-[12.5px] text-neu-ink outline-none focus:border-neu-accent/60"
           />
           <button

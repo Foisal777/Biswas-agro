@@ -130,6 +130,7 @@ const CHAIN_FILES = [
   "38_bd_districts_and_cms_fixes.sql",
   "39_blog_english.sql",
   "40_security_audit_hardening.sql",
+  "41_chat_ratings_reopen_and_lookup.sql",
 ];
 
 export { CHAIN_FILES };
