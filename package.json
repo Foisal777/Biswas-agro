@@ -46,12 +46,12 @@
     "leaflet": "^1.9.4",
     "lucide-react": "^0.460.0",
     "maplibre-gl": "^6.19.0",
-    "next": "^15.5.29",
+    "next": "^15.5.31",
     "qrcode": "^1.5.4",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "react-leaflet": "^5.0.0",
-    "zod": "^3.23.8"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.5.17",
@@ -59,14 +59,21 @@
     "@types/leaflet": "^1.9.22",
     "@types/node": "^22.9.0",
     "@types/qrcode": "^1.5.6",
-    "@types/react": "^19.0.0",
+    "@types/react": "^19.3.0",
     "@types/react-dom": "^19.0.0",
     "autoprefixer": "^10.4.20",
     "eslint": "^8.57.1",
-    "eslint-config-next": "^15.5.29",
-    "postcss": "^8.4.49",
+    "eslint-config-next": "^15.5.31",
+    "postcss": "^8.5.35",
     "tailwindcss": "^3.4.15",
     "typescript": "^5.6.3"
+  },
+  "overrides": {
+    "cross-spawn": "^7.1.2",
+    "postcss": "^8.5.35",
+    "@typescript-eslint/typescript-estree": {
+      "minimatch": "^11.0.19"
+    }
   },
   "engines": {
     "node": ">=22"
