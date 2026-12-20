@@ -20,6 +20,7 @@ import { useAuth } from "@/components/auth/auth-provider";
 import { useLocale } from "@/lib/locale";
 import { useToast } from "@/lib/toast";
 import { ADMIN_BASE } from "@/lib/paths";
+import { hasPanelShortcut, isStaffRole, userPanelLabel } from "@/lib/permissions";
 
 /* ==========================================================================
    UserMenu — the header avatar dropdown
@@ -109,6 +110,10 @@ export function UserMenu({ premium = false }: { premium?: boolean }) {
 
   /* ---------------------------------------------------------- logged in */
   const initial = (user.name ?? user.email ?? "U").trim().charAt(0).toUpperCase();
+  const showPanel =
+    isStaffRole(user.role, user.customRole) &&
+    (user.canAccessPanel ?? hasPanelShortcut(user.role, user.customRole));
+  const panel = showPanel ? userPanelLabel(user) : null;
 
   return (
     <div ref={ref} className="relative">
@@ -179,9 +184,10 @@ export function UserMenu({ premium = false }: { premium?: boolean }) {
             ))}
           </div>
 
-          {/* Admin-only shortcut. Ordinary customers never see this row, so the
-              panel URL is still not advertised anywhere public. */}
-          {user.role === "admin" ? (
+          {/* Team-only shortcut — named for the signed-in role / custom designation
+              (অ্যাডমিন প্যানেল, ম্যানেজার প্যানেল, স্টাফ প্যানেল, ডেলিভারি ম্যান প্যানেল, …).
+              Ordinary customers never see this row, so the panel URL stays private. */}
+          {panel ? (
             <div className="border-t border-neu-line/50 py-1">
               <Link
                 href={ADMIN_BASE}
@@ -190,7 +196,7 @@ export function UserMenu({ premium = false }: { premium?: boolean }) {
                 className="flex min-h-[38px] items-center gap-2.5 rounded-2xl px-3 py-2 text-[12.5px] font-semibold text-neu-accent-strong transition hover:bg-neu-accent-soft/70"
               >
                 <ShieldCheck className="h-3.5 w-3.5" />
-                {t("অ্যাডমিন প্যানেল", "Admin panel")}
+                {t(panel.bn, panel.en)}
               </Link>
             </div>
           ) : null}
