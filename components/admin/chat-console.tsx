@@ -234,7 +234,7 @@ export function ChatConsole({
   return (
     <div className="grid gap-4 lg:grid-cols-[22rem_1fr]">
       {/* ── LEFT: the queue ─────────────────────────────────────────────── */}
-      <section className="card overflow-hidden">
+      <section className="card flex flex-col overflow-hidden">
         <header className="border-b border-neu-line/60 px-4 py-3">
           <div className="flex items-center justify-between gap-2">
             <h2 className="flex items-center gap-2 text-[14px] font-bold text-neu-ink">
@@ -303,7 +303,7 @@ export function ChatConsole({
           ) : null}
         </header>
 
-        <ul className="max-h-[70vh] divide-y divide-neu-line/50 overflow-y-auto">
+        <ul className="scroll-chain-y min-h-0 max-h-[42vh] divide-y divide-neu-line/50 overflow-y-auto lg:max-h-[calc(100dvh-16rem)]">
           {loading ? (
             <li className="px-4 py-6 text-center text-[12px] text-neu-muted">লোড হচ্ছে…</li>
           ) : chats.length === 0 ? (
@@ -391,7 +391,7 @@ export function ChatConsole({
       </section>
 
       {/* ── RIGHT: the conversation ─────────────────────────────────────── */}
-      <section className="card flex min-h-[28rem] flex-col overflow-hidden">
+      <section className="card flex h-[min(78dvh,44rem)] min-h-[26rem] flex-col overflow-hidden lg:h-[calc(100dvh-8.5rem)]">
         {!active ? (
           <div className="grid flex-1 place-items-center px-6 py-16 text-center text-[12.5px] text-neu-muted">
             বাঁ দিক থেকে একটি চ্যাট বেছে নিন।
@@ -516,7 +516,7 @@ export function ChatConsole({
               ) : null}
             </header>
 
-            <div ref={scroller} className="flex-1 space-y-2.5 overflow-y-auto px-4 py-4">
+            <div ref={scroller} className="scroll-chain-y min-h-0 flex-1 space-y-2.5 overflow-y-auto px-4 py-4">
               {messages.map((m) =>
                 (m.is_system ?? m.system) ? (
                   <p key={m.id} className="text-center text-[10.5px] text-neu-faint">

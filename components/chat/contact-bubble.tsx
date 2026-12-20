@@ -14,7 +14,7 @@ const LiveChatPanel = dynamic(
   {
     ssr: false,
     loading: () => (
-      <div className="grid min-h-[16rem] place-items-center px-4 py-8 text-[12.5px] text-neu-muted">
+      <div className="grid h-[16rem] place-items-center px-4 py-6 text-[12.5px] text-neu-muted">
         চ্যাট লোড হচ্ছে…
       </div>
     ),
@@ -116,6 +116,92 @@ export function ContactBubble({ openChatRequest = 0 }: { openChatRequest?: numbe
     <>
       <BackToTop />
 
+      {/* Render the open dialog outside the z-40 bubble wrapper so its z-[65]
+          stacks cleanly above the sticky header (z-50) while staying beneath
+          cart drawer, search dropdown, notification bell (z-[80]) & mobile nav (z-[90]). */}
+      {open ? (
+        <div
+          role="dialog"
+          aria-label={view === "chat" ? t("লাইভ চ্যাট", "Live chat") : t("কথা বলুন", "Talk to us")}
+          className="print:hidden animate-fade-up fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-[65] max-h-[calc(100dvh-4.75rem)] overflow-hidden rounded-2xl border border-neu-line/70 bg-neu-bg shadow-2xl sm:inset-x-auto sm:bottom-20 sm:right-4 sm:w-[22rem] sm:max-h-[calc(100dvh-6rem)]"
+        >
+          {view === "chat" ? (
+            <LiveChatPanel onBack={() => setView("menu")} onClose={closePanel} />
+          ) : (
+            <>
+              {/* header */}
+              <div className="flex items-start justify-between gap-2 border-b border-neu-line/60 bg-neu-sunken/40 px-3.5 py-3">
+                <div className="min-w-0">
+                  <p className="flex items-center gap-1.5 text-[13px] font-bold text-neu-ink">
+                    <Headset className="h-4 w-4 text-neu-accent" aria-hidden />
+                    {t("কথা বলুন", "Talk to us")}
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-neu-muted">
+                    {t("সত্যিকারের মানুষ উত্তর দেন", "A real person replies")} · {t(store.hours_bn, store.hours_en)}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={closePanel}
+                  aria-label={t("বন্ধ করুন", "Close")}
+                  className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-neu-muted hover:bg-neu-line/40"
+                >
+                  <X className="h-4 w-4" aria-hidden />
+                </button>
+              </div>
+
+              {/* Live agent entry — opens dedicated in-widget chat view */}
+              <div className="flex items-center justify-between gap-2 border-b border-neu-line/60 bg-leaf-500/[0.07] px-3.5 py-3">
+                <span className="flex items-center gap-1.5 text-[12px] font-semibold text-neu-ink">
+                  <span className="relative flex h-2 w-2 shrink-0" aria-hidden>
+                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#25D366]/70" />
+                    <span className="relative inline-flex h-2 w-2 rounded-full bg-[#25D366]" />
+                  </span>
+                  {t("লাইভ প্রতিনিধি এখন অনলাইনে", "A live agent is online")}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setView("chat")}
+                  className="shrink-0 rounded-full bg-neu-accent px-3 py-1.5 text-[11.5px] font-bold text-white transition hover:bg-neu-accent-strong"
+                >
+                  {t("সরাসরি কথা বলুন", "Talk live")}
+                </button>
+              </div>
+
+              {/* Direct call and WhatsApp */}
+              <div className="grid grid-cols-2 gap-2.5 p-3.5">
+                <a
+                  href={`tel:${store.phone}`}
+                  className="rounded-xl border border-neu-line/70 px-3 py-2.5 transition hover:border-neu-accent/50"
+                >
+                  <span className="flex items-center gap-1.5 text-[10.5px] font-semibold text-neu-muted">
+                    <Phone className="h-3.5 w-3.5 text-neu-accent" aria-hidden />
+                    {t("সরাসরি কল", "Call")}
+                  </span>
+                  <span className="mt-1 block truncate text-[12.5px] font-bold tabular-nums text-neu-ink">
+                    {store.phone_display}
+                  </span>
+                </a>
+                <a
+                  href={waLink}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="rounded-xl border border-neu-line/70 px-3 py-2.5 transition hover:border-[#25D366]/60"
+                >
+                  <span className="flex items-center gap-1.5 text-[10.5px] font-semibold text-neu-muted">
+                    <MessageCircle className="h-3.5 w-3.5 text-[#15803d]" aria-hidden />
+                    {t("হোয়াটসঅ্যাপ", "WhatsApp")}
+                  </span>
+                  <span className="mt-1 block truncate text-[12.5px] font-bold tabular-nums text-neu-ink">
+                    {store.phone_display}
+                  </span>
+                </a>
+              </div>
+            </>
+          )}
+        </div>
+      ) : null}
+
       <div
         className="print:hidden fixed z-40 flex flex-col items-end gap-2"
         style={
@@ -128,89 +214,6 @@ export function ContactBubble({ openChatRequest = 0 }: { openChatRequest?: numbe
               }
         }
       >
-        {open ? (
-          <div
-            role="dialog"
-            aria-label={view === "chat" ? t("লাইভ চ্যাট", "Live chat") : t("কথা বলুন", "Talk to us")}
-            className="animate-fade-up fixed inset-x-3 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-50 overflow-hidden rounded-2xl border border-neu-line/70 bg-neu-bg shadow-2xl sm:inset-x-auto sm:bottom-20 sm:right-4 sm:w-[22.5rem]"
-          >
-            {view === "chat" ? (
-              <LiveChatPanel onBack={() => setView("menu")} onClose={closePanel} />
-            ) : (
-              <>
-                {/* header */}
-                <div className="flex items-start justify-between gap-2 border-b border-neu-line/60 bg-neu-sunken/40 px-3.5 py-3">
-                  <div className="min-w-0">
-                    <p className="flex items-center gap-1.5 text-[13px] font-bold text-neu-ink">
-                      <Headset className="h-4 w-4 text-neu-accent" aria-hidden />
-                      {t("কথা বলুন", "Talk to us")}
-                    </p>
-                    <p className="mt-0.5 text-[11px] text-neu-muted">
-                      {t("সত্যিকারের মানুষ উত্তর দেন", "A real person replies")} · {t(store.hours_bn, store.hours_en)}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={closePanel}
-                    aria-label={t("বন্ধ করুন", "Close")}
-                    className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-neu-muted hover:bg-neu-line/40"
-                  >
-                    <X className="h-4 w-4" aria-hidden />
-                  </button>
-                </div>
-
-                {/* Live agent entry — opens dedicated in-widget chat view */}
-                <div className="flex items-center justify-between gap-2 border-b border-neu-line/60 bg-leaf-500/[0.07] px-3.5 py-3">
-                  <span className="flex items-center gap-1.5 text-[12px] font-semibold text-neu-ink">
-                    <span className="relative flex h-2 w-2 shrink-0" aria-hidden>
-                      <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#25D366]/70" />
-                      <span className="relative inline-flex h-2 w-2 rounded-full bg-[#25D366]" />
-                    </span>
-                    {t("লাইভ প্রতিনিধি এখন অনলাইনে", "A live agent is online")}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setView("chat")}
-                    className="shrink-0 rounded-full bg-neu-accent px-3 py-1.5 text-[11.5px] font-bold text-white transition hover:bg-neu-accent-strong"
-                  >
-                    {t("সরাসরি কথা বলুন", "Talk live")}
-                  </button>
-                </div>
-
-                {/* Direct call and WhatsApp */}
-                <div className="grid grid-cols-2 gap-2.5 p-3.5">
-                  <a
-                    href={`tel:${store.phone}`}
-                    className="rounded-xl border border-neu-line/70 px-3 py-2.5 transition hover:border-neu-accent/50"
-                  >
-                    <span className="flex items-center gap-1.5 text-[10.5px] font-semibold text-neu-muted">
-                      <Phone className="h-3.5 w-3.5 text-neu-accent" aria-hidden />
-                      {t("সরাসরি কল", "Call")}
-                    </span>
-                    <span className="mt-1 block truncate text-[12.5px] font-bold tabular-nums text-neu-ink">
-                      {store.phone_display}
-                    </span>
-                  </a>
-                  <a
-                    href={waLink}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="rounded-xl border border-neu-line/70 px-3 py-2.5 transition hover:border-[#25D366]/60"
-                  >
-                    <span className="flex items-center gap-1.5 text-[10.5px] font-semibold text-neu-muted">
-                      <MessageCircle className="h-3.5 w-3.5 text-[#15803d]" aria-hidden />
-                      {t("হোয়াটসঅ্যাপ", "WhatsApp")}
-                    </span>
-                    <span className="mt-1 block truncate text-[12.5px] font-bold tabular-nums text-neu-ink">
-                      {store.phone_display}
-                    </span>
-                  </a>
-                </div>
-              </>
-            )}
-          </div>
-        ) : null}
-
         <div className={`items-center gap-2 ${open ? "hidden sm:flex" : "flex"}`}>
           {!open ? (
             <span className="pointer-events-none hidden rounded-full border border-neu-line/70 bg-neu-bg/95 px-3 py-1.5 text-[11px] font-semibold text-neu-ink shadow-lg sm:block">
