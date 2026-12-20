@@ -28,6 +28,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/components/auth/auth-provider";
 import { nav } from "@/lib/site";
+import { hasPanelShortcut, isStaffRole, userPanelLabel } from "@/lib/permissions";
 import { useCart } from "@/lib/cart";
 import { useLocale } from "@/lib/locale";
 import { ADMIN_BASE } from "@/lib/paths";
@@ -530,14 +531,20 @@ export function MobileNav({
                   label={t("উইশলিস্ট", "Wishlist")}
                   delay={delay()}
                 />
-                {user.role === "admin" ? (
-                  <AccountLink
-                    href={ADMIN_BASE}
-                    onNavigate={onClose}
-                    Icon={ShieldCheck}
-                    label={t("অ্যাডমিন প্যানেল", "Admin panel")}
-                    delay={delay()}
-                  />
+                {isStaffRole(user.role, user.customRole) &&
+                (user.canAccessPanel ?? hasPanelShortcut(user.role, user.customRole)) ? (
+                  (() => {
+                    const panel = userPanelLabel(user);
+                    return (
+                      <AccountLink
+                        href={ADMIN_BASE}
+                        onNavigate={onClose}
+                        Icon={ShieldCheck}
+                        label={t(panel.bn, panel.en)}
+                        delay={delay()}
+                      />
+                    );
+                  })()
                 ) : null}
                 <button
                   type="button"

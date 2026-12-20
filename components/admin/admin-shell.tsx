@@ -46,6 +46,7 @@ import type { SessionUser } from "@/lib/session";
 import {
   can,
   roleLabelBn,
+  userPanelLabel,
   type CustomRoleRecord,
   type Permission,
   type RolePermissionOverrides,
@@ -349,7 +350,7 @@ export function AdminShell({
                 <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-red-600" aria-hidden />
               ) : null}
             </button>
-            <p className="text-[13px] font-semibold text-neu-ink">অ্যাডমিন প্যানেল</p>
+            <p className="text-[13px] font-semibold text-neu-ink">{userPanelLabel(user, customRoles).bn}</p>
             {/* A local stand-in session must never look like a real login. */}
             {devMode ? (
               <span

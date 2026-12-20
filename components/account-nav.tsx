@@ -2,8 +2,11 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Bell, Heart, Layers, LifeBuoy, LogOut, MapPin, Package, Repeat, ShieldCheck, Sparkles, Store, User, Wallet } from "lucide-react";
+import { Bell, Heart, Layers, LayoutDashboard, LifeBuoy, LogOut, MapPin, Package, Repeat, ShieldCheck, Sparkles, Store, User, Wallet } from "lucide-react";
 import { useLocale } from "@/lib/locale";
+import { ADMIN_BASE } from "@/lib/paths";
+import { isStaffRole } from "@/lib/permissions";
+import type { UserRole } from "@/lib/types";
 
 const links = [
   { href: "/account", labelBn: "ড্যাশবোর্ড", labelEn: "Dashboard", Icon: User },
@@ -22,13 +25,28 @@ const links = [
 
 const SELLER_LINK = { href: "/seller", labelBn: "সেলার ড্যাশবোর্ড", labelEn: "Seller dashboard", Icon: Store };
 
-export function AccountNav({ isSeller = false }: { isSeller?: boolean }) {
+export function AccountNav({
+  isSeller = false,
+  panelLink = null,
+  role,
+  customRole = null,
+}: {
+  isSeller?: boolean;
+  panelLink?: { bn: string; en: string } | null;
+  role?: UserRole | null;
+  customRole?: string | null;
+}) {
   const pathname = usePathname();
   const router = useRouter();
   const { t } = useLocale();
 
-  // Sellers get a direct door to /seller — every other entry here is /account/*.
-  const items = isSeller ? [links[0], SELLER_LINK, ...links.slice(1)] : links;
+  // Sellers get /seller; team members (admin/manager/staff/custom roles) get their role-named panel link.
+  const canShowPanel = Boolean(panelLink) && isStaffRole(role, customRole);
+  const extras = [
+    ...(canShowPanel && panelLink ? [{ href: ADMIN_BASE, labelBn: panelLink.bn, labelEn: panelLink.en, Icon: LayoutDashboard }] : []),
+    ...(isSeller ? [SELLER_LINK] : []),
+  ];
+  const items = extras.length ? [links[0], ...extras, ...links.slice(1)] : links;
 
   async function signOut() {
     await fetch("/auth/signout", { method: "POST" });

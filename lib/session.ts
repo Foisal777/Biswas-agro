@@ -19,6 +19,11 @@ export type SessionUser = {
   /** Optional admin-created role slug from `public.custom_roles`. When set (and role !== 'admin'),
    *  permission checks evaluate against this custom role slug instead of the base role defaults. */
   customRole?: string | null;
+  /** Display labels for `customRole` (loaded from `public.custom_roles`). */
+  customRoleLabelBn?: string | null;
+  customRoleLabelEn?: string | null;
+  /** True when this account may open the management panel (/foisal). */
+  canAccessPanel?: boolean;
   avatarUrl?: string | null;
   /** profiles.is_seller — has a seller application (any status). Drives the
    *  "সেলার ড্যাশবোর্ড" entry in the header menu. */

@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { AuthContext, useAuth, type AuthState } from "@/components/auth/auth-context";
 import { isSupabasePublicConfigured } from "@/lib/env";
-import type { SessionUser } from "@/lib/session";
+import { hasPanelShortcut } from "@/lib/permissions";
+import { normalizeCustomRole, normalizeRole, type SessionUser } from "@/lib/session";
 
 /* ==========================================================================
    AuthProvider — one source of truth for "who is signed in" in the browser
@@ -23,6 +24,7 @@ type ProfileRow = {
   phone: string | null;
   avatar_url: string | null;
   role: string | null;
+  custom_role?: string | null;
   is_seller?: boolean | null;
 };
 
@@ -93,26 +95,66 @@ export function AuthProvider({
     try {
       const { createClient } = await import("@/lib/supabase/client");
       const supabase = createClient();
-      const { data } = await supabase
+      let { data, error } = await supabase
         .from("profiles")
-        .select("id, full_name, phone, avatar_url, role, is_seller")
+        .select("id, full_name, phone, avatar_url, role, custom_role, is_seller")
         .eq("id", authUser.id)
         .maybeSingle<ProfileRow>();
 
+      /* Retry without custom_role on older schemas missing that column. */
+      if (error) {
+        const retry = await supabase
+          .from("profiles")
+          .select("id, full_name, phone, avatar_url, role, is_seller")
+          .eq("id", authUser.id)
+          .maybeSingle<ProfileRow>();
+        data = retry.data;
+        error = retry.error;
+      }
+
       if (!data) return fallback;
 
-      const role = data.role;
+      const resolvedRole = normalizeRole(data.role);
+      const customRole = resolvedRole === "admin" ? null : normalizeCustomRole(data.custom_role);
+      let customRoleLabelBn: string | null = null;
+      let customRoleLabelEn: string | null = null;
+
+      /* Only team members with a custom designation pay for this single-row lookup. */
+      if (customRole) {
+        try {
+          type UntypedLookup = {
+            from: (table: string) => {
+              select: (cols: string) => {
+                eq: (col: string, val: string) => {
+                  maybeSingle: <T>() => Promise<{ data: T | null }>;
+                };
+              };
+            };
+          };
+          const { data: cr } = await (supabase as unknown as UntypedLookup)
+            .from("custom_roles")
+            .select("label_bn, label_en")
+            .eq("slug", customRole)
+            .maybeSingle<{ label_bn?: string | null; label_en?: string | null }>();
+          customRoleLabelBn = cr?.label_bn ?? null;
+          customRoleLabelEn = cr?.label_en ?? null;
+        } catch {
+          /* fall back to slug formatting if custom_roles is unavailable */
+        }
+      }
+
       return {
         id: authUser.id,
         name: data.full_name ?? fallback.name,
         email: authUser.email ?? null,
         phone: data.phone ?? null,
-        role:
-          role === "admin" || role === "manager" || role === "staff" || role === "seller" || role === "premium"
-            ? role
-            : "customer",
+        role: resolvedRole,
+        customRole,
+        customRoleLabelBn,
+        customRoleLabelEn,
+        canAccessPanel: hasPanelShortcut(resolvedRole, customRole),
         avatarUrl: data.avatar_url ?? null,
-        isSeller: Boolean(data.is_seller) || role === "seller",
+        isSeller: Boolean(data.is_seller) || resolvedRole === "seller",
       } satisfies SessionUser;
     } catch {
       return fallback;

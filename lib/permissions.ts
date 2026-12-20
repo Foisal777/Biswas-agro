@@ -289,6 +289,83 @@ export function roleLabelBn(
   }
 }
 
+/** English label for the role — matches `roleLabelBn`. */
+export function roleLabelEn(
+  role: UserRole | string,
+  customRole?: string | null,
+  customRoles?: readonly CustomRoleRecord[]
+): string {
+  const formatSlug = (slug: string) =>
+    slug
+      .split("_")
+      .filter(Boolean)
+      .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+      .join(" ");
+
+  if (customRole) {
+    const match = customRoles?.find((r) => r.slug === customRole);
+    if (match) return match.label_en ?? match.label_bn;
+    return formatSlug(customRole);
+  }
+  const directCustom = customRoles?.find((r) => r.slug === role);
+  if (directCustom) return directCustom.label_en ?? directCustom.label_bn;
+  switch (role) {
+    case "admin":
+      return "Admin";
+    case "manager":
+      return "Manager";
+    case "staff":
+      return "Staff";
+    case "seller":
+      return "Seller";
+    case "premium":
+      return "Premium";
+    default:
+      return "Customer";
+  }
+}
+
+/** True for built-in team roles (`admin`, `manager`, `staff`) and any custom team role.
+ *  Plain customers, premium subscribers, and default sellers (who use `/seller`) return false. */
+export function hasPanelShortcut(
+  role: UserRole | null | undefined,
+  customRole?: string | null
+): boolean {
+  if (role && STAFF_ROLES.includes(role)) return true;
+  return Boolean(customRole && isValidRoleSlug(customRole));
+}
+
+/** Localized panel title matching the account's role / custom designation.
+ *  Examples: "অ্যাডমিন প্যানেল", "ম্যানেজার প্যানেল", "স্টাফ প্যানেল", "ডেলিভারি ম্যান প্যানেল". */
+export function panelLabel(
+  role: UserRole | string,
+  customRole?: string | null,
+  customRoles?: readonly CustomRoleRecord[]
+): { bn: string; en: string } {
+  const bnRole = roleLabelBn(role, customRole, customRoles);
+  const enRole = roleLabelEn(role, customRole, customRoles);
+  return {
+    bn: `${bnRole} প্যানেল`,
+    en: `${enRole} panel`,
+  };
+}
+
+/** Resolve the panel title directly from a `SessionUser` (using hydrated custom-role
+ *  labels when present, or looking up `customRoles` on the server). */
+export function userPanelLabel(
+  user: SessionUser,
+  customRoles?: readonly CustomRoleRecord[]
+): { bn: string; en: string } {
+  if (user.customRole && user.customRoleLabelBn) {
+    const enRole = user.customRoleLabelEn ?? user.customRoleLabelBn;
+    return {
+      bn: `${user.customRoleLabelBn} প্যানেল`,
+      en: `${enRole} panel`,
+    };
+  }
+  return panelLabel(user.role, user.customRole, customRoles);
+}
+
 /** Human-readable description shown in the role picker. */
 export const ROLE_DESCRIPTIONS: { role: UserRole; label: string; hint: string }[] = [
   { role: "seller", label: "সেলার", hint: "অ্যাডমিন যে অনুমতি দেবেন শুধু সেগুলোই (ডিফল্টে বন্ধ)" },
