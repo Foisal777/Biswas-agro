@@ -1,4 +1,4 @@
-import { REMOTE_IMAGES } from "@/lib/remote-images";
+import { REMOTE_IMAGES, normalizeImage } from "@/lib/remote-images";
 import type { Metadata } from "next";
 import { site } from "./site";
 import type { StoreSettings } from "./store-info-model";
@@ -26,6 +26,102 @@ export function absoluteUrl(path = "/"): string {
   if (!path || path === "/") return `${base}/`;
   const clean = path.startsWith("/") ? path : `/${path}`;
   return `${base}${clean}`;
+}
+
+/**
+ * Valid absolute http(s) image URL for JSON-LD, OpenGraph, and Twitter cards.
+ * - Normalises legacy /images/* seed paths to live remote URLs.
+ * - Leaves existing http(s) URLs intact instead of double-prefixing site.url.
+ * - Drops malformed URLs and non-http(s) schemes (data:, javascript:, etc.).
+ */
+export function absoluteImageUrl(src: string | null | undefined): string | undefined {
+  const normalised = normalizeImage(src);
+  if (!normalised) return undefined;
+
+  let candidate: string;
+  if (/^https?:\/\//i.test(normalised)) {
+    candidate = normalised;
+  } else if (normalised.startsWith("//")) {
+    candidate = `https:${normalised}`;
+  } else if (/^[a-z][a-z0-9+.-]*:/i.test(normalised)) {
+    return undefined;
+  } else {
+    candidate = absoluteUrl(normalised);
+  }
+
+  try {
+    const parsed = new URL(candidate);
+    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return undefined;
+    return parsed.toString();
+  } catch {
+    return undefined;
+  }
+}
+
+export type DeliveryRates = {
+  inside_dhaka: number;
+  outside_dhaka: number;
+  free_over: number;
+};
+
+/**
+ * Return policy aligned with /policies/refund (24-hour reporting window for
+ * damaged, wrong or short-weight goods, refunded with no return fee).
+ */
+export function merchantReturnPolicyLd() {
+  return {
+    "@type": "MerchantReturnPolicy",
+    applicableCountry: "BD",
+    returnPolicyCategory: "https://schema.org/MerchantReturnFiniteReturnWindow",
+    merchantReturnDays: 1,
+    returnMethod: "https://schema.org/ReturnByMail",
+    returnFees: "https://schema.org/FreeReturn",
+    merchantReturnLink: absoluteUrl("/policies/refund"),
+  };
+}
+
+/**
+ * Nationwide shipping details derived from the admin-managed delivery settings.
+ * Omits addressRegion because Google Search only supports subdivisions for
+ * US, AU and JP; uses maxValue when inside/outside Dhaka rates differ.
+ */
+export function shippingDetailsLd(price: number, delivery: DeliveryRates) {
+  const isFree =
+    Number.isFinite(delivery.free_over) && delivery.free_over > 0 && price >= delivery.free_over;
+  const inside = Number.isFinite(delivery.inside_dhaka) && delivery.inside_dhaka >= 0 ? delivery.inside_dhaka : 0;
+  const outside = Number.isFinite(delivery.outside_dhaka) && delivery.outside_dhaka >= 0 ? delivery.outside_dhaka : 0;
+  const minRate = Math.min(inside, outside);
+  const maxRate = Math.max(inside, outside);
+
+  const shippingRate = isFree
+    ? { "@type": "MonetaryAmount", value: 0, currency: "BDT" }
+    : minRate === maxRate
+      ? { "@type": "MonetaryAmount", value: maxRate, currency: "BDT" }
+      : { "@type": "MonetaryAmount", maxValue: maxRate, currency: "BDT" };
+
+  return {
+    "@type": "OfferShippingDetails",
+    shippingRate,
+    shippingDestination: {
+      "@type": "DefinedRegion",
+      addressCountry: "BD",
+    },
+    deliveryTime: {
+      "@type": "ShippingDeliveryTime",
+      handlingTime: {
+        "@type": "QuantitativeValue",
+        minValue: 0,
+        maxValue: 1,
+        unitCode: "DAY",
+      },
+      transitTime: {
+        "@type": "QuantitativeValue",
+        minValue: 0,
+        maxValue: 3,
+        unitCode: "DAY",
+      },
+    },
+  };
 }
 
 /** Trim a description to the ~155-160 characters Google renders. */
@@ -110,7 +206,7 @@ export function dynamicAlternates(path: string) {
 export function pageMetadata(seo: PageSeo): Metadata {
   const canonical = absoluteUrl(seo.path);
   const description = clampDescription(seo.description);
-  const image = seo.image ? (seo.image.startsWith("http") ? seo.image : `${site.url}${seo.image}`) : REMOTE_IMAGES.vegetables;
+  const image = absoluteImageUrl(seo.image) ?? REMOTE_IMAGES.vegetables;
   const languages = seo.noindex
     ? undefined
     : {
@@ -165,6 +261,47 @@ export function jsonLdScript(data: unknown): string {
   return JSON.stringify(data).replace(/</g, "\\u003c");
 }
 
+function isPallabiMirpur(address: string): boolean {
+  return /pallabi|পল্লবী|mirpur|মিরপুর/i.test(address);
+}
+
+function postalAddressFrom(store: StoreSettings) {
+  const streetAddress = store.address_en || store.address_bn;
+  return {
+    "@type": "PostalAddress",
+    streetAddress,
+    addressLocality: "Dhaka",
+    addressRegion: "Dhaka",
+    ...(isPallabiMirpur(streetAddress) ? { postalCode: "1221" } : {}),
+    addressCountry: "BD",
+  };
+}
+
+function openingHoursFrom(store: StoreSettings) {
+  const is24h = /24|২৪/.test(`${store.hours_en} ${store.hours_bn}`);
+  return [
+    {
+      "@type": "OpeningHoursSpecification",
+      dayOfWeek: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
+      opens: is24h ? "00:00" : "07:00",
+      closes: is24h ? "23:59" : "22:00",
+    },
+  ];
+}
+
+function cleanSameAs(urls?: string[]): string[] {
+  const raw = urls?.length
+    ? urls
+    : [site.social.facebook, site.social.youtube, site.social.instagram];
+  return Array.from(
+    new Set(
+      raw
+        .map((value) => value.trim())
+        .filter((value) => /^https?:\/\//i.test(value))
+    )
+  );
+}
+
 export const organizationLd = {
   "@context": "https://schema.org",
   "@type": "Organization",
@@ -187,13 +324,14 @@ export const organizationLd = {
   email: site.email,
   address: {
     "@type": "PostalAddress",
-    streetAddress: "House 12, Road 7, Dhanmondi",
+    streetAddress: "Mirpur (Pallabi), Dhaka",
     addressLocality: "Dhaka",
-    postalCode: "1209",
+    postalCode: "1221",
     addressRegion: "Dhaka",
     addressCountry: "BD",
   },
-  sameAs: [site.social.facebook, site.social.youtube, site.social.instagram],
+  sameAs: cleanSameAs(),
+  hasMerchantReturnPolicy: merchantReturnPolicyLd(),
   contactPoint: [
     {
       "@type": "ContactPoint",
@@ -205,23 +343,49 @@ export const organizationLd = {
   ],
 };
 
+/** Organization structured data built from live admin contact & social settings. */
+export function organizationLdFrom(store: StoreSettings, sameAsUrls?: string[]) {
+  const validSameAs = cleanSameAs(sameAsUrls);
+  return {
+    ...organizationLd,
+    name: store.name,
+    alternateName: store.name_en || site.nameEn,
+    telephone: store.phone,
+    email: store.email,
+    address: postalAddressFrom(store),
+    ...(validSameAs.length ? { sameAs: validSameAs } : {}),
+    hasMerchantReturnPolicy: merchantReturnPolicyLd(),
+    contactPoint: [
+      {
+        "@type": "ContactPoint",
+        telephone: store.phone,
+        contactType: "customer support",
+        areaServed: "BD",
+        availableLanguage: ["bn", "en"],
+      },
+    ],
+  };
+}
+
 /**
  * The store's structured data, built from the admin-managed contact block so
  * Google is told the same phone number and address the customer reads on the
  * page. Kept as a function because the values now arrive at request time.
  */
 export function localBusinessLdFrom(store: StoreSettings) {
+  const addressText = `${store.address_en} ${store.address_bn}`;
+  const geo = isPallabiMirpur(addressText)
+    ? { "@type": "GeoCoordinates", latitude: 23.825, longitude: 90.3694 }
+    : undefined;
+  const { geo: _defaultGeo, ...base } = localBusinessLd;
   return {
-    ...localBusinessLd,
+    ...base,
     name: store.name,
     telephone: store.phone,
     email: store.email,
-    address: {
-      "@type": "PostalAddress",
-      streetAddress: store.address_en || store.address_bn,
-      addressLocality: "Dhaka",
-      addressCountry: "BD",
-    },
+    openingHoursSpecification: openingHoursFrom(store),
+    address: postalAddressFrom(store),
+    ...(geo ? { geo } : {}),
   };
 }
 
@@ -240,18 +404,19 @@ export const localBusinessLd = {
     {
       "@type": "OpeningHoursSpecification",
       dayOfWeek: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
-      opens: "07:00",
-      closes: "22:00",
+      opens: "00:00",
+      closes: "23:59",
     },
   ],
   address: {
     "@type": "PostalAddress",
-    streetAddress: "House 12, Road 7, Dhanmondi",
+    streetAddress: "Mirpur (Pallabi), Dhaka",
     addressLocality: "Dhaka",
-    postalCode: "1209",
+    postalCode: "1221",
+    addressRegion: "Dhaka",
     addressCountry: "BD",
   },
-  geo: { "@type": "GeoCoordinates", latitude: 23.7461, longitude: 90.3742 },
+  geo: { "@type": "GeoCoordinates", latitude: 23.825, longitude: 90.3694 },
   areaServed: { "@type": "Country", name: "Bangladesh" },
   parentOrganization: { "@id": `${site.url}/#organization` },
 };

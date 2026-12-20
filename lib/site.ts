@@ -19,16 +19,16 @@ export const site = {
   phoneDisplay: "০১৭০৩-৫০০৫১৮",
   whatsapp: process.env.NEXT_PUBLIC_WHATSAPP || "8801703500518",
   email: "support@bishwasagro.com",
-  addressBn: "হাউজ ১২, রোড ৭, ধানমন্ডি, ঢাকা ১২০৯, বাংলাদেশ",
-  addressEn: "House 12, Road 7, Dhanmondi, Dhaka 1209, Bangladesh",
-  hoursBn: "প্রতিদিন সকাল ৭টা — রাত ১০টা",
+  addressBn: "মিরপুর (পল্লবী), ঢাকা ১২২১, বাংলাদেশ",
+  addressEn: "Mirpur (Pallabi), Dhaka 1221, Bangladesh",
+  hoursBn: "২৪ ঘণ্টা",
   social: {
     facebook: "https://facebook.com/bishwasagro",
     youtube: "https://youtube.com/@bishwasagro",
     instagram: "https://instagram.com/bishwasagro",
   },
   mapEmbed:
-    "https://www.google.com/maps?q=Dhanmondi%2C%20Dhaka%2C%20Bangladesh&output=embed",
+    "https://www.google.com/maps?q=Pallabi%2C%20Mirpur%2C%20Dhaka%2C%20Bangladesh&output=embed",
 };
 
 export const nav = [

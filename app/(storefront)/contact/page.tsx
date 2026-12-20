@@ -12,7 +12,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return withSeo("/contact", {
     title: "যোগাযোগ",
     description:
-      "বিশ্বাস এগ্রোর সাথে যোগাযোগ করুন — ফোন, হোয়াটসঅ্যাপ, ইমেইল বা অফিসে। ঢাকা, ধানমন্ডি। সকাল ৭টা থেকে রাত ১০টা।",
+      "বিশ্বাস এগ্রোর সাথে যোগাযোগ করুন — ফোন, হোয়াটসঅ্যাপ, ইমেইল বা অফিসে। ঢাকা, মিরপুর (পল্লবী)। ২৪ ঘণ্টা খোলা।",
     alternates: alternatesFor("/contact"),
     openGraph: { title: "যোগাযোগ | বিশ্বাস এগ্রো", url: "/contact" },
   });

@@ -3,8 +3,6 @@ import {
   getBlogPosts,
   getCategories,
   getCombos,
-  getFarmers,
-  getPackages,
   getProducts,
 } from "@/lib/data";
 import { site } from "@/lib/site";
@@ -28,7 +26,7 @@ export const revalidate = 3600;
 const BASE = site.url.replace(/\/+$/, "");
 
 const STATIC_ROUTES: { path: string; priority: number; freq: MetadataRoute.Sitemap[number]["changeFrequency"] }[] = [
-  { path: "", priority: 1, freq: "daily" },
+  { path: "/", priority: 1, freq: "daily" },
   { path: "/products", priority: 0.95, freq: "daily" },
   { path: "/categories", priority: 0.9, freq: "weekly" },
   { path: "/combos", priority: 0.85, freq: "weekly" },
@@ -49,12 +47,10 @@ const STATIC_ROUTES: { path: string; priority: number; freq: MetadataRoute.Sitem
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const now = new Date();
 
-  const [categories, products, combos, packages, farmers, posts] = await Promise.all([
+  const [categories, products, combos, posts] = await Promise.all([
     getCategories().catch(() => []),
     getProducts({ limit: 500 }).catch(() => []),
     getCombos().catch(() => []),
-    getPackages().catch(() => []),
-    getFarmers().catch(() => []),
     getBlogPosts(100).catch(() => []),
   ]);
 
@@ -95,17 +91,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     });
   }
 
-  // Packages live on the single /subscription page as anchored sections; the
-  // anchor is included so Google can deep-link straight to a plan.
-  for (const pack of packages) {
-    entries.push({
-      url: `${BASE}/subscription#${pack.slug}`,
-      lastModified: now,
-      changeFrequency: "weekly",
-      priority: 0.55,
-    });
-  }
-
   // ── live farm pages (the farm directory's own rows have no slug, so the
   //    canonical farm URLs come from the live-farm source of truth)
   const farmSlugs = await getFarmSlugs();
@@ -115,16 +100,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       lastModified: now,
       changeFrequency: "weekly",
       priority: 0.7,
-    });
-  }
-
-  // ── team of farmers shown on /farm (no individual pages, anchor only)
-  if (farmers.length) {
-    entries.push({
-      url: `${BASE}/farm#farmers`,
-      lastModified: now,
-      changeFrequency: "monthly",
-      priority: 0.5,
     });
   }
 

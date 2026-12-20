@@ -43,7 +43,7 @@ import {
   FALLBACK_PACKAGES,
   FALLBACK_PRODUCTS,
 } from "./fallback-catalog";
-import { REMOTE_IMAGES } from "./remote-images";
+import { normalizeImage } from "./remote-images";
 import * as q from "./queries";
 import { readWithOutcome, READ_TIMEOUT_MS } from "./read-deadline";
 import { logReadOk } from "./log";
@@ -170,32 +170,25 @@ function serveFallback<T>(rows: T): T {
   return rows;
 }
 
-/** Seed rows point at /images/cat/*.jpg files this repo does not ship. */
-const LOCAL_IMAGE_MAP: Record<string, string> = {
-  vegetables: REMOTE_IMAGES.vegetables,
-  fruits: REMOTE_IMAGES.fruits,
-  eggs: REMOTE_IMAGES.eggs,
-  meat: REMOTE_IMAGES.meat,
-  fish: REMOTE_IMAGES.fish,
-  dairy: REMOTE_IMAGES.dairy,
-  staples: REMOTE_IMAGES.staples,
-  honey: REMOTE_IMAGES.honey,
-  agri: REMOTE_IMAGES.agri,
-  farm: REMOTE_IMAGES.farm,
-};
-
-export function normalizeImage(image: string | null | undefined): string | null {
-  if (!image) return null;
-  if (image.startsWith("/images/")) {
-    const base = image.split("/").pop()?.replace(/\.[a-z]+$/i, "") ?? "";
-    return LOCAL_IMAGE_MAP[base] ?? REMOTE_IMAGES.vegetables;
-  }
-  return image;
-}
+export { normalizeImage };
 
 function normalizeProduct(product: Product): Product {
   const image = normalizeImage(product.image);
-  return image === product.image ? product : { ...product, image };
+  const images = product.images
+    ? product.images.map((item) => normalizeImage(item)).filter((item): item is string => Boolean(item))
+    : product.images;
+  const imagesChanged =
+    images !== product.images &&
+    (!images ||
+      !product.images ||
+      images.length !== product.images.length ||
+      images.some((v, i) => v !== product.images![i]));
+  return image === product.image && !imagesChanged ? product : { ...product, image, images };
+}
+
+function normalizeBlogPost(post: BlogPost): BlogPost {
+  const cover = normalizeImage(post.cover);
+  return cover === post.cover ? post : { ...post, cover };
 }
 
 function filterFallbackProducts(filters: ProductFilters): Product[] {
@@ -386,7 +379,9 @@ export async function lookupComboBySlug(slug: string): Promise<Lookup<Combo | nu
 
 export async function lookupCategoryBySlug(slug: string): Promise<Lookup<Category | null>> {
   const result = await lookup((signal) => q.getCategoryBySlug(slug, signal), "category");
-  if (result.state === "ok" && result.value) return result;
+  if (result.state === "ok" && result.value) {
+    return { state: "ok", value: { ...result.value, image: normalizeImage(result.value.image) } };
+  }
   const fallback = FALLBACK_CATEGORIES.find((c) => c.slug === slug);
   if (fallback && (result.state === "error" || (await dbCatalogueEmpty()))) {
     return { state: "ok", value: serveFallback(fallback) };
@@ -437,6 +432,9 @@ export async function resolveCategoryAlias(slug: string): Promise<string | null>
 
 export async function lookupBlogPost(slug: string): Promise<Lookup<BlogPost | null>> {
   const result = await lookup((signal) => q.getBlogPost(slug, signal), "post");
+  if (result.state === "ok" && result.value) {
+    return { state: "ok", value: normalizeBlogPost(result.value) };
+  }
   /* No DB at all → the post does not exist (there is no demo blog), so the
      page can render its not-found state instead of a 500. */
   if (result.state === "error" && !isDbConfigured()) return offlineLookup(null);
@@ -501,12 +499,14 @@ export async function getPackages(): Promise<Package[]> {
 }
 
 /* ------------------------------------------------------------------ content */
-export function getBlogPosts(limit = 12): Promise<BlogPost[]> {
-  return safe((signal) => q.getBlogPosts(limit, signal), [], "blog", ["blog", limit]);
+export async function getBlogPosts(limit = 12): Promise<BlogPost[]> {
+  const rows = await safe((signal) => q.getBlogPosts(limit, signal), [], "blog", ["blog", limit]);
+  return rows.map(normalizeBlogPost);
 }
 
-export function getBlogPost(slug: string): Promise<BlogPost | null> {
-  return safe((signal) => q.getBlogPost(slug, signal), null, "post", ["post", slug]);
+export async function getBlogPost(slug: string): Promise<BlogPost | null> {
+  const post = await safe((signal) => q.getBlogPost(slug, signal), null, "post", ["post", slug]);
+  return post ? normalizeBlogPost(post) : null;
 }
 
 export function getFarmers(): Promise<Farmer[]> {

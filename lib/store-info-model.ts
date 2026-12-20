@@ -37,11 +37,11 @@ export const defaultStoreSettings: StoreSettings = {
   phone: "+8801703500518",
   phone_display: "০১৭০৩-৫০০৫১৮",
   whatsapp: "8801703500518",
-  address_bn: "হাউজ ১২, রোড ৭, ধানমন্ডি, ঢাকা ১২০৯, বাংলাদেশ",
-  address_en: "House 12, Road 7, Dhanmondi, Dhaka 1209, Bangladesh",
-  hours_bn: "প্রতিদিন সকাল ৭টা — রাত ১০টা",
-  hours_en: "Every day, 7 am — 10 pm",
-  map_embed: "https://www.google.com/maps?q=Dhanmondi%2C%20Dhaka%2C%20Bangladesh&output=embed",
+  address_bn: "মিরপুর (পল্লবী), ঢাকা ১২২১, বাংলাদেশ",
+  address_en: "Mirpur (Pallabi), Dhaka 1221, Bangladesh",
+  hours_bn: "২৪ ঘণ্টা",
+  hours_en: "24 Hours",
+  map_embed: "https://www.google.com/maps?q=Pallabi%2C%20Mirpur%2C%20Dhaka%2C%20Bangladesh&output=embed",
 };
 
 const BN_DIGITS = "০১২৩৪৫৬৭৮৯";

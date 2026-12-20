@@ -10,7 +10,7 @@ import { currentUser } from "@/lib/api";
 import { getSellerBySlug, sellerStatusLabelBn } from "@/lib/sellers";
 import { ProductCard } from "@/components/product-card";
 import type { Product } from "@/lib/types";
-import { breadcrumbLd, dynamicAlternates, jsonLdScript } from "@/lib/seo";
+import { absoluteImageUrl, breadcrumbLd, dynamicAlternates, jsonLdScript } from "@/lib/seo";
 import { site } from "@/lib/site";
 
 /**
@@ -79,8 +79,8 @@ export default async function SellerStorePage({ params }: { params: Promise<{ sl
         "@id": `${site.url}/market/${seller.slug}#store`,
         name: seller.name_bn,
         url: `${site.url}/market/${seller.slug}`,
-        image: cover.startsWith("http") ? cover : `${site.url}${cover}`,
-        ...(logo ? { logo: logo.startsWith("http") ? logo : `${site.url}${logo}` } : {}),
+        image: absoluteImageUrl(cover) ?? REMOTE_IMAGES.farm,
+        ...(absoluteImageUrl(logo) ? { logo: absoluteImageUrl(logo) } : {}),
         description: seller.farm_address_bn ?? `${seller.district} জেলার যাচাইকৃত খামার ও বিক্রেতা।`,
         address: {
           "@type": "PostalAddress",
