@@ -8,7 +8,8 @@ import { PWARegister } from "@/components/pwa-register";
 import { Analytics } from "@/components/analytics";
 import { site } from "@/lib/site";
 import { defaultDeliverySettings, getDeliverySettings } from "@/lib/site-settings";
-import { localBusinessLdFrom, organizationLd, websiteLd } from "@/lib/seo";
+import { localBusinessLdFrom, organizationLdFrom, websiteLd } from "@/lib/seo";
+import { getSocialLinks } from "@/lib/content";
 import { defaultStoreSettings, getStoreSettings } from "@/lib/site-settings";
 import { withShellDeadline } from "@/lib/fetch-deadline";
 
@@ -129,7 +130,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   /* middleware.ts stamps `x-nonce`; reading it keeps the layout request-scoped
      so Next stamps every bootstrap script with the CSP nonce. Run header read
      and both cached settings reads concurrently to shave cold-start TTFB. */
-  const [hdrs, delivery, store] = await Promise.all([
+  const [hdrs, delivery, store, socials] = await Promise.all([
     headers(),
     withShellDeadline(
       getDeliverySettings().catch(() => defaultDeliverySettings),
@@ -139,11 +140,20 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       getStoreSettings().catch(() => defaultStoreSettings),
       defaultStoreSettings
     ),
+    withShellDeadline(
+      getSocialLinks("footer").catch(() => []),
+      []
+    ),
   ]);
   void hdrs.get("x-nonce");
-  const graph = [organizationLd, localBusinessLdFrom(store), websiteLd].map(
-    ({ "@context": _ctx, ...node }) => node
-  );
+  const graph = [
+    organizationLdFrom(
+      store,
+      socials.map((s) => s.url)
+    ),
+    localBusinessLdFrom(store),
+    websiteLd,
+  ].map(({ "@context": _ctx, ...node }) => node);
 
   return (
     <html lang="bn" data-theme="light" suppressHydrationWarning>

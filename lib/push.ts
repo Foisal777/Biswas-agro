@@ -81,7 +81,7 @@ async function hkdf(
 function vapidKeys() {
   const pub = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
   const priv = process.env.VAPID_PRIVATE_KEY;
-  const subject = process.env.VAPID_SUBJECT ?? "mailto:hello@bishwasagro.com";
+  const subject = process.env.VAPID_SUBJECT ?? "mailto:support@bishwasagro.com";
   if (!pub || !priv) return null;
   return { pub, priv, subject };
 }
