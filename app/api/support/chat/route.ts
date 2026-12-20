@@ -20,35 +20,57 @@ export const runtime = "nodejs";
 /* ==========================================================================
    /api/support/chat — the customer's side of live chat
    --------------------------------------------------------------------------
-   GET    ?guest=<key>   → the caller's live chat + transcript (rejoin)
-   POST   { body }       → send a message (opens the chat on the first one)
-   PATCH  ?guest=<key>   → close my chat            { reason: "customer" }
-   DELETE ?guest=<key>   → the widget's timeout sweep, then re-read
+   GET    ?guest=<key>       → live chat OR closed chat within 30 min
+   POST   { body, ... }      → send a message (opens a chat on first message)
+   POST   { action:"reopen"} → reopen a closed chat within 20 min of closing
+   POST   { action:"rate" }  → rate a closed chat (satisfied/unsatisfied, 1–5★)
+   PATCH  ?guest=<key>       → close my chat (returns it so 30-min history stays)
+   DELETE ?guest=<key>       → auto-close sweep
 
-   Identity: a signed-in customer is keyed by user_id, a visitor by a random
-   `guest_key` kept in localStorage. The guest key is a bearer token for one
-   transcript and nothing else — it is never used to read anything but the
-   chat it created, and the transcript is selected by that key, never by chat
-   id, so guessing an id gets you nowhere.
+   Closed chat visibility: customers see the transcript, rating form, and
+   (for the first 20 min) a "reopen" button for 30 minutes after `closed_at`.
+   Once 30 min pass, GET stops returning it automatically; the team/admin
+   copy remains in /foisal/chats until a main admin deletes it.
    ========================================================================== */
 
 const GUEST_RE = /^[A-Za-z0-9_-]{16,64}$/;
 /** How long the store may stay silent before the chat closes itself. */
 const REPLY_WINDOW_MIN = 15;
+/** How long a customer may reopen the same closed chat thread. */
+const REOPEN_WINDOW_MIN = 20;
+/** How long a customer continues to see their closed chat transcript & rating. */
+const HISTORY_VISIBLE_MIN = 30;
 
-const postSchema = z.object({
+const sendSchema = z.object({
   body: z.string().trim().min(1, "কিছু লিখুন").max(2000, "বার্তা ২০০০ অক্ষরের মধ্যে রাখুন"),
   guest: z.string().regex(GUEST_RE).optional(),
   pagePath: z.string().max(300).optional(),
-  /** Sent with the first message so the panel shows a phone number to call back. */
   phone: z.string().max(30).optional(),
   name: z.string().max(80).optional(),
+});
+
+const reopenSchema = z.object({
+  action: z.literal("reopen"),
+  chatId: z.string().uuid(),
+  guest: z.string().regex(GUEST_RE).optional(),
+});
+
+const rateSchema = z.object({
+  action: z.literal("rate"),
+  chatId: z.string().uuid(),
+  guest: z.string().regex(GUEST_RE).optional(),
+  sentiment: z.enum(["satisfied", "unsatisfied"]),
+  rating: z.number().int().min(1).max(5).optional(),
+  comment: z.string().trim().max(500).optional(),
 });
 
 type ChatRow = {
   id: string;
   user_id: string | null;
   guest_key: string | null;
+  customer_name: string | null;
+  customer_phone: string | null;
+  customer_email: string | null;
   status: "open" | "claimed" | "closed";
   claimed_by: string | null;
   claimed_at: string | null;
@@ -58,6 +80,12 @@ type ChatRow = {
   last_customer_at: string;
   last_staff_at: string | null;
   created_at: string;
+  rating?: number | null;
+  rating_sentiment?: "satisfied" | "unsatisfied" | null;
+  rating_comment?: string | null;
+  rated_at?: string | null;
+  reopened_count?: number | null;
+  last_reopened_at?: string | null;
 };
 
 type MessageRow = {
@@ -69,18 +97,19 @@ type MessageRow = {
   created_at: string;
 };
 
-/**
- * The human name the customer sees when their chat is picked up.
- *
- * `profiles.full_name` is the only acceptable source. It used to fall back to
- * the email handle, which is how a customer ended up being told
- * "foysaliqbal09 picked up your chat" — a login identifier, not a person.
- *
- * When there is no name, the customer gets the shop's own team label instead
- * ("বিশ্বাস এগ্রো টিম"). That is a deliberate choice: the sentence still tells
- * them a human is coming, and it never leaks somebody's address handle.
- * The owner can fix the underlying gap in one place — /foisal/team, name field.
- */
+/** Helper to update newer columns not yet present in generated database.types.ts. */
+function chatsTable() {
+  return db().from("support_chats") as unknown as {
+    update: (values: Record<string, unknown>) => {
+      eq: (col: string, val: string) => {
+        select: (cols: string) => {
+          single: () => Promise<{ data: ChatRow | null; error: unknown }>;
+        };
+      };
+    };
+  };
+}
+
 async function claimerName(id: string | null): Promise<string | null> {
   if (!id) return null;
   const { data } = await db().from("profiles").select("full_name").eq("id", id).maybeSingle();
@@ -89,14 +118,27 @@ async function claimerName(id: string | null): Promise<string | null> {
 }
 
 function shape(chat: ChatRow, messages: MessageRow[], staffName: string | null) {
+  const closedMs = chat.closed_at ? new Date(chat.closed_at).getTime() : null;
+  const reopenUntilMs = closedMs !== null ? closedMs + REOPEN_WINDOW_MIN * 60_000 : null;
+  const historyExpiresMs = closedMs !== null ? closedMs + HISTORY_VISIBLE_MIN * 60_000 : null;
+  const canReopen = chat.status === "closed" && reopenUntilMs !== null && Date.now() < reopenUntilMs;
+
   return {
     id: chat.id,
     status: chat.status,
     claimed_by_name: staffName,
-    /** seconds left before the sweep closes it — the widget counts down */
     reply_window_min: chat.reply_window_min ?? REPLY_WINDOW_MIN,
     last_customer_at: chat.last_customer_at,
+    closed_at: chat.closed_at,
     closed_reason: chat.closed_reason,
+    reopen_until: reopenUntilMs !== null ? new Date(reopenUntilMs).toISOString() : null,
+    history_expires_at: historyExpiresMs !== null ? new Date(historyExpiresMs).toISOString() : null,
+    can_reopen: canReopen,
+    rating: chat.rating ?? null,
+    rating_sentiment: chat.rating_sentiment ?? null,
+    rating_comment: chat.rating_comment ?? null,
+    rated_at: chat.rated_at ?? null,
+    reopened_count: chat.reopened_count ?? 0,
     messages: messages.map((m) => ({
       id: m.id,
       role: m.author_role,
@@ -118,12 +160,32 @@ async function loadMessages(chatId: string): Promise<MessageRow[]> {
   return (data ?? []) as MessageRow[];
 }
 
-/** The live chat for this caller, if any. Closed chats are never rejoined. */
 async function findLiveChat(userId: string | null, guest: string | null) {
   let query = db().from("support_chats").select("*").neq("status", "closed");
   query = userId ? query.eq("user_id", userId) : query.eq("guest_key", guest ?? "__none__");
   const { data } = await query.order("created_at", { ascending: false }).limit(1).maybeSingle();
   return (data ?? null) as ChatRow | null;
+}
+
+/** Live chat if open/claimed; otherwise the most recent closed chat within 30 min. */
+async function findVisibleChat(userId: string | null, guest: string | null) {
+  const live = await findLiveChat(userId, guest);
+  if (live) return live;
+
+  const cutoff = new Date(Date.now() - HISTORY_VISIBLE_MIN * 60_000).toISOString();
+  let query = db()
+    .from("support_chats")
+    .select("*")
+    .eq("status", "closed")
+    .gte("closed_at", cutoff);
+  query = userId ? query.eq("user_id", userId) : query.eq("guest_key", guest ?? "__none__");
+  const { data } = await query.order("closed_at", { ascending: false }).limit(1).maybeSingle();
+  return (data ?? null) as ChatRow | null;
+}
+
+function ownsChat(chat: ChatRow, userId: string | null, guest: string | null): boolean {
+  if (chat.user_id) return Boolean(userId && chat.user_id === userId);
+  return Boolean(guest && chat.guest_key === guest);
 }
 
 export async function GET(req: Request) {
@@ -137,7 +199,7 @@ export async function GET(req: Request) {
     const user = await currentUser();
     if (!user && !guest) return ok({ chat: null });
 
-    const chat = await findLiveChat(user?.id ?? null, guest);
+    const chat = await findVisibleChat(user?.id ?? null, guest);
     if (!chat) return ok({ chat: null });
 
     const [messages, staff] = await Promise.all([loadMessages(chat.id), claimerName(chat.claimed_by)]);
@@ -151,10 +213,133 @@ export async function POST(req: Request) {
   try {
     if (!isDbConfigured()) return fail("চ্যাট এখনো চালু হয়নি", 503);
 
-    const limited = rateLimit(clientKey(req, "support-chat-send"), 20, 60_000);
+    const limited = rateLimit(clientKey(req, "support-chat-send"), 25, 60_000);
     if (!limited.ok) return tooMany(limited.retryAfter);
 
-    const parsed = postSchema.safeParse(await req.json().catch(() => ({})));
+    const raw = (await req.json().catch(() => ({}))) as { action?: unknown };
+
+    // ── Reopen a recently closed chat (within 20 minutes) ───────────────────
+    if (raw?.action === "reopen") {
+      const parsed = reopenSchema.safeParse(raw);
+      if (!parsed.success) return fail("অনুরোধ সঠিক নয়", 422);
+      const user = await currentUser();
+      const guest = parsed.data.guest ?? null;
+      if (!user && !guest) return fail("চ্যাটটি খুঁজে পাওয়া যায়নি", 404);
+
+      const { data: chatRow } = await db()
+        .from("support_chats")
+        .select("*")
+        .eq("id", parsed.data.chatId)
+        .maybeSingle();
+      const chat = chatRow as ChatRow | null;
+      if (!chat || !ownsChat(chat, user?.id ?? null, guest)) return fail("চ্যাটটি খুঁজে পাওয়া যায়নি", 404);
+
+      // Already live (e.g. double-click): simply return current state.
+      if (chat.status !== "closed") {
+        const [messages, staff] = await Promise.all([loadMessages(chat.id), claimerName(chat.claimed_by)]);
+        return ok({ chat: shape(chat, messages, staff) });
+      }
+
+      const closedMs = chat.closed_at ? new Date(chat.closed_at).getTime() : 0;
+      if (!closedMs || Date.now() > closedMs + REOPEN_WINDOW_MIN * 60_000) {
+        return fail("২০ মিনিটের সময়সীমা শেষ হয়েছে — অনুগ্রহ করে নতুন চ্যাট শুরু করুন।", 410);
+      }
+
+      // If another live chat already exists for this caller, return it instead.
+      const existingLive = await findLiveChat(user?.id ?? null, guest);
+      if (existingLive && existingLive.id !== chat.id) {
+        const [messages, staff] = await Promise.all([
+          loadMessages(existingLive.id),
+          claimerName(existingLive.claimed_by),
+        ]);
+        return ok({ chat: shape(existingLive, messages, staff) });
+      }
+
+      const nowIso = new Date().toISOString();
+      const { data: updated, error } = await chatsTable()
+        .update({
+          status: "open",
+          closed_at: null,
+          closed_by: null,
+          closed_reason: null,
+          claimed_by: null,
+          claimed_at: null,
+          last_customer_at: nowIso,
+          reopened_count: (chat.reopened_count ?? 0) + 1,
+          last_reopened_at: nowIso,
+          updated_at: nowIso,
+        })
+        .eq("id", chat.id)
+        .select("*")
+        .single();
+      if (error || !updated) throw error ?? new Error("চ্যাট পুনরায় চালু করা যায়নি");
+
+      await db().from("support_messages").insert({
+        chat_id: chat.id,
+        author_role: "staff",
+        author_id: user?.id ?? null,
+        body: "কাস্টমার পুনরায় চ্যাটটি চালু করেছেন।",
+        is_system: true,
+      });
+
+      await notifyAdmins({
+        kind: "system",
+        title: "লাইভ চ্যাট পুনরায় চালু হয়েছে",
+        body: `${chat.customer_name ?? "একজন কাস্টমার"} আগের চ্যাটটি আবার শুরু করেছেন।`,
+        link: adminHref("chats"),
+        meta: { chat_id: chat.id },
+      }).catch(() => {});
+
+      const messages = await loadMessages(chat.id);
+      return ok({ chat: shape(updated, messages, null) });
+    }
+
+    // ── Rate a closed chat (within 30-min visibility window) ────────────────
+    if (raw?.action === "rate") {
+      const parsed = rateSchema.safeParse(raw);
+      if (!parsed.success) return fail("রেটিং তথ্য সঠিক নয়", 422);
+      const user = await currentUser();
+      const guest = parsed.data.guest ?? null;
+      if (!user && !guest) return fail("চ্যাটটি খুঁজে পাওয়া যায়নি", 404);
+
+      const { data: chatRow } = await db()
+        .from("support_chats")
+        .select("*")
+        .eq("id", parsed.data.chatId)
+        .maybeSingle();
+      const chat = chatRow as ChatRow | null;
+      if (!chat || !ownsChat(chat, user?.id ?? null, guest)) return fail("চ্যাটটি খুঁজে পাওয়া যায়নি", 404);
+      if (chat.status !== "closed") return fail("চ্যাট শেষ হওয়ার পর রেটিং দিন", 409);
+
+      const closedMs = chat.closed_at ? new Date(chat.closed_at).getTime() : 0;
+      if (!closedMs || Date.now() > closedMs + HISTORY_VISIBLE_MIN * 60_000) {
+        return fail("রেটিং দেওয়ার সময়সীমা শেষ হয়েছে", 410);
+      }
+
+      const sentiment = parsed.data.sentiment;
+      const rating = parsed.data.rating ?? (sentiment === "satisfied" ? 5 : 2);
+      const comment = parsed.data.comment ? sanitizeText(parsed.data.comment, 500) : null;
+      const nowIso = new Date().toISOString();
+
+      const { data: updated, error } = await chatsTable()
+        .update({
+          rating,
+          rating_sentiment: sentiment,
+          rating_comment: comment || null,
+          rated_at: nowIso,
+          updated_at: nowIso,
+        })
+        .eq("id", chat.id)
+        .select("*")
+        .single();
+      if (error || !updated) throw error ?? new Error("রেটিং সংরক্ষণ করা যায়নি");
+
+      const [messages, staff] = await Promise.all([loadMessages(chat.id), claimerName(updated.claimed_by)]);
+      return ok({ chat: shape(updated, messages, staff) });
+    }
+
+    // ── Send a normal message (creates chat if none is live) ────────────────
+    const parsed = sendSchema.safeParse(raw);
     if (!parsed.success) {
       const first = parsed.error.issues[0];
       return fail(first?.message ?? "বার্তাটি সঠিক নয়", 422);
@@ -169,7 +354,6 @@ export async function POST(req: Request) {
 
     let chat = await findLiveChat(user?.id ?? null, guest ?? null);
 
-    // ── first message: open the chat and tell the whole team it arrived ──
     if (!chat) {
       const { data: profile } = user
         ? await db().from("profiles").select("full_name, phone, email").eq("id", user.id).maybeSingle()
@@ -189,9 +373,6 @@ export async function POST(req: Request) {
       const { data, error } = await db().from("support_chats").insert(insert).select("*").single();
 
       if (error) {
-        /* Two tabs sending their first message at the same instant: the partial
-           unique index rejects the loser, which should then simply join the
-           chat the winner created rather than showing an error. */
         if ((error as { code?: string }).code === "23505") {
           chat = await findLiveChat(user?.id ?? null, guest ?? null);
         }
@@ -199,8 +380,6 @@ export async function POST(req: Request) {
       } else {
         chat = data as ChatRow;
 
-        /* Everyone on the team hears about it — this is the "সব স্টাফ দেখবে"
-           requirement. Best effort: a failed push must not lose the message. */
         await notifyAdmins({
           kind: "system",
           title: "নতুন লাইভ চ্যাট",
@@ -227,7 +406,7 @@ export async function POST(req: Request) {
 
     const messages = await loadMessages(chat.id);
     const staff = await claimerName(chat.claimed_by);
-    return created({ chat: shape(chat, messages, staff) , message });
+    return created({ chat: shape(chat, messages, staff), message });
   } catch (error) {
     return handleError(error);
   }
@@ -243,33 +422,35 @@ export async function PATCH(req: Request) {
     if (!user && !guest) return fail("কোনো চ্যাট নেই", 404);
 
     const chat = await findLiveChat(user?.id ?? null, guest);
-    if (!chat) return ok({ closed: true });
+    if (!chat) return ok({ closed: true, chat: null });
 
-    if (chat.user_id && chat.user_id !== user?.id) return fail("এই চ্যাটটি আপনার নয়", 403);
+    if (!ownsChat(chat, user?.id ?? null, guest)) return fail("এই চ্যাটটি আপনার নয়", 403);
 
-    await db()
-      .from("support_chats")
-      .update({ status: "closed", closed_at: new Date().toISOString(), closed_reason: "customer", updated_at: new Date().toISOString() })
-      .eq("id", chat.id);
+    const nowIso = new Date().toISOString();
+    const { data: updated, error } = await chatsTable()
+      .update({ status: "closed", closed_at: nowIso, closed_reason: "customer", updated_at: nowIso })
+      .eq("id", chat.id)
+      .select("*")
+      .single();
+    if (error || !updated) throw error ?? new Error("চ্যাটটি বন্ধ করা যায়নি");
 
     await db().from("support_messages").insert({
       chat_id: chat.id,
-      author_role: "customer",
+      author_role: "staff",
       author_id: user?.id ?? null,
       body: "কাস্টমার চ্যাটটি শেষ করেছেন।",
       is_system: true,
     });
 
-    return ok({ closed: true });
+    const [messages, staff] = await Promise.all([loadMessages(chat.id), claimerName(updated.claimed_by)]);
+    return ok({ closed: true, chat: shape(updated, messages, staff) });
   } catch (error) {
     return handleError(error);
   }
 }
 
 /**
- * The auto-close sweep. The customer's widget calls this every 30 s while it is
- * open, which is exactly when it matters — a chat has never needed closing at a
- * moment nobody has the tab open. Also callable from the panel.
+ * The auto-close sweep. The customer's widget calls this periodically while open.
  */
 export async function DELETE() {
   try {
