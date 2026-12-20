@@ -1776,6 +1776,15 @@ svg {
   overscroll-behavior-y: contain;
 }
 
+/* Inline scrolling panels (e.g. live chat desk) must chain vertical touch
+   gestures to the outer page when there is nothing left to scroll inside —
+   otherwise mobile users get trapped and have to drag from the page margin. */
+.scroll-chain-y {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: auto;
+  touch-action: pan-y;
+}
+
 /* Any table scrolls within its own wrapper on small screens */
 .table-scroll {
   overflow-x: auto;
