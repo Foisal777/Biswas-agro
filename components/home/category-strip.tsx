@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
 import { CategoryIcon } from "@/components/icons/category-icon";
 import { useLocale } from "@/lib/locale";
 import { unsplashCropUrl } from "@/lib/remote-images";
@@ -10,13 +10,14 @@ import { unsplashCropUrl } from "@/lib/remote-images";
 /**
  * components/home/category-strip.tsx
  * --------------------------------------------------------------------------
- * The owner asked for the categories to be visible right under the hero banner,
- * every logo at once, and swipeable both ways. This is that strip: a single row
- * of category tiles that scrolls by finger, trackpad, or the two arrows, with
- * scroll-snap so a tile always lands square under the thumb.
+ * Right below the hero banner, the category strip continuously glides in a
+ * seamless infinite marquee across the full width on both desktop and mobile
+ * (GPU-composited CSS `translate3d`, zero JS rAF loop, zero layout reflow).
  *
- * It is deliberately NOT the big "আপনার রান্নাঘরের সব কিছু" block — that one now
- * lives further down the page. This is the shortcut row: logo, name, tap.
+ * - Hover, keyboard focus, or touch-hold pauses cleanly so tapping is easy.
+ * - Arrow buttons switch glide direction (← left-to-right, → right-to-left).
+ * - Pause/Play toggle gives full manual control.
+ * - `prefers-reduced-motion: reduce` stops motion and restores native scroll.
  */
 type StripCategory = {
   slug: string;
@@ -26,125 +27,95 @@ type StripCategory = {
   image: string | null;
 };
 
+type MarqueeDirection = "normal" | "reverse";
+
+function CategoryTile({
+  category,
+  hidden,
+  label,
+}: {
+  category: StripCategory;
+  hidden: boolean;
+  label: string;
+}) {
+  return (
+    <div
+      aria-hidden={hidden || undefined}
+      className={`shrink-0 pr-2.5 sm:pr-3${hidden ? " cat-marquee-dup" : ""}`}
+    >
+      <Link
+        href={`/categories/${category.slug}`}
+        tabIndex={hidden ? -1 : undefined}
+        className="group flex w-[92px] flex-col items-center gap-1.5 rounded-2xl border border-white/[0.07] bg-white/[0.04] px-2 py-2.5 text-center transition duration-200 hover:-translate-y-0.5 hover:border-leaf-500/40 hover:bg-white/[0.08] sm:w-[116px] sm:gap-2 sm:px-3 sm:py-3"
+      >
+        <span className="grid h-11 w-11 place-items-center overflow-hidden rounded-full bg-ink-800 text-lg ring-1 ring-white/10 transition duration-200 group-hover:ring-leaf-500/40 sm:h-12 sm:w-12">
+          {category.image ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={unsplashCropUrl(category.image, 96, 96, 60) ?? category.image}
+              alt=""
+              width={48}
+              height={48}
+              loading="lazy"
+              decoding="async"
+              fetchPriority="low"
+              className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+            />
+          ) : (
+            <CategoryIcon icon={category.icon} slug={category.slug} className="h-5 w-5 text-neu-accent" />
+          )}
+        </span>
+        <span className="line-clamp-2 text-[11px] font-semibold leading-tight text-sand-100/85 sm:text-xs">
+          {label}
+        </span>
+      </Link>
+    </div>
+  );
+}
+
 export function CategoryStrip({ categories }: { categories: StripCategory[] }) {
   const { t } = useLocale();
-  const rail = useRef<HTMLDivElement>(null);
+  const [direction, setDirection] = useState<MarqueeDirection>("normal");
+  const [paused, setPaused] = useState(false);
+  const [touchHold, setTouchHold] = useState(false);
+  const resumeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  /* Gentle self-scroll: the strip drifts left→right on its own so a visitor
-     who never touches it still sees the whole catalogue. It pauses the moment a
-     finger or pointer lands (so it never fights a drag), resumes a few seconds
-     after release, loops at the end, and stays completely still for anyone who
-     asked for reduced motion. */
   useEffect(() => {
-    const el = rail.current;
-    if (!el) return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-
-    let paused = false;
-    let inView = false;
-    let readyToScroll = false;
-    // Defer scrollWidth/clientWidth measurement until ResizeObserver/startDelay
-    // so mounting the strip never triggers a synchronous forced layout reflow.
-    let maxScroll = 0;
-    let resume: ReturnType<typeof setTimeout> | undefined;
-    let frame = 0;
-    let last = 0;
-
-    const schedule = () => {
-      if (
-        !frame &&
-        readyToScroll &&
-        inView &&
-        !paused &&
-        maxScroll > 0 &&
-        document.visibilityState === "visible"
-      ) {
-        frame = requestAnimationFrame(tick);
-      }
-    };
-
-    const measure = () => {
-      maxScroll = Math.max(0, el.scrollWidth - el.clientWidth);
-      schedule();
-    };
-
-    let ro: ResizeObserver | null = null;
-    let io: IntersectionObserver | null = null;
-
-    /* Wait until the initial load settles before creating observers or
-       measuring scrollWidth/clientWidth — ResizeObserver fires synchronously on
-       observe, so attaching it at mount forced layout during the TBT window. */
-    const startDelay = setTimeout(() => {
-      readyToScroll = true;
-      ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(measure) : null;
-      ro?.observe(el);
-      io =
-        typeof IntersectionObserver !== "undefined"
-          ? new IntersectionObserver(([entry]) => {
-              inView = entry.isIntersecting;
-              schedule();
-            })
-          : null;
-      io?.observe(el);
-      measure();
-    }, 8000);
-
-    const onVis = () => schedule();
-    document.addEventListener("visibilitychange", onVis);
-
-    const hold = () => {
-      paused = true;
-      if (resume) clearTimeout(resume);
-    };
-    const release = () => {
-      if (resume) clearTimeout(resume);
-      resume = setTimeout(() => {
-        paused = false;
-        schedule();
-      }, 2500);
-    };
-
-    const tick = (now: number) => {
-      frame = 0;
-      if (!readyToScroll || paused || !inView || maxScroll <= 0 || document.visibilityState !== "visible") return;
-      if (now - last > 32) {
-        last = now;
-        el.scrollLeft += 0.6;
-        if (el.scrollLeft >= maxScroll - 1) el.scrollLeft = 0;
-      }
-      frame = requestAnimationFrame(tick);
-    };
-
-    el.addEventListener("pointerdown", hold, { passive: true });
-    el.addEventListener("pointerup", release, { passive: true });
-    el.addEventListener("pointercancel", release, { passive: true });
-    el.addEventListener("pointerleave", release, { passive: true });
-    el.addEventListener("focusin", hold);
-    el.addEventListener("focusout", release);
-
     return () => {
-      cancelAnimationFrame(frame);
-      clearTimeout(startDelay);
-      if (resume) clearTimeout(resume);
-      ro?.disconnect();
-      io?.disconnect();
-      document.removeEventListener("visibilitychange", onVis);
-      el.removeEventListener("pointerdown", hold);
-      el.removeEventListener("pointerup", release);
-      el.removeEventListener("pointercancel", release);
-      el.removeEventListener("pointerleave", release);
-      el.removeEventListener("focusin", hold);
-      el.removeEventListener("focusout", release);
+      if (resumeTimer.current) clearTimeout(resumeTimer.current);
     };
   }, []);
 
   if (!categories.length) return null;
 
-  const nudge = (direction: 1 | -1) => {
-    const el = rail.current;
-    if (!el) return;
-    el.scrollBy({ left: direction * Math.max(240, el.clientWidth * 0.8), behavior: "smooth" });
+  /* Repeat short category lists inside each half-track so even ultrawide
+     desktop monitors never expose a blank gap before the loop wraps. */
+  const copiesPerHalf = Math.max(1, Math.ceil(14 / categories.length));
+  const halfItems = Array.from({ length: copiesPerHalf }, (_, copy) =>
+    categories.map((category) => ({
+      category,
+      copy,
+      key: `${copy}-${category.slug}`,
+    }))
+  ).flat();
+
+  /* Steady, comfortable reading pace (~48px/sec on desktop). */
+  const durationSec = Math.max(24, Math.round(halfItems.length * 2.4));
+
+  const onPointerDown = () => {
+    if (resumeTimer.current) clearTimeout(resumeTimer.current);
+    setTouchHold(true);
   };
+
+  const onPointerRelease = () => {
+    if (resumeTimer.current) clearTimeout(resumeTimer.current);
+    resumeTimer.current = setTimeout(() => setTouchHold(false), 1200);
+  };
+
+  const btnBase =
+    "grid h-11 w-11 place-items-center rounded-full border transition sm:h-8 sm:w-8";
+  const btnIdle = "border-white/10 bg-white/[0.06] text-sand-100/80 hover:bg-white/10";
+  const btnActive = "border-leaf-500/40 bg-leaf-500/15 text-neu-accent-strong";
 
   return (
     <section aria-label={t("ক্যাটাগরি শর্টকাট", "Category shortcuts")} className="container-x pt-4 sm:pt-6">
@@ -152,20 +123,37 @@ export function CategoryStrip({ categories }: { categories: StripCategory[] }) {
         <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-sand-100/60">
           {t("ক্যাটাগরি ধরে দেখুন", "Browse by category")}
         </p>
-        <div className="flex gap-1.5">
+        <div className="flex items-center gap-1.5">
           <button
             type="button"
-            onClick={() => nudge(-1)}
-            aria-label={t("বামে সরান", "Scroll left")}
-            className="grid h-8 w-8 place-items-center rounded-full border border-white/10 bg-white/[0.06] text-sand-100/80 transition hover:bg-white/10"
+            onClick={() => {
+              setDirection("normal");
+              setPaused(false);
+            }}
+            aria-label={t("ডান থেকে বামে চালান", "Scroll right to left")}
+            aria-pressed={!paused && direction === "normal"}
+            className={`${btnBase} ${!paused && direction === "normal" ? btnActive : btnIdle}`}
           >
             <ChevronLeft className="h-4 w-4" />
           </button>
           <button
             type="button"
-            onClick={() => nudge(1)}
-            aria-label={t("ডানে সরান", "Scroll right")}
-            className="grid h-8 w-8 place-items-center rounded-full border border-white/10 bg-white/[0.06] text-sand-100/80 transition hover:bg-white/10"
+            onClick={() => setPaused((p) => !p)}
+            aria-label={paused ? t("অটো স্ক্রল চালু করুন", "Resume auto scroll") : t("অটো স্ক্রল থামান", "Pause auto scroll")}
+            aria-pressed={paused}
+            className={`${btnBase} ${paused ? btnActive : btnIdle}`}
+          >
+            {paused ? <Play className="h-3.5 w-3.5" /> : <Pause className="h-3.5 w-3.5" />}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setDirection("reverse");
+              setPaused(false);
+            }}
+            aria-label={t("বাম থেকে ডানে চালান", "Scroll left to right")}
+            aria-pressed={!paused && direction === "reverse"}
+            className={`${btnBase} ${!paused && direction === "reverse" ? btnActive : btnIdle}`}
           >
             <ChevronRight className="h-4 w-4" />
           </button>
@@ -173,37 +161,36 @@ export function CategoryStrip({ categories }: { categories: StripCategory[] }) {
       </div>
 
       <div
-        ref={rail}
-        className="mt-2.5 flex snap-x snap-mandatory gap-2.5 overflow-x-auto pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="cat-marquee-viewport mt-2.5 py-1.5"
+        data-paused={paused || touchHold ? "true" : "false"}
+        onPointerDown={onPointerDown}
+        onPointerUp={onPointerRelease}
+        onPointerCancel={onPointerRelease}
       >
-        {categories.map((c) => (
-          <Link
-            key={c.slug}
-            href={`/categories/${c.slug}`}
-            className="group flex w-[92px] shrink-0 snap-start flex-col items-center gap-1.5 rounded-2xl border border-white/[0.07] bg-white/[0.04] px-2 py-2.5 text-center transition hover:border-leaf-500/40 hover:bg-white/[0.07]"
-          >
-            <span className="grid h-11 w-11 place-items-center overflow-hidden rounded-full bg-ink-800 text-lg ring-1 ring-white/10">
-              {c.image ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={unsplashCropUrl(c.image, 96, 96, 60) ?? c.image}
-                  alt=""
-                  width={44}
-                  height={44}
-                  loading="lazy"
-                  decoding="async"
-                  fetchPriority="low"
-                  className="h-full w-full object-cover"
-                />
-              ) : (
-                <CategoryIcon icon={c.icon} slug={c.slug} className="h-5 w-5 text-neu-accent" />
-              )}
-            </span>
-            <span className="line-clamp-2 text-[11px] font-semibold leading-tight text-sand-100/85">
-              {t(c.name_bn, c.name_en ?? undefined)}
-            </span>
-          </Link>
-        ))}
+        <div
+          className="cat-marquee-track"
+          style={{
+            animationDuration: `${durationSec}s`,
+            animationDirection: direction,
+          }}
+        >
+          {halfItems.map(({ category, copy, key }) => (
+            <CategoryTile
+              key={`a-${key}`}
+              category={category}
+              hidden={copy > 0}
+              label={t(category.name_bn, category.name_en ?? undefined)}
+            />
+          ))}
+          {halfItems.map(({ category, key }) => (
+            <CategoryTile
+              key={`b-${key}`}
+              category={category}
+              hidden
+              label={t(category.name_bn, category.name_en ?? undefined)}
+            />
+          ))}
+        </div>
       </div>
     </section>
   );
