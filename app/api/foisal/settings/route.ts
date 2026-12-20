@@ -143,7 +143,7 @@ export async function PUT(req: Request) {
   try {
     const user = await requirePermission("settings.write");
     const body = z
-      .object({ settings: z.record(z.enum(ALLOWED_KEYS), patchSchema.shape.value) })
+      .object({ settings: z.partialRecord(z.enum(ALLOWED_KEYS), patchSchema.shape.value) })
       .parse(await req.json());
 
     const client = db();
