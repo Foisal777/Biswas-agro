@@ -2,10 +2,11 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Copy, Plus, Trash2 } from "lucide-react";
+import { Copy, Plus, Send, Trash2 } from "lucide-react";
 import { useToast } from "@/lib/toast";
 import { formatDateBn } from "@/lib/format";
 import { BiText } from "@/components/i18n/bi-text";
+import { useAdminAccess } from "./admin-access-context";
 
 export type NewsletterRow = {
   id: string;
@@ -17,6 +18,7 @@ export type NewsletterRow = {
 export function NewsletterManager({ initial }: { initial: NewsletterRow[] }) {
   const router = useRouter();
   const toast = useToast();
+  const { isAdmin, openRequestModal } = useAdminAccess();
   const [rows, setRows] = useState(initial);
   const [email, setEmail] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
@@ -159,15 +161,34 @@ export function NewsletterManager({ initial }: { initial: NewsletterRow[] }) {
                     </button>
                   </td>
                   <td className="px-4 py-2.5 text-right">
-                    <button
-                      type="button"
-                      disabled={busy === row.id}
-                      onClick={() => void remove(row.id)}
-                      className="rounded-lg border border-red-500/30 bg-red-500/10 p-1.5 text-red-700 hover:bg-red-500/15"
-                      aria-label="Delete"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
+                    {isAdmin ? (
+                      <button
+                        type="button"
+                        disabled={busy === row.id}
+                        onClick={() => void remove(row.id)}
+                        className="rounded-lg border border-red-500/30 bg-red-500/10 p-1.5 text-red-700 hover:bg-red-500/15"
+                        aria-label="Delete"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          openRequestModal({
+                            requestType: "delete",
+                            entity: "newsletter_subscribers",
+                            entityId: row.id,
+                            entityLabel: row.email,
+                          })
+                        }
+                        className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-1.5 text-amber-700 hover:bg-amber-500/15"
+                        aria-label="Request delete"
+                        title="ডিলিট অনুরোধ পাঠান"
+                      >
+                        <Send className="h-3.5 w-3.5" />
+                      </button>
+                    )}
                   </td>
                 </tr>
               ))}

@@ -176,6 +176,9 @@ export async function PATCH(req: Request) {
 export async function DELETE(req: Request) {
   try {
     const actor = await requirePermission("payments.manage");
+    if (actor.role !== "admin") {
+      return fail("পেমেন্ট মাধ্যম ডিলিট করার অনুমতি শুধু মেইন অ্যাডমিনের।", 403);
+    }
     const { searchParams } = new URL(req.url);
     const id = searchParams.get("id");
     if (!id) return fail("মেথড id দিন", 422);

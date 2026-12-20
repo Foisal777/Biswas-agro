@@ -27,6 +27,7 @@ import {
   Repeat,
   ScrollText,
   Search,
+  Send,
   Settings,
   Share2,
   ShieldCheck,
@@ -44,6 +45,7 @@ import {
 import { Logo } from "@/components/icon-logo";
 import type { SessionUser } from "@/lib/session";
 import {
+  PERMISSIONS,
   can,
   roleLabelBn,
   userPanelLabel,
@@ -53,6 +55,7 @@ import {
 } from "@/lib/permissions";
 import { canOpenPanelPath } from "@/lib/paths";
 import { ADMIN_BASE, ADMIN_LOGIN_PATH, adminHref } from "@/lib/paths";
+import { AdminAccessProvider } from "./admin-access-context";
 import { IdleGuard } from "./idle-guard";
 import { AdminNotificationBell, type SectionCounts } from "./notification-bell";
 
@@ -93,8 +96,8 @@ const navGroups: { title: string; items: NavItem[] }[] = [
       /* Two different things sit next to each other on purpose:
          "ফুড প্ল্যান" = what the owner SELLS (price, features, who it fits)
          "সাবস্ক্রিপশন" = the running subscriptions customers already have. */
-      { href: adminHref("food-plans"), label: "ফুড প্ল্যান", Icon: Sprout, perm: "orders.read" },
-      { href: adminHref("subscriptions"), label: "সাবস্ক্রিপশন", Icon: Repeat, perm: "orders.read" },
+      { href: adminHref("food-plans"), label: "ফুড প্ল্যান", Icon: Sprout, perm: "settings.write" },
+      { href: adminHref("subscriptions"), label: "সাবস্ক্রিপশন", Icon: Repeat, perm: "subscriptions.manage" },
       { href: adminHref("customers"), label: "কাস্টমার", Icon: Users, perm: "customers.read" },
       { href: adminHref("wallet"), label: "ওয়ালেট ও রেফারেল", Icon: Wallet, perm: "customers.read" },
       { href: adminHref("reports"), label: "রিপোর্ট", Icon: BarChart3, perm: "reports.view" },
@@ -172,6 +175,7 @@ const navGroups: { title: string; items: NavItem[] }[] = [
     items: [
       { href: adminHref("team"), label: "টিম ও রোল", Icon: ShieldCheck, perm: "team.read" },
       { href: adminHref("access"), label: "প্যানেল অ্যাক্সেস", Icon: KeyRound, perm: "team.read" },
+      { href: adminHref("requests"), label: "অ্যাডমিন অনুরোধ", Icon: Send },
       { href: adminHref("audit"), label: "অডিট লগ", Icon: ScrollText, perm: "audit.read" },
       { href: adminHref("delivery"), label: "ডেলিভারি জোন", Icon: Truck, perm: "settings.write" },
       { href: adminHref("settings"), label: "সাইট সেটিংস", Icon: Settings, perm: "settings.write" },
@@ -311,7 +315,10 @@ export function AdminShell({
     </div>
   );
 
+  const effectivePermissions = PERMISSIONS.filter((p) => can(user, p, overrides));
+
   return (
+    <AdminAccessProvider isAdmin={user.role === "admin"} permissions={effectivePermissions}>
     <div className="admin-surface flex min-h-dvh">
       <IdleGuard />
       {/* desktop sidebar — a floating raised panel */}
@@ -371,5 +378,6 @@ export function AdminShell({
         <main className="p-3 sm:p-5">{children}</main>
       </div>
     </div>
+    </AdminAccessProvider>
   );
 }

@@ -112,7 +112,7 @@ export const PANEL_PAGE_PERMISSIONS: Record<string, Permission> = {
   /* catalogue */
   products: "products.read",
   categories: "products.read",
-  combos: "products.read",
+  combos: "combos.write",
   /* content */
   banners: "content.write",
   blog: "content.write",
@@ -136,11 +136,11 @@ export const PANEL_PAGE_PERMISSIONS: Record<string, Permission> = {
   "camera-requests": "cams.manage",
   cameras: "cams.manage",
   farms: "cams.manage",
-  /* money + higher — manager and up */
+  /* money + higher — manager and up (food-plans pricing is admin/settings.write) */
   orders: "orders.read",
   lookup: "orders.lookup",
-  "food-plans": "orders.read",
-  subscriptions: "orders.read",
+  "food-plans": "settings.write",
+  subscriptions: "subscriptions.manage",
   reports: "reports.view",
   coupons: "coupons.write",
   "seller-sales": "payouts.read",
@@ -186,6 +186,9 @@ export function canOpenPanelPath(
      pack an order, and the STAFF role is explicitly "no money". `reports.view`
      is manager-and-up and describes this page exactly. */
   if (sub === "") return hold("reports.view");
+  /* Every team member allowed inside the panel may view their own delete/change
+     requests and submit new ones to the main admin. */
+  if (sub === "requests") return true;
   const needed = PANEL_PAGE_PERMISSIONS[sub];
   return !!needed && hold(needed);
 }

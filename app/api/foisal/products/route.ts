@@ -109,6 +109,9 @@ export async function PATCH(req: Request) {
 export async function DELETE(req: Request) {
   try {
     const actor = await requirePermission("products.write");
+    if (actor.role !== "admin") {
+      return fail("পণ্য মুছে ফেলার অনুমতি শুধু মেইন অ্যাডমিনের। প্রয়োজনে অ্যাডমিনের কাছে অনুরোধ পাঠান।", 403);
+    }
     const id = new URL(req.url).searchParams.get("id");
     if (!id) return fail("পণ্যের আইডি দিন", 422);
     if (isFallbackId(id)) return fail(DEMO_ROW_MESSAGE, 409);

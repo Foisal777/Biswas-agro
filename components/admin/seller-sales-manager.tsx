@@ -13,6 +13,7 @@ import {
   Truck,
   XCircle,
   RotateCcw,
+  Send,
   AlertTriangle,
 } from "lucide-react";
 import { useToast } from "@/lib/toast";
@@ -20,6 +21,7 @@ import { orderStatusLabelBn } from "@/lib/sellers";
 import { sellerStatusLabelBn } from "@/lib/sellers";
 import { toBn } from "@/lib/format";
 import type { SellerSalesRow } from "@/lib/seller-sales";
+import { useAdminAccess } from "./admin-access-context";
 
 const money = (n: number) => `৳${toBn(Math.round(Number(n || 0)).toLocaleString("en-US"))}`;
 const when = (iso: string) =>
@@ -249,6 +251,7 @@ function Stat({
 
 function SellerDetail({ row, onClose }: { row: SellerSalesRow | null; onClose: () => void }) {
   const toast = useToast();
+  const { isAdmin, openRequestModal } = useAdminAccess();
   const router = useRouter();
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -306,13 +309,30 @@ function SellerDetail({ row, onClose }: { row: SellerSalesRow | null; onClose: (
           </div>
           <div className="flex shrink-0 items-center gap-1.5">
             {hasPayments ? (
-              <button
-                onClick={() => setConfirming(true)}
-                className="btn btn-sm min-h-[36px] border border-red-200 bg-red-50 px-2.5 text-[11.5px] font-semibold text-red-600 transition hover:bg-red-100"
-                title="এই সেলারের পেমেন্ট/অর্ডার রেকর্ড মুছে ফেলুন — পণ্য থাকবে"
-              >
-                <RotateCcw className="h-3.5 w-3.5" /> পেমেন্ট রিসেট
-              </button>
+              isAdmin ? (
+                <button
+                  onClick={() => setConfirming(true)}
+                  className="btn btn-sm min-h-[36px] border border-red-200 bg-red-50 px-2.5 text-[11.5px] font-semibold text-red-600 transition hover:bg-red-100"
+                  title="এই সেলারের পেমেন্ট/অর্ডার রেকর্ড মুছে ফেলুন — পণ্য থাকবে"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" /> পেমেন্ট রিসেট
+                </button>
+              ) : (
+                <button
+                  onClick={() =>
+                    openRequestModal({
+                      requestType: "delete",
+                      entity: "sellers",
+                      entityId: row.id,
+                      entityLabel: `${row.name_bn} — পেমেন্ট রিসেট`,
+                    })
+                  }
+                  className="btn btn-sm min-h-[36px] border border-amber-200 bg-amber-50 px-2.5 text-[11.5px] font-semibold text-amber-700 transition hover:bg-amber-100"
+                  title="পেমেন্ট রিসেটের জন্য মেইন অ্যাডমিনের কাছে অনুরোধ পাঠান"
+                >
+                  <Send className="h-3.5 w-3.5" /> রিসেট অনুরোধ
+                </button>
+              )
             ) : null}
             <button onClick={onClose} className="neu-icon-btn" aria-label="বন্ধ">
               <XCircle className="h-4 w-4" />

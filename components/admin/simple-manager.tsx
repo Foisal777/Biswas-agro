@@ -2,12 +2,39 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Edit3, Plus, Trash2, X } from "lucide-react";
+import { Edit3, Plus, Send, Trash2, X } from "lucide-react";
 import { CategoryIcon } from "@/components/icons/category-icon";
 import { useToast } from "@/lib/toast";
 import { formatDateBn, money, toBn } from "@/lib/format";
 import { Spinner } from "@/components/ui";
 import { ImageField } from "@/components/admin/image-field";
+import type { Permission } from "@/lib/permissions";
+import { useAdminAccess } from "./admin-access-context";
+
+const RESOURCE_WRITE_PERM: Record<string, Permission> = {
+  categories: "categories.write",
+  coupons: "coupons.write",
+  blog: "content.write",
+  banners: "content.write",
+  delivery: "settings.write",
+  farms: "cams.manage",
+  cameras: "cams.manage",
+  "premium-plans": "premium.manage",
+  "subscription-plans": "settings.write",
+  "access-codes": "premium.manage",
+  sellers: "sellers.approve",
+  payouts: "payouts.write",
+  "camera-requests": "cams.manage",
+  combos: "combos.write",
+  notifications: "customers.read",
+  seo: "seo.write",
+  "cms-pages": "content.write",
+  faq: "content.write",
+  menus: "content.write",
+  "static-pages": "content.write",
+  "coupon-audiences": "coupons.write",
+  wallet: "settings.write",
+};
 
 export type Field = {
   name: string;
@@ -297,6 +324,9 @@ export function SimpleManager({
 }) {
   const router = useRouter();
   const toast = useToast();
+  const { isAdmin, can, openRequestModal } = useAdminAccess();
+  const writePerm = RESOURCE_WRITE_PERM[resource];
+  const canWrite = isAdmin || !writePerm || can(writePerm);
 
   const [rows, setRows] = useState(initial);
   const [form, setForm] = useState<Record<string, unknown> | null>(null);
@@ -371,9 +401,11 @@ export function SimpleManager({
           <h1 className="text-xl font-bold">{title}</h1>
           {subtitle ? <p className="text-[12px] text-sand-100/60">{subtitle}</p> : null}
         </div>
-        <button onClick={() => open(emptyRow)} className="btn-primary btn-sm" disabled={!dbReady}>
-          <Plus className="h-4 w-4" /> নতুন
-        </button>
+        {canWrite ? (
+          <button onClick={() => open(emptyRow)} className="btn-primary btn-sm" disabled={!dbReady}>
+            <Plus className="h-4 w-4" /> নতুন
+          </button>
+        ) : null}
       </div>
 
       {!dbReady ? (
@@ -405,17 +437,37 @@ export function SimpleManager({
                   ))}
                   <td className="px-3 py-2.5">
                     <div className="flex items-center justify-end gap-1">
-                      <button onClick={() => open(row)} className="rounded-lg p-1.5 text-sand-100/70 hover:bg-white/10" aria-label="এডিট">
-                        <Edit3 className="h-3.5 w-3.5" />
-                      </button>
-                      {confirmId === row.id ? (
-                        <span className="flex items-center gap-1">
-                          <button onClick={() => remove(String(row.id))} className="rounded-lg bg-red-500/20 px-2 py-1 text-[10px] text-red-200">নিশ্চিত</button>
-                          <button onClick={() => setConfirmId(null)} className="px-1 text-[10px] text-sand-100/70">না</button>
-                        </span>
+                      {canWrite ? (
+                        <button onClick={() => open(row)} className="rounded-lg p-1.5 text-sand-100/70 hover:bg-white/10" aria-label="এডিট">
+                          <Edit3 className="h-3.5 w-3.5" />
+                        </button>
+                      ) : null}
+                      {isAdmin ? (
+                        confirmId === row.id ? (
+                          <span className="flex items-center gap-1">
+                            <button onClick={() => remove(String(row.id))} className="rounded-lg bg-red-500/20 px-2 py-1 text-[10px] text-red-200">নিশ্চিত</button>
+                            <button onClick={() => setConfirmId(null)} className="px-1 text-[10px] text-sand-100/70">না</button>
+                          </span>
+                        ) : (
+                          <button onClick={() => setConfirmId(String(row.id))} className="rounded-lg p-1.5 text-sand-100/60 hover:bg-red-500/15 hover:text-red-300" aria-label="মুছুন">
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        )
                       ) : (
-                        <button onClick={() => setConfirmId(String(row.id))} className="rounded-lg p-1.5 text-sand-100/60 hover:bg-red-500/15 hover:text-red-300" aria-label="মুছুন">
-                          <Trash2 className="h-3.5 w-3.5" />
+                        <button
+                          onClick={() =>
+                            openRequestModal({
+                              requestType: "delete",
+                              entity: resource,
+                              entityId: String(row.id),
+                              entityLabel: String(row.name_bn ?? row.title_bn ?? row.code ?? row.slug ?? row.id),
+                            })
+                          }
+                          className="rounded-lg p-1.5 text-sand-100/50 hover:bg-amber-500/15 hover:text-amber-700"
+                          aria-label="মুছতে বা বদলাতে অ্যাডমিনের কাছে অনুরোধ"
+                          title="ডিলিট বা পরিবর্তনের অনুরোধ পাঠান"
+                        >
+                          <Send className="h-3.5 w-3.5" />
                         </button>
                       )}
                     </div>

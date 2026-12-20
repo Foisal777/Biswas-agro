@@ -315,6 +315,9 @@ export async function PATCH(req: Request) {
 export async function DELETE(req: Request) {
   try {
     const actor = await requirePermission("premium.manage");
+    if (actor.role !== "admin") {
+      return fail("অ্যাক্সেস কোড ডিলিট করার অনুমতি শুধু মেইন অ্যাডমিনের। প্রয়োজনে অ্যাডমিনের কাছে অনুরোধ পাঠান।", 403);
+    }
     const url = new URL(req.url);
     const id = url.searchParams.get("id") ?? "";
     const revokeSubs = url.searchParams.get("revokeSubscriptions") !== "0";

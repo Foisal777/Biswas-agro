@@ -9,6 +9,7 @@ import {
   Download,
   Loader2,
   Search,
+  Send,
   Ticket,
   Trash2,
   UserMinus,
@@ -19,6 +20,7 @@ import {
 import { useToast } from "@/lib/toast";
 import { BiText } from "@/components/i18n/bi-text";
 import type { AccessCodeItem } from "@/lib/access-codes";
+import { useAdminAccess } from "./admin-access-context";
 
 export type AccessCodeRow = AccessCodeItem;
 
@@ -52,6 +54,7 @@ export function CodeManager({
 }) {
   const router = useRouter();
   const { success, error: errorToast } = useToast();
+  const { isAdmin, openRequestModal } = useAdminAccess();
   const [rows, setRows] = useState<AccessCodeRow[]>(initial);
   const [count, setCount] = useState(20);
   const [planId, setPlanId] = useState(plans[0]?.id ?? "");
@@ -582,18 +585,37 @@ export function CodeManager({
                             en={`Users (${r.redeemers.length})`}
                           />
                         </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setDeleteTarget(r);
-                            setRevokeSubsOnDelete(true);
-                          }}
-                          className="inline-flex items-center justify-center rounded-lg border border-red-500/25 bg-red-500/10 p-1.5 text-red-700 transition hover:bg-red-500 hover:text-white"
-                          title="কোড মুছুন"
-                          aria-label={`Delete ${r.code}`}
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
+                        {isAdmin ? (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setDeleteTarget(r);
+                              setRevokeSubsOnDelete(true);
+                            }}
+                            className="inline-flex items-center justify-center rounded-lg border border-red-500/25 bg-red-500/10 p-1.5 text-red-700 transition hover:bg-red-500 hover:text-white"
+                            title="কোড মুছুন"
+                            aria-label={`Delete ${r.code}`}
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              openRequestModal({
+                                requestType: "delete",
+                                entity: "access_codes",
+                                entityId: r.id,
+                                entityLabel: r.code,
+                              })
+                            }
+                            className="inline-flex items-center justify-center rounded-lg border border-amber-500/25 bg-amber-500/10 p-1.5 text-amber-700 transition hover:bg-amber-500/20"
+                            title="ডিলিট অনুরোধ পাঠান"
+                            aria-label={`Request delete ${r.code}`}
+                          >
+                            <Send className="h-3.5 w-3.5" />
+                          </button>
+                        )}
                       </div>
                     </td>
                   </tr>

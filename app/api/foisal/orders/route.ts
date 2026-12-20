@@ -2,6 +2,8 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import type { Json, TablesUpdate } from "@/lib/database.types";
 import { clientIp, fail, handleError, ok, requirePermission } from "@/lib/api";
+import { can } from "@/lib/permissions";
+import { getRoleOverrides } from "@/lib/role-access";
 import { notify } from "@/lib/notify";
 import { recordAudit, diffOf } from "@/lib/audit";
 import { announceCancellation, cancelOrder, deleteOrder, OrderActionError } from "@/lib/orders";
@@ -47,9 +49,27 @@ type OrderRow = {
 
 export async function PATCH(req: Request) {
   try {
-    // A write on money and order state — orders.write, not the read permission.
+    // Updating delivery status (received/packing/shipped/delivered) needs orders.write.
+    // Cancelling, verifying/rejecting payments, or issuing refunds needs higher authority.
     const actor = await requirePermission("orders.write");
     const { id, status, payment_status, cancel_reason, action, cancel_order } = schema.parse(await req.json());
+    const overrides = actor.role === "admin" ? null : await getRoleOverrides();
+    const canRefund = actor.role === "admin" || can(actor, "orders.refund", overrides);
+    const canManagePay = canRefund || can(actor, "payments.manage", overrides);
+
+    if (action === "reject_payment" || action === "reset_payment_attempts") {
+      if (!canManagePay) {
+        return fail("পেমেন্ট যাচাই/প্রত্যাখ্যানের অনুমতি আপনার নেই — অ্যাডমিনের কাছে অনুরোধ পাঠান।", 403);
+      }
+    }
+    if (payment_status) {
+      if (payment_status === "refunded" ? !canRefund : !canManagePay) {
+        return fail("পেমেন্ট স্টেটাস বদলানোর অনুমতি আপনার নেই — অ্যাডমিনের কাছে অনুরোধ পাঠান।", 403);
+      }
+    }
+    if (status === "cancelled" && !canRefund) {
+      return fail("অর্ডার বাতিল করার অনুমতি আপনার নেই — অ্যাডমিনের কাছে অনুরোধ পাঠান।", 403);
+    }
 
     const { data: before, error: loadError } = await db()
       .from("orders")
@@ -395,6 +415,9 @@ export async function PATCH(req: Request) {
 export async function DELETE(req: Request) {
   try {
     const actor = await requirePermission("orders.write");
+    if (actor.role !== "admin") {
+      return fail("অর্ডার ডিলিট করার অনুমতি শুধু মেইন অ্যাডমিনের। প্রয়োজনে অ্যাডমিনের কাছে অনুরোধ পাঠান।", 403);
+    }
     const id = new URL(req.url).searchParams.get("id");
     if (!id) return fail("আইডি দিন", 422);
 
@@ -428,7 +451,7 @@ export async function DELETE(req: Request) {
 /** Order counts + revenue grouped by day, used by the reports page. */
 export async function GET(req: Request) {
   try {
-    await requirePermission("orders.write");
+    await requirePermission("reports.view");
     const days = Math.min(180, Number(new URL(req.url).searchParams.get("days") ?? 30) || 30);
 
     const since = new Date();

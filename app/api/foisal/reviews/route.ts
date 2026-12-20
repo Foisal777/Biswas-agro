@@ -17,6 +17,9 @@ export const runtime = "nodejs";
 export async function DELETE(req: Request) {
   try {
     const admin = await requirePermission("reviews.moderate");
+    if (admin.role !== "admin") {
+      return fail("রিভিউ ডিলিট করার অনুমতি শুধু মেইন অ্যাডমিনের। প্রয়োজনে অ্যাডমিনের কাছে অনুরোধ পাঠান।", 403);
+    }
     if (!isDbConfigured()) return fail("ডেটাবেস কনফিগার করা নেই", 503);
 
     const id = new URL(req.url).searchParams.get("id");

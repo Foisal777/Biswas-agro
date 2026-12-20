@@ -12,6 +12,7 @@ import {
   Monitor,
   Plus,
   Save,
+  Send,
   Smartphone,
   Trash2,
   X,
@@ -20,6 +21,7 @@ import { useToast } from "@/lib/toast";
 import { Spinner } from "@/components/ui";
 import { ImageField } from "./image-field";
 import type { HeroSlide } from "@/lib/types";
+import { useAdminAccess } from "./admin-access-context";
 
 /* ==========================================================================
    SlideManager — the homepage carousel, controlled from /foisal/slides
@@ -59,6 +61,7 @@ const EMPTY: Draft = {
 export function SlideManager({ initial }: { initial: HeroSlide[] }) {
   const router = useRouter();
   const toast = useToast();
+  const { isAdmin, openRequestModal } = useAdminAccess();
 
   const [rows, setRows] = useState<HeroSlide[]>(initial);
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -255,9 +258,27 @@ export function SlideManager({ initial }: { initial: HeroSlide[] }) {
                 <button onClick={() => open(row)} className="rounded-lg bg-white/[0.07] px-2 py-1.5 text-[11px] hover:bg-white/[0.12]">
                   সম্পাদনা
                 </button>
-                <button onClick={() => setConfirmId(row.id)} className="rounded-lg p-1.5 text-sand-100/30 hover:bg-red-500/15 hover:text-red-300" aria-label="মুছুন">
-                  <Trash2 className="h-3.5 w-3.5" />
-                </button>
+                {isAdmin ? (
+                  <button onClick={() => setConfirmId(row.id)} className="rounded-lg p-1.5 text-sand-100/30 hover:bg-red-500/15 hover:text-red-300" aria-label="মুছুন">
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                ) : (
+                  <button
+                    onClick={() =>
+                      openRequestModal({
+                        requestType: "delete",
+                        entity: "hero_slides",
+                        entityId: row.id,
+                        entityLabel: row.title_bn ?? row.id,
+                      })
+                    }
+                    className="rounded-lg p-1.5 text-sand-100/50 hover:bg-amber-500/15 hover:text-amber-700"
+                    aria-label="ডিলিট অনুরোধ"
+                    title="ডিলিট বা পরিবর্তনের অনুরোধ পাঠান"
+                  >
+                    <Send className="h-3.5 w-3.5" />
+                  </button>
+                )}
               </div>
 
               {confirmId === row.id ? (

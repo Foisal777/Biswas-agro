@@ -282,28 +282,27 @@ function tableFor(resource: string): string | null {
    the blog but not coupons, and a manager can do everything except settings. */
 const ACCESS: Record<string, { read: Permission; write: Permission }> = {
   categories: { read: "products.read", write: "categories.write" },
-  coupons: { read: "orders.read", write: "coupons.write" },
+  coupons: { read: "coupons.write", write: "coupons.write" },
   blog: { read: "content.write", write: "content.write" },
   banners: { read: "content.write", write: "content.write" },
   delivery: { read: "settings.write", write: "settings.write" },
   farms: { read: "cams.manage", write: "cams.manage" },
   cameras: { read: "cams.manage", write: "cams.manage" },
   "premium-plans": { read: "premium.manage", write: "premium.manage" },
-  /* What the family pays per month is a commercial decision — same permission
-     as the premium plans. */
-  "subscription-plans": { read: "orders.read", write: "settings.write" },
+  /* What the family pays per month is a commercial decision — admin / settings.write only. */
+  "subscription-plans": { read: "settings.write", write: "settings.write" },
   "access-codes": { read: "premium.manage", write: "premium.manage" },
   sellers: { read: "sellers.read", write: "sellers.approve" },
   payouts: { read: "payouts.read", write: "payouts.write" },
   "camera-requests": { read: "cams.manage", write: "cams.manage" },
-  combos: { read: "products.read", write: "combos.write" },
+  combos: { read: "combos.write", write: "combos.write" },
   notifications: { read: "customers.read", write: "customers.read" },
   seo: { read: "seo.write", write: "seo.write" },
   "cms-pages": { read: "content.write", write: "content.write" },
   faq: { read: "content.write", write: "content.write" },
   menus: { read: "content.write", write: "content.write" },
   "static-pages": { read: "content.write", write: "content.write" },
-  "coupon-audiences": { read: "orders.read", write: "coupons.write" },
+  "coupon-audiences": { read: "coupons.write", write: "coupons.write" },
   wallet: { read: "customers.read", write: "settings.write" },
 };
 
@@ -947,6 +946,9 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ resou
   try {
     const { resource } = await params;
     const actor = await requirePermission(accessFor(resource).write);
+    if (actor.role !== "admin") {
+      return fail("মুছে ফেলার অনুমতি শুধু মেইন অ্যাডমিনের। প্রয়োজনে অ্যাডমিনের কাছে অনুরোধ পাঠান।", 403);
+    }
     const table = tableFor(resource);
     if (!table) return fail("অজানা রিসোর্স", 404);
 

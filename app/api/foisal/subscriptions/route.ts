@@ -31,7 +31,7 @@ const schema = z.object({
 
 export async function PATCH(req: Request) {
   try {
-    const actor = await requirePermission("orders.read");
+    const actor = await requirePermission("subscriptions.manage");
     const { id, ...patch } = schema.parse(await req.json());
 
     if (!Object.keys(patch).length) return fail("বদলানোর কিছু দেওয়া হয়নি", 422);
@@ -90,7 +90,10 @@ export async function PATCH(req: Request) {
  */
 export async function DELETE(req: Request) {
   try {
-    const actor = await requirePermission("settings.write");
+    const actor = await requirePermission("subscriptions.manage");
+    if (actor.role !== "admin") {
+      return fail("সাবস্ক্রিপশন ডিলিট করার অনুমতি শুধু মেইন অ্যাডমিনের। প্রয়োজনে অ্যাডমিনের কাছে অনুরোধ পাঠান।", 403);
+    }
     const id = new URL(req.url).searchParams.get("id");
     if (!id || !/^[0-9a-f-]{36}$/i.test(id)) return fail("সঠিক id দিন", 422);
 

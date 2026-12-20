@@ -12,6 +12,7 @@ import {
   Power,
   Rocket,
   Save,
+  Send,
   Smartphone,
   Trash2,
   Wallet,
@@ -26,6 +27,7 @@ import { ImageField } from "@/components/admin/image-field";
 import { Spinner } from "@/components/ui";
 import type { PaymentMethodRow } from "@/lib/types";
 import type { PaymentSettings } from "@/lib/site-settings";
+import { useAdminAccess } from "./admin-access-context";
 
 /* ==========================================================================
    PaymentMethodManager — admin add / edit / delete for payment methods
@@ -107,6 +109,7 @@ export function PaymentMethodManager({
 }) {
   const { t } = useLocale();
   const toast = useToast();
+  const { isAdmin, openRequestModal } = useAdminAccess();
   const [methods, setMethods] = useState<PaymentMethodRow[]>(initial);
   const [editing, setEditing] = useState<Draft | null>(null);
   const [saving, setSaving] = useState(false);
@@ -533,13 +536,32 @@ export function PaymentMethodManager({
                         >
                           {t("সম্পাদনা", "Edit")}
                         </button>
-                        <button
-                          onClick={() => remove(m)}
-                          disabled={busyId === m.id}
-                          className="rounded-lg border border-red-400/20 px-2.5 py-1 text-[11.5px] font-semibold text-red-200/70 transition hover:border-red-400/40 hover:text-red-200 disabled:opacity-50"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
+                        {isAdmin ? (
+                          <button
+                            onClick={() => remove(m)}
+                            disabled={busyId === m.id}
+                            className="rounded-lg border border-red-400/20 px-2.5 py-1 text-[11.5px] font-semibold text-red-200/70 transition hover:border-red-400/40 hover:text-red-200 disabled:opacity-50"
+                            aria-label="মুছুন"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        ) : (
+                          <button
+                            onClick={() =>
+                              openRequestModal({
+                                requestType: "delete",
+                                entity: "payment_methods",
+                                entityId: m.id,
+                                entityLabel: m.name_bn ?? m.code,
+                              })
+                            }
+                            className="rounded-lg border border-amber-500/30 px-2.5 py-1 text-[11.5px] font-semibold text-amber-700 transition hover:bg-amber-500/10"
+                            aria-label="ডিলিট অনুরোধ"
+                            title="ডিলিট বা পরিবর্তনের অনুরোধ পাঠান"
+                          >
+                            <Send className="h-3.5 w-3.5" />
+                          </button>
+                        )}
                       </div>
                     </td>
                   </tr>
