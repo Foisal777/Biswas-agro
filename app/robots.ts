@@ -46,11 +46,11 @@ export default function robots(): MetadataRoute.Robots {
     rules: [
       {
         userAgent: "*",
-        allow: "/",
+        allow: ["/", "/seller/apply"],
         disallow: privatePaths,
       },
-      // Google's own crawler gets the full public catalogue, never private/auth URLs.
-      { userAgent: "Googlebot", allow: "/", disallow: privatePaths },
+      // Google's own crawler gets the full public catalogue plus the public seller application page.
+      { userAgent: "Googlebot", allow: ["/", "/seller/apply"], disallow: privatePaths },
       // Aggressive scrapers get nothing but the homepage.
       { userAgent: ["AhrefsBot", "SemrushBot", "MJ12bot", "DotBot"], allow: ["/$"], disallow: "/" },
     ],
