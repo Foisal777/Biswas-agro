@@ -886,7 +886,11 @@
 }
 
 .pre-dot {
-  @apply relative h-2.5 overflow-hidden rounded-full transition-all duration-300;
+  @apply relative grid h-7 min-w-[20px] place-items-center rounded-full px-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c2410c];
+}
+
+.pre-dot-pill {
+  @apply block h-1.5 overflow-hidden rounded-full transition-all duration-300;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1966,6 +1970,12 @@ svg {
   input[type="checkbox"],
   input[type="radio"] {
     min-width: 20px;
+  }
+  button.pre-dot {
+    min-height: 28px;
+  }
+  button.pre-arrow {
+    min-height: 32px;
   }
 }
 
