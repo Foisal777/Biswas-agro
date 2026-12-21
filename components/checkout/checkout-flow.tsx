@@ -1449,7 +1449,7 @@ export function CheckoutFlow({
                 rel="noopener noreferrer"
                 className="chip !py-1.5 !text-[11.5px] font-semibold"
               >
-                <MessageCircle className="h-3.5 w-3.5 text-[#25D366]" />
+                <MessageCircle className="h-3.5 w-3.5 text-[#c2410c]" />
                 {t("হোয়াটসঅ্যাপ", "WhatsApp")}
               </a>
               <span className="chip !py-1.5 !text-[11.5px] text-neu-muted">

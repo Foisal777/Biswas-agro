@@ -411,12 +411,12 @@ export function LiveChatPanel({
               <span className="relative flex h-2 w-2 shrink-0" aria-hidden>
                 <span
                   className={`absolute inline-flex h-full w-full rounded-full ${
-                    chat?.status === "closed" ? "bg-neu-faint/40" : "animate-ping bg-[#25D366]/70"
+                    chat?.status === "closed" ? "bg-neu-faint/40" : "animate-ping bg-amber-400/80"
                   }`}
                 />
                 <span
                   className={`relative inline-flex h-2 w-2 rounded-full ${
-                    chat?.status === "closed" ? "bg-neu-faint" : "bg-[#25D366]"
+                    chat?.status === "closed" ? "bg-neu-faint" : "bg-amber-500"
                   }`}
                 />
               </span>

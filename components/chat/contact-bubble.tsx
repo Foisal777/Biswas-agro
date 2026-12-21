@@ -154,8 +154,8 @@ export function ContactBubble({ openChatRequest = 0 }: { openChatRequest?: numbe
               <div className="flex items-center justify-between gap-2 border-b border-neu-line/60 bg-leaf-500/[0.07] px-3.5 py-3">
                 <span className="flex items-center gap-1.5 text-[12px] font-semibold text-neu-ink">
                   <span className="relative flex h-2 w-2 shrink-0" aria-hidden>
-                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#25D366]/70" />
-                    <span className="relative inline-flex h-2 w-2 rounded-full bg-[#25D366]" />
+                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-amber-400/80" />
+                    <span className="relative inline-flex h-2 w-2 rounded-full bg-amber-500" />
                   </span>
                   {t("লাইভ প্রতিনিধি এখন অনলাইনে", "A live agent is online")}
                 </span>
@@ -186,7 +186,7 @@ export function ContactBubble({ openChatRequest = 0 }: { openChatRequest?: numbe
                   href={waLink}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="rounded-xl border border-neu-line/70 px-3 py-2.5 transition hover:border-[#25D366]/60"
+                  className="rounded-xl border border-neu-line/70 px-3 py-2.5 transition hover:border-neu-accent/60"
                 >
                   <span className="flex items-center gap-1.5 text-[10.5px] font-semibold text-neu-muted">
                     <MessageCircle className="h-3.5 w-3.5 text-[#c2410c]" aria-hidden />
@@ -241,8 +241,8 @@ export function ContactBubble({ openChatRequest = 0 }: { openChatRequest?: numbe
             title={t("টেনে সরাতে পারেন", "Drag to move")}
             className={`relative grid h-12 w-12 touch-none select-none place-items-center rounded-full text-white ring-1 ring-white/25 transition-transform ${
               open
-                ? "bg-gradient-to-br from-ink-700 to-ink-900"
-                : "bg-gradient-to-br from-[#2ee06f] to-[#0b8f4d] shadow-[0_12px_32px_-10px_rgba(37,211,102,0.85)]"
+                ? "bg-gradient-to-br from-forest-900 to-forest-950"
+                : "bg-gradient-to-br from-[#c2410c] to-[#9a3412] shadow-[0_12px_30px_-8px_rgba(194,65,12,0.55)]"
             } ${dragging ? "scale-95 cursor-grabbing" : "cursor-grab hover:scale-105"}`}
           >
             {open ? <X className="h-5 w-5" aria-hidden /> : <Headset className="h-6 w-6" aria-hidden />}

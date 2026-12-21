@@ -59,31 +59,26 @@ export function ProductCard({ product, priority = false }: { product: CardProduc
 
   return (
     <TiltCard className="h-full" maxTilt={6}>
-    <article className="card card-hover group relative flex h-full flex-col overflow-hidden">
+    <article className="card card-hover group relative flex h-full cursor-pointer flex-col overflow-hidden">
       <div className="relative aspect-[4/3] overflow-hidden rounded-t-3xl bg-neu-sunken">
-        <Link
-          href={`/products/${product.slug}`}
-          className="relative block h-full w-full"
-        >
-          {imgSrc ? (
-            <Image
-              src={imgSrc}
-              onError={() => {
-                if (imgSrc !== DEFAULT_IMAGE) setImgSrc(DEFAULT_IMAGE);
-              }}
-              alt={t(product.name_bn, product.name_en)}
-              fill
-              quality={70}
-              sizes="(max-width: 640px) 46vw, (max-width: 1024px) 31vw, 24vw"
-              priority={priority}
-              className="object-cover transition-transform duration-500 group-hover:scale-105"
-            />
-          ) : (
-            <span className="grid h-full place-items-center text-neu-accent/70" role="img" aria-label={t(product.name_bn, product.name_en)}>
-              <Leaf className="h-6 w-6" strokeWidth={1.75} aria-hidden />
-            </span>
-          )}
-        </Link>
+        {imgSrc ? (
+          <Image
+            src={imgSrc}
+            onError={() => {
+              if (imgSrc !== DEFAULT_IMAGE) setImgSrc(DEFAULT_IMAGE);
+            }}
+            alt={t(product.name_bn, product.name_en)}
+            fill
+            quality={70}
+            sizes="(max-width: 640px) 46vw, (max-width: 1024px) 31vw, 24vw"
+            priority={priority}
+            className="object-cover transition-transform duration-500 group-hover:scale-105"
+          />
+        ) : (
+          <span className="grid h-full place-items-center text-neu-accent/70" role="img" aria-label={t(product.name_bn, product.name_en)}>
+            <Leaf className="h-6 w-6" strokeWidth={1.75} aria-hidden />
+          </span>
+        )}
 
         {/* Badges sit outside <Link> so the image link's accessible name stays the product name. */}
         <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-2.5">
@@ -116,7 +111,7 @@ export function ProductCard({ product, priority = false }: { product: CardProduc
         </div>
 
         <h3 className="text-[14.5px] font-semibold leading-snug">
-          <Link href={`/products/${product.slug}`} className="link-underline">
+          <Link href={`/products/${product.slug}`} className="card-stretch-link">
             {t(product.name_bn, product.name_en)}
           </Link>
         </h3>
@@ -157,13 +152,13 @@ export function ProductCard({ product, priority = false }: { product: CardProduc
               type="button"
               disabled
               aria-disabled="true"
-              className="btn-card-buy mt-2.5 w-full opacity-70"
+              className="btn-card-buy relative z-[2] mt-2.5 w-full opacity-70"
             >
               <ShoppingBag className="h-4 w-4 shrink-0" aria-hidden />
               <span>{t("স্টকে নেই", "Sold out")}</span>
             </button>
           ) : (
-            <div className="mt-2.5 flex flex-wrap gap-1.5">
+            <div className="card-actions">
               <div className="min-w-[112px] flex-1">
                 {qty > 0 ? (
                   <div className="card-qty-stepper">

@@ -469,6 +469,14 @@
     @apply grid h-[30px] w-8 shrink-0 place-items-center rounded-lg bg-white/15 text-white transition hover:bg-white/25 active:scale-95 disabled:opacity-35;
   }
 
+  .card-stretch-link {
+    @apply transition-colors group-hover:text-neu-accent after:absolute after:inset-0 after:z-[1] after:content-[''];
+  }
+
+  .card-actions {
+    @apply relative z-[2] mt-2.5 flex flex-wrap gap-1.5;
+  }
+
   .btn-mint {
     @apply btn px-5 py-3;
     color: #9a3412;

@@ -29,26 +29,24 @@ export function StaticProductCard({ product }: { product: CardProduct }) {
   });
 
   return (
-    <article className="card card-hover group relative flex h-full flex-col overflow-hidden">
+    <article className="card card-hover group relative flex h-full cursor-pointer flex-col overflow-hidden">
       <div className="relative aspect-[4/3] overflow-hidden rounded-t-3xl bg-neu-sunken">
-        <Link href={`/products/${product.slug}`} className="relative block h-full w-full">
-          {product.image ? (
-            <Image
-              src={product.image}
-              alt={product.name_bn}
-              fill
-              quality={70}
-              fetchPriority="low"
-              decoding="async"
-              sizes="(max-width: 640px) 46vw, (max-width: 1024px) 31vw, 24vw"
-              className="object-cover transition-transform duration-500 group-hover:scale-105"
-            />
-          ) : (
-            <span className="grid h-full place-items-center text-neu-accent/70" role="img" aria-label={product.name_bn}>
-              <Leaf className="h-6 w-6" strokeWidth={1.75} aria-hidden />
-            </span>
-          )}
-        </Link>
+        {product.image ? (
+          <Image
+            src={product.image}
+            alt={product.name_bn}
+            fill
+            quality={70}
+            fetchPriority="low"
+            decoding="async"
+            sizes="(max-width: 640px) 46vw, (max-width: 1024px) 31vw, 24vw"
+            className="object-cover transition-transform duration-500 group-hover:scale-105"
+          />
+        ) : (
+          <span className="grid h-full place-items-center text-neu-accent/70" role="img" aria-label={product.name_bn}>
+            <Leaf className="h-6 w-6" strokeWidth={1.75} aria-hidden />
+          </span>
+        )}
 
         {/* Badges sit outside <Link> so the image link's accessible name stays the product name. */}
         <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-2.5">
@@ -79,7 +77,7 @@ export function StaticProductCard({ product }: { product: CardProduct }) {
         </div>
 
         <h3 className="text-[14.5px] font-semibold leading-snug">
-          <Link href={`/products/${product.slug}`} className="link-underline">
+          <Link href={`/products/${product.slug}`} className="card-stretch-link">
             <BiText bn={product.name_bn} en={product.name_en} />
           </Link>
         </h3>
@@ -126,7 +124,7 @@ export function StaticProductCard({ product }: { product: CardProduct }) {
               type="button"
               disabled
               aria-disabled="true"
-              className="btn-card-buy mt-2.5 w-full opacity-70"
+              className="btn-card-buy relative z-[2] mt-2.5 w-full opacity-70"
             >
               <svg className="pointer-events-none h-4 w-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                 <use href="#ba-bag" />
@@ -136,7 +134,7 @@ export function StaticProductCard({ product }: { product: CardProduct }) {
               </span>
             </button>
           ) : (
-            <div className="mt-2.5 flex flex-wrap gap-1.5">
+            <div className="card-actions">
               <div data-qa-slot={product.id} data-qa-max={product.stock} className="min-w-[112px] flex-1">
                 <button type="button" data-qa={payload} className="btn-card-cart">
                   <svg className="pointer-events-none h-3.5 w-3.5 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
