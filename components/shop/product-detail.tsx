@@ -23,6 +23,7 @@ import { discountPercent, formatDateBn, money } from "@/lib/format";
 import { Badge, StarRating } from "@/components/ui";
 import { WishlistButton } from "@/components/shop/recently-viewed";
 import { ShareLink } from "@/components/share-link";
+import { ProductLiveViewers } from "@/components/presence/product-live-viewers";
 import type { Product, PublicPaymentMethod } from "@/lib/types";
 import type { PreOrderCustomerDefaults } from "@/components/shop/preorder-drawer";
 
@@ -171,6 +172,8 @@ export function ProductDetail({
             </span>
           ) : null}
         </div>
+
+        <ProductLiveViewers productId={product.id} slug={product.slug} />
 
         {/* meta */}
         <dl className="pd-meta-grid">

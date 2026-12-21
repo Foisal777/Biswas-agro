@@ -6,6 +6,7 @@ import { formatDateTimeBn, money, toBn } from "@/lib/format";
 import type { Order } from "@/lib/types";
 import { adminHref } from "@/lib/paths";
 import { BiText } from "@/components/i18n/bi-text";
+import { LiveVisitorsPanel } from "@/components/admin/live-visitors-panel";
 
 export const dynamic = "force-dynamic";
 
@@ -157,6 +158,8 @@ export default async function AdminDashboard() {
           </Link>
         ))}
       </div>
+
+      <LiveVisitorsPanel compact />
 
       <div className="grid gap-4 lg:grid-cols-[1.5fr_1fr]">
         {/* recent orders */}

@@ -81,5 +81,21 @@ export function ContactBubbleMount() {
     };
   }, []);
 
+  // Lazy-load the tiny anonymous presence beacon so initial `/` JS stays unchanged.
+  useEffect(() => {
+    let stop: (() => void) | undefined;
+    let cancelled = false;
+    const t = setTimeout(() => {
+      void import("@/lib/presence-client").then((m) => {
+        if (!cancelled) stop = m.startSitePresence();
+      });
+    }, 1500);
+    return () => {
+      cancelled = true;
+      clearTimeout(t);
+      stop?.();
+    };
+  }, []);
+
   return Bubble ? <Bubble openChatRequest={openChatRequest} /> : null;
 }
