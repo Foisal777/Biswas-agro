@@ -15,14 +15,16 @@ export default function manifest(): MetadataRoute.Manifest {
     scope: "/",
     display: "standalone",
     orientation: "portrait",
-    /* Matches the brand script's splash gradient + badge ring (scripts/generate-brand.mjs). */
-    background_color: "#083a0a",
-    theme_color: "#1c1917",
+    /* Warm Espresso & Terracotta linen canvas — matches the app launch splash */
+    background_color: "#FAF7F2",
+    theme_color: "#FAF7F2",
     lang: "bn-BD",
     dir: "ltr",
     categories: ["shopping", "food", "lifestyle"],
     icons: [
-      { src: "/favicon.svg", sizes: "any", type: "image/svg+xml", purpose: "any" },
+      { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
+      { src: "/icons/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
+      { src: "/icons/icon-maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
     ],
     shortcuts: [
       { name: "লাইভ খামার", short_name: "লাইভ", url: "/live", description: "খামারের লাইভ ক্যামেরা" },

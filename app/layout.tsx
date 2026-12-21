@@ -88,12 +88,15 @@ export const metadata: Metadata = {
   appleWebApp: {
     capable: true,
     title: site.nameBn,
-    statusBarStyle: "black-translucent",
+    statusBarStyle: "default",
   },
   icons: {
-    icon: [{ url: "/favicon.svg", sizes: "any", type: "image/svg+xml" }],
-    apple: [{ url: "/favicon.svg", sizes: "any", type: "image/svg+xml" }],
-    shortcut: ["/favicon.svg"],
+    icon: [
+      { url: "/icons/favicon-32.png", sizes: "32x32", type: "image/png" },
+      { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
+    ],
+    apple: [{ url: "/icons/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
+    shortcut: ["/icons/favicon-32.png"],
   },
 };
 
@@ -167,8 +170,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       {/* Self-hosted webfonts (app/fonts.css -> @fontsource/hind-siliguri) —
           zero external font round-trips. */}
         <link rel="preconnect" href={HERO_CDN_ORIGIN} />
-        <link rel="icon" href="/favicon.svg" type="image/svg+xml" sizes="any" />
-        <meta name="theme-color" content="#E3E8F0" />
+        <link rel="icon" href="/icons/favicon-32.png" type="image/png" sizes="32x32" />
+        <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" sizes="180x180" />
         <meta name="mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-title" content={site.nameBn} />
@@ -178,6 +181,44 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         {/* Mirrors the Metadata API's streamed tags into <head> — see
             components/head-mirror.tsx. Renders nothing itself. */}
         <HeadMirror />
+
+        {/* Signature launch splash — hidden in normal browser tabs via CSS
+            (@media (display-mode: standalone)), visible from frame 0 when the
+            installed mobile app opens, auto-exits smoothly via PWARegister
+            (with a pure-CSS fail-safe exit if JS is delayed). */}
+        <div id="ba-pwa-splash" aria-hidden="true" data-nosnippet="">
+          <div className="ba-splash-glow" />
+          <div className="ba-splash-stage">
+            <div className="ba-splash-ring-wrap">
+              <span className="ba-splash-ripple" />
+              <span className="ba-splash-ripple ba-splash-ripple-2" />
+              <span className="ba-splash-orbit" />
+              <span className="ba-splash-dot ba-d1" />
+              <span className="ba-splash-dot ba-d2" />
+              <span className="ba-splash-dot ba-d3" />
+              <span className="ba-splash-dot ba-d4" />
+              <div className="ba-splash-emblem">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src="/brand/bishwas-agro-splash.webp"
+                  alt=""
+                  width={156}
+                  height={141}
+                  loading="lazy"
+                  decoding="async"
+                />
+                <span className="ba-splash-sheen" />
+              </div>
+            </div>
+            <div className="ba-splash-rule" />
+            <p className="ba-splash-title">বিশ্বাস এগ্রো</p>
+            <p className="ba-splash-en">BISHWAS AGRO</p>
+            <p className="ba-splash-tag">নিরাপদ খাদ্য • সুস্থ কৃষি • খামার থেকে ঘরে</p>
+            <div className="ba-splash-track">
+              <span className="ba-splash-fill" />
+            </div>
+          </div>
+        </div>
 
         <script
           type="application/ld+json"
