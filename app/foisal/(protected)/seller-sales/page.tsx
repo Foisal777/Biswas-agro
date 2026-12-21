@@ -16,11 +16,11 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "সেলার বিক্রয় ও পেমেন্ট — AGRO অ্যাডমিন" };
 
 /* ==========================================================================
-   /foisal/seller-sales — per-seller sales, pending orders and what admin owes
+   /foisal/seller-sales — per-seller sales, owed balance & payout management
    --------------------------------------------------------------------------
-   Read-only aggregation over existing tables (sub_orders carries the seller's
-   money because the commission is taken per sub_order). See lib/seller-sales.ts
-   for exactly how each figure is computed. Nothing is written back.
+   Aggregates sub_orders (where seller commission lives) and seller_payouts
+   (paid / pending / failed history) so admins can see exactly who owes what,
+   record payments, update pending payouts, and export CSV reports.
    ========================================================================== */
 
 export default async function AdminSellerSalesPage() {
@@ -34,15 +34,17 @@ export default async function AdminSellerSalesPage() {
       const [{ data: sellers }, { data: subs }, { data: payouts }, { data: products }] = await Promise.all([
         client
           .from("sellers")
-          .select("id, slug, name_bn, phone, status, commission_percent, payout_method, payout_number, created_at")
+          .select(
+            "id, slug, name_bn, phone, status, commission_percent, payout_method, payout_number, bank_name, bank_account, created_at"
+          )
           .order("created_at", { ascending: false }),
         client
           .from("sub_orders")
           .select("seller_id, sub_no, status, subtotal, commission, seller_earning, created_at"),
         client
           .from("seller_payouts")
-          .select("seller_id, amount, status")
-          .eq("status", "paid"),
+          .select("id, seller_id, amount, method, reference, status, note, paid_at, created_at")
+          .order("created_at", { ascending: false }),
         client
           .from("products")
           .select("id, seller_id, name_bn, approval_status, is_active, stock, price")
