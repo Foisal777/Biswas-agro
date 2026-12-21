@@ -324,9 +324,9 @@ export function SimpleManager({
 }) {
   const router = useRouter();
   const toast = useToast();
-  const { canDelete, can, openRequestModal } = useAdminAccess();
+  const { isAdmin, canDelete, can, openRequestModal } = useAdminAccess();
   const writePerm = RESOURCE_WRITE_PERM[resource];
-  const canWrite = canDelete || !writePerm || can(writePerm);
+  const canWrite = isAdmin || !writePerm || can(writePerm);
 
   const [rows, setRows] = useState(initial);
   const [form, setForm] = useState<Record<string, unknown> | null>(null);
