@@ -103,40 +103,45 @@ export function ProductCard({ product, priority = false }: { product: CardProduc
       </div>
 
       <div className="pc-body">
-        <div className="mb-1.5 flex items-center gap-1.5">
-          <StarRating value={Number(product.rating)} size={11} />
-          <span className="text-[10.5px] text-neu-faint">
-            ({product.review_count})
+        <div className="mb-1 flex flex-wrap items-center justify-between gap-x-1 gap-y-0.5">
+          <div className="flex items-center gap-1">
+            <StarRating value={Number(product.rating)} size={10} />
+            <span className="text-[9.5px] leading-none text-neu-faint">
+              ({product.review_count})
+            </span>
+          </div>
+          <span className="pc-stock shrink-0">
+            <StockBadge stock={product.stock} />
           </span>
         </div>
 
-        <h3 className="text-[14.5px] font-semibold leading-snug">
-          <Link href={`/products/${product.slug}`} className="card-stretch-link">
+        <h3 className="line-clamp-1 text-[13px] font-semibold leading-snug sm:text-[14px]">
+          <Link
+            href={`/products/${product.slug}`}
+            className="card-stretch-link"
+            title={t(product.name_bn, product.name_en)}
+          >
             {t(product.name_bn, product.name_en)}
           </Link>
         </h3>
 
         {product.farm_source_bn ? (
-          <p className="mt-1 flex items-center gap-1 text-[11.5px] text-neu-muted">
-            <MapPin className="h-4 w-4 shrink-0 text-neu-accent" strokeWidth={1.75} aria-hidden />
+          <p className="mt-0.5 flex items-center gap-0.5 text-[10.5px] leading-tight text-neu-muted sm:text-[11px]">
+            <MapPin className="h-3 w-3 shrink-0 text-neu-accent" strokeWidth={1.75} aria-hidden />
             <span className="line-clamp-1">{product.farm_source_bn}</span>
           </p>
         ) : null}
 
-        <div className="mt-2">
-          <StockBadge stock={product.stock} />
-        </div>
-
-        <div className="mt-auto pt-3">
-          <div className="min-w-0 whitespace-nowrap leading-tight">
-            <p className="text-[15.5px] font-bold text-neu-accent-strong sm:text-[17px]">
+        <div className="mt-auto pt-1.5 sm:pt-2">
+          <div className="min-w-0 leading-tight">
+            <p className="whitespace-nowrap text-[14.5px] font-bold text-neu-accent-strong sm:text-[16px]">
               {money(product.price, isBn)}
-              <span className="ml-1 whitespace-nowrap text-[11px] font-medium text-neu-faint">
+              <span className="ml-0.5 whitespace-nowrap text-[10px] font-medium text-neu-faint sm:text-[10.5px]">
                 /{product.unit}
               </span>
             </p>
             {product.compare_price && product.compare_price > product.price ? (
-              <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-neu-faint">
+              <p className="mt-0.5 flex flex-wrap items-center gap-1 text-[10px] leading-none text-neu-faint">
                 <span className="line-through">{money(product.compare_price, isBn)}</span>
                 <span className="badge-save">
                   {isBn
@@ -152,14 +157,14 @@ export function ProductCard({ product, priority = false }: { product: CardProduc
               type="button"
               disabled
               aria-disabled="true"
-              className="btn-card-buy relative z-[2] mt-2.5 w-full opacity-70"
+              className="btn-card-buy relative z-[2] mt-2 w-full opacity-70"
             >
-              <ShoppingBag className="h-4 w-4 shrink-0" aria-hidden />
+              <ShoppingBag className="h-3.5 w-3.5 shrink-0" aria-hidden />
               <span>{t("স্টকে নেই", "Sold out")}</span>
             </button>
           ) : (
             <div className="card-actions">
-              <div className="min-w-[112px] flex-1">
+              <div className="pc-qa-slot">
                 {qty > 0 ? (
                   <div className="card-qty-stepper">
                     <button
@@ -168,9 +173,9 @@ export function ProductCard({ product, priority = false }: { product: CardProduc
                       className="card-qty-btn"
                       aria-label={t("কমান", "Decrease")}
                     >
-                      <Minus className="h-3.5 w-3.5 stroke-[2.5]" />
+                      <Minus className="h-3 w-3 stroke-[2.5]" />
                     </button>
-                    <span className="min-w-6 text-center text-[14px] font-extrabold tabular-nums tracking-tight text-white">
+                    <span className="min-w-5 text-center text-[12.5px] font-extrabold tabular-nums tracking-tight text-white">
                       {isBn ? qty.toLocaleString("bn-BD") : qty}
                     </span>
                     <button
@@ -180,7 +185,7 @@ export function ProductCard({ product, priority = false }: { product: CardProduc
                       className="card-qty-btn"
                       aria-label={t("বাড়ান", "Increase")}
                     >
-                      <Plus className="h-3.5 w-3.5 stroke-[2.5]" />
+                      <Plus className="h-3 w-3 stroke-[2.5]" />
                     </button>
                   </div>
                 ) : (
@@ -188,6 +193,7 @@ export function ProductCard({ product, priority = false }: { product: CardProduc
                     type="button"
                     onClick={addToCart}
                     aria-disabled={adding}
+                    title={t("কার্টে যোগ", "Add to Cart")}
                     className="btn-card-cart"
                   >
                     {adding ? (
@@ -195,7 +201,7 @@ export function ProductCard({ product, priority = false }: { product: CardProduc
                     ) : (
                       <ShoppingBag className="h-3.5 w-3.5 shrink-0" aria-hidden />
                     )}
-                    <span>{t("কার্টে যোগ", "Add to Cart")}</span>
+                    <span className="sr-only sm:not-sr-only">{t("কার্টে যোগ", "Add to Cart")}</span>
                   </button>
                 )}
               </div>
