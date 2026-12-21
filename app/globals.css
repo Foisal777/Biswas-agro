@@ -446,15 +446,14 @@
     box-shadow: var(--neu-inset-sm);
   }
 
-  /* Compact dual action buttons shared by ProductCard and StaticProductCard.
-     Defined once in CSS to keep homepage HTML and /products/[slug] JS lean.
-     Single-row on both mobile (icon-only cart + Buy now) and desktop (both labels). */
+  /* Full-size dual action buttons shared by ProductCard and StaticProductCard.
+     Defined once in CSS to keep homepage HTML and /products/[slug] JS lean. */
   .btn-card-cart {
-    @apply btn flex h-[34px] min-h-[34px] w-[34px] items-center justify-center gap-1 rounded-xl border border-neu-line bg-white px-0 py-0 text-[11px] font-semibold whitespace-nowrap text-neu-ink transition hover:border-neu-accent/50 hover:bg-neu-accent-soft/70 hover:text-neu-accent-strong aria-disabled:opacity-75 sm:h-[36px] sm:min-h-[36px] sm:w-full sm:px-2;
+    @apply btn flex min-h-[40px] w-full items-center justify-center gap-1 rounded-xl border border-neu-line bg-white px-2 py-2 text-[11.5px] font-semibold whitespace-nowrap text-neu-ink transition hover:border-neu-accent/50 hover:bg-neu-accent-soft/70 hover:text-neu-accent-strong aria-disabled:opacity-75;
   }
 
   .btn-card-buy {
-    @apply btn-primary flex h-[34px] min-h-[34px] min-w-0 flex-1 items-center justify-center gap-1 rounded-xl px-2 py-0 text-[11px] font-semibold whitespace-nowrap sm:h-[36px] sm:min-h-[36px] sm:text-[11.5px];
+    @apply btn-primary flex min-h-[40px] min-w-[112px] flex-1 items-center justify-center gap-1 rounded-xl px-2 py-2 text-[11.5px] font-semibold whitespace-nowrap;
   }
 
   .badge-save {
@@ -462,12 +461,12 @@
   }
 
   .card-qty-stepper {
-    @apply flex h-[34px] min-h-[34px] w-full items-center justify-between rounded-xl p-0.5 text-white shadow-[0_8px_18px_-8px_rgba(28,25,23,0.45)] ring-1 ring-forest-950/15 sm:h-[36px] sm:min-h-[36px];
+    @apply flex min-h-[40px] w-full items-center justify-between rounded-xl p-1 text-white shadow-[0_8px_18px_-8px_rgba(28,25,23,0.45)] ring-1 ring-forest-950/15 [@media(pointer:coarse)]:min-h-[44px];
     background-image: linear-gradient(145deg, #c2410c 0%, #9a3412 100%);
   }
 
   .card-qty-btn {
-    @apply grid h-[28px] w-7 shrink-0 place-items-center rounded-lg bg-white/15 text-white transition hover:bg-white/25 active:scale-95 disabled:opacity-35 sm:w-[30px];
+    @apply grid h-[30px] w-8 shrink-0 place-items-center rounded-lg bg-white/15 text-white transition hover:bg-white/25 active:scale-95 disabled:opacity-35;
   }
 
   .card-stretch-link {
@@ -475,20 +474,11 @@
   }
 
   .card-actions {
-    @apply relative z-[2] mt-2 flex items-center gap-1.5;
+    @apply relative z-[2] mt-2.5 flex flex-wrap gap-1.5;
   }
 
   .pc-qa-slot {
-    @apply shrink-0 sm:min-w-0 sm:flex-1;
-  }
-
-  /* When a product is already in cart on mobile, let the qty stepper span comfortably. */
-  .card-actions:has(.card-qty-stepper) {
-    @apply flex-wrap sm:flex-nowrap;
-  }
-
-  .pc-qa-slot:has(.card-qty-stepper) {
-    @apply basis-full sm:basis-auto sm:flex-1;
+    @apply min-w-[112px] flex-1;
   }
 
   .pc-stock .badge {
@@ -586,6 +576,27 @@
 
   .pc-body {
     @apply flex flex-1 flex-col p-2.5 sm:p-3;
+  }
+
+  /* Shared name-left / price-right header layout for all product cards. */
+  .pc-head {
+    @apply flex items-start justify-between gap-2;
+  }
+
+  .pc-price-col {
+    @apply shrink-0 text-right leading-tight;
+  }
+
+  .pc-price {
+    @apply whitespace-nowrap text-[13.5px] font-bold text-neu-accent-strong sm:text-[15.5px];
+  }
+
+  .pc-unit {
+    @apply block whitespace-nowrap text-[9.5px] font-medium text-neu-faint sm:ml-0.5 sm:inline sm:text-[10.5px];
+  }
+
+  .pc-compare-row {
+    @apply mt-0.5 flex flex-col items-end gap-0.5 text-[9.5px] leading-none text-neu-faint sm:flex-row sm:items-center sm:justify-end sm:gap-1 sm:text-[10px];
   }
 
   .pc-empty-img {

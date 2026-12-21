@@ -16,51 +16,18 @@ export function ProductLiveViewers({
 
   useEffect(() => {
     let alive = true;
-    let cleanup: (() => void) | undefined;
+    let stop: (() => void) | undefined;
 
-    void import("@/lib/presence-client").then((mod) => {
+    void import("@/lib/presence-realtime").then((rt) => {
       if (!alive) return;
-      let controller: AbortController | null = null;
-      mod.setActiveProductPresence(productId);
-
-      const beat = () => {
-        if (!alive || document.visibilityState !== "visible") return;
-        controller?.abort();
-        controller = new AbortController();
-        void mod
-          .sendPresenceBeat({
-            productId,
-            path: `/products/${slug}`,
-            signal: controller.signal,
-          })
-          .then((res) => {
-            if (!alive || !res) return;
-            setCount(res.productViewers);
-          });
-      };
-
-      beat();
-      const timer = window.setInterval(beat, mod.PRESENCE_HEARTBEAT_MS);
-      const onVisible = () => {
-        if (document.visibilityState === "visible") beat();
-      };
-      const onPageHide = () => mod.sendPresenceLeave();
-
-      document.addEventListener("visibilitychange", onVisible);
-      window.addEventListener("pagehide", onPageHide);
-
-      cleanup = () => {
-        controller?.abort();
-        window.clearInterval(timer);
-        document.removeEventListener("visibilitychange", onVisible);
-        window.removeEventListener("pagehide", onPageHide);
-        mod.setActiveProductPresence(null);
-      };
+      stop = rt.startProductPresence(productId, slug, (next) => {
+        if (alive) setCount(next);
+      });
     });
 
     return () => {
       alive = false;
-      cleanup?.();
+      stop?.();
     };
   }, [productId, slug]);
 

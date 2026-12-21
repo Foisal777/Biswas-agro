@@ -70,6 +70,11 @@ export function setActiveProductPresence(productId: string | null) {
   else delete w.__baProductPresence;
 }
 
+export function getActiveProductPresence(): string | null {
+  if (typeof window === "undefined") return null;
+  return (window as PresenceWindow).__baProductPresence ?? null;
+}
+
 export async function sendPresenceBeat(opts?: {
   productId?: string | null;
   path?: string;

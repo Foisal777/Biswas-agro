@@ -9,7 +9,7 @@ import { money, toBn } from "@/lib/format";
 import { BiText } from "@/components/i18n/bi-text";
 import type { LivePresenceSnapshot } from "@/app/api/foisal/presence/route";
 
-const POLL_MS = 5_000;
+const POLL_MS = 3_000;
 
 function friendlyPageLabel(path: string): { bn: string; en: string } {
   if (path === "/") return { bn: "হোমপেজ", en: "Homepage" };
@@ -71,8 +71,25 @@ export function LiveVisitorsPanel({ compact = false }: { compact?: boolean }) {
   useEffect(() => {
     void load(false);
 
+    let alive = true;
+    let subscribed = false;
+    let stopRealtime: (() => void) | undefined;
+
+    void import("@/lib/presence-realtime").then((rt) => {
+      if (!alive) return;
+      stopRealtime = rt.subscribeAdminPresence(
+        () => {
+          if (alive && document.visibilityState === "visible") void load(false);
+        },
+        (isSub) => {
+          subscribed = isSub;
+        }
+      );
+    });
+
+    // Fallback poll while Realtime is disconnected; keeps live view reliable on strict networks.
     const timer = window.setInterval(() => {
-      if (document.visibilityState === "visible") {
+      if (document.visibilityState === "visible" && !subscribed) {
         void load(false);
       }
     }, POLL_MS);
@@ -83,6 +100,8 @@ export function LiveVisitorsPanel({ compact = false }: { compact?: boolean }) {
     document.addEventListener("visibilitychange", onVisible);
 
     return () => {
+      alive = false;
+      stopRealtime?.();
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", onVisible);
     };
@@ -107,8 +126,8 @@ export function LiveVisitorsPanel({ compact = false }: { compact?: boolean }) {
             </h2>
             <p className="text-[11px] text-[#57534e]">
               <BiText
-                bn="প্রতি ৫ সেকেন্ডে আপডেট · গত ৯০ সেকেন্ডে সক্রিয়"
-                en="Updates every 5s · active in last 90s"
+                bn="ইনস্ট্যান্ট লাইভ আপডেট · গত ৯০ সেকেন্ডে সক্রিয়"
+                en="Instant live updates · active in last 90s"
               />
               {data?.updatedAt ? ` · ${formatClock(data.updatedAt)}` : ""}
             </p>
