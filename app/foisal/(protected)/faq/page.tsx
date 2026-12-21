@@ -28,7 +28,7 @@ export default async function AdminFaqPage() {
   return (
     <SimpleManager
       title="প্রশ্ন ও উত্তর"
-      subtitle="/faq পেজের অ্যাকর্ডিয়ন — গ্রুপ অনুযায়ী সাজানো"
+      subtitle='/faq পেজের অ্যাকর্ডিয়ন — আর "প্রিমিয়াম প্ল্যান" গ্রুপের প্রশ্নগুলো /live/plans পেজে দেখায়'
       resource="faq"
       initial={rows}
       dbReady={dbUsable()}

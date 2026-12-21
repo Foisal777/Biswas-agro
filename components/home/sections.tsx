@@ -131,7 +131,7 @@ export function CategoryGrid({ categories }: { categories: Category[] }) {
                   old bottom caption sat over the busiest part of the picture and
                   at 13px it was unreadable on a phone — the owner's complaint. */}
               <div className="absolute inset-x-0 top-0 flex items-start gap-2 bg-gradient-to-b from-ink-950/95 via-ink-950/70 to-transparent p-2.5">
-                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-ink-950/90 text-[#dcefd2] ring-1 ring-white/15">
+                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-ink-950/90 text-[#e2e8f0] ring-1 ring-white/15">
                   <CategoryIcon icon={c.icon} slug={c.slug} className="h-5 w-5" />
                 </span>
                 <p className="min-w-0 flex-1 pt-1.5 text-[13.5px] font-bold leading-[1.15] text-white [text-shadow:0_1px_6px_rgba(0,0,0,0.9)]">
@@ -140,7 +140,7 @@ export function CategoryGrid({ categories }: { categories: Category[] }) {
               </div>
             </div>
             <div className="absolute inset-x-0 bottom-0 flex items-center justify-end gap-1 p-2.5">
-              <span className="flex items-center gap-1 rounded-full bg-ink-950/85 px-2 py-0.5 text-[10.5px] font-semibold text-[#dcefd2] transition group-hover:bg-leaf-700 group-hover:text-white">
+              <span className="flex items-center gap-1 rounded-full bg-ink-950/85 px-2 py-0.5 text-[10.5px] font-semibold text-[#e2e8f0] transition group-hover:bg-leaf-700 group-hover:text-white">
                 <BiText bn="দেখুন" en="View" /> <ArrowRight className="h-3 w-3" aria-hidden />
               </span>
             </div>
@@ -327,12 +327,12 @@ export function FarmerGrid({ farmers }: { farmers: Farmer[] }) {
                 <Image src={f.image} alt={f.name_bn} fill sizes="(max-width: 640px) 100vw, 25vw" className="object-cover" />
               ) : null}
               <div className="absolute inset-0 bg-gradient-to-t from-ink-950/95 via-ink-950/30 to-transparent" />
-              <span className="absolute right-2.5 top-2.5 badge bg-ink-950/90 text-[#dcefd2]">
+              <span className="absolute right-2.5 top-2.5 badge bg-ink-950/90 text-[#e2e8f0]">
                 <BiText bn={`${f.years}+ বছর`} en={`${f.years}+ yrs`} />
               </span>
               <div className="absolute inset-x-0 bottom-0 p-3.5">
                 <p className="text-[14px] font-semibold text-white">{f.name_bn}</p>
-                <p className="flex items-center gap-1 text-[11.5px] text-[#b9e0a5]">
+                <p className="flex items-center gap-1 text-[11.5px] text-[#cbd5e1]">
                   <MapPin className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden />
                   <span>{f.location_bn}</span>
                 </p>

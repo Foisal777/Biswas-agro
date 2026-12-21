@@ -40,7 +40,7 @@ function NotifIcon({ kind }: { kind: string }) {
     case "order":
       return <ShoppingBag className="h-4 w-4 text-forest-700" />;
     case "payment":
-      return <CreditCard className="h-4 w-4 text-emerald-700" />;
+      return <CreditCard className="h-4 w-4 text-blue-700" />;
     case "premium":
       return <Award className="h-4 w-4 text-amber-600" />;
     default:
@@ -158,7 +158,7 @@ export function UserNotificationBell() {
 
       {open ? (
         <div
-          className="fixed right-3 top-[66px] z-[80] w-[min(340px,calc(100vw-1.5rem))] overflow-hidden rounded-2xl border border-forest-900/10 bg-[#faf6ec] shadow-xl sm:absolute sm:right-0 sm:top-full sm:mt-2"
+          className="fixed right-3 top-[66px] z-[80] w-[min(340px,calc(100vw-1.5rem))] overflow-hidden rounded-2xl border border-forest-900/10 bg-white shadow-xl sm:absolute sm:right-0 sm:top-full sm:mt-2"
           role="dialog"
           aria-label={t("নোটিফিকেশন", "Notifications")}
         >

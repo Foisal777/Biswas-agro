@@ -514,7 +514,7 @@ export function OrderManager({
                     পারবেন না এবং হেল্পলাইনে যোগাযোগের নির্দেশনা দেখবেন। চাইলে এখনই অর্ডারটি বাতিল করতে পারেন।
                   </div>
                 ) : (
-                  <div className="mt-3 rounded-lg border border-emerald-500/25 bg-emerald-500/10 px-3 py-2 text-[11px] leading-relaxed text-emerald-100">
+                  <div className="mt-3 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-[11px] leading-relaxed text-blue-900">
                     অর্ডারটি <strong>এখন বাতিল হবে না</strong>। গ্রাহক আরও <strong>{toBn(remainingAfter)} বার</strong> সঠিক
                     TrxID ও Sender Number জমা দেওয়ার সুযোগ পাবেন এবং সরাসরি পেমেন্ট লিঙ্কসহ নোটিফিকেশন পাবেন।
                   </div>

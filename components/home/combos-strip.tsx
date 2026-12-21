@@ -67,7 +67,7 @@ export function CombosStrip({ combos }: { combos: Combo[] }) {
                       className="object-cover"
                     />
                   ) : null}
-                  <span className="absolute left-2.5 top-2.5 badge bg-ink-950/90 text-[#dcefd2]">
+                  <span className="absolute left-2.5 top-2.5 badge bg-ink-950/90 text-[#e2e8f0]">
                     {combo.kind === "daily" ? t("ডেইলি", "Daily") : t("উইকলি", "Weekly")}
                   </span>
                   {saving > 0 ? (

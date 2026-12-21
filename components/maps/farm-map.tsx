@@ -105,15 +105,15 @@ export default function FarmMap({
           const ring = (farm.boundary as [number, number][]).map(([lng, lat]) => [lat, lng]);
           leaflet
             .polygon(ring as [number, number][], {
-              color: active ? "#b7ead2" : "#1f7a4d",
+              color: active ? "#93c5fd" : "#1d4ed8",
               weight: active ? 2.5 : 1.5,
-              fillColor: "#1f7a4d",
+              fillColor: "#1d4ed8",
               fillOpacity: active ? 0.28 : 0.14,
             })
             .addTo(layer);
         }
 
-        const markerColor = active ? "#0f3d22" : "#ffffff";
+        const markerColor = active ? "#0f172a" : "#ffffff";
         const markerSvg =
           farm.type === "dairy"
             ? `<path d="M8 2h8"/><path d="M9 2v2.789a4 4 0 0 1-.672 2.219l-.656.984A4 4 0 0 0 7 10.212V20a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2v-9.789a4 4 0 0 0-.672-2.219l-.656-.984A4 4 0 0 1 15 4.788V2"/><path d="M7 15a6.472 6.472 0 0 1 5 0 6.47 6.47 0 0 0 5 0"/>`
@@ -130,7 +130,7 @@ export default function FarmMap({
               display:flex;align-items:center;justify-content:center;
               width:${active ? 40 : 32}px;height:${active ? 40 : 32}px;
               border-radius:9999px;
-              background:${active ? "#b7ead2" : "rgba(31,122,77,.92)"};
+              background:${active ? "#93c5fd" : "rgba(29,78,216,.92)"};
               border:2px solid ${active ? "#fff" : "rgba(183,234,210,.55)"};
               box-shadow:0 4px 14px rgba(0,0,0,.45);
               color:${markerColor};line-height:1;"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${markerSvg}</svg></div>`,
@@ -160,8 +160,8 @@ export default function FarmMap({
             leaflet
               .circleMarker([Number(cam.location_lat), Number(cam.location_lng)], {
                 radius: 4,
-                color: cam.status === "online" ? "#b7ead2" : "#6b7280",
-                fillColor: cam.status === "online" ? "#b7ead2" : "#4b5563",
+                color: cam.status === "online" ? "#93c5fd" : "#6b7280",
+                fillColor: cam.status === "online" ? "#93c5fd" : "#4b5563",
                 fillOpacity: 0.9,
                 weight: 1,
               })
@@ -206,7 +206,7 @@ export default function FarmMap({
         }
         .leaflet-bar a {
           background: #161a18 !important;
-          color: #b7ead2 !important;
+          color: #93c5fd !important;
           border-color: rgba(255, 255, 255, 0.1) !important;
         }
         .leaflet-bar a:hover {

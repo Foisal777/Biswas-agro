@@ -57,7 +57,7 @@ export default function GlobalError({
           padding: "24px",
           background:
             "radial-gradient(60% 45% at 50% -10%, rgba(255,253,246,0.95), #E3E8F0 70%)",
-          color: "#0f3d22",
+          color: "#0f172a",
           fontFamily:
             'system-ui, -apple-system, "Segoe UI", "Hind Siliguri", sans-serif',
         }}
@@ -74,7 +74,7 @@ export default function GlobalError({
             boxShadow: "0 18px 42px -24px rgba(15,61,34,0.28)",
           }}
         >
-          <div aria-hidden style={{ display: "flex", justifyContent: "center", color: "#15803d" }}>
+          <div aria-hidden style={{ display: "flex", justifyContent: "center", color: "#1d4ed8" }}>
             <AlertTriangle size={24} strokeWidth={1.75} />
           </div>
           {recovering ? (
@@ -112,7 +112,7 @@ export default function GlobalError({
                     padding: "0 20px",
                     borderRadius: "999px",
                     border: "none",
-                    background: "#15803d",
+                    background: "#1d4ed8",
                     color: "#fff",
                     fontSize: "14px",
                     fontWeight: 600,
@@ -131,7 +131,7 @@ export default function GlobalError({
                     borderRadius: "999px",
                     border: "1px solid rgba(15,61,34,0.22)",
                     background: "#fff",
-                    color: "#0f3d22",
+                    color: "#0f172a",
                     fontSize: "14px",
                     fontWeight: 600,
                     display: "inline-flex",
@@ -149,7 +149,7 @@ export default function GlobalError({
                   marginTop: "14px",
                   background: "none",
                   border: "none",
-                  color: "#15803d",
+                  color: "#1d4ed8",
                   fontSize: "12.5px",
                   fontWeight: 600,
                   textDecoration: "underline",

@@ -72,12 +72,12 @@ export function ParcelDetails({ data }: { data: ParcelScanData }) {
       <div className="overflow-hidden rounded-2xl border border-white/60 bg-neu-raised shadow-neu-lg">
         <div
           className="relative px-5 pb-5 pt-6 text-white"
-          style={{ background: "linear-gradient(135deg,#06350a 0%,#0a4d0a 78%,#1f7a2b 100%)" }}
+          style={{ background: "linear-gradient(135deg,#0f172a 0%,#1e3a5f 78%,#1d4ed8 100%)" }}
         >
           <div className="flex items-start gap-3">
             <svg viewBox="0 0 24 24" width="34" height="34" aria-hidden="true" className="mt-0.5 shrink-0">
               <path d="M20 4C11 4 5 10 5 19c9 0 15-6 15-15Z" fill="#fff" opacity="0.96" />
-              <path d="M5 19C9 15 13 11 20 4" stroke="#1f7a4d" strokeWidth="1.1" fill="none" opacity="0.55" />
+              <path d="M5 19C9 15 13 11 20 4" stroke="#1d4ed8" strokeWidth="1.1" fill="none" opacity="0.55" />
             </svg>
             <div className="min-w-0 flex-1">
               <h1 className="text-[26px] font-extrabold leading-none tracking-tight">{data.brand.nameBn}</h1>

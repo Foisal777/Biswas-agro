@@ -124,7 +124,7 @@ export function ResetPasswordForm() {
             minLength={8}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            className="input !min-h-[52px] !rounded-2xl !border-[#ddd2b8] !bg-[#fffaf0] !pl-10 !pr-12 !text-[16px] !text-[#26301f]"
+            className="input !min-h-[52px] !rounded-2xl !border-[#d2dae6] !bg-white !pl-10 !pr-12 !text-[16px] !text-[#1e293b]"
             placeholder="কমপক্ষে ৮ অক্ষর"
             aria-label="নতুন পাসওয়ার্ড"
           />
@@ -132,7 +132,7 @@ export function ResetPasswordForm() {
             type="button"
             onClick={() => setShow((v) => !v)}
             aria-label={show ? "পাসওয়ার্ড লুকান" : "পাসওয়ার্ড দেখুন"}
-            className="absolute right-1 top-1/2 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-xl text-[#6f7a63] transition hover:bg-[#e3f2d8] hover:text-[#0f3d22]"
+            className="absolute right-1 top-1/2 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-xl text-[#526071] transition hover:bg-[#e6eefb] hover:text-[#0f172a]"
           >
             {show ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
           </button>
@@ -149,7 +149,7 @@ export function ResetPasswordForm() {
             required
             value={confirm}
             onChange={(e) => setConfirm(e.target.value)}
-            className="input !min-h-[52px] !rounded-2xl !border-[#ddd2b8] !bg-[#fffaf0] !pl-10 !text-[16px] !text-[#26301f]"
+            className="input !min-h-[52px] !rounded-2xl !border-[#d2dae6] !bg-white !pl-10 !text-[16px] !text-[#1e293b]"
             placeholder="••••••••"
             aria-label="পাসওয়ার্ড নিশ্চিত করুন"
           />

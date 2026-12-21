@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, BadgeCheck, CheckCircle2 } from "lucide-react";
 import { getOrderByNo } from "@/lib/data";
 import { canViewOrder } from "@/lib/order-access";
+import { currentUser } from "@/lib/api";
 import { getMethodByCode } from "@/lib/payment-methods";
 import { getStoreSettings, defaultStoreSettings, getPaymentSettings, defaultPaymentSettings } from "@/lib/site-settings";
 import { money } from "@/lib/format";
@@ -46,10 +47,14 @@ export default async function PaymentPage({
   if (!method) notFound();
 
   // Amount is always resolved server-side — never read from the URL.
-  const order = orderNo ? await getOrderByNo(orderNo).catch(() => null) : null;
-  const sub = subNo ? await getSubscription(subNo).catch(() => null) : null;
+  const [order, sub, viewer] = await Promise.all([
+    orderNo ? getOrderByNo(orderNo).catch(() => null) : Promise.resolve(null),
+    subNo ? getSubscription(subNo).catch(() => null) : Promise.resolve(null),
+    currentUser().catch(() => null),
+  ]);
 
   const ownOrder = order ? await canViewOrder(order) : false;
+  const ownSub = Boolean(sub && viewer && sub.user_id === viewer.id);
   const isCod = method.kind === "cod";
 
   const amount = order ? Number(order.total) : sub ? Number(sub.amount) : null;
@@ -61,19 +66,39 @@ export default async function PaymentPage({
       ? null
       : Math.max(0, Math.round((amount - paidByWallet) * 100) / 100);
 
-  const paymentStatus = order?.payment_status ?? (sub?.status === "active" ? "paid" : sub?.status === "cancelled" ? "failed" : "pending");
+  const subRejectCount = ownSub
+    ? Math.max(0, Number(sub?.payment_reject_count ?? 0))
+    : 0;
+  const subMaxAttempts =
+    ownSub && typeof sub?.payment_max_attempts === "number" && sub.payment_max_attempts >= 1
+      ? Math.min(10, Math.round(sub.payment_max_attempts))
+      : paySettings.max_reject_attempts;
+  const subRejectedRetry = ownSub && sub?.status === "pending" && subRejectCount > 0;
+
+  const paymentStatus =
+    order?.payment_status ??
+    (sub?.status === "active"
+      ? "paid"
+      : sub?.status === "cancelled" || subRejectedRetry
+        ? "failed"
+        : "pending");
   const paymentRef = ownOrder
     ? ((order as { payment_ref?: string | null } | null)?.payment_ref ?? null)
-    : sub?.payment_ref ?? null;
+    : ownSub
+      ? sub?.payment_ref ?? null
+      : null;
   const rejectCount = ownOrder
     ? Math.max(0, Number((order as { payment_reject_count?: number } | null)?.payment_reject_count ?? 0))
-    : 0;
+    : subRejectCount;
+  const maxAttempts = ownOrder ? paySettings.max_reject_attempts : subMaxAttempts;
   const rejectReason = ownOrder
     ? ((order as { payment_reject_reason?: string | null } | null)?.payment_reject_reason ?? null)
-    : null;
+    : ownSub
+      ? (sub?.payment_reject_reason ?? sub?.cancel_reason ?? null)
+      : null;
 
   const refLabel = order ? `#${order.order_no}` : sub ? sub.sub_no : "";
-  const trackHref = order ? `/track?order=${order.order_no}` : "/account";
+  const trackHref = order ? `/track?order=${order.order_no}` : "/account/premium";
 
   return (
     <div className="min-h-[75vh] bg-[#eef2f5]/70 px-3 py-8 sm:px-6 sm:py-12">
@@ -132,12 +157,12 @@ export default async function PaymentPage({
             initialPhone={ownOrder ? order?.phone ?? "" : ""}
             initialPaymentStatus={paymentStatus}
             initialPaymentRef={paymentRef}
-            canPoll={Boolean(ownOrder || sub)}
+            canPoll={Boolean(ownOrder || ownSub)}
             trackHref={trackHref}
             helpline={store.phone || null}
             whatsapp={store.whatsapp || null}
             initialRejectCount={rejectCount}
-            initialMaxAttempts={paySettings.max_reject_attempts}
+            initialMaxAttempts={maxAttempts}
             initialRejectReason={rejectReason}
             helpNoteBn={paySettings.help_note_bn}
             helpNoteEn={paySettings.help_note_en}
@@ -148,12 +173,35 @@ export default async function PaymentPage({
   );
 }
 
-async function getSubscription(subNo: string) {
-  const { data, error } = await db()
+type PaymentSub = {
+  sub_no: string;
+  amount: number | string;
+  status: string;
+  plan_name_bn: string;
+  user_id: string;
+  payment_method: string | null;
+  payment_ref: string | null;
+  cancel_reason: string | null;
+  payment_reject_count?: number | null;
+  payment_reject_reason?: string | null;
+  payment_max_attempts?: number | null;
+};
+
+async function getSubscription(subNo: string): Promise<PaymentSub | null> {
+  const full = await db()
     .from("user_subscriptions")
-    .select("sub_no, amount, status, plan_name_bn, user_id, payment_method, payment_ref")
+    .select(
+      "sub_no, amount, status, plan_name_bn, user_id, payment_method, payment_ref, cancel_reason, payment_reject_count, payment_reject_reason, payment_max_attempts"
+    )
     .eq("sub_no", subNo.toUpperCase())
     .maybeSingle();
-  if (error) return null;
-  return data;
+  if (!full.error) return (full.data as unknown as PaymentSub) ?? null;
+
+  const basic = await db()
+    .from("user_subscriptions")
+    .select("sub_no, amount, status, plan_name_bn, user_id, payment_method, payment_ref, cancel_reason")
+    .eq("sub_no", subNo.toUpperCase())
+    .maybeSingle();
+  if (basic.error) return null;
+  return (basic.data as unknown as PaymentSub) ?? null;
 }

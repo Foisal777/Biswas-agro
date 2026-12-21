@@ -1,10 +1,12 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { AlertTriangle, Clapperboard, Clock, CreditCard, MonitorSmartphone, Video } from "lucide-react";
+import { AlertTriangle, Clapperboard, Clock, CreditCard, MonitorSmartphone, RefreshCw, Video, XCircle } from "lucide-react";
 import { currentUser } from "@/lib/api";
 import { DbUnavailable } from "@/components/account/db-unavailable";
 import { db, isDbConfigured } from "@/lib/db";
+import { toBn } from "@/lib/format";
 import { resolvePremiumState, premiumStatusLabelBn, tierLabelBn } from "@/lib/premium";
+import { getPaymentSettings, defaultPaymentSettings } from "@/lib/site-settings";
 import { PushOptIn } from "@/components/push-opt-in";
 import { PremiumControls } from "@/components/live/premium-controls";
 
@@ -12,16 +14,27 @@ export const dynamic = "force-dynamic";
 
 export const metadata = { title: "প্রিমিয়াম সাবস্ক্রিপশন", robots: { index: false } };
 
+type SubExtra = {
+  payment_reject_count?: number | null;
+  payment_reject_reason?: string | null;
+  payment_max_attempts?: number | null;
+};
+
+function payPageHref(sub: { payment_method?: string | null; sub_no: string }): string | null {
+  const method = (sub.payment_method ?? "").trim().toLowerCase();
+  if (!method || method === "cod" || method === "sslcommerz") return null;
+  return `/payment/${encodeURIComponent(method)}?sub=${encodeURIComponent(sub.sub_no)}`;
+}
+
 export default async function AccountPremiumPage() {
-  /* No database → do not crash; the panel explains why. */
   if (!isDbConfigured()) return <DbUnavailable />;
 
   const user = await currentUser().catch(() => null);
   if (!user) redirect("/login?next=/account/premium");
 
-  const state = await resolvePremiumState(user.id, user.role, undefined);
-
-  const [{ data: subs }, { data: devices }] = await Promise.all([
+  const [state, paySettings, subsRes, devicesRes] = await Promise.all([
+    resolvePremiumState(user.id, user.role, undefined),
+    getPaymentSettings().catch(() => defaultPaymentSettings),
     db()
       .from("user_subscriptions")
       .select("*")
@@ -30,34 +43,50 @@ export default async function AccountPremiumPage() {
     db().from("premium_devices").select("*").eq("user_id", user.id).order("last_seen", { ascending: false }),
   ]);
 
-  const history = subs ?? [];
-  /* The last rejected payment, if it is the newest thing that happened and
-     nothing live replaced it — the customer needs the owner's reason. */
+  const history = subsRes.data ?? [];
+  const devices = devicesRes.data ?? [];
+  const pendingSub =
+    !state.subscription || state.subscription.status === "pending"
+      ? (history.find((s) => s.status === "pending") ?? null)
+      : null;
   const lastRejected =
-    !state.subscription && history.length && history[0]?.status === "cancelled" ? history[0] : null;
+    !state.subscription && !pendingSub && history.length && history[0]?.status === "cancelled"
+      ? history[0]
+      : null;
+
+  const pendingExtra = (pendingSub ?? {}) as SubExtra;
+  const pendingRejectCount = Math.max(0, Number(pendingExtra.payment_reject_count ?? 0));
+  const pendingMaxAttempts =
+    typeof pendingExtra.payment_max_attempts === "number" && pendingExtra.payment_max_attempts >= 1
+      ? Math.min(10, Math.round(pendingExtra.payment_max_attempts))
+      : paySettings.max_reject_attempts;
+  const pendingRemaining = Math.max(0, pendingMaxAttempts - pendingRejectCount);
+  const pendingPayUrl = pendingSub ? payPageHref(pendingSub) : null;
 
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-[20px] font-bold">প্রিমিয়াম সাবস্ক্রিপশন</h1>
-        <p className="mt-1 text-[12.5px] text-sand-100/70">লাইভ খামার ক্যামেরা, ২ডি/৩ডি ম্যাপ ও দুধ লাইভ মনিটরিং।</p>
+        <h1 className="text-[20px] font-bold text-neu-ink">প্রিমিয়াম সাবস্ক্রিপশন</h1>
+        <p className="mt-1 text-[12.5px] text-neu-muted">
+          লাইভ খামার ক্যামেরা, ২ডি/৩ডি ম্যাপ ও দুধ লাইভ মনিটরিং।
+        </p>
       </div>
 
-      {/* current plan */}
-      {state.subscription ? (
+      {/* current active/grace plan OR pending retry/verification card */}
+      {state.subscription && state.subscription.status !== "pending" ? (
         <div
-          className={`card border-mint/25 p-5 ${
-            state.subscription.status === "grace" ? "bg-amber-500/5" : "bg-leaf-900/20"
+          className={`card border-neu-accent/30 p-5 ${
+            state.subscription.status === "grace" ? "bg-amber-50/70" : "bg-neu-accent-soft/40"
           }`}
         >
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <p className="text-[11px] uppercase tracking-wide text-sand-100/60">বর্তমান প্ল্যান</p>
+              <p className="text-[11px] font-medium uppercase tracking-wide text-neu-muted">বর্তমান প্ল্যান</p>
               <p className="mt-0.5 text-[16px] font-bold text-neu-ink">
                 {tierLabelBn[state.subscription.tier] ?? state.subscription.tier} —{" "}
                 {state.subscription.plan_name_bn}
               </p>
-              <p className="mt-1 text-[12px] text-sand-100/70">
+              <p className="mt-1 text-[12px] text-neu-muted">
                 {premiumStatusLabelBn[state.subscription.status]} · শেষ হবে{" "}
                 {state.subscription.expires_at
                   ? new Date(state.subscription.expires_at).toLocaleDateString("bn-BD", {
@@ -69,35 +98,16 @@ export default async function AccountPremiumPage() {
               </p>
             </div>
             <div className="text-right">
-              <p className="text-2xl font-bold text-mint">{state.daysLeft ?? 0}</p>
-              <p className="text-[10.5px] text-sand-100/60">দিন বাকি</p>
+              <p className="text-2xl font-bold text-leaf-700">{toBn(state.daysLeft ?? 0)}</p>
+              <p className="text-[10.5px] text-neu-muted">দিন বাকি</p>
             </div>
           </div>
 
           {state.subscription.status === "grace" && (
-            <p className="mt-3 flex items-center gap-2 rounded-lg bg-amber-500/12 px-3 py-2 text-[11.5px] leading-relaxed text-[#a35c07]">
+            <p className="mt-3 flex items-center gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-[11.5px] leading-relaxed text-amber-900">
               <AlertTriangle className="h-5 w-5 shrink-0" strokeWidth={1.75} aria-hidden />
               <span>মেয়াদ শেষ হয়েছে, গ্রেস পিরিয়ড চলছে। এখনই রিনিউ করলে ক্যামেরা বন্ধ হবে না।</span>
             </p>
-          )}
-
-          {/* The manual-payment states. `pending` means the TrxID has been
-              reported and an admin is checking it; `cancelled` means it was
-              checked and did not match — the reason is shown verbatim. */}
-          {state.subscription.status === "pending" && (
-            <div className="mt-3 rounded-lg bg-sky-500/10 px-3 py-2.5 text-[11.5px] leading-relaxed text-[#1c5b7a]">
-              <p className="flex items-center gap-1.5 font-semibold">
-                <Clock className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden />
-                <span>পেমেন্ট যাচাই চলছে</span>
-              </p>
-              <p className="mt-0.5">
-                আপনার TrxID জমা হয়েছে
-                {state.subscription.payment_ref ? (
-                  <> (<span className="font-mono">{state.subscription.payment_ref.split(" | ")[0]}</span>)</>
-                ) : null}
-                — অ্যাডমিন মিলিয়ে দেখে চালু করে দিলেই লাইভ ক্যামেরা খুলে যাবে। সাধারণত কিছুক্ষণের ব্যাপার।
-              </p>
-            </div>
           )}
 
           <div className="mt-4 flex flex-wrap gap-2">
@@ -115,25 +125,100 @@ export default async function AccountPremiumPage() {
             autoRenew={Boolean(state.subscription.auto_renew)}
           />
         </div>
-      ) : lastRejected ? (
-        /* The most recent purchase was checked and did not match. The reason
-           the owner wrote is the whole point of keeping the row — show it
-           instead of the generic "no plan" card. */
-        <div className="card border-red-500/25 p-5">
+      ) : pendingSub ? (
+        <div
+          className={`card p-5 ${
+            pendingRejectCount > 0 ? "border-amber-300 bg-amber-50/70" : "border-sky-300 bg-sky-50/60"
+          }`}
+        >
           <div className="flex items-start gap-3">
-            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-red-500/12 text-[#a02b21]">
-              ✕
+            <span
+              className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl ${
+                pendingRejectCount > 0 ? "bg-amber-200/70 text-amber-900" : "bg-sky-200/70 text-sky-900"
+              }`}
+            >
+              {pendingRejectCount > 0 ? (
+                <RefreshCw className="h-4.5 w-4.5" strokeWidth={2} aria-hidden />
+              ) : (
+                <Clock className="h-4.5 w-4.5" strokeWidth={2} aria-hidden />
+              )}
+            </span>
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-[14px] font-bold text-neu-ink">
+                  {pendingRejectCount > 0
+                    ? pendingRemaining > 0
+                      ? "পেমেন্ট তথ্য মেলেনি — আবার জমা দিন"
+                      : "সর্বোচ্চ ভুল চেষ্টা শেষ — হেল্পলাইনে যোগাযোগ করুন"
+                    : pendingSub.payment_ref
+                      ? "পেমেন্ট যাচাই চলছে"
+                      : "পেমেন্ট তথ্য জমা দিন"}
+                </p>
+                <span className="font-mono text-[11px] font-semibold text-neu-muted">{pendingSub.sub_no}</span>
+              </div>
+              <p className="mt-1 text-[12px] text-neu-muted">
+                প্ল্যান: <span className="font-semibold text-neu-ink">{pendingSub.plan_name_bn}</span> · ৳
+                {toBn(Number(pendingSub.amount))}
+              </p>
+
+              {pendingRejectCount > 0 ? (
+                <div className="mt-2.5 space-y-1.5 rounded-xl border border-amber-300 bg-white/80 p-3 text-[12px] leading-relaxed text-amber-950">
+                  {pendingExtra.payment_reject_reason ? (
+                    <p>
+                      <span className="font-semibold">অ্যাডমিনের নোট:</span> {pendingExtra.payment_reject_reason}
+                    </p>
+                  ) : null}
+                  <p className="font-semibold">
+                    {pendingRemaining > 0
+                      ? `বাকি সুযোগ: ${toBn(pendingRemaining)}/${toBn(pendingMaxAttempts)} বার (ভুল হয়েছে: ${toBn(pendingRejectCount)} বার)`
+                      : `চেষ্টা শেষ: ${toBn(pendingRejectCount)}/${toBn(pendingMaxAttempts)} বার`}
+                  </p>
+                </div>
+              ) : pendingSub.payment_ref ? (
+                <p className="mt-2 text-[12px] leading-relaxed text-sky-900">
+                  আপনার TrxID জমা হয়েছে (
+                  <span className="font-mono font-semibold">{pendingSub.payment_ref.split(" | ")[0]}</span>) — অ্যাডমিন
+                  মিলিয়ে দেখে চালু করে দিলেই লাইভ ক্যামেরা খুলে যাবে।
+                </p>
+              ) : (
+                <p className="mt-2 text-[12px] leading-relaxed text-sky-900">
+                  প্ল্যানটি চালু করতে আপনার পাঠানো মোবাইল নম্বর ও TrxID জমা দিন।
+                </p>
+              )}
+
+              <div className="mt-3.5 flex flex-wrap gap-2">
+                {pendingPayUrl && (pendingRemaining > 0 || pendingRejectCount === 0) ? (
+                  <Link href={pendingPayUrl} className="btn-primary btn-sm">
+                    <RefreshCw className="h-3.5 w-3.5" />
+                    {pendingRejectCount > 0
+                      ? "সঠিক নম্বর ও TrxID আবার জমা দিন"
+                      : pendingSub.payment_ref
+                        ? "পেমেন্ট স্ট্যাটাস দেখুন"
+                        : "পেমেন্ট তথ্য জমা দিন"}
+                  </Link>
+                ) : null}
+                <Link href="/contact" className="btn-ghost btn-sm">
+                  হেল্পলাইন / যোগাযোগ
+                </Link>
+              </div>
+            </div>
+          </div>
+        </div>
+      ) : lastRejected ? (
+        <div className="card border-red-300 bg-red-50/70 p-5">
+          <div className="flex items-start gap-3">
+            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-red-200/70 text-red-800">
+              <XCircle className="h-5 w-5" aria-hidden />
             </span>
             <div className="min-w-0">
-              <p className="text-[13px] font-bold text-neu-ink">
+              <p className="text-[13.5px] font-bold text-neu-ink">
                 পেমেন্ট যাচাই হয়নি — {lastRejected.sub_no}
               </p>
-              <p className="mt-1 text-[12px] leading-relaxed text-sand-100/60">
+              <p className="mt-1 text-[12px] leading-relaxed text-red-900">
                 {lastRejected.cancel_reason ?? "TrxID মিলানো যায়নি।"}
               </p>
-              <p className="mt-1.5 text-[11.5px] leading-relaxed text-sand-100/60">
-                টাকা কেটে নেওয়া হয়ে থাকলে পেমেন্ট মাধ্যমের সহায়তা নম্বরে যোগাযোগ করুন, অথবা সঠিক TrxID দিয়ে আবার
-                পেমেন্ট করুন — অ্যাডমিন যাচাই করে চালু করে দেবেন।
+              <p className="mt-1.5 text-[11.5px] leading-relaxed text-neu-muted">
+                টাকা কেটে নেওয়া হয়ে থাকলে হেল্পলাইনে যোগাযোগ করুন, অথবা আবার সঠিক TrxID দিয়ে নতুন করে প্ল্যান নিন।
               </p>
               <div className="mt-3 flex flex-wrap gap-2">
                 <Link href="/live/plans" className="btn-primary btn-sm">
@@ -150,8 +235,8 @@ export default async function AccountPremiumPage() {
         <div className="card p-5 text-center">
           <Clapperboard className="mx-auto h-6 w-6 text-neu-accent" strokeWidth={1.75} aria-hidden />
           <p className="mt-2 text-[14px] font-semibold text-neu-ink">আপনার কোনো প্রিমিয়াম প্ল্যান নেই</p>
-          <p className="mx-auto mt-1 max-w-sm text-[12px] leading-relaxed text-sand-100/70">
-            ১০ মিনিট ফ্রি ট্রায়াল নিয়ে দেখুন, তারপর মাসিক ৳১৪৯ থেকে প্ল্যান নিন।
+          <p className="mx-auto mt-1 max-w-sm text-[12px] leading-relaxed text-neu-muted">
+            ফ্রি ট্রায়াল নিয়ে দেখুন, তারপর পছন্দের প্ল্যান নিন।
           </p>
           <div className="mt-4 flex flex-wrap justify-center gap-2">
             <Link href="/live/plans" className="btn-primary btn-sm">
@@ -169,19 +254,19 @@ export default async function AccountPremiumPage() {
       {/* devices */}
       <div className="card p-5">
         <p className="flex items-center gap-1.5 text-[13px] font-bold text-neu-ink">
-          <MonitorSmartphone className="h-4 w-4 text-mint" /> ডিভাইস
+          <MonitorSmartphone className="h-4 w-4 text-leaf-700" /> ডিভাইস
         </p>
-        <p className="mt-1 text-[11.5px] text-sand-100/60">
-          আপনার প্ল্যানে সর্বোচ্চ {state.deviceLimit}টি ডিভাইস চলবে।
+        <p className="mt-1 text-[11.5px] text-neu-muted">
+          আপনার প্ল্যানে সর্বোচ্চ {toBn(state.deviceLimit)}টি ডিভাইস চলবে।
         </p>
         <ul className="mt-3 space-y-1.5">
-          {(devices ?? []).length === 0 ? (
-            <li className="text-[11.5px] text-sand-100/60">এখনো কোনো ডিভাইস রেজিস্টার হয়নি</li>
+          {devices.length === 0 ? (
+            <li className="text-[11.5px] text-neu-muted">এখনো কোনো ডিভাইস রেজিস্টার হয়নি</li>
           ) : (
-            (devices ?? []).map((d) => (
+            devices.map((d) => (
               <li key={d.id} className="neu-inset-sm flex items-center justify-between rounded-lg px-3 py-2">
-                <span className="min-w-0 truncate text-[11.5px] text-sand-100/70">{d.label ?? "অজানা ডিভাইস"}</span>
-                <span className="shrink-0 text-[10.5px] text-sand-100/60">
+                <span className="min-w-0 truncate text-[11.5px] text-neu-ink">{d.label ?? "অজানা ডিভাইস"}</span>
+                <span className="shrink-0 text-[10.5px] text-neu-muted">
                   {d.last_seen ? new Date(d.last_seen).toLocaleDateString("bn-BD") : ""}
                 </span>
               </li>
@@ -195,32 +280,55 @@ export default async function AccountPremiumPage() {
         <p className="border-b border-neu-line/50 px-4 py-3 text-[13px] font-bold text-neu-ink">সাবস্ক্রিপশন ইতিহাস</p>
         <div className="overflow-x-auto">
           <table className="w-full text-left text-[11.5px]">
-            <thead className="bg-white/[0.02] text-[10px] uppercase tracking-wider text-sand-100/60">
+            <thead className="bg-black/[0.025] text-[10.5px] uppercase tracking-wider text-neu-muted">
               <tr>
-                <th className="px-4 py-2 font-medium">সাব নং</th>
-                <th className="px-4 py-2 font-medium">স্টেটাস</th>
-                <th className="px-4 py-2 font-medium">শেষ</th>
-                <th className="px-4 py-2 font-medium">টাকা</th>
-                <th className="px-4 py-2 font-medium">নোট</th>
+                <th className="px-4 py-2 font-semibold">সাব নং</th>
+                <th className="px-4 py-2 font-semibold">স্টেটাস</th>
+                <th className="px-4 py-2 font-semibold">শেষ</th>
+                <th className="px-4 py-2 font-semibold">টাকা</th>
+                <th className="px-4 py-2 font-semibold">নোট / অ্যাকশন</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-white/[0.04]">
-              {history.map((s) => (
-                <tr key={s.id}>
-                  <td className="px-4 py-2 font-mono text-[10.5px]">{s.sub_no}</td>
-                  <td className="px-4 py-2">{premiumStatusLabelBn[s.status] ?? s.status}</td>
-                  <td className="px-4 py-2 text-sand-100/60">
-                    {s.expires_at ? new Date(s.expires_at).toLocaleDateString("bn-BD") : "—"}
-                  </td>
-                  <td className="px-4 py-2 text-mint">৳{Number(s.amount)}</td>
-                  <td className="max-w-[190px] px-4 py-2 text-[10.5px] text-sand-100/60">
-                    {s.status === "cancelled" && s.cancel_reason ? s.cancel_reason : "—"}
-                  </td>
-                </tr>
-              ))}
+            <tbody className="divide-y divide-neu-line/40">
+              {history.map((s) => {
+                const ex = s as SubExtra;
+                const retryHref = s.status === "pending" ? payPageHref(s) : null;
+                const rejects = Math.max(0, Number(ex.payment_reject_count ?? 0));
+                const cap =
+                  typeof ex.payment_max_attempts === "number" && ex.payment_max_attempts >= 1
+                    ? ex.payment_max_attempts
+                    : paySettings.max_reject_attempts;
+                return (
+                  <tr key={s.id}>
+                    <td className="px-4 py-2.5 font-mono text-[11px] font-semibold text-neu-ink">{s.sub_no}</td>
+                    <td className="px-4 py-2.5 text-neu-ink">{premiumStatusLabelBn[s.status] ?? s.status}</td>
+                    <td className="px-4 py-2.5 text-neu-muted">
+                      {s.expires_at ? new Date(s.expires_at).toLocaleDateString("bn-BD") : "—"}
+                    </td>
+                    <td className="px-4 py-2.5 font-semibold text-leaf-700">৳{toBn(Number(s.amount))}</td>
+                    <td className="max-w-[220px] px-4 py-2.5 text-[11px] text-neu-muted">
+                      {s.status === "pending" && retryHref && rejects < cap ? (
+                        <Link href={retryHref} className="font-semibold text-leaf-700 hover:underline">
+                          {rejects > 0
+                            ? `পুনরায় জমা দিন (বাকি ${toBn(cap - rejects)} বার)`
+                            : s.payment_ref
+                              ? "স্ট্যাটাস দেখুন"
+                              : "পেমেন্ট জমা দিন"}
+                        </Link>
+                      ) : s.status === "cancelled" && s.cancel_reason ? (
+                        s.cancel_reason
+                      ) : ex.payment_reject_reason ? (
+                        ex.payment_reject_reason
+                      ) : (
+                        "—"
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
               {history.length === 0 && (
                 <tr>
-                  <td colSpan={5} className="px-4 py-6 text-center text-sand-100/60">
+                  <td colSpan={5} className="px-4 py-6 text-center text-neu-muted">
                     কোনো ইতিহাস নেই
                   </td>
                 </tr>

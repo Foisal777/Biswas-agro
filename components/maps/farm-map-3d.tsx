@@ -25,7 +25,7 @@ type Props = {
 };
 
 const TYPE_COLOR: Record<string, string> = {
-  vegetables: "#1f7a4d",
+  vegetables: "#1d4ed8",
   dairy: "#7fb2d6",
   poultry: "#c9a227",
   fish: "#2f8f9d",
@@ -148,7 +148,7 @@ export default function FarmMap3D({
             name: farm.name_bn,
             district: farm.district,
             type: farm.type,
-            color: TYPE_COLOR[farm.type] ?? "#1f7a4d",
+            color: TYPE_COLOR[farm.type] ?? "#1d4ed8",
             height: TYPE_HEIGHT[farm.type] ?? 1200,
             cameras: farm.online_cameras ?? 0,
             active: farm.id === activeFarmId,
@@ -183,7 +183,7 @@ export default function FarmMap3D({
           type: "line",
           source: sourceId,
           paint: {
-            "line-color": "#b7ead2",
+            "line-color": "#93c5fd",
             "line-width": ["case", ["get", "active"], 2.5, 1],
             "line-opacity": 0.65,
           },
