@@ -56,7 +56,7 @@ export default function GlobalError({
           justifyContent: "center",
           padding: "24px",
           background:
-            "radial-gradient(60% 45% at 50% -10%, rgba(255,253,246,0.95), #E3E8F0 70%)",
+            "radial-gradient(60% 45% at 50% -10%, rgba(255,249,240,0.95), #FAF7F2 70%)",
           color: "#1c1917",
           fontFamily:
             'system-ui, -apple-system, "Segoe UI", "Hind Siliguri", sans-serif',
@@ -67,11 +67,11 @@ export default function GlobalError({
             maxWidth: "420px",
             width: "100%",
             textAlign: "center",
-            background: "rgba(255,255,255,0.86)",
-            border: "1px solid rgba(15,61,34,0.12)",
+            background: "rgba(255,255,255,0.94)",
+            border: "1px solid #e2d8c9",
             borderRadius: "24px",
             padding: "32px 24px",
-            boxShadow: "0 18px 42px -24px rgba(15,61,34,0.28)",
+            boxShadow: "0 18px 42px -24px rgba(28,25,23,0.22)",
           }}
         >
           <div aria-hidden style={{ display: "flex", justifyContent: "center", color: "#c2410c" }}>
@@ -82,7 +82,7 @@ export default function GlobalError({
               <h1 style={{ margin: "16px 0 8px", fontSize: "22px", fontWeight: 700 }}>
                 এক মুহূর্ত…
               </h1>
-              <p style={{ margin: 0, fontSize: "14px", lineHeight: 1.6, color: "#3d5444" }}>
+              <p style={{ margin: 0, fontSize: "14px", lineHeight: 1.6, color: "#57534e" }}>
                 নতুন সংস্করণ এসেছে — পৃষ্ঠাটি নিজে থেকেই রিফ্রেশ হচ্ছে।
               </p>
             </>
@@ -91,7 +91,7 @@ export default function GlobalError({
               <h1 style={{ margin: "16px 0 8px", fontSize: "22px", fontWeight: 700 }}>
                 কিছু একটা ভুল হয়েছে
               </h1>
-              <p style={{ margin: 0, fontSize: "14px", lineHeight: 1.6, color: "#3d5444" }}>
+              <p style={{ margin: 0, fontSize: "14px", lineHeight: 1.6, color: "#57534e" }}>
                 দুঃখিত, পৃষ্ঠাটি লোড করতে সমস্যা হয়েছে। আবার চেষ্টা করুন অথবা ক্যাশ মুছে
                 পুনরায় লোড করুন।
               </p>
@@ -129,7 +129,7 @@ export default function GlobalError({
                     minHeight: "44px",
                     padding: "0 20px",
                     borderRadius: "999px",
-                    border: "1px solid rgba(15,61,34,0.22)",
+                    border: "1px solid #e2d8c9",
                     background: "#fff",
                     color: "#1c1917",
                     fontSize: "14px",
@@ -164,7 +164,7 @@ export default function GlobalError({
                     margin: "18px 0 0",
                     fontSize: "11px",
                     fontFamily: "monospace",
-                    color: "rgba(15,61,34,0.45)",
+                    color: "rgba(28,25,23,0.45)",
                   }}
                 >
                   রেফারেন্স: {error.digest}

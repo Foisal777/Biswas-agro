@@ -186,7 +186,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             (@media (display-mode: standalone)), visible from frame 0 when the
             installed mobile app opens, auto-exits smoothly via PWARegister
             (with a pure-CSS fail-safe exit if JS is delayed). */}
-        <div id="ba-pwa-splash" aria-hidden="true" data-nosnippet="">
+        <div id="ba-pwa-splash" aria-hidden="true" data-nosnippet="" suppressHydrationWarning>
           <div className="ba-splash-glow" />
           <div className="ba-splash-stage">
             <div className="ba-splash-ring-wrap">

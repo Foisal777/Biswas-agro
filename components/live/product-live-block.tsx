@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { Camera, Lock, Radio, VideoOff, WifiOff } from "lucide-react";
 import { LiveStream } from "@/components/live/live-stream";
@@ -69,6 +70,7 @@ export function ProductLiveBlock({
   reason,
 }: ProductLiveBlockProps) {
   const { t } = useLocale();
+  const pathname = usePathname() || "/products";
 
   const online = cameras.filter((c) => c.status === "online");
 
@@ -125,7 +127,7 @@ export function ProductLiveBlock({
         action={
           <>
             <Link
-              href={`/login?next=${encodeURIComponent(typeof window !== "undefined" ? window.location.pathname : "/products")}`}
+              href={`/login?next=${encodeURIComponent(pathname)}`}
               className="btn-primary !px-4 !py-1.5 !text-[12px]"
             >
               {t("লগইন করুন", "Sign in")}
