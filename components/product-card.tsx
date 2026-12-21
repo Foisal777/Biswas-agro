@@ -59,8 +59,8 @@ export function ProductCard({ product, priority = false }: { product: CardProduc
 
   return (
     <TiltCard className="h-full" maxTilt={6}>
-    <article className="card card-hover group relative flex h-full cursor-pointer flex-col overflow-hidden">
-      <div className="relative aspect-[4/3] overflow-hidden rounded-t-3xl bg-neu-sunken">
+    <article className="pc-article group">
+      <div className="pc-media">
         {imgSrc ? (
           <Image
             src={imgSrc}
@@ -72,16 +72,16 @@ export function ProductCard({ product, priority = false }: { product: CardProduc
             quality={70}
             sizes="(max-width: 640px) 46vw, (max-width: 1024px) 31vw, 24vw"
             priority={priority}
-            className="object-cover transition-transform duration-500 group-hover:scale-105"
+            className="pc-img"
           />
         ) : (
-          <span className="grid h-full place-items-center text-neu-accent/70" role="img" aria-label={t(product.name_bn, product.name_en)}>
+          <span className="pc-empty-img" role="img" aria-label={t(product.name_bn, product.name_en)}>
             <Leaf className="h-6 w-6" strokeWidth={1.75} aria-hidden />
           </span>
         )}
 
         {/* Badges sit outside <Link> so the image link's accessible name stays the product name. */}
-        <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-2.5">
+        <div className="pc-badges">
           <div className="flex flex-col items-start gap-1.5">
             {product.badge_bn ? (
               <span className="badge bg-neu-accent text-white shadow-neu-xs">
@@ -102,7 +102,7 @@ export function ProductCard({ product, priority = false }: { product: CardProduc
         </div>
       </div>
 
-      <div className="flex flex-1 flex-col p-3.5">
+      <div className="pc-body">
         <div className="mb-1.5 flex items-center gap-1.5">
           <StarRating value={Number(product.rating)} size={11} />
           <span className="text-[10.5px] text-neu-faint">

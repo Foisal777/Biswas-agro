@@ -196,6 +196,7 @@ function filterFallbackProducts(filters: ProductFilters): Product[] {
   if (filters.categorySlug) rows = rows.filter((p) => p.category_id === filters.categorySlug);
   if (filters.categoryId) rows = rows.filter((p) => p.category_id === filters.categoryId);
   if (filters.featuredOnly) rows = rows.filter((p) => p.is_featured);
+  if (filters.preorderOnly) rows = rows.filter((p) => p.is_preorder);
   if (filters.inStockOnly) rows = rows.filter((p) => p.stock > 0);
   if (filters.minPrice != null) rows = rows.filter((p) => p.price >= (filters.minPrice as number));
   if (filters.maxPrice != null) rows = rows.filter((p) => p.price <= (filters.maxPrice as number));
@@ -328,7 +329,7 @@ export async function getProducts(filters: ProductFilters = {}): Promise<Product
      is never blank after a deploy. */
   const isNarrowSearch = Boolean(filters.search || filters.minPrice != null || filters.maxPrice != null);
   if (outcome.ok && isNarrowSearch) return [];
-  if (outcome.ok && !filters.categorySlug && !filters.categoryId && !filters.featuredOnly) {
+  if (outcome.ok && !filters.categorySlug && !filters.categoryId && !filters.featuredOnly && !filters.preorderOnly) {
     /* Unfiltered catalogue is genuinely empty in the database. */
     return serveFallback(filterFallbackProducts(filters));
   }

@@ -102,11 +102,13 @@ export default async function ProductPage({
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ rsort?: string | string[] }>;
+  searchParams: Promise<{ rsort?: string | string[]; preorder?: string | string[] }>;
 }) {
   const { slug: rawSlug } = await params;
   const slug = decodeRouteParam(rawSlug);
-  const sort = normaliseSort((await searchParams).rsort);
+  const sp = await searchParams;
+  const sort = normaliseSort(sp.rsort);
+  const openPreorder = (Array.isArray(sp.preorder) ? sp.preorder[0] : sp.preorder) === "1";
 
   /* Only a genuine "no such row" may answer 404. A failed read used to look
      identical, so one bad minute at Supabase turned every product link into
@@ -264,6 +266,16 @@ export default async function ProductPage({
           product={product}
           categoryName={category?.name_bn ?? "পণ্য"}
           initialSaved={savedProductIds.includes(product.id)}
+          initialOpenPreorder={openPreorder}
+          initialCustomer={
+            session
+              ? {
+                  name: session.name ?? undefined,
+                  phone: session.phone ?? undefined,
+                  email: session.email ?? undefined,
+                }
+              : undefined
+          }
         />
 
         {/* ── supplier details + live farm footage */}

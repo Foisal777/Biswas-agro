@@ -50,6 +50,7 @@ export type ProductFilters = {
   sort?: "featured" | "price_asc" | "price_desc" | "newest" | "rating";
   limit?: number;
   featuredOnly?: boolean;
+  preorderOnly?: boolean;
   inStockOnly?: boolean;
 };
 
@@ -65,6 +66,7 @@ export async function getProducts(filters: ProductFilters = {}, signal?: AbortSi
   let q = withSignal(db().from("products").select("*").eq("is_active", true), signal);
   if (categoryId) q = q.eq("category_id", categoryId);
   if (filters.featuredOnly) q = q.eq("is_featured", true);
+  if (filters.preorderOnly) q = q.eq("is_preorder", true);
   if (filters.inStockOnly) q = q.gt("stock", 0);
   if (filters.minPrice != null) q = q.gte("price", filters.minPrice);
   if (filters.maxPrice != null) q = q.lte("price", filters.maxPrice);

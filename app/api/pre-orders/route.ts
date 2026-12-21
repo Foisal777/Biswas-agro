@@ -1,0 +1,131 @@
+import crypto from "node:crypto";
+import { clientKey, created, currentUser, fail, handleError, rateLimit, tooMany } from "@/lib/api";
+import { db } from "@/lib/db";
+import { preOrderCreateSchema } from "@/lib/validation";
+import { notify, notifyAdmins } from "@/lib/notify";
+import { ADMIN_BASE } from "@/lib/paths";
+import {
+  bdTodayIso,
+  formatShortDate,
+  preorderMaxDate,
+  slotLabel,
+  weekdayLabelBn,
+} from "@/lib/preorder-helpers";
+
+export const dynamic = "force-dynamic";
+
+function generatePreOrderNo(): string {
+  const datePart = bdTodayIso().replace(/-/g, "");
+  const rand = crypto.randomBytes(2).toString("hex").toUpperCase();
+  return `PO-${datePart}-${rand}`;
+}
+
+export async function POST(req: Request) {
+  try {
+    const limited = rateLimit(clientKey(req, "preorder"), 6, 60_000);
+    if (!limited.ok) return tooMany(limited.retryAfter);
+
+    const body = await req.json();
+    const data = preOrderCreateSchema.parse(body);
+
+    const today = bdTodayIso();
+    const maxDate = preorderMaxDate();
+    if (data.preferred_date <= today) {
+      return fail("প্রি-অর্ডারের জন্য আজকের পরের কোনো তারিখ নির্বাচন করুন।", 422);
+    }
+    if (data.preferred_date > maxDate) {
+      return fail("সর্বোচ্চ ১৮০ দিনের মধ্যে তারিখ নির্বাচন করুন।", 422);
+    }
+
+    const client = db();
+    const { data: product, error: prodErr } = await client
+      .from("products")
+      .select("id, slug, name_bn, name_en, image, unit, price, seller_id, is_active, preorder_available_from")
+      .eq("id", data.product_id)
+      .maybeSingle();
+
+    if (prodErr) throw prodErr;
+    if (!product || !product.is_active) {
+      return fail("এই পণ্যটি এখন পাওয়া যাচ্ছে না।", 404);
+    }
+
+    if (
+      product.preorder_available_from &&
+      data.preferred_date < product.preorder_available_from
+    ) {
+      return fail(
+        `এই পণ্যটি ${formatShortDate(product.preorder_available_from, true)} তারিখ থেকে প্রি-অর্ডার ডেলিভারির জন্য পাওয়া যাবে।`,
+        422
+      );
+    }
+
+    const user = await currentUser().catch(() => null);
+    const unitPrice = Number(product.price);
+    const total = Number((unitPrice * data.quantity).toFixed(2));
+    const preferredDay = weekdayLabelBn(data.preferred_date);
+    const preorderNo = generatePreOrderNo();
+
+    const { data: row, error: insertErr } = await client
+      .from("pre_orders")
+      .insert({
+        preorder_no: preorderNo,
+        user_id: user?.id ?? null,
+        product_id: product.id,
+        seller_id: product.seller_id ?? null,
+        product_slug: product.slug,
+        product_name_bn: product.name_bn,
+        product_name_en: product.name_en ?? "",
+        product_image: product.image ?? null,
+        unit: product.unit ?? "কেজি",
+        unit_price: unitPrice,
+        quantity: data.quantity,
+        total,
+        preferred_date: data.preferred_date,
+        preferred_day: preferredDay,
+        preferred_slot: data.preferred_slot,
+        customer_name: data.customer_name,
+        customer_phone: data.phone,
+        customer_email: data.email || null,
+        address: data.address,
+        note: data.note || null,
+        status: "pending",
+      })
+      .select(
+        "id, preorder_no, product_name_bn, product_slug, unit, quantity, total, preferred_date, preferred_day, preferred_slot, status, created_at"
+      )
+      .single();
+
+    if (insertErr) throw insertErr;
+
+    const dateText = `${preferredDay}, ${formatShortDate(data.preferred_date, true)} (${slotLabel(data.preferred_slot, true)})`;
+
+    const tasks = [
+      notifyAdmins({
+        kind: "order",
+        title: `নতুন প্রি-অর্ডার #${preorderNo}`,
+        body: `${product.name_bn} × ${data.quantity} · ${data.customer_name} · ${dateText}`,
+        link: `${ADMIN_BASE}/pre-orders`,
+      }),
+    ];
+
+    if (user?.id) {
+      tasks.push(
+        notify({
+          userId: user.id,
+          kind: "order",
+          title: `প্রি-অর্ডার #${preorderNo} গ্রহণ করা হয়েছে`,
+          body: `${product.name_bn} × ${data.quantity} · ডেলিভারি: ${dateText} · মোট ৳${total}`,
+          link: `/products/${product.slug}`,
+          phone: data.phone,
+          email: data.email || undefined,
+        })
+      );
+    }
+
+    await Promise.allSettled(tasks);
+
+    return created({ pre_order: row });
+  } catch (error) {
+    return handleError(error);
+  }
+}

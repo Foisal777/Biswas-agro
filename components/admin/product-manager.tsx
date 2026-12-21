@@ -31,6 +31,9 @@ const emptyForm = {
   badge_bn: "",
   is_featured: false,
   is_active: true,
+  is_preorder: false,
+  preorder_note_bn: "",
+  preorder_available_from: "",
 };
 
 type FormState = typeof emptyForm;
@@ -121,6 +124,9 @@ export function ProductManager({
       badge_bn: p.badge_bn ?? "",
       is_featured: p.is_featured,
       is_active: p.is_active,
+      is_preorder: Boolean(p.is_preorder),
+      preorder_note_bn: p.preorder_note_bn ?? "",
+      preorder_available_from: p.preorder_available_from ?? "",
     });
     setErrors({});
   }
@@ -268,6 +274,7 @@ export function ProductManager({
                         {p.is_active ? "সক্রিয়" : "নিষ্ক্রিয়"}
                       </span>
                       {p.is_featured ? <span className="badge !text-[9px] bg-amber-500/15 text-amber-300">ফিচার্ড</span> : null}
+                      {p.is_preorder ? <span className="badge !text-[9px] bg-[#fceee6] text-[#c2410c]">প্রি-অর্ডার</span> : null}
                       {isDemoRow(p.id) ? (
                         <span className="badge !text-[9px] bg-sky-500/15 text-sky-300" title="ডেমো ক্যাটালগ — ডেটাবেসে নেই">
                           ডেমো
@@ -457,6 +464,42 @@ export function ProductManager({
                 <input type="checkbox" checked={editing.is_active} onChange={(e) => setEditing({ ...editing, is_active: e.target.checked })} className="h-4 w-4 rounded border-white/20 bg-ink-800 accent-leaf-500" />
                 <span className="text-[12.5px] text-sand-100/70">সক্রিয় (সাইটে দেখাবে)</span>
               </label>
+
+              <div className="sm:col-span-2 rounded-xl border border-[#c2410c]/25 bg-[#fceee6]/50 p-3">
+                <label className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={editing.is_preorder}
+                    onChange={(e) => setEditing({ ...editing, is_preorder: e.target.checked })}
+                    className="h-4 w-4 rounded border-neu-line accent-[#c2410c]"
+                  />
+                  <span className="text-[12.5px] font-semibold text-[#9a3412]">
+                    প্রি-অর্ডার পণ্য (হোমপেজের প্রি-অর্ডার সেকশনে দেখাবে)
+                  </span>
+                </label>
+                {editing.is_preorder ? (
+                  <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                    <label>
+                      <span className="label">প্রি-অর্ডার নোট (ঐচ্ছিক)</span>
+                      <input
+                        value={editing.preorder_note_bn}
+                        onChange={(e) => setEditing({ ...editing, preorder_note_bn: e.target.value })}
+                        className="input"
+                        placeholder="আগামী শুক্রবার ডেলিভারি"
+                      />
+                    </label>
+                    <label>
+                      <span className="label">সম্ভাব্য পাওয়া যাবে (তারিখ)</span>
+                      <input
+                        type="date"
+                        value={editing.preorder_available_from}
+                        onChange={(e) => setEditing({ ...editing, preorder_available_from: e.target.value })}
+                        className="input"
+                      />
+                    </label>
+                  </div>
+                ) : null}
+              </div>
             </div>
 
             <div className="mt-5 flex gap-2">

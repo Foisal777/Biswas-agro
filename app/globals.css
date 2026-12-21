@@ -477,6 +477,94 @@
     @apply relative z-[2] mt-2.5 flex flex-wrap gap-1.5;
   }
 
+  .btn-preorder {
+    @apply mt-2.5 flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full border border-[#c2410c]/55 bg-[#fceee6]/65 px-4 text-[13px] font-bold text-[#9a3412] transition hover:bg-[#c2410c] hover:text-white active:scale-[0.99];
+  }
+
+  .pd-qty-btn {
+    @apply grid h-8 w-8 place-items-center rounded-full text-sand-100/70 transition hover:bg-white/10 disabled:opacity-30;
+  }
+
+  .pd-action-btn {
+    @apply min-h-[48px] flex-1 whitespace-nowrap px-3 text-[13px] sm:px-6 sm:text-sm;
+  }
+
+  .pd-meta-item {
+    @apply flex items-start gap-2;
+  }
+
+  .pd-meta-dt {
+    @apply text-[10.5px] uppercase tracking-wider text-sand-100/60;
+  }
+
+  .pd-assurance {
+    @apply flex items-center gap-2 rounded-xl border border-white/[0.06] bg-white/[0.02] px-3 py-2.5;
+  }
+
+  .pd-tab-btn {
+    @apply flex-1 rounded-full px-3 py-2 text-[12.5px] font-medium transition;
+  }
+
+  .pd-check-row {
+    @apply flex gap-2;
+  }
+
+  .pd-check-ico {
+    @apply mt-1 h-3.5 w-3.5 shrink-0 text-leaf-400;
+  }
+
+  .pd-meta-ico {
+    @apply mt-0.5 h-4 w-4 shrink-0 text-leaf-400;
+  }
+
+  .pd-gallery {
+    @apply card relative aspect-square overflow-hidden rounded-[1.75rem] sm:aspect-[4/3];
+  }
+
+  .pd-share {
+    @apply absolute right-3 top-3 grid h-9 w-9 place-items-center rounded-full bg-ink-950/70 text-white/80 backdrop-blur transition hover:bg-ink-950 hover:text-white;
+  }
+
+  .pd-thumb {
+    @apply relative h-16 w-16 shrink-0 overflow-hidden rounded-xl border-2 transition;
+  }
+
+  .pd-meta-grid {
+    @apply mt-5 grid gap-2.5 rounded-2xl border border-white/[0.07] bg-ink-850/70 p-4 sm:grid-cols-2;
+  }
+
+  .pd-tab-bar {
+    @apply flex gap-1 rounded-full border border-white/[0.07] bg-ink-850/70 p-1;
+  }
+
+  .pd-stepper {
+    @apply flex items-center gap-1 rounded-full border border-white/10 bg-ink-800 p-1;
+  }
+
+  .pc-article {
+    @apply card card-hover relative flex h-full cursor-pointer flex-col overflow-hidden;
+  }
+
+  .pc-media {
+    @apply relative aspect-[4/3] overflow-hidden rounded-t-3xl bg-neu-sunken;
+  }
+
+  .pc-img {
+    @apply object-cover transition-transform duration-500 group-hover:scale-105;
+  }
+
+  .pc-badges {
+    @apply pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-2.5;
+  }
+
+  .pc-body {
+    @apply flex flex-1 flex-col p-3.5;
+  }
+
+  .pc-empty-img {
+    @apply grid h-full place-items-center text-neu-accent/70;
+  }
+
   .btn-mint {
     @apply btn px-5 py-3;
     color: #9a3412;

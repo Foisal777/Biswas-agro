@@ -24,6 +24,9 @@ const empty = {
   stock: "",
   /** photo gallery from the device — [0] is the cover (products.image) */
   images: [] as string[],
+  is_preorder: false,
+  preorder_note_bn: "",
+  preorder_available_from: "",
 };
 
 /* ==========================================================================
@@ -66,6 +69,9 @@ export function SellerProductManager({
       compare_price: row.compare_price ? String(row.compare_price) : "",
       stock: String(row.stock ?? 0),
       images: Array.from(new Set([row.image, ...(row.images ?? [])].filter(Boolean) as string[])),
+      is_preorder: Boolean(row.is_preorder),
+      preorder_note_bn: row.preorder_note_bn ?? "",
+      preorder_available_from: row.preorder_available_from ?? "",
     });
     setOpen(true);
   };
@@ -81,6 +87,9 @@ export function SellerProductManager({
         stock: Number(form.stock || 0),
         image: form.images[0] ?? "",
         images: form.images,
+        is_preorder: form.is_preorder,
+        preorder_note_bn: form.preorder_note_bn,
+        preorder_available_from: form.preorder_available_from,
       };
 
       const res = await fetch("/api/sellers/products", {
@@ -199,6 +208,11 @@ export function SellerProductManager({
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-1.5">
                   <p className="truncate text-[13px] font-semibold text-neu-ink">{row.name_bn}</p>
+                  {row.is_preorder && (
+                    <span className="shrink-0 rounded-full bg-[#fceee6] px-1.5 py-0.5 text-[9.5px] font-semibold text-[#c2410c]">
+                      প্রি-অর্ডার
+                    </span>
+                  )}
                   {row.approval_status === "pending" && (
                     <span className="shrink-0 rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[9.5px] font-semibold text-amber-300">
                       যাচাই
@@ -355,6 +369,41 @@ export function SellerProductManager({
                   onChange={(e) => setForm({ ...form, description_bn: e.target.value })}
                   className="input"
                 />
+              </div>
+              <div className="sm:col-span-2 rounded-xl border border-[#c2410c]/25 bg-[#fceee6]/50 p-3">
+                <label className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={form.is_preorder}
+                    onChange={(e) => setForm({ ...form, is_preorder: e.target.checked })}
+                    className="h-4 w-4 rounded border-neu-line accent-[#c2410c]"
+                  />
+                  <span className="text-[12px] font-semibold text-[#9a3412]">
+                    প্রি-অর্ডার পণ্য হিসেবে দেখান
+                  </span>
+                </label>
+                {form.is_preorder ? (
+                  <div className="mt-2.5 grid gap-2.5 sm:grid-cols-2">
+                    <div>
+                      <label className="label">প্রি-অর্ডার নোট</label>
+                      <input
+                        value={form.preorder_note_bn}
+                        onChange={(e) => setForm({ ...form, preorder_note_bn: e.target.value })}
+                        className="input"
+                        placeholder="শুক্রবারে সংগ্রহ করা হবে"
+                      />
+                    </div>
+                    <div>
+                      <label className="label">পাওয়া যাবে (তারিখ)</label>
+                      <input
+                        type="date"
+                        value={form.preorder_available_from}
+                        onChange={(e) => setForm({ ...form, preorder_available_from: e.target.value })}
+                        className="input"
+                      />
+                    </div>
+                  </div>
+                ) : null}
               </div>
             </div>
 

@@ -151,6 +151,14 @@ export const productSchema = z.object({
   badge_bn: z.string().trim().max(28).optional().or(z.literal("")),
   is_featured: z.coerce.boolean().default(false),
   is_active: z.coerce.boolean().default(true),
+  is_preorder: z.coerce.boolean().default(false),
+  preorder_note_bn: z.string().trim().max(160).optional().or(z.literal("")),
+  preorder_available_from: z
+    .string()
+    .trim()
+    .regex(/^(\d{4}-\d{2}-\d{2})?$/, "সঠিক তারিখ দিন (YYYY-MM-DD)")
+    .optional()
+    .or(z.literal("")),
 });
 
 export const sellerApplySchema = z.object({
@@ -183,6 +191,37 @@ export const sellerProductSchema = z.object({
   /** full gallery; [0] is the cover. Sellers upload these from their device. */
   images: z.array(z.string().trim().min(1).max(600)).max(6).optional(),
   weight_grams: z.coerce.number().int().min(0).optional().nullable(),
+  is_preorder: z.coerce.boolean().optional(),
+  preorder_note_bn: z.string().trim().max(160).optional().or(z.literal("")),
+  preorder_available_from: z
+    .string()
+    .trim()
+    .regex(/^(\d{4}-\d{2}-\d{2})?$/, "সঠিক তারিখ দিন (YYYY-MM-DD)")
+    .optional()
+    .or(z.literal("")),
+});
+
+export const preOrderCreateSchema = z.object({
+  product_id: z.string().uuid("সঠিক পণ্য নির্বাচন করুন"),
+  quantity: z.coerce.number().int().min(1, "পরিমাণ কমপক্ষে ১").max(999, "সর্বোচ্চ ৯৯৯"),
+  preferred_date: z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/, "পছন্দের তারিখ নির্বাচন করুন"),
+  preferred_slot: z.enum(["morning", "afternoon", "evening", "any"]).default("any"),
+  customer_name: z.string().trim().min(2, "আপনার নাম দিন").max(100),
+  phone: bdPhone,
+  email: email.optional().or(z.literal("")),
+  address: z.string().trim().min(6, "ডেলিভারি ঠিকানা বিস্তারিত লিখুন").max(300),
+  note: z.string().trim().max(400).optional().or(z.literal("")),
+});
+
+export const preOrderUpdateSchema = z.object({
+  id: z.string().uuid(),
+  status: z.enum(["pending", "confirmed", "preparing", "ready", "delivered", "cancelled"]).optional(),
+  admin_note: z.string().trim().max(500).optional().or(z.literal("")),
+  preferred_date: z
+    .string()
+    .trim()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "সঠিক তারিখ দিন")
+    .optional(),
 });
 
 export const categorySchema = z.object({
