@@ -87,7 +87,10 @@ function isPageReachable(
 const navGroups: { title: string; items: NavItem[] }[] = [
   {
     title: "ওভারভিউ",
-    items: [{ href: ADMIN_BASE, label: "ড্যাশবোর্ড", Icon: LayoutGrid }],
+    items: [
+      { href: ADMIN_BASE, label: "ড্যাশবোর্ড", Icon: LayoutGrid },
+      { href: adminHref("live-visitors"), label: "লাইভ ভিজিটর", Icon: Activity, perm: "reports.view" },
+    ],
   },
   {
     title: "বিক্রয়",

@@ -55,6 +55,8 @@ for (const file of source.filter((f) => f.startsWith("app/api") && f.endsWith("r
     "app/api/coupons/validate/route.ts": "read-only coupon check, rate-limited",
     "app/api/cart/validate/route.ts": "re-prices the cart; reads the catalogue only, never writes",
     "app/api/auth/login-help/route.ts": "post-failure help, throttled 12/5min per IP, leaks no ids",
+    "app/api/presence/route.ts":
+      "anonymous live-viewer heartbeat (random session id only, zero PII/IP stored), bot-filtered, rate-limited 90/min per IP",
   };
   const key = file.replace(/^\.\//, "");
   if (guarded || PUBLIC_BY_DESIGN[key]) continue;

@@ -143,6 +143,7 @@ export const PANEL_PAGE_PERMISSIONS: Record<string, Permission> = {
   "food-plans": "settings.write",
   subscriptions: "subscriptions.manage",
   reports: "reports.view",
+  "live-visitors": "reports.view",
   coupons: "coupons.write",
   "seller-sales": "payouts.read",
   audit: "audit.read",
