@@ -215,33 +215,27 @@ export function PreOrderCarousel({
                       <StarRating value={Number(p.rating)} size={11} />
                       <span className="text-[10.5px] text-neu-faint">({p.review_count})</span>
                     </div>
-                    <h3 className="line-clamp-2 text-[14.5px] font-semibold leading-snug text-neu-ink">
-                      <Link href={`/products/${p.slug}`} className="card-stretch-link">
-                        {t(p.name_bn, p.name_en)}
-                      </Link>
-                    </h3>
-                    {p.farm_source_bn ? (
-                      <p className="mt-1 flex items-center gap-1 text-[11.5px] text-neu-muted">
-                        <MapPin className="h-4 w-4 shrink-0 text-neu-accent" strokeWidth={1.75} aria-hidden />
-                        <span className="line-clamp-1">{p.farm_source_bn}</span>
-                      </p>
-                    ) : null}
-                    <div className="mt-2">
-                      <span className="badge-save inline-flex items-center gap-1">
-                        <CalendarClock className="h-3 w-3 shrink-0" aria-hidden />
-                        {p.preorder_available_from
-                          ? formatShortDate(p.preorder_available_from, isBn)
-                          : t("তারিখ বেছে প্রি-অর্ডার", "Pick date")}
-                      </span>
-                    </div>
-                    <div className="mt-auto pt-3">
-                      <div className="min-w-0 whitespace-nowrap leading-tight">
-                        <p className="text-[15.5px] font-bold text-neu-accent-strong sm:text-[17px]">
+                    <div className="pc-head">
+                      <div className="min-w-0 flex-1">
+                        <h3 className="line-clamp-2 text-[13.5px] font-semibold leading-snug text-neu-ink sm:text-[14.5px]">
+                          <Link href={`/products/${p.slug}`} className="card-stretch-link">
+                            {t(p.name_bn, p.name_en)}
+                          </Link>
+                        </h3>
+                        {p.farm_source_bn ? (
+                          <p className="mt-0.5 flex items-center gap-0.5 text-[10.5px] text-neu-muted sm:text-[11px]">
+                            <MapPin className="h-3 w-3 shrink-0 text-neu-accent" strokeWidth={1.75} aria-hidden />
+                            <span className="line-clamp-1">{p.farm_source_bn}</span>
+                          </p>
+                        ) : null}
+                      </div>
+                      <div className="pc-price-col">
+                        <p className="pc-price">
                           {money(p.price, isBn)}
-                          <span className="ml-1 text-[11px] font-medium text-neu-faint">/{p.unit}</span>
+                          <span className="pc-unit">/{p.unit}</span>
                         </p>
                         {p.compare_price && p.compare_price > p.price ? (
-                          <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-neu-faint">
+                          <p className="pc-compare-row">
                             <span className="line-through">{money(p.compare_price, isBn)}</span>
                             <span className="badge-save">
                               {isBn
@@ -251,6 +245,16 @@ export function PreOrderCarousel({
                           </p>
                         ) : null}
                       </div>
+                    </div>
+                    <div className="mt-1.5">
+                      <span className="badge-save inline-flex items-center gap-1">
+                        <CalendarClock className="h-3 w-3 shrink-0" aria-hidden />
+                        {p.preorder_available_from
+                          ? formatShortDate(p.preorder_available_from, isBn)
+                          : t("তারিখ বেছে প্রি-অর্ডার", "Pick date")}
+                      </span>
+                    </div>
+                    <div className="mt-auto">
                       <Link href={`/products/${p.slug}?preorder=1`} className="btn-card-buy relative z-[2] mt-2.5 w-full">
                         <CalendarClock className="h-3.5 w-3.5 shrink-0" aria-hidden />
                         <span>{t("প্রি-অর্ডার করুন", "Pre-Order")}</span>

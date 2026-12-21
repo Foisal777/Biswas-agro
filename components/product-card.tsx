@@ -115,33 +115,33 @@ export function ProductCard({ product, priority = false }: { product: CardProduc
           </span>
         </div>
 
-        <h3 className="line-clamp-1 text-[13px] font-semibold leading-snug sm:text-[14px]">
-          <Link
-            href={`/products/${product.slug}`}
-            className="card-stretch-link"
-            title={t(product.name_bn, product.name_en)}
-          >
-            {t(product.name_bn, product.name_en)}
-          </Link>
-        </h3>
+        <div className="pc-head">
+          <div className="min-w-0 flex-1">
+            <h3 className="line-clamp-2 text-[12.5px] font-semibold leading-snug sm:text-[14px]">
+              <Link
+                href={`/products/${product.slug}`}
+                className="card-stretch-link"
+                title={t(product.name_bn, product.name_en)}
+              >
+                {t(product.name_bn, product.name_en)}
+              </Link>
+            </h3>
 
-        {product.farm_source_bn ? (
-          <p className="mt-0.5 flex items-center gap-0.5 text-[10.5px] leading-tight text-neu-muted sm:text-[11px]">
-            <MapPin className="h-3 w-3 shrink-0 text-neu-accent" strokeWidth={1.75} aria-hidden />
-            <span className="line-clamp-1">{product.farm_source_bn}</span>
-          </p>
-        ) : null}
+            {product.farm_source_bn ? (
+              <p className="mt-0.5 flex items-center gap-0.5 text-[10px] leading-tight text-neu-muted sm:text-[11px]">
+                <MapPin className="h-3 w-3 shrink-0 text-neu-accent" strokeWidth={1.75} aria-hidden />
+                <span className="line-clamp-1">{product.farm_source_bn}</span>
+              </p>
+            ) : null}
+          </div>
 
-        <div className="mt-auto pt-1.5 sm:pt-2">
-          <div className="min-w-0 leading-tight">
-            <p className="whitespace-nowrap text-[14.5px] font-bold text-neu-accent-strong sm:text-[16px]">
+          <div className="pc-price-col">
+            <p className="pc-price">
               {money(product.price, isBn)}
-              <span className="ml-0.5 whitespace-nowrap text-[10px] font-medium text-neu-faint sm:text-[10.5px]">
-                /{product.unit}
-              </span>
+              <span className="pc-unit">/{product.unit}</span>
             </p>
             {product.compare_price && product.compare_price > product.price ? (
-              <p className="mt-0.5 flex flex-wrap items-center gap-1 text-[10px] leading-none text-neu-faint">
+              <p className="pc-compare-row">
                 <span className="line-through">{money(product.compare_price, isBn)}</span>
                 <span className="badge-save">
                   {isBn
@@ -151,13 +151,15 @@ export function ProductCard({ product, priority = false }: { product: CardProduc
               </p>
             ) : null}
           </div>
+        </div>
 
+        <div className="mt-auto">
           {soldOut ? (
             <button
               type="button"
               disabled
               aria-disabled="true"
-              className="btn-card-buy relative z-[2] mt-2 w-full opacity-70"
+              className="btn-card-buy relative z-[2] mt-2.5 w-full opacity-70"
             >
               <ShoppingBag className="h-3.5 w-3.5 shrink-0" aria-hidden />
               <span>{t("স্টকে নেই", "Sold out")}</span>
@@ -201,7 +203,7 @@ export function ProductCard({ product, priority = false }: { product: CardProduc
                     ) : (
                       <ShoppingBag className="h-3.5 w-3.5 shrink-0" aria-hidden />
                     )}
-                    <span className="sr-only sm:not-sr-only">{t("কার্টে যোগ", "Add to Cart")}</span>
+                    <span>{t("কার্টে যোগ", "Add to Cart")}</span>
                   </button>
                 )}
               </div>
