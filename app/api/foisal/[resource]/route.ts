@@ -472,6 +472,13 @@ async function afterWrite(resource: string) {
     revalidatePath("/sitemap.xml");
     return;
   }
+  if (resource === "sellers") {
+    revalidatePath("/market");
+    revalidatePath("/market/[slug]", "page");
+    revalidatePath("/sitemap.xml");
+    revalidatePath("/");
+    return;
+  }
   if (resource !== "combos") return;
   revalidatePath("/combos");
   revalidatePath("/combos/[slug]", "page");
@@ -974,8 +981,31 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ resou
     if (resource === "wallet") return fail("ওয়ালেট লেনদেন মুছা যায় না", 405);
 
     const { data: before } = await dbDynamic().from(table).select("*").eq("id", id).maybeSingle();
+    if (resource === "sellers" && !before) return fail("সেলার পাওয়া যায়নি", 404);
+
     const { error } = await dbDynamic().from(table).delete().eq("id", id);
     if (error) throw error;
+
+    /* If a deleted seller account still holds the `seller` role and has no
+       other seller rows, demote them back to `customer` (never touch admin,
+       manager, staff, or custom roles). */
+    if (resource === "sellers") {
+      const sellerUserId = (before as { user_id?: string | null } | null)?.user_id;
+      if (sellerUserId) {
+        const { count } = await dbDynamic()
+          .from("sellers")
+          .select("id", { count: "exact", head: true })
+          .eq("user_id", sellerUserId);
+        if ((count ?? 0) === 0) {
+          await dbDynamic()
+            .from("profiles")
+            .update({ role: "customer" })
+            .eq("id", sellerUserId)
+            .eq("role", "seller");
+        }
+      }
+    }
+
     await afterWrite(resource);
 
     await recordAudit({

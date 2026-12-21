@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  AlertTriangle,
   BadgeCheck,
   Building2,
   CalendarDays,
@@ -14,28 +15,24 @@ import {
   Mail,
   MapPin,
   Phone,
+  Send,
   Store,
+  Trash2,
   Wallet,
   X,
 } from "lucide-react";
 import { useToast } from "@/lib/toast";
 import { formatDateBn, toBn } from "@/lib/format";
 import { Spinner } from "@/components/ui";
+import { useAdminAccess } from "@/components/admin/admin-access-context";
 
 /* ==========================================================================
-   SellerReviewManager — the admin's view of a seller application
+   SellerReviewManager — review, approve, reject, suspend, or delete sellers
    --------------------------------------------------------------------------
    The seller fills the application form themselves (name, NID, address,
-   payout details …). This screen therefore shows those answers read-only and
-   lets the admin record only what is actually the admin's decision:
-
-       status  →  pending | approved | rejected | suspended
-       reason  →  required when the answer is no
-       commission %  →  a commercial term, not part of the application
-
-   Save PATCHes exactly those fields. It never echoes the row back, which is
-   what used to break the endpoint (a display-only `contact` key reached
-   Supabase and Postgres rejected the whole update).
+   payout details …). This screen shows those answers read-only and lets the
+   admin record decisions (status, reason, commission %) or permanently remove
+   a seller application/account with a confirmation step.
    ========================================================================== */
 
 type SellerStatus = "pending" | "approved" | "rejected" | "suspended";
@@ -91,6 +88,7 @@ export function SellerReviewManager({
 }) {
   const router = useRouter();
   const toast = useToast();
+  const { canDelete, openRequestModal } = useAdminAccess();
 
   const [rows, setRows] = useState(initial);
   const [filter, setFilter] = useState<Filter>("pending");
@@ -100,6 +98,10 @@ export function SellerReviewManager({
   const [commission, setCommission] = useState("10");
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+
+  const [deleteTarget, setDeleteTarget] = useState<SellerRow | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const selected = rows.find((r) => r.id === openId) ?? null;
 
@@ -111,9 +113,9 @@ export function SellerReviewManager({
     suspended: rows.filter((r) => r.status === "suspended").length,
   };
 
-  const visible = (filter === "all" ? rows : rows.filter((r) => r.status === filter)).slice().sort((a, b) =>
-    a.created_at < b.created_at ? 1 : -1
-  );
+  const visible = (filter === "all" ? rows : rows.filter((r) => r.status === filter))
+    .slice()
+    .sort((a, b) => (a.created_at < b.created_at ? 1 : -1));
 
   function open(row: SellerRow) {
     setOpenId(row.id);
@@ -127,6 +129,27 @@ export function SellerReviewManager({
     if (saving) return;
     setOpenId(null);
     setFormError(null);
+  }
+
+  function requestDelete(row: SellerRow) {
+    if (!dbReady) return;
+    if (canDelete) {
+      setDeleteError(null);
+      setDeleteTarget(row);
+    } else {
+      openRequestModal({
+        requestType: "delete",
+        entity: "sellers",
+        entityId: row.id,
+        entityLabel: row.name_bn,
+      });
+    }
+  }
+
+  function closeDelete() {
+    if (deleting) return;
+    setDeleteTarget(null);
+    setDeleteError(null);
   }
 
   async function save() {
@@ -178,6 +201,65 @@ export function SellerReviewManager({
     }
   }
 
+  async function confirmDelete() {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    setDeleteError(null);
+    try {
+      const res = await fetch(`/api/foisal/sellers?id=${encodeURIComponent(deleteTarget.id)}`, {
+        method: "DELETE",
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.message ?? "মুছে ফেলা যায়নি");
+
+      const removedName = deleteTarget.name_bn;
+      const removedId = deleteTarget.id;
+      setRows((prev) => prev.filter((r) => r.id !== removedId));
+      setDeleteTarget(null);
+      if (openId === removedId) {
+        setOpenId(null);
+        setFormError(null);
+      }
+      toast.success(`${removedName} মুছে ফেলা হয়েছে`);
+      router.refresh();
+    } catch (err) {
+      setDeleteError((err as Error).message);
+    } finally {
+      setDeleting(false);
+    }
+  }
+
+  function renderDeleteBtn(row: SellerRow, full = false) {
+    if (canDelete) {
+      return (
+        <button
+          type="button"
+          onClick={() => requestDelete(row)}
+          disabled={!dbReady}
+          title="সেলার মুছে ফেলুন"
+          aria-label={`${row.name_bn} মুছে ফেলুন`}
+          className={`btn-ghost btn-sm !border-red-500/25 !bg-red-500/[0.06] !text-[#c0392b] hover:!bg-red-500/15 disabled:opacity-50 ${full ? "flex-1 justify-center" : ""}`}
+        >
+          <Trash2 className="h-3.5 w-3.5" />
+          <span>মুছুন</span>
+        </button>
+      );
+    }
+    return (
+      <button
+        type="button"
+        onClick={() => requestDelete(row)}
+        disabled={!dbReady}
+        title="মুছে ফেলার জন্য মেইন অ্যাডমিনের কাছে অনুরোধ পাঠান"
+        aria-label={`${row.name_bn} মুছে ফেলার অনুরোধ`}
+        className={`btn-ghost btn-sm !border-amber-500/30 !bg-amber-500/10 !text-[#8a6a12] hover:!bg-amber-500/20 disabled:opacity-50 ${full ? "flex-1 justify-center" : ""}`}
+      >
+        <Send className="h-3.5 w-3.5" />
+        <span>অনুরোধ</span>
+      </button>
+    );
+  }
+
   return (
     <div className="space-y-4">
       {/* ── header ─────────────────────────────────────────────────────── */}
@@ -189,14 +271,14 @@ export function SellerReviewManager({
           </p>
         </div>
         <p className="flex items-center gap-1.5 rounded-full bg-neu-accent/10 px-3 py-1.5 text-[11.5px] font-medium text-neu-accent-strong">
-          <Lock className="h-3.5 w-3.5" />
-          সেলারের তথ্য শুধু পড়া যায় — সিদ্ধান্ত নেওয়া ছাড়া কিছু বদলানো যায় না
+          <Lock className="h-3.5 w-3.5 shrink-0" />
+          সেলারের তথ্য শুধু পড়া যায় — সিদ্ধান্ত নেওয়া বা মুছে ফেলা ছাড়া কিছু বদলানো যায় না
         </p>
       </div>
 
       {!dbReady ? (
         <p className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[11.5px] text-[#8a6a12]">
-          ডেটাবেস সংযুক্ত নেই — শুধুমাত্র পড়া যাচ্ছে। সিদ্ধান্ত সংরক্ষণ করতে ডেটাবেস চালু করুন।
+          ডেটাবেস সংযুক্ত নেই — শুধুমাত্র পড়া যাচ্ছে। সিদ্ধান্ত সংরক্ষণ বা মুছে ফেলতে ডেটাবেস চালু করুন।
         </p>
       ) : null}
 
@@ -225,7 +307,7 @@ export function SellerReviewManager({
         ))}
       </div>
 
-      {/* ── table ─────────────────────────────────────────────────────── */}
+      {/* ── list (mobile cards + desktop table) ───────────────────────── */}
       {visible.length === 0 ? (
         <div className="card p-10 text-center">
           <span className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-neu-accent/10 text-neu-accent-strong">
@@ -235,66 +317,143 @@ export function SellerReviewManager({
           <p className="mt-1 text-[12.5px] text-neu-muted">এই স্টেটাসে কোনো সেলার আবেদন নেই।</p>
         </div>
       ) : (
-        <div className="card overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[760px] text-left text-[12.5px]">
-              <thead>
-                <tr className="border-b border-neu-line/60 text-[10.5px] uppercase tracking-wider text-neu-faint">
-                  <th className="px-4 py-3 font-semibold">স্টোর</th>
-                  <th className="px-4 py-3 font-semibold">যোগাযোগ</th>
-                  <th className="px-4 py-3 font-semibold">অবস্থান</th>
-                  <th className="px-4 py-3 font-semibold">পণ্য</th>
-                  <th className="px-4 py-3 font-semibold">স্টেটাস</th>
-                  <th className="px-4 py-3 font-semibold">আবেদন</th>
-                  <th className="px-4 py-3 text-right font-semibold">কাজ</th>
-                </tr>
-              </thead>
-              <tbody>
-                {visible.map((r) => (
-                  <tr key={r.id} className="border-b border-neu-line/40 last:border-0 hover:bg-neu-bg/60">
-                    <td className="px-4 py-3">
-                      <p className="font-semibold text-neu-ink">{r.name_bn}</p>
-                      <p className="font-mono text-[10.5px] text-neu-faint">/market/{r.slug}</p>
-                    </td>
-                    <td className="px-4 py-3">
-                      <p className="font-medium text-neu-ink">{r.phone}</p>
-                      {r.email ? <p className="truncate text-[11px] text-neu-muted">{r.email}</p> : null}
-                    </td>
-                    <td className="px-4 py-3 text-neu-muted">
+        <>
+          {/* mobile cards */}
+          <div className="space-y-3 md:hidden">
+            {visible.map((r) => (
+              <div key={r.id} className="card space-y-3 p-4">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="font-semibold text-neu-ink">{r.name_bn}</p>
+                    <p className="truncate font-mono text-[11px] text-neu-faint">/market/{r.slug}</p>
+                  </div>
+                  <span className={`badge shrink-0 ${STATUS[r.status].tone}`}>
+                    {STATUS[r.status].label}
+                  </span>
+                </div>
+
+                <div className="grid gap-1 text-[12px] text-neu-muted">
+                  <p className="flex items-center gap-1.5 font-medium text-neu-ink">
+                    <Phone className="h-3.5 w-3.5 shrink-0 text-neu-accent" />
+                    <span className="font-mono">{r.phone}</span>
+                  </p>
+                  {r.email ? (
+                    <p className="flex items-center gap-1.5 truncate">
+                      <Mail className="h-3.5 w-3.5 shrink-0 text-neu-faint" />
+                      <span className="truncate">{r.email}</span>
+                    </p>
+                  ) : null}
+                  <p className="flex items-center gap-1.5">
+                    <MapPin className="h-3.5 w-3.5 shrink-0 text-neu-faint" />
+                    <span>
                       {r.district}
-                      {r.upazila ? <span className="text-neu-faint"> · {r.upazila}</span> : null}
-                    </td>
-                    <td className="px-4 py-3">
-                      <div className="flex max-w-[220px] flex-wrap gap-1">
-                        {r.product_types.slice(0, 3).map((p) => (
-                          <span key={p} className="badge !bg-neu-sunken/70 !text-neu-muted">{p}</span>
-                        ))}
-                        {r.product_types.length > 3 ? (
-                          <span className="badge !bg-neu-sunken/70 !text-neu-muted">+{toBn(r.product_types.length - 3)}</span>
-                        ) : null}
-                      </div>
-                    </td>
-                    <td className="px-4 py-3">
-                      <span className={`badge ${STATUS[r.status].tone}`}>{STATUS[r.status].label}</span>
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-3 text-[11px] text-neu-muted">
-                      {formatDateBn(r.created_at)}
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      <button
-                        type="button"
-                        onClick={() => open(r)}
-                        className="btn-ghost btn-sm !border-neu-accent/25 !text-neu-accent-strong"
-                      >
-                        <Eye className="h-3.5 w-3.5" /> রিভিউ
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+                      {r.upazila ? ` · ${r.upazila}` : ""}
+                    </span>
+                  </p>
+                  <p className="flex items-center gap-1.5 text-[11px] text-neu-faint">
+                    <CalendarDays className="h-3.5 w-3.5 shrink-0" />
+                    {formatDateBn(r.created_at)}
+                  </p>
+                </div>
+
+                {r.product_types.length ? (
+                  <div className="flex flex-wrap gap-1">
+                    {r.product_types.slice(0, 4).map((p) => (
+                      <span key={p} className="badge !bg-neu-sunken/70 !text-neu-muted">
+                        {p}
+                      </span>
+                    ))}
+                    {r.product_types.length > 4 ? (
+                      <span className="badge !bg-neu-sunken/70 !text-neu-muted">
+                        +{toBn(r.product_types.length - 4)}
+                      </span>
+                    ) : null}
+                  </div>
+                ) : null}
+
+                <div className="flex items-center gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => open(r)}
+                    className="btn-ghost btn-sm flex-1 justify-center !border-neu-accent/25 !text-neu-accent-strong"
+                  >
+                    <Eye className="h-3.5 w-3.5" /> রিভিউ
+                  </button>
+                  {renderDeleteBtn(r, true)}
+                </div>
+              </div>
+            ))}
           </div>
-        </div>
+
+          {/* desktop table */}
+          <div className="card hidden overflow-hidden md:block">
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[780px] text-left text-[12.5px]">
+                <thead>
+                  <tr className="border-b border-neu-line/60 text-[10.5px] uppercase tracking-wider text-neu-faint">
+                    <th className="px-4 py-3 font-semibold">স্টোর</th>
+                    <th className="px-4 py-3 font-semibold">যোগাযোগ</th>
+                    <th className="px-4 py-3 font-semibold">অবস্থান</th>
+                    <th className="px-4 py-3 font-semibold">পণ্য</th>
+                    <th className="px-4 py-3 font-semibold">স্টেটাস</th>
+                    <th className="px-4 py-3 font-semibold">আবেদন</th>
+                    <th className="px-4 py-3 text-right font-semibold">কাজ</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {visible.map((r) => (
+                    <tr key={r.id} className="border-b border-neu-line/40 last:border-0 hover:bg-neu-bg/60">
+                      <td className="px-4 py-3">
+                        <p className="font-semibold text-neu-ink">{r.name_bn}</p>
+                        <p className="font-mono text-[10.5px] text-neu-faint">/market/{r.slug}</p>
+                      </td>
+                      <td className="px-4 py-3">
+                        <p className="font-medium text-neu-ink">{r.phone}</p>
+                        {r.email ? <p className="truncate text-[11px] text-neu-muted">{r.email}</p> : null}
+                      </td>
+                      <td className="px-4 py-3 text-neu-muted">
+                        {r.district}
+                        {r.upazila ? <span className="text-neu-faint"> · {r.upazila}</span> : null}
+                      </td>
+                      <td className="px-4 py-3">
+                        <div className="flex max-w-[220px] flex-wrap gap-1">
+                          {r.product_types.slice(0, 3).map((p) => (
+                            <span key={p} className="badge !bg-neu-sunken/70 !text-neu-muted">
+                              {p}
+                            </span>
+                          ))}
+                          {r.product_types.length > 3 ? (
+                            <span className="badge !bg-neu-sunken/70 !text-neu-muted">
+                              +{toBn(r.product_types.length - 3)}
+                            </span>
+                          ) : null}
+                        </div>
+                      </td>
+                      <td className="px-4 py-3">
+                        <span className={`badge ${STATUS[r.status].tone}`}>{STATUS[r.status].label}</span>
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3 text-[11px] text-neu-muted">
+                        {formatDateBn(r.created_at)}
+                      </td>
+                      <td className="px-4 py-3">
+                        <div className="flex items-center justify-end gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => open(r)}
+                            className="btn-ghost btn-sm !border-neu-accent/25 !text-neu-accent-strong"
+                          >
+                            <Eye className="h-3.5 w-3.5" /> রিভিউ
+                          </button>
+                          {renderDeleteBtn(r)}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </>
       )}
 
       {/* ── review modal ──────────────────────────────────────────────── */}
@@ -383,7 +542,9 @@ export function SellerReviewManager({
 
                 <p className="mt-2.5 flex flex-wrap gap-1">
                   {selected.product_types.map((p) => (
-                    <span key={p} className="badge !bg-neu-accent/10 !text-neu-accent-strong">{p}</span>
+                    <span key={p} className="badge !bg-neu-accent/10 !text-neu-accent-strong">
+                      {p}
+                    </span>
                   ))}
                 </p>
 
@@ -480,7 +641,7 @@ export function SellerReviewManager({
                     )}
                   </button>
                   <button type="button" onClick={close} disabled={saving} className="btn-ghost btn-sm">
-                    বাতিল
+                    বন্ধ করুন
                   </button>
                   {selected.status === "approved" ? (
                     <Link
@@ -491,8 +652,99 @@ export function SellerReviewManager({
                       স্টোরটি দেখুন <ChevronRight className="h-3 w-3" />
                     </Link>
                   ) : null}
+
+                  <div className="mt-2 border-t border-neu-line/60 pt-3">
+                    {canDelete ? (
+                      <button
+                        type="button"
+                        onClick={() => requestDelete(selected)}
+                        disabled={saving || !dbReady}
+                        className="btn-ghost btn-sm w-full justify-center !border-red-500/25 !bg-red-500/[0.06] !text-[#c0392b] hover:!bg-red-500/15 disabled:opacity-50"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        এই সেলার স্থায়ীভাবে মুছে ফেলুন
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => requestDelete(selected)}
+                        disabled={saving || !dbReady}
+                        className="btn-ghost btn-sm w-full justify-center !border-amber-500/30 !bg-amber-500/10 !text-[#8a6a12] hover:!bg-amber-500/20 disabled:opacity-50"
+                      >
+                        <Send className="h-3.5 w-3.5" />
+                        সেলার মুছে ফেলার অনুরোধ পাঠান
+                      </button>
+                    )}
+                  </div>
                 </div>
               </div>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {/* ── delete confirmation modal ─────────────────────────────────── */}
+      {deleteTarget ? (
+        <div
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-ink-950/80 p-4 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-label="সেলার মুছে ফেলার নিশ্চিতকরণ"
+        >
+          <div className="card w-full max-w-md space-y-4 p-5 sm:p-6">
+            <div className="flex items-start gap-3">
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-red-500/12 text-[#c0392b]">
+                <AlertTriangle className="h-5 w-5" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <h3 className="text-[15px] font-bold text-neu-ink">সেলার মুছে ফেলবেন?</h3>
+                <p className="mt-1 text-[12.5px] leading-relaxed text-neu-muted">
+                  <strong className="text-neu-ink">{deleteTarget.name_bn}</strong>{" "}
+                  <span className="font-mono text-[11px] text-neu-faint">(/market/{deleteTarget.slug})</span>{" "}
+                  স্থায়ীভাবে মুছে ফেলা হবে।
+                </p>
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-red-500/20 bg-red-500/[0.06] px-3.5 py-2.5 text-[11.5px] leading-relaxed text-[#7f1d1d]">
+              {deleteTarget.status === "approved" ? (
+                <p className="mb-1 font-semibold">সতর্কতা: এটি একটি অনুমোদিত সেলার স্টোর।</p>
+              ) : null}
+              <p>
+                এই সেলারের পেআউট, ওয়ার্নিং ও ক্যামেরা রিকোয়েস্ট মুছে যাবে। পুরোনো পণ্য ও অর্ডার রেকর্ড
+                অক্ষত থাকবে (সেলার লিংক সরে যাবে)। ইউজারের রোল যদি শুধু <code>seller</code> হয়, তবে তা{" "}
+                <code>customer</code>-এ ফিরে যাবে।
+              </p>
+            </div>
+
+            {deleteError ? (
+              <p className="rounded-xl border border-red-500/25 bg-red-500/[0.07] px-3 py-2 text-[12px] font-medium text-[#c0392b]">
+                {deleteError}
+              </p>
+            ) : null}
+
+            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              <button type="button" onClick={closeDelete} disabled={deleting} className="btn-ghost btn-sm">
+                বাতিল
+              </button>
+              <button
+                type="button"
+                onClick={confirmDelete}
+                disabled={deleting}
+                className="btn btn-sm justify-center rounded-xl bg-[#c0392b] px-4 py-2 text-[12.5px] font-semibold text-white transition hover:bg-[#a93226] disabled:opacity-60"
+              >
+                {deleting ? (
+                  <>
+                    <Spinner className="h-3.5 w-3.5" />
+                    মুছে ফেলা হচ্ছে…
+                  </>
+                ) : (
+                  <>
+                    <Trash2 className="h-3.5 w-3.5" />
+                    হ্যাঁ, স্থায়ীভাবে মুছে ফেলুন
+                  </>
+                )}
+              </button>
             </div>
           </div>
         </div>
