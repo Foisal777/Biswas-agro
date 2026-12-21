@@ -1,7 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { ArrowLeft, BadgeCheck, Lock, ShieldCheck, Sprout, Truck, Undo2 } from "lucide-react";
+import { ArrowLeft, BadgeCheck, Lock, ShieldCheck, Truck, Undo2 } from "lucide-react";
 import { REMOTE_IMAGES } from "@/lib/remote-images";
 
 /**
@@ -108,9 +108,13 @@ export function AuthFrame({
             <div className="relative flex h-full flex-col justify-between p-10 xl:p-14">
               <div className="flex items-center justify-between">
                 <Link href="/" className="group inline-flex items-center gap-3 text-white">
-                  <span className="grid h-11 w-11 place-items-center rounded-2xl bg-white/12 ring-1 ring-white/25 backdrop-blur transition-transform duration-300 group-hover:-rotate-6">
-                    <Sprout className="h-5 w-5" />
-                  </span>
+                  <Image
+                    src="/brand/bishwas-agro-logo.webp"
+                    alt="বিশ্বাস এগ্রো লোগো"
+                    width={52}
+                    height={47}
+                    className="h-11 w-auto shrink-0 object-contain drop-shadow-[0_4px_12px_rgba(0,0,0,0.45)] transition-transform duration-300 group-hover:scale-105"
+                  />
                   <span className="text-[17px] font-bold tracking-tight">বিশ্বাস এগ্রো</span>
                 </Link>
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-[10.5px] font-semibold text-white/85 backdrop-blur">
@@ -173,10 +177,14 @@ export function AuthFrame({
               </div>
             ) : (
               <div className="mb-6 flex items-center justify-between lg:hidden">
-                <Link href="/" className="inline-flex items-center gap-2.5 text-[#1d2a1f]">
-                  <span className="grid h-10 w-10 place-items-center rounded-2xl bg-[#1c1917] text-white shadow-sm">
-                    <Sprout className="h-[18px] w-[18px]" />
-                  </span>
+                <Link href="/" className="inline-flex items-center gap-2.5 text-[#1c1917]">
+                  <Image
+                    src="/brand/bishwas-agro-logo.webp"
+                    alt="বিশ্বাস এগ্রো লোগো"
+                    width={48}
+                    height={44}
+                    className="h-10 w-auto shrink-0 object-contain drop-shadow-sm"
+                  />
                   <span className="text-[16px] font-bold tracking-tight">বিশ্বাস এগ্রো</span>
                 </Link>
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-[#dcd4bd] bg-white/70 px-2.5 py-1 text-[10.5px] font-semibold text-[#5d6b58]">
