@@ -61,13 +61,13 @@ export function ForgotForm() {
   if (sent) {
     return (
       <div className="space-y-4 text-center">
-        <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-[#1f7a4d]/10 text-[#1f7a4d]">
+        <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-[#e6eefb] text-[#1d4ed8]">
           <MailCheck className="h-7 w-7" />
         </span>
         <div>
           <h2 className="text-[16px] font-bold text-[#1d2a1f]">লিংক পাঠানো হয়েছে</h2>
           <p className="mt-1.5 text-[12.5px] leading-relaxed text-[#6b7866]">
-            যদি <span className="font-semibold text-[#26301f]">{email}</span> দিয়ে অ্যাকাউন্ট থাকে, তবে একটি
+            যদি <span className="font-semibold text-[#1e293b]">{email}</span> দিয়ে অ্যাকাউন্ট থাকে, তবে একটি
             রিসেট লিংক পাঠানো হয়েছে। লিংকটি ১ ঘণ্টা পর্যন্ত কাজ করে।
           </p>
         </div>
@@ -106,7 +106,7 @@ export function ForgotForm() {
 
       <p className="pt-1 text-center text-[12.5px] text-[#6b7866]">
         মনে পড়েছে?{" "}
-        <Link href="/login" className="font-semibold text-[#1f7a4d] hover:underline">
+        <Link href="/login" className="font-semibold text-[#1d4ed8] hover:underline">
           লগইন করুন
         </Link>
       </p>

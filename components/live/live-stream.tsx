@@ -278,7 +278,7 @@ function LockedNotice({ message }: { message: string }) {
       <div className="flex flex-wrap items-center justify-center gap-2">
         <a
           href="/live/trial"
-          className="rounded-full bg-mint px-4 py-1.5 text-xs font-bold text-green-900 transition hover:bg-mint/90"
+          className="rounded-full bg-forest-950 px-4 py-1.5 text-xs font-bold text-white transition hover:bg-mint/90"
         >
           ১০ মিনিট ফ্রি দেখুন
         </a>

@@ -97,7 +97,7 @@ function MethodTile({
           the tile is never an empty white box, and nothing reflows when the
           image finally paints. */}
       <span className="flex min-w-0 items-center justify-center gap-1 text-[9px] font-bold uppercase leading-[1.05] tracking-tight text-[#1d2a23]">
-        <Icon className="h-3 w-3 shrink-0 text-[#1f7a4d]" aria-hidden />
+        <Icon className="h-3 w-3 shrink-0 text-[#1d4ed8]" aria-hidden />
         <span className="line-clamp-2 break-words">{name}</span>
       </span>
 
@@ -225,7 +225,7 @@ export function FooterPayments({ methods }: { methods: FooterPaymentMethod[] }) 
 
   return (
     <div className="flex w-full flex-col gap-2.5 lg:w-auto lg:flex-row lg:items-center lg:gap-3">
-      <p className="flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-[0.16em] text-[#b9e0a5]">
+      <p className="flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-[0.16em] text-[#cbd5e1]">
         <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-limeleaf" aria-hidden />
         {t("নিরাপদ পেমেন্ট", "Secure payment")}
       </p>

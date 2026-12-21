@@ -117,7 +117,7 @@ export function SiteHeader({
              now just the page's top edge: solid backdrop, one hairline, no
              radius, no shadow. Same sticky behaviour, so nothing moves. */}
       <header
-        className="sticky top-0 z-50 border-b border-forest-900/10 bg-[#faf6ec]/95 shadow-[0_1px_0_rgba(196,99,63,0.25)]"
+        className="sticky top-0 z-50 border-b border-forest-900/10 bg-white/95 shadow-[0_1px_0_rgba(15,23,42,0.08)]"
         style={{ paddingTop: "env(safe-area-inset-top)" }}
       >
         <div className="container-x">
@@ -343,7 +343,7 @@ export function SiteHeader({
               }
             }}
             aria-label={t(`কার্ট ড্রয়ার খুলুন — ${cart.count}টি পণ্য`, `Open cart drawer — ${cart.count} items`)}
-            className={`pointer-events-auto group relative flex h-[46px] touch-pan-y items-center rounded-l-[16px] border border-r-0 border-limeleaf/35 bg-gradient-to-br from-[#1d7a47] via-[#0f522f] to-[#082f1b] text-white shadow-[0_10px_26px_-8px_rgba(8,47,27,0.7),inset_0_1px_0_rgba(255,255,255,0.22)] transition-transform duration-300 ease-out will-change-transform hover:translate-x-0 hover:border-limeleaf/60 focus-visible:translate-x-0 active:scale-[0.98] ${
+            className={`pointer-events-auto group relative flex h-[46px] touch-pan-y items-center rounded-l-[16px] border border-r-0 border-limeleaf/35 bg-gradient-to-br from-[#1e3a8a] via-[#1e293b] to-[#0f172a] text-white shadow-[0_10px_26px_-8px_rgba(15,23,42,0.55),inset_0_1px_0_rgba(255,255,255,0.22)] transition-transform duration-300 ease-out will-change-transform hover:translate-x-0 hover:border-limeleaf/60 focus-visible:translate-x-0 active:scale-[0.98] ${
               cartPeek ? "translate-x-0" : "translate-x-[calc(100%-48px)]"
             } ${
               cartBurst.active
@@ -378,11 +378,11 @@ export function SiteHeader({
                   cartBurst.active ? "cart-bag-wiggle" : ""
                 }`}
               >
-                <ShoppingBag className="h-[18px] w-[18px] text-[#faf6ec]" strokeWidth={1.9} aria-hidden />
+                <ShoppingBag className="h-[18px] w-[18px] text-white" strokeWidth={1.9} aria-hidden />
                 {cart.count > 0 ? (
                   <span
                     key={`cnt-${cartBurst.key}`}
-                    className={`absolute -right-2 -top-2 grid h-4 min-w-4 place-items-center rounded-full bg-limeleaf px-1 text-[9.5px] font-black leading-none text-forest-950 shadow-sm ring-[1.5px] ring-[#0c4426] ${
+                    className={`absolute -right-2 -top-2 grid h-4 min-w-4 place-items-center rounded-full bg-limeleaf px-1 text-[9.5px] font-black leading-none text-forest-950 shadow-sm ring-[1.5px] ring-[#0f172a] ${
                       cartBurst.active ? "cart-count-pop" : ""
                     }`}
                   >
@@ -391,7 +391,7 @@ export function SiteHeader({
                 ) : (
                   <span
                     aria-hidden
-                    className="absolute -right-0.5 -top-0.5 h-1.5 w-1.5 rounded-full bg-limeleaf/80 ring-1 ring-[#0f522f]"
+                    className="absolute -right-0.5 -top-0.5 h-1.5 w-1.5 rounded-full bg-limeleaf/80 ring-1 ring-[#1e293b]"
                   />
                 )}
               </span>
@@ -409,7 +409,7 @@ export function SiteHeader({
                 </span>
                 <span
                   key={`sum-${cartBurst.key}`}
-                  className={`whitespace-nowrap text-[12.5px] font-extrabold tabular-nums text-[#faf6ec] ${
+                  className={`whitespace-nowrap text-[12.5px] font-extrabold tabular-nums text-white ${
                     cartBurst.active ? "cart-count-pop" : ""
                   }`}
                 >

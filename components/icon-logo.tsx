@@ -7,7 +7,7 @@ import Link from "next/link";
    Gold is a fill colour in the artwork — as 12 px type on a light surface it
    would sit at ~1.2:1, so the wordmark uses its darkened amber (#8f5a05, 4.9:1)
    instead of the literal #fcd818. */
-const BN_DEEP = "#0a4d0a";
+const BN_DEEP = "#0f172a";
 const BN_LEAF = "#2f7a10";
 const EN_AMBER = "#8f5a05";
 const BN_LEAF_ON_DARK = "#9fe3bf";

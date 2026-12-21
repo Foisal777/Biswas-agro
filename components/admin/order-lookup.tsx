@@ -135,14 +135,14 @@ const ORDER_STATUS_BN: Record<string, { label: string; cls: string }> = {
   packing: { label: "প্যাকিং হচ্ছে", cls: "bg-indigo-500/15 text-indigo-700" },
   shipped: { label: "পাঠানো হয়েছে", cls: "bg-purple-500/15 text-purple-700" },
   out_for_delivery: { label: "ডেলিভারির পথে", cls: "bg-blue-500/15 text-blue-700" },
-  delivered: { label: "ডেলিভারি সম্পন্ন", cls: "bg-emerald-500/15 text-emerald-700" },
+  delivered: { label: "ডেলিভারি সম্পন্ন", cls: "bg-blue-50 text-blue-800" },
   cancelled: { label: "বাতিল", cls: "bg-red-500/15 text-red-700" },
 };
 
 const PAY_STATUS_BN: Record<string, { label: string; cls: string }> = {
   pending: { label: "বাকি / যাচাই হয়নি", cls: "bg-amber-500/15 text-amber-700" },
-  paid: { label: "পেইড", cls: "bg-emerald-500/15 text-emerald-700" },
-  verified: { label: "ভেরিফায়েড", cls: "bg-emerald-500/15 text-emerald-700" },
+  paid: { label: "পেইড", cls: "bg-blue-50 text-blue-800" },
+  verified: { label: "ভেরিফায়েড", cls: "bg-blue-50 text-blue-800" },
   failed: { label: "ব্যর্থ", cls: "bg-red-500/15 text-red-700" },
   refunded: { label: "রিফান্ডেড", cls: "bg-slate-500/15 text-slate-700" },
 };
@@ -353,7 +353,7 @@ export function OrderLookup({ initialQuery = "" }: { initialQuery?: string }) {
                     </div>
                     <div className="rounded-xl bg-neu-sunken/60 p-2.5">
                       <p className="text-[10px] text-neu-muted">সম্পন্ন</p>
-                      <p className="text-[14px] font-bold tabular-nums text-emerald-700">{c.stats.deliveredOrders}</p>
+                      <p className="text-[14px] font-bold tabular-nums text-blue-700">{c.stats.deliveredOrders}</p>
                     </div>
                     <div className="rounded-xl bg-neu-sunken/60 p-2.5">
                       <p className="text-[10px] text-neu-muted">মোট খরচ</p>

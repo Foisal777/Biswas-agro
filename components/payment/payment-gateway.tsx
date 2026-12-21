@@ -80,17 +80,17 @@ function getBrandTheme(code: string): BrandTheme {
   }
   if (key.includes("bank") || key.includes("ssl")) {
     return {
-      primary: "#0F3D22",
-      gradient: "linear-gradient(145deg, #166534 0%, #0F3D22 60%, #082715 100%)",
-      accentText: "#0F3D22",
+      primary: "#0F172A",
+      gradient: "linear-gradient(145deg, #1E3A8A 0%, #1E293B 60%, #0F172A 100%)",
+      accentText: "#0F172A",
       badgeBg: "bg-forest-900",
       shortLabel: "Secure Payment",
     };
   }
   return {
-    primary: "#15803D",
-    gradient: "linear-gradient(145deg, #15803D 0%, #166534 55%, #0F3D22 100%)",
-    accentText: "#15803D",
+    primary: "#1D4ED8",
+    gradient: "linear-gradient(145deg, #1D4ED8 0%, #1E3A8A 55%, #0F172A 100%)",
+    accentText: "#1D4ED8",
     badgeBg: "bg-forest-700",
     shortLabel: "Mobile Payment",
   };
@@ -359,7 +359,7 @@ export function PaymentGateway({
               {amount != null ? money(amount, isBn) : "—"}
             </p>
             {paidByWallet > 0 ? (
-              <p className="mt-1 text-[10px] font-medium text-emerald-700">
+              <p className="mt-1 text-[10px] font-medium text-blue-700">
                 {t(`ওয়ালেট −${money(paidByWallet, true)}`, `Wallet −${money(paidByWallet, false)}`)}
               </p>
             ) : null}
@@ -368,14 +368,14 @@ export function PaymentGateway({
 
         {/* ── PHASE: PAID / SUCCESSFUL ─────────────────────────────────────── */}
         {phase === "paid" ? (
-          <div className="px-6 py-8 text-center" style={{ background: "linear-gradient(155deg, #059669 0%, #047857 100%)" }}>
-            <span className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-white text-emerald-600 shadow-lg">
+          <div className="px-6 py-8 text-center" style={{ background: "linear-gradient(155deg, #1E3A8A 0%, #0F172A 100%)" }}>
+            <span className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-white text-blue-700 shadow-lg">
               <CheckCircle2 className="h-9 w-9" />
             </span>
             <h2 className="mt-4 text-[20px] font-extrabold text-white">
               {t("পেমেন্ট সফল হয়েছে!", "Payment Successful!")}
             </h2>
-            <p className="mt-1.5 text-[12.5px] leading-relaxed text-emerald-50">
+            <p className="mt-1.5 text-[12.5px] leading-relaxed text-slate-100">
               {t(
                 "অ্যাডমিন আপনার পেমেন্ট যাচাই করে অনুমোদন দিয়েছেন। আপনার অর্ডার প্রসেস করা হচ্ছে।",
                 "Your payment has been verified and approved. Your order is now being processed."
@@ -383,16 +383,16 @@ export function PaymentGateway({
             </p>
             <div className="mt-5 space-y-1.5 rounded-xl bg-white/15 p-3.5 text-left text-[12px] text-white backdrop-blur-sm">
               <div className="flex justify-between gap-2">
-                <span className="text-emerald-100">{t("ইনভয়েস", "Invoice")}</span>
+                <span className="text-slate-200">{t("ইনভয়েস", "Invoice")}</span>
                 <span className="font-mono font-bold">{refLabel}</span>
               </div>
               <div className="flex justify-between gap-2">
-                <span className="text-emerald-100">{t("পরিমাণ", "Amount")}</span>
+                <span className="text-slate-200">{t("পরিমাণ", "Amount")}</span>
                 <span className="font-bold">{amount != null ? money(amount, isBn) : "—"}</span>
               </div>
               {trxId ? (
                 <div className="flex justify-between gap-2">
-                  <span className="text-emerald-100">TrxID</span>
+                  <span className="text-slate-200">TrxID</span>
                   <span className="font-mono font-bold">{trxId}</span>
                 </div>
               ) : null}
@@ -400,7 +400,7 @@ export function PaymentGateway({
             <div className="mt-5 flex flex-col gap-2">
               <Link
                 href={trackHref}
-                className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-white px-4 py-3 text-[13px] font-bold text-emerald-800 shadow transition hover:bg-emerald-50"
+                className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-white px-4 py-3 text-[13px] font-bold text-slate-900 shadow transition hover:bg-slate-100"
               >
                 <BadgeCheck className="h-4 w-4" />
                 {t("অর্ডার ট্র্যাক করুন", "Track Order")}
@@ -448,7 +448,7 @@ export function PaymentGateway({
                   href={`https://wa.me/${waDigits}`}
                   target="_blank"
                   rel="noreferrer"
-                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-[12.5px] font-bold text-white shadow transition hover:bg-emerald-700"
+                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#1E3A8A] px-4 py-2.5 text-[12.5px] font-bold text-white shadow transition hover:bg-[#1E40AF]"
                 >
                   <MessageCircle className="h-4 w-4" />
                   {t("WhatsApp-এ কথা বলুন", "Chat on WhatsApp")}
@@ -559,7 +559,7 @@ export function PaymentGateway({
                             href={`https://wa.me/${waDigits}`}
                             target="_blank"
                             rel="noreferrer"
-                            className="inline-flex items-center gap-1 rounded-lg bg-emerald-700 px-2.5 py-1 text-[10.5px] font-bold text-white"
+                            className="inline-flex items-center gap-1 rounded-lg bg-[#1E3A8A] px-2.5 py-1 text-[10.5px] font-bold text-white"
                           >
                             <MessageCircle className="h-3 w-3" /> WhatsApp
                           </a>
@@ -766,7 +766,7 @@ export function PaymentGateway({
         {/* Helpline Footer Strip */}
         <div className="flex items-center justify-between gap-2 border-t border-neutral-100 bg-white px-5 py-2.5 text-[11px] font-semibold">
           <span className="inline-flex items-center gap-1 text-neutral-500">
-            <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
+            <ShieldCheck className="h-3.5 w-3.5 text-blue-700" />
             {t("নিরাপদ পেমেন্ট", "Verified Checkout")}
           </span>
           <a

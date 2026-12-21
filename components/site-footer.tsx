@@ -56,7 +56,7 @@ export function SiteFooter({
   }));
 
   return (
-    <footer className="cv-auto mt-16 bg-forest-950 text-[#eef5e6] sm:mt-20">
+    <footer className="cv-auto mt-16 bg-forest-950 text-[#f1f5f9] sm:mt-20">
       {/* No card, no radius, no shadow. The footer used to be a neu-raised
           panel floating inside the page with a 30-36 px radius and two glow
           blobs behind it — the last "frame" a visitor saw on the way out. It
@@ -73,7 +73,7 @@ export function SiteFooter({
                 emblem, wordmark, wave and tagline — on a plate, which at this
                 size was a second logo box inside the footer box. */}
             <Link href="/" className="inline-flex items-baseline gap-2">
-              <span className="text-[20px] font-extrabold leading-none tracking-tight text-[#eef5e6]">
+              <span className="text-[20px] font-extrabold leading-none tracking-tight text-[#f1f5f9]">
                 {locale === "en" ? (
                   <>
                     Bishwas <span className="text-limeleaf">Agro</span>
@@ -85,19 +85,19 @@ export function SiteFooter({
                 )}
               </span>
               {locale === "bn" ? (
-                <span className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#b9e0a5]">
+                <span className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#cbd5e1]">
                   Bishwas Agro
                 </span>
               ) : null}
             </Link>
 
-            <p className="mt-4 max-w-md text-[13.5px] leading-relaxed text-[#cfe3c2]">
+            <p className="mt-4 max-w-md text-[13.5px] leading-relaxed text-[#cbd5e1]">
               {t(
                 "২০২১ সাল থেকে বিশ্বাস এগ্রো বাংলাদেশের কৃষকদের কাছ থেকে সরাসরি তাজা ও নিরাপদ খাবার পরিবারের কাছে পৌঁছে দিচ্ছে। কোনো মধ্যস্বত্বভোগী নেই, কোনো ক্ষতিকর কেমিক্যাল নেই।",
                 "Since 2021 Bishwas Agro has delivered safe, traceable food from Bangladeshi farmers directly to families — no middlemen, no harmful chemicals."
               )}
             </p>
-            <p className="mt-4 inline-flex items-center gap-2 rounded-full bg-[#a64f30] px-3.5 py-1.5 text-[12.5px] font-semibold text-white">
+            <p className="mt-4 inline-flex items-center gap-2 rounded-full bg-[#1e3a5f] border border-white/15 px-3.5 py-1.5 text-[12.5px] font-semibold text-white">
               <Sprout className="h-3.5 w-3.5" aria-hidden />
               {t("বিশুদ্ধতার আস্থায়, খামার থেকে আপনার ঘরে", "Trust in purity — from our farms to your home")}
             </p>
@@ -106,7 +106,7 @@ export function SiteFooter({
                 half a screen longer than it had to be. max-w-md keeps that
                 two-up compact now that the column is full width — without it
                 the opening hours drifted 400px away from the phone number. */}
-            <ul className="mt-5 grid max-w-md gap-1.5 text-[12.5px] text-[#eef5e6]/85 sm:grid-cols-2 sm:gap-x-4 sm:gap-y-2">
+            <ul className="mt-5 grid max-w-md gap-1.5 text-[12.5px] text-[#f1f5f9]/85 sm:grid-cols-2 sm:gap-x-4 sm:gap-y-2">
               <li className="col-span-2 flex items-start gap-3">
                 <ContactIcon>
                   <MapPin className="h-3.5 w-3.5" />
@@ -162,7 +162,7 @@ export function SiteFooter({
 
             {/* ml-auto: stays on the right even when there is no payment block */}
             <div className="flex flex-col items-center gap-2 text-center lg:ml-auto lg:items-end lg:text-right">
-              <nav className="flex flex-wrap items-center justify-center gap-x-5 gap-y-1.5 text-[12px] text-[#b9e0a5]" aria-label="আইনি">
+              <nav className="flex flex-wrap items-center justify-center gap-x-5 gap-y-1.5 text-[12px] text-[#cbd5e1]" aria-label="আইনি">
                 <LegalLink href="/policies/privacy">{t("প্রাইভেসি", "Privacy")}</LegalLink>
                 <span aria-hidden className="text-neu-line">
                   ·
@@ -173,7 +173,7 @@ export function SiteFooter({
                 </span>
                 <LegalLink href="/policies/refund">{t("রিফান্ড", "Refund")}</LegalLink>
               </nav>
-              <p className="text-[11.5px] text-[#b9e0a5]/70">
+              <p className="text-[11.5px] text-[#cbd5e1]/70">
                 © {toBn(new Date().getFullYear())} {t(store.name, store.name_en)} ·{" "}
                 {t("সর্বস্বত্ব সংরক্ষিত", "All rights reserved")}
               </p>
@@ -249,7 +249,7 @@ function FooterGroup({ id, title, links }: { id: string; title: string; links: F
             {headingLabel}
             <ChevronDown
               aria-hidden
-              className={`h-4 w-4 shrink-0 text-[#b9e0a5] transition-transform duration-300 ${
+              className={`h-4 w-4 shrink-0 text-[#cbd5e1] transition-transform duration-300 ${
                 open ? "rotate-180 text-limeleaf" : ""
               }`}
             />
@@ -268,7 +268,7 @@ function FooterGroup({ id, title, links }: { id: string; title: string; links: F
             <li key={l.href}>
               <Link
                 href={l.href}
-                className="group flex min-h-[36px] items-center gap-2.5 py-1 pl-1 text-[13.5px] text-[#cfe3c2] transition-colors hover:text-white focus-visible:text-white"
+                className="group flex min-h-[36px] items-center gap-2.5 py-1 pl-1 text-[13.5px] text-[#cbd5e1] transition-colors hover:text-white focus-visible:text-white"
               >
                 <span
                   aria-hidden

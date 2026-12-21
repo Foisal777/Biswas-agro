@@ -221,7 +221,7 @@ export function ProductLiveBlock({
               </p>
               <Link
                 href="/live/plans"
-                className="mt-1 rounded-full bg-mint px-5 py-2 text-[12px] font-bold text-green-900 transition hover:bg-mint/90"
+                className="mt-1 rounded-full bg-forest-950 px-5 py-2 text-[12px] font-bold text-white transition hover:bg-mint/90"
               >
                 {t("প্রিমিয়াম কিনে লাইভ দেখুন", "Go premium to watch")}
               </Link>

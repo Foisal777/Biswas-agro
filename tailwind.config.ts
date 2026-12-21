@@ -1,7 +1,7 @@
 import type { Config } from "tailwindcss";
 
 /**
- * JapanLogue · Neumorphism design tokens
+ * Executive Slate Navy · Cool White · Warm Amber design tokens
  * ------------------------------------------------------------------
  * The neutral + brand scales are driven by CSS custom properties declared in
  * app/globals.css. Every utility that references them (including opacity
@@ -19,14 +19,13 @@ const config: Config = {
     extend: {
       colors: {
         /* ── Neutral scale ──────────────────────────────────────────────
-           In the light neumorphic theme:
-             ink-950  darkest neutral (text on light chips / image scrims)
-             ink-900  page background          #E3E8F0
-             ink-850  card surface            #E7ECF4
-             ink-800  sunken / inset surface  #DDE3ED
-             ink-700  soft shadow / border    #C7CEDA
-             ink-600  muted border            #98A3B3
-             ink      primary text            #303943
+           ink-950  darkest slate navy (footer / dark chips / scrims)
+           ink-900  page background          #F4F6F9
+           ink-850  card surface             #FFFFFF
+           ink-800  sunken / inset surface   #E8EDF4
+           ink-700  soft shadow / border     #D2DAE6
+           ink-600  muted border             #94A3B8
+           ink      primary text             #1E293B
            ──────────────────────────────────────────────────────────── */
         ink: {
           DEFAULT: v("ink"),
@@ -45,6 +44,8 @@ const config: Config = {
           200: v("sand-200"),
           300: v("sand-300"),
         },
+        /* Brand scale (legacy token name kept for zero churn across 100+ files):
+           maps cleanly to Executive Royal Blue / Slate Navy. */
         leaf: {
           DEFAULT: v("leaf"),
           50: v("leaf-50"),
@@ -58,7 +59,7 @@ const config: Config = {
           800: v("leaf-800"),
           900: v("leaf-900"),
         },
-        /* brand alias — `text-mint` / `border-mint/40` follow the leaf scale */
+        /* brand alias — `text-mint` / `border-mint/40` follow the navy/blue scale */
         mint: {
           DEFAULT: v("leaf-300"),
           50: v("leaf-50"),
@@ -67,24 +68,22 @@ const config: Config = {
           300: v("leaf-300"),
           400: v("leaf-400"),
         },
-        /* ── Fixed neumorphism palette (JapanLogue reference) ──────────── */
+        /* ── Fixed neutral + executive navy palette ────────────────────── */
         neu: {
-          bg: "#E3E8F0",
-          surface: "#E7ECF4",
-          raised: "#EEF2F8",
-          sunken: "#D9DFE9",
-          line: "#C7CEDA",
+          bg: "#F4F6F9",
+          surface: "#FFFFFF",
+          raised: "#FFFFFF",
+          sunken: "#E8EDF4",
+          line: "#D2DAE6",
           highlight: "#FFFFFF",
-          ink: "#303943",
-          muted: "#566270",
-          faint: "#5A6572",
-          accent: "#2F8F66",
-          "accent-strong": "#23724F",
-          "accent-soft": "#DCEFE5",
+          ink: "#1E293B",
+          muted: "#475569",
+          faint: "#526071",
+          accent: "#1D4ED8",
+          "accent-strong": "#0F172A",
+          "accent-soft": "#E6EEFB",
         },
-        /* Status colours that are only ever used as *text* are variable-driven so
-           their opacity variants re-theme too. amber-500/600 stay Tailwind's
-           defaults because they are also used as badge backgrounds. */
+        /* Status colours used as text (variable-driven for opacity variants). */
         red: {
           100: v("red-100"),
           200: v("red-200"),
@@ -103,42 +102,39 @@ const config: Config = {
           300: v("emerald-300"),
           400: v("emerald-400"),
         },
+        /* Primary dark brand scale (legacy token name `forest` kept so every
+           utility across the app re-themes cleanly to Slate Navy). */
         forest: {
-          50: "#f0f7e8",
-          100: "#dcefd2",
-          200: "#b9e0a5",
-          300: "#8fca72",
-          500: "#2f7a3a",
-          700: "#166534",
-          900: "#0f3d22",
-          950: "#0a2a17",
+          50: "#F1F5F9",
+          100: "#E2E8F0",
+          200: "#CBD5E1",
+          300: "#94A3B8",
+          500: "#334155",
+          700: "#1E3A5F",
+          900: "#1E293B",
+          950: "#0F172A",
         },
-        limeleaf: "#84cc16",
-        sandlt: "#f6f1e7",
-        sanddk: "#e6dcc9",
-        terra: "#c4633f",
-        terradk: "#a64f30",
-        terraxd: "#8a4127",
-        inkmut: "#6b6253",
+        /* Highlight accent (executive amber gold on dark navy surfaces). */
+        limeleaf: "#F59E0B",
+        sandlt: "#F4F6F9",
+        sanddk: "#E2E8F0",
+        terra: "#C2410C",
+        terradk: "#9A3412",
+        terraxd: "#7C2D12",
+        inkmut: "#475569",
         cobalt: {
-          50: "#eff4ff",
-          100: "#dbe6ff",
-          500: "#2563eb",
-          600: "#1d4ed8",
-          700: "#1e40af",
+          50: "#EFF6FF",
+          100: "#DBEAFE",
+          500: "#2563EB",
+          600: "#1D4ED8",
+          700: "#1E40AF",
         },
-        paper: "#f8fafc",
+        paper: "#F8FAFC",
         /* fixed near-black used for photo scrims; never follows the theme */
-        scrim: "#1E242C",
+        scrim: "#0F172A",
         slatey: "#475569",
       },
       fontFamily: {
-        /* The project self-hosts "Hind Siliguri" (app/fonts.css) and does not
-           use next/font, so `--font-hind` / `--font-noto-bn` are never defined.
-           A bare `var(--x)` without a fallback makes the whole declaration
-           invalid-at-computed-value-time, which silently drops the entire
-           stack and leaves the page in the browser default font. Each var()
-           therefore carries the family it stands for as its fallback. */
         sans: [
           "Inter",
           'var(--font-hind, "Hind Siliguri")',
@@ -165,12 +161,10 @@ const config: Config = {
           "sans-serif",
         ],
       },
-      /* two half-steps the UI uses for icon tiles and tight badges */
       spacing: {
         "4.5": "1.125rem",
         "13": "3.25rem",
       },
-      /* opacity modifiers referenced by tint utilities (bg-amber-500/8, …) */
       opacity: {
         "8": "0.08",
         "12": "0.12",
@@ -182,37 +176,35 @@ const config: Config = {
         "6xl": "3.25rem",
       },
       boxShadow: {
-        /* ── Neumorphism ──────────────────────────────────────────────── */
-        neu: "10px 10px 24px rgba(120,100,60,.22), -10px -10px 24px rgba(255,255,255,.95)",
-        "neu-sm": "6px 6px 14px rgba(120,100,60,.20), -6px -6px 14px rgba(255,255,255,.92)",
-        "neu-lg": "18px 18px 42px rgba(120,100,60,.24), -18px -18px 42px rgba(255,255,255,.98)",
-        "neu-xs": "3px 3px 8px rgba(120,100,60,.18), -3px -3px 8px rgba(255,255,255,.9)",
-        "neu-inset": "inset 6px 6px 12px rgba(120,100,60,.20), inset -6px -6px 12px rgba(255,255,255,.95)",
-        "neu-inset-sm": "inset 3px 3px 7px rgba(120,100,60,.18), inset -3px -3px 7px rgba(255,255,255,.95)",
-        "neu-inset-xs": "inset 2px 2px 5px rgba(120,100,60,.16), inset -2px -2px 5px rgba(255,255,255,.9)",
-        "neu-accent": "8px 8px 20px rgba(35,114,79,.26), -8px -8px 20px rgba(255,255,255,.9)",
-        "neu-accent-sm": "5px 5px 14px rgba(35,114,79,.24), -5px -5px 14px rgba(255,255,255,.9)",
-        /* ── Legacy names kept working ───────────────────────────────── */
-        soft: "0 18px 40px -20px rgba(112,123,137,.4)",
-        glow: "0 0 0 1px rgba(47,143,102,.14), 12px 12px 28px -10px rgba(35,114,79,.28)",
-        card: "10px 10px 24px rgba(120,100,60,.20), -10px -10px 24px rgba(255,255,255,.95), inset 0 1px 0 rgba(255,255,255,.9)",
-        prem: "0 2px 4px rgba(48,57,67,.04), 0 14px 34px -14px rgba(48,57,67,.2)",
-        premsoft: "0 2px 4px rgba(48,57,67,.04), 0 8px 22px -12px rgba(48,57,67,.16)",
-        prembutn: "0 10px 22px -8px rgba(196,99,63,.45)",
-        cardhi: "0 2px 4px rgba(48,57,67,.05), 0 28px 50px -22px rgba(112,123,137,.35)",
-        navsh: "0 1px 0 rgba(48,57,67,.05)",
-        pill: "0 8px 20px -8px rgba(47,143,102,.4)",
-        lcard: "0 2px 4px rgba(48,57,67,.04), 0 14px 32px -16px rgba(112,123,137,.28)",
+        neu: "10px 10px 24px rgba(15,23,42,.08), -10px -10px 24px rgba(255,255,255,.95)",
+        "neu-sm": "6px 6px 14px rgba(15,23,42,.07), -6px -6px 14px rgba(255,255,255,.92)",
+        "neu-lg": "18px 18px 42px rgba(15,23,42,.10), -18px -18px 42px rgba(255,255,255,.98)",
+        "neu-xs": "3px 3px 8px rgba(15,23,42,.06), -3px -3px 8px rgba(255,255,255,.9)",
+        "neu-inset": "inset 5px 5px 10px rgba(15,23,42,.07), inset -5px -5px 10px rgba(255,255,255,.95)",
+        "neu-inset-sm": "inset 3px 3px 6px rgba(15,23,42,.06), inset -3px -3px 6px rgba(255,255,255,.95)",
+        "neu-inset-xs": "inset 2px 2px 4px rgba(15,23,42,.05), inset -2px -2px 4px rgba(255,255,255,.9)",
+        "neu-accent": "8px 8px 20px rgba(29,78,216,.24), -8px -8px 20px rgba(255,255,255,.9)",
+        "neu-accent-sm": "5px 5px 14px rgba(29,78,216,.20), -5px -5px 14px rgba(255,255,255,.9)",
+        soft: "0 18px 40px -20px rgba(15,23,42,.18)",
+        glow: "0 0 0 1px rgba(29,78,216,.16), 12px 12px 28px -10px rgba(15,23,42,.22)",
+        card: "10px 10px 24px rgba(15,23,42,.07), -10px -10px 24px rgba(255,255,255,.95), inset 0 1px 0 rgba(255,255,255,.9)",
+        prem: "0 2px 4px rgba(15,23,42,.04), 0 14px 34px -14px rgba(15,23,42,.18)",
+        premsoft: "0 2px 4px rgba(15,23,42,.04), 0 8px 22px -12px rgba(15,23,42,.14)",
+        prembutn: "0 10px 22px -8px rgba(194,65,12,.38)",
+        cardhi: "0 2px 4px rgba(15,23,42,.05), 0 28px 50px -22px rgba(15,23,42,.22)",
+        navsh: "0 1px 0 rgba(15,23,42,.06)",
+        pill: "0 8px 20px -8px rgba(29,78,216,.34)",
+        lcard: "0 2px 4px rgba(15,23,42,.04), 0 14px 32px -16px rgba(15,23,42,.18)",
       },
       backgroundImage: {
-        "leaf-radial": "radial-gradient(60% 60% at 50% 0%, rgba(47,143,102,.16), rgba(227,232,240,0) 70%)",
-        "mint-line": "linear-gradient(90deg, transparent, rgba(47,143,102,.35), transparent)",
-        "dot-grain": "radial-gradient(circle, rgba(48,57,67,.035) 1px, transparent 1px)",
-        "neu-surface": "linear-gradient(145deg, #EEF2F8 0%, #E3E8F0 100%)",
-        "neu-surface-sm": "linear-gradient(145deg, #EDF1F7 0%, #E4E9F1 100%)",
-        "neu-accent": "linear-gradient(145deg, #3AA277 0%, #247A55 100%)",
+        "leaf-radial": "radial-gradient(60% 60% at 50% 0%, rgba(29,78,216,.10), rgba(244,246,249,0) 70%)",
+        "mint-line": "linear-gradient(90deg, transparent, rgba(29,78,216,.30), transparent)",
+        "dot-grain": "radial-gradient(circle, rgba(15,23,42,.04) 1px, transparent 1px)",
+        "neu-surface": "linear-gradient(145deg, #FFFFFF 0%, #F4F6F9 100%)",
+        "neu-surface-sm": "linear-gradient(145deg, #FFFFFF 0%, #F1F5F9 100%)",
+        "neu-accent": "linear-gradient(145deg, #1E40AF 0%, #0F172A 100%)",
         "neu-page":
-          "radial-gradient(60% 45% at 50% -10%, rgba(255,255,255,.9), rgba(227,232,240,0) 65%), radial-gradient(45% 35% at 100% 0%, rgba(199,206,218,.4), rgba(227,232,240,0) 60%)",
+          "radial-gradient(60% 45% at 50% -10%, rgba(255,255,255,.95), rgba(244,246,249,0) 65%), radial-gradient(45% 35% at 100% 0%, rgba(210,218,230,.35), rgba(244,246,249,0) 60%)",
       },
       keyframes: {
         "fade-up": {

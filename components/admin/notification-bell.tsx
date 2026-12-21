@@ -44,7 +44,7 @@ function KindIcon({ kind }: { kind: string }) {
     case "order":
       return <ShoppingCart className="h-4 w-4 text-leaf-700" />;
     case "payment":
-      return <CreditCard className="h-4 w-4 text-emerald-700" />;
+      return <CreditCard className="h-4 w-4 text-blue-700" />;
     case "premium":
       return <Award className="h-4 w-4 text-amber-600" />;
     case "seller":
@@ -176,7 +176,7 @@ export function AdminNotificationBell({
 
       {open ? (
         <div
-          className="fixed right-3 top-[68px] z-[90] w-[min(360px,calc(100vw-1.5rem))] overflow-hidden rounded-2xl border border-neu-line/80 bg-[#faf6ec] shadow-xl sm:absolute sm:right-0 sm:top-full sm:mt-2"
+          className="fixed right-3 top-[68px] z-[90] w-[min(360px,calc(100vw-1.5rem))] overflow-hidden rounded-2xl border border-neu-line/80 bg-white shadow-xl sm:absolute sm:right-0 sm:top-full sm:mt-2"
           role="dialog"
           aria-label={en ? "Admin notifications" : "অ্যাডমিন নোটিফিকেশন"}
         >
