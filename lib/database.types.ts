@@ -2943,6 +2943,10 @@ export type Database = {
         device_limit: number
         cancelled_at: string | null
         cancel_reason: string | null
+        payment_reject_count: number
+        payment_reject_reason: string | null
+        payment_reject_history: Json
+        payment_max_attempts: number | null
         reviewed_at: string | null
         reviewed_by: string | null
         created_at: string
@@ -2967,6 +2971,10 @@ export type Database = {
         device_limit?: number
         cancelled_at?: string | null
         cancel_reason?: string | null
+        payment_reject_count?: number
+        payment_reject_reason?: string | null
+        payment_reject_history?: Json
+        payment_max_attempts?: number | null
         reviewed_at?: string | null
         reviewed_by?: string | null
         created_at?: string
@@ -2991,6 +2999,10 @@ export type Database = {
         device_limit?: number
         cancelled_at?: string | null
         cancel_reason?: string | null
+        payment_reject_count?: number
+        payment_reject_reason?: string | null
+        payment_reject_history?: Json
+        payment_max_attempts?: number | null
         reviewed_at?: string | null
         reviewed_by?: string | null
         created_at?: string

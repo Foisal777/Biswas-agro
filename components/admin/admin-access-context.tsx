@@ -66,6 +66,7 @@ const ENTITY_LABELS: Record<string, string> = {
   farms: "খামার",
   cameras: "ক্যামেরা",
   "premium-plans": "প্রিমিয়াম প্ল্যান",
+  user_subscriptions: "প্রিমিয়াম সাবস্ক্রিপশন",
   other: "অন্যান্য",
 };
 

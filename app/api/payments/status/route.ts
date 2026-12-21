@@ -57,19 +57,38 @@ export async function GET(req: Request) {
       });
     }
 
-    const { data, error } = await db()
-      .from("user_subscriptions")
-      .select("user_id, status, payment_ref")
-      .eq("sub_no", subNo)
-      .maybeSingle();
+    const [{ data, error }, paySettings] = await Promise.all([
+      db()
+        .from("user_subscriptions")
+        .select("user_id, status, payment_ref, payment_reject_count, payment_reject_reason, payment_max_attempts")
+        .eq("sub_no", subNo)
+        .maybeSingle(),
+      getPaymentSettings(),
+    ]);
     if (error) throw error;
     if (!data) return fail("সাবস্ক্রিপশন পাওয়া যায়নি", 404);
     if (!user || user.id !== data.user_id) return fail("অনুমতি নেই", 403);
 
+    const rejectCount = Math.max(0, Number((data as { payment_reject_count?: number }).payment_reject_count ?? 0));
+    const subMax = (data as { payment_max_attempts?: number | null }).payment_max_attempts;
+    const maxAttempts =
+      typeof subMax === "number" && subMax >= 1 ? Math.min(10, Math.round(subMax)) : paySettings.max_reject_attempts;
+    const rejectReason = (data as { payment_reject_reason?: string | null }).payment_reject_reason ?? null;
+    const isRejectedRetry = data.status === "pending" && rejectCount > 0;
+
     return ok({
-      payment_status: data.status === "active" ? "paid" : data.status === "cancelled" ? "failed" : "pending",
+      payment_status:
+        data.status === "active"
+          ? "paid"
+          : data.status === "cancelled" || isRejectedRetry
+            ? "failed"
+            : "pending",
       order_status: data.status,
-      submitted: Boolean(data.payment_ref),
+      submitted: Boolean(data.payment_ref) && !isRejectedRetry,
+      reject_count: rejectCount,
+      max_attempts: maxAttempts,
+      reject_reason: rejectReason,
+      locked: data.status === "cancelled" || rejectCount >= maxAttempts,
     });
   } catch (error) {
     return handleError(error);

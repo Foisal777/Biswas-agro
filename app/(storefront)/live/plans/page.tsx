@@ -5,6 +5,7 @@ import { BiText } from "@/components/i18n/bi-text";
 import { listPlans, getPremiumSettings } from "@/lib/premium";
 import { getPublicMethods } from "@/lib/payment-methods";
 import { currentUser } from "@/lib/api";
+import { db, isDbConfigured } from "@/lib/db";
 import { PlanSelectorCheckout } from "@/components/live/plan-checkout";
 import { RedeemCode } from "@/components/live/redeem-code";
 import { alternatesFor } from "@/lib/seo";
@@ -18,44 +19,86 @@ export const metadata: Metadata = {
   alternates: alternatesFor("/live/plans"),
 };
 
-const FAQ = [
+const PLANS_FAQ_GROUP = "প্রিমিয়াম প্ল্যান";
+
+const DEFAULT_FAQ = [
   {
+    id: "default-1",
     qBn: "প্রিমিয়ামে ঠিক কী পাওয়া যায়?",
     qEn: "What is included in Premium?",
-    aBn: "সব খামারের সব লাইভ ক্যামেরা, ২ডি ও ৩ডি ম্যাপ, ডেইরি উৎপাদন ড্যাশবোর্ড এবং অর্ডারের খামার-সোর্স ট্রেসেবিলিটি। বেসিক প্ল্যানে প্রতি খামারের প্রথম ক্যামেরা দেখা যায়।",
-    aEn: "All live cameras across every farm, 2D and 3D maps, dairy production dashboard, and farm-source traceability for orders. Basic shows each farm's primary camera.",
+    aBn: "খামারের লাইভ ক্যামেরা, HD স্ট্রিমিং, ফিডিং ও হেলথ লগ, এবং অগ্রাধিকার সাপোর্ট। প্রতিটি প্ল্যানের সাথে যেসব সুবিধা আছে তা উপরের প্ল্যান কার্ডেই লেখা থাকে।",
+    aEn: "Farm live cameras, HD streaming, feeding & health logs, and priority support. Every included feature is listed right on each plan card above.",
   },
   {
-    qBn: "একসাথে কতটি ডিভাইসে চলবে?",
+    id: "default-2",
+    qBn: "একসাথে কতটি ডিভাইস চলবে?",
     qEn: "How many devices can watch at once?",
-    aBn: "প্ল্যান অনুযায়ী ডিভাইস সীমা আলাদা (প্রতিটি প্ল্যান কার্ডে লেখা আছে)। নতুন ডিভাইসে লগইন করলে পুরোনো ডিভাইস স্বয়ংক্রিয়ভাবে বাদ যায় না — অ্যাকাউন্ট সেটিংস থেকে সরাতে হবে।",
-    aEn: "Device limits vary by plan and are shown on each card. Signing in on a new device does not remove older ones automatically — remove them from account settings.",
+    aBn: "আপনার প্ল্যানে যতটি ডিভাইস আছে (যেমন ২টি)। নতুন ডিভাইসে লগইন করে দেখতে পারবেন, সীমা পূর্ণ হলে পুরোনো ডিভাইস /account/premium থেকে রিমুভ করে নিন।",
+    aEn: "Up to the device limit shown on your plan card (for example 2 devices). When full, remove an older device from /account/premium.",
   },
   {
+    id: "default-3",
     qBn: "মেয়াদ শেষ হলে কী হয়?",
     qEn: "What happens when a plan expires?",
-    aBn: "৩ দিনের গ্রেস পিরিয়ড থাকে, ততক্ষণ অ্যাক্সেস চালু থাকে এবং রিনিউ করার রিমাইন্ডার আসে। এরপর ক্যামেরা লক হয়ে যায়, তবে অর্ডার ও অ্যাকাউন্ট স্বাভাবিক থাকে।",
-    aEn: "You get a 3-day grace period with renewal reminders. After that, cameras lock while your orders and account remain completely intact.",
+    aBn: "তিন দিন গ্রেস পিরিয়ড থাকে — এর মধ্যে রিনিউ করলে কোনো বিরতি হবে না। তারপর লাইভ বন্ধ হবে, তবে আপনার অর্ডার ও অ্যাকাউন্ট আগের মতোই থাকবে।",
+    aEn: "You get a 3-day grace period with zero interruption when renewed. After that, live access pauses while your orders and account remain intact.",
   },
   {
+    id: "default-4",
     qBn: "টাকা ফেরত পাওয়া যাবে?",
     qEn: "Can I get a refund?",
-    aBn: "প্রথম ৭ দিনের মধ্যে ব্যবহার না করলে সম্পূর্ণ রিফান্ড — বিস্তারিত রিফান্ড পলিসিতে।",
-    aEn: "Full refund within the first 7 days if unused. See our refund policy for details.",
+    aBn: "পেমেন্ট ভেরিফাই হওয়ার আগে ভুল হলে বাতিল করে টাকা ফেরত পাবেন। ভেরিফাই হয়ে চালু হওয়ার পর রিফান্ড প্রযোজ্য নয় — কোনো সমস্যা হলে হেল্পলাইনে যোগাযোগ করুন।",
+    aEn: "Mistaken payments can be cancelled and refunded before verification. Once activated after verification, refunds do not apply — contact support for help.",
   },
 ];
+
+const DEFAULT_EN_BY_Q = new Map(DEFAULT_FAQ.map((item) => [item.qBn.trim(), item]));
+
+type PlanFaqItem = { id: string; qBn: string; qEn: string; aBn: string; aEn: string };
+
+async function loadPlansFaq(): Promise<PlanFaqItem[]> {
+  if (!isDbConfigured()) return DEFAULT_FAQ;
+  try {
+    const { data, error } = await db()
+      .from("faq_items")
+      .select("id, question_bn, answer_bn, is_active, sort_order")
+      .eq("group_bn", PLANS_FAQ_GROUP)
+      .order("sort_order", { ascending: true })
+      .order("created_at", { ascending: true });
+    if (error || !data) return DEFAULT_FAQ;
+    /* If the group has never been created in DB, show the bundled defaults.
+       Once any row exists in this group, honor admin edits/hides/deletions verbatim. */
+    if (data.length === 0) return DEFAULT_FAQ;
+    return data
+      .filter((row) => row.is_active)
+      .map((row) => {
+        const match = DEFAULT_EN_BY_Q.get(row.question_bn.trim());
+        const sameAnswer = match && match.aBn.trim() === row.answer_bn.trim();
+        return {
+          id: row.id,
+          qBn: row.question_bn,
+          qEn: match ? match.qEn : row.question_bn,
+          aBn: row.answer_bn,
+          aEn: sameAnswer ? match.aEn : row.answer_bn,
+        };
+      });
+  } catch {
+    return DEFAULT_FAQ;
+  }
+}
 
 export default async function PlansPage({
   searchParams,
 }: {
   searchParams: Promise<{ activated?: string; failed?: string; plan?: string }>;
 }) {
-  const [plans, methods, user, params, settings] = await Promise.all([
+  const [plans, methods, user, params, settings, faqItems] = await Promise.all([
     listPlans(true),
     getPublicMethods().catch(() => []),
     currentUser().catch(() => null),
     searchParams,
     getPremiumSettings(),
+    loadPlansFaq(),
   ]);
 
   const onlineMethods = methods.filter((m) => m.kind !== "cod" && m.code.toLowerCase() !== "cod");
@@ -123,28 +166,32 @@ export default async function PlansPage({
 
       {/* faq */}
       <section className="mx-auto mt-14 max-w-2xl">
-        <h2 className="mb-4 flex items-center justify-center gap-2 text-[16px] font-bold text-neu-ink">
-          <HelpCircle className="h-4 w-4 text-leaf-700" aria-hidden />
-          <BiText bn="সাধারণ প্রশ্ন" en="Frequently asked questions" />
-        </h2>
-        <div className="space-y-2.5">
-          {FAQ.map((item) => (
-            <details
-              key={item.qEn}
-              className="card group rounded-2xl p-4 [&_summary::-webkit-details-marker]:hidden"
-            >
-              <summary className="flex cursor-pointer items-center justify-between gap-3 text-[13.5px] font-semibold text-neu-ink">
-                <BiText bn={item.qBn} en={item.qEn} />
-                <span className="text-lg font-medium text-leaf-700 transition group-open:rotate-45">
-                  +
-                </span>
-              </summary>
-              <p className="mt-2 text-[12.5px] leading-relaxed text-neu-muted">
-                <BiText bn={item.aBn} en={item.aEn} />
-              </p>
-            </details>
-          ))}
-        </div>
+        {faqItems.length > 0 ? (
+          <>
+            <h2 className="mb-4 flex items-center justify-center gap-2 text-[16px] font-bold text-neu-ink">
+              <HelpCircle className="h-4 w-4 text-leaf-700" aria-hidden />
+              <BiText bn="সাধারণ প্রশ্ন" en="Frequently asked questions" />
+            </h2>
+            <div className="space-y-2.5">
+              {faqItems.map((item) => (
+                <details
+                  key={item.id}
+                  className="card group rounded-2xl p-4 [&_summary::-webkit-details-marker]:hidden"
+                >
+                  <summary className="flex cursor-pointer items-center justify-between gap-3 text-[13.5px] font-semibold text-neu-ink">
+                    <BiText bn={item.qBn} en={item.qEn} />
+                    <span className="text-lg font-medium text-leaf-700 transition group-open:rotate-45">
+                      +
+                    </span>
+                  </summary>
+                  <p className="mt-2 text-[12.5px] leading-relaxed text-neu-muted">
+                    <BiText bn={item.aBn} en={item.aEn} />
+                  </p>
+                </details>
+              ))}
+            </div>
+          </>
+        ) : null}
         <p className="mt-6 text-center text-[12px] text-neu-muted">
           <BiText bn="আরও প্রশ্ন? " en="More questions? " />
           <Link href="/faq" className="font-semibold text-leaf-700 hover:underline">
