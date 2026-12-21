@@ -265,7 +265,11 @@ export function PreOrderCarousel({
       </div>
 
       {canRotate ? (
-        <div className="mt-4 flex items-center justify-center gap-2" role="tablist" aria-label={t("প্রি-অর্ডার স্লাইড", "Slides")}>
+        <div
+          className="mt-2 flex flex-wrap items-center justify-center gap-0.5 sm:mt-3"
+          role="tablist"
+          aria-label={t("প্রি-অর্ডার স্লাইড", "Slides")}
+        >
           {products.map((p, idx) => {
             const active = idx === activeDot;
             return (
@@ -281,16 +285,20 @@ export function PreOrderCarousel({
                   setIndex(idx);
                   setTick((n) => n + 1);
                 }}
-                className={`pre-dot ${active ? "w-8 bg-[#c2410c]/20" : "w-2.5 border border-[#c2410c]/50"}`}
+                className="pre-dot"
               >
-                {active ? (
-                  <span
-                    key={`${activeDot}-${tick}-${paused ? "p" : "r"}`}
-                    className="preorder-dot-progress block h-full w-full origin-left rounded-full bg-[#c2410c]"
-                    style={{ animationDuration: `${AUTO_MS}ms`, animationPlayState: paused ? "paused" : "running" }}
-                    aria-hidden
-                  />
-                ) : null}
+                <span
+                  className={`pre-dot-pill ${active ? "w-6 bg-[#c2410c]/25" : "w-1.5 bg-[#c2410c]/40"}`}
+                  aria-hidden
+                >
+                  {active ? (
+                    <span
+                      key={`${activeDot}-${tick}`}
+                      className="preorder-dot-progress block h-full w-full origin-left rounded-full bg-[#c2410c]"
+                      style={{ animationDuration: `${AUTO_MS}ms`, animationPlayState: paused ? "paused" : "running" }}
+                    />
+                  ) : null}
+                </span>
               </button>
             );
           })}

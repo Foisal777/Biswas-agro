@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useSyncExternalStore, type ReactNode } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { ChevronDown, Clock, Mail, MapPin, Phone, Sprout } from "lucide-react";
 import { useLocale } from "@/lib/locale";
@@ -64,49 +65,64 @@ export function SiteFooter({
       <div className="container-x py-10 sm:py-12">
         <div className="relative">
           {/* ── 1 · brand ──────────────────────────────────────────── */}
-          {/* The newsletter card and the "230+ farm families" tile are gone:
-              the signup is already the closing band of the page and the number
-              already sits in the home sections — a footer that repeats both
-              was the single tallest block on a phone screen. */}
-          <div className="relative min-w-0">
-            {/* Type, not the seal. `variant="full"` draws the whole artwork —
-                emblem, wordmark, wave and tagline — on a plate, which at this
-                size was a second logo box inside the footer box. */}
-            <Link href="/" className="inline-flex items-baseline gap-2">
-              <span className="text-[20px] font-extrabold leading-none tracking-tight text-[#faf7f2]">
-                {locale === "en" ? (
-                  <>
-                    Bishwas <span className="text-limeleaf">Agro</span>
-                  </>
-                ) : (
-                  <>
-                    বিশ্বাস <span className="text-limeleaf">এগ্রো</span>
-                  </>
-                )}
-              </span>
-              {locale === "bn" ? (
-                <span className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#d6cfc4]">
-                  Bishwas Agro
-                </span>
-              ) : null}
-            </Link>
+          <div className="relative flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between lg:gap-10">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:gap-7">
+              <Link
+                href="/"
+                className="group relative inline-flex w-fit shrink-0 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f59e0b]"
+                aria-label={t("বিশ্বাস এগ্রো — হোম", "Bishwas Agro — Home")}
+              >
+                <span
+                  aria-hidden
+                  className="pointer-events-none absolute -inset-3 rounded-full bg-[radial-gradient(circle,rgba(245,158,11,0.18)_0%,rgba(194,65,12,0.08)_42%,transparent_72%)] opacity-85 transition-opacity duration-300 group-hover:opacity-100"
+                />
+                <Image
+                  src="/brand/bishwas-agro-logo.webp"
+                  alt="বিশ্বাস এগ্রো — BISHWAS AGRO"
+                  width={480}
+                  height={435}
+                  sizes="(max-width: 640px) 128px, 160px"
+                  className="relative h-auto w-[124px] select-none drop-shadow-[0_10px_24px_rgba(0,0,0,0.5)] transition-transform duration-300 group-hover:scale-[1.03] sm:w-[152px]"
+                />
+              </Link>
 
-            <p className="mt-4 max-w-md text-[13.5px] leading-relaxed text-[#d6cfc4]">
-              {t(
-                "২০২১ সাল থেকে বিশ্বাস এগ্রো বাংলাদেশের কৃষকদের কাছ থেকে সরাসরি তাজা ও নিরাপদ খাবার পরিবারের কাছে পৌঁছে দিচ্ছে। কোনো মধ্যস্বত্বভোগী নেই, কোনো ক্ষতিকর কেমিক্যাল নেই।",
-                "Since 2021 Bishwas Agro has delivered safe, traceable food from Bangladeshi farmers directly to families — no middlemen, no harmful chemicals."
-              )}
-            </p>
-            <p className="mt-4 inline-flex items-center gap-2 rounded-full bg-[#9a3412] border border-[#f59e0b]/25 px-3.5 py-1.5 text-[12.5px] font-semibold text-white">
-              <Sprout className="h-3.5 w-3.5" aria-hidden />
-              {t("বিশুদ্ধতার আস্থায়, খামার থেকে আপনার ঘরে", "Trust in purity — from our farms to your home")}
-            </p>
+              <div className="min-w-0">
+                <Link href="/" className="inline-flex items-baseline gap-2">
+                  <span className="text-[22px] font-extrabold leading-none tracking-tight text-[#faf7f2]">
+                    {locale === "en" ? (
+                      <>
+                        Bishwas <span className="text-limeleaf">Agro</span>
+                      </>
+                    ) : (
+                      <>
+                        বিশ্বাস <span className="text-limeleaf">এগ্রো</span>
+                      </>
+                    )}
+                  </span>
+                  {locale === "bn" ? (
+                    <span className="text-[10.5px] font-bold uppercase tracking-[0.2em] text-[#d6cfc4]">
+                      Bishwas Agro
+                    </span>
+                  ) : null}
+                </Link>
 
-            {/* two-up on phones: four stacked address rows made the footer
-                half a screen longer than it had to be. max-w-md keeps that
-                two-up compact now that the column is full width — without it
-                the opening hours drifted 400px away from the phone number. */}
-            <ul className="mt-5 grid max-w-md gap-1.5 text-[12.5px] text-[#faf7f2]/85 sm:grid-cols-2 sm:gap-x-4 sm:gap-y-2">
+                <p className="mt-2.5 max-w-md text-[13.5px] leading-relaxed text-[#d6cfc4]">
+                  {t(
+                    "২০২১ সাল থেকে বিশ্বাস এগ্রো বাংলাদেশের কৃষকদের কাছ থেকে সরাসরি তাজা ও নিরাপদ খাবার পরিবারের কাছে পৌঁছে দিচ্ছে। কোনো মধ্যস্বত্বভোগী নেই, কোনো ক্ষতিকর কেমিক্যাল নেই।",
+                    "Since 2021 Bishwas Agro has delivered safe, traceable food from Bangladeshi farmers directly to families — no middlemen, no harmful chemicals."
+                  )}
+                </p>
+                <p className="mt-3.5 inline-flex items-center gap-2 rounded-full border border-[#f59e0b]/25 bg-[#9a3412] px-3.5 py-1.5 text-[12px] font-semibold text-white">
+                  <Sprout className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                  {t("বিশুদ্ধতার আস্থায়, খামার থেকে আপনার ঘরে", "Trust in purity — from our farms to your home")}
+                </p>
+                {socials ? <div className="mt-3">{socials}</div> : null}
+              </div>
+            </div>
+
+            {/* two-up on phones: four stacked address rows stayed compact; on
+                desktop it balances cleanly on the right of the brand lockup */}
+            <ul className="grid max-w-md shrink-0 gap-2 text-[12.5px] text-[#faf7f2]/85 sm:grid-cols-2 sm:gap-x-5 sm:gap-y-2.5 lg:w-[360px] lg:border-l lg:border-white/10 lg:pl-8">
               <li className="col-span-2 flex items-start gap-3">
                 <ContactIcon>
                   <MapPin className="h-3.5 w-3.5" />
@@ -138,10 +154,6 @@ export function SiteFooter({
                 </a>
               </li>
             </ul>
-
-            {/* Social icons come from the `social_links` table — reorder, hide or
-                add platforms in /foisal/social without touching this file. */}
-            {socials}
           </div>
 
           {/* ── 2 · link columns — accordion on phones, grid from md ──── */}

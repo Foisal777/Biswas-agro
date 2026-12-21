@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
+  AlertTriangle,
   CalendarClock,
   Download,
   Leaf,
@@ -65,7 +66,7 @@ export function PreOrderManager({
   const canUpdate = can("orders.write");
   const canExport = can("data.export");
   const canDeleteRow = (row: PreOrder) =>
-    isAdmin || (canDelete && row.status !== "delivered");
+    isAdmin || (canDelete && row.status !== "delivered" && row.payment_status !== "paid");
 
   const [rows, setRows] = useState<PreOrder[]>(initial);
   const [query, setQuery] = useState("");
@@ -376,7 +377,9 @@ export function PreOrderManager({
                 <th className="px-3 py-2.5 font-semibold">মোট</th>
                 <th className="px-3 py-2.5 font-semibold">পেমেন্ট</th>
                 <th className="px-3 py-2.5 font-semibold">স্টেটাস</th>
-                <th className="px-3 py-2.5 text-right font-semibold">অ্যাকশন</th>
+                <th className="sticky right-0 border-l border-neu-line/60 bg-neu-sunken px-3 py-2.5 text-right font-semibold">
+                  অ্যাকশন
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-neu-line/70">
@@ -487,7 +490,7 @@ export function PreOrderManager({
                       )}
                     </td>
 
-                    <td className="whitespace-nowrap px-3 py-2.5 text-right align-top">
+                    <td className="sticky right-0 whitespace-nowrap border-l border-neu-line/50 bg-neu-surface px-3 py-2.5 text-right align-top">
                       <div className="inline-flex items-center gap-1">
                         <button
                           type="button"
@@ -500,8 +503,9 @@ export function PreOrderManager({
                           <button
                             type="button"
                             onClick={() => setDeleting(row)}
-                            className="rounded-lg p-1.5 text-neu-muted hover:bg-red-50 hover:text-red-600"
-                            aria-label="মুছুন"
+                            className="rounded-lg p-1.5 text-red-500/80 hover:bg-red-50 hover:text-red-700"
+                            aria-label={`প্রি-অর্ডার ${row.preorder_no} মুছুন`}
+                            title="প্রি-অর্ডার মুছে ফেলুন"
                           >
                             <Trash2 className="h-3.5 w-3.5" aria-hidden />
                           </button>
@@ -516,8 +520,9 @@ export function PreOrderManager({
                                 entityLabel: `#${row.preorder_no}`,
                               })
                             }
-                            className="rounded-lg p-1.5 text-neu-muted hover:bg-amber-50 hover:text-amber-700"
-                            aria-label="মুছতে অনুরোধ"
+                            className="rounded-lg p-1.5 text-amber-700/80 hover:bg-amber-50 hover:text-amber-800"
+                            aria-label={`প্রি-অর্ডার ${row.preorder_no} মুছতে অনুরোধ`}
+                            title="ডিলিট অনুরোধ পাঠান"
                           >
                             <Send className="h-3.5 w-3.5" aria-hidden />
                           </button>
@@ -803,7 +808,7 @@ export function PreOrderManager({
               </label>
             </div>
 
-            <div className="mt-5 flex gap-2">
+            <div className="mt-5 flex flex-wrap gap-2">
               {canUpdate ? (
                 <button
                   type="button"
@@ -814,6 +819,33 @@ export function PreOrderManager({
                   সংরক্ষণ করুন
                 </button>
               ) : null}
+              {canDeleteRow(selected) ? (
+                <button
+                  type="button"
+                  disabled={busyId === selected.id}
+                  onClick={() => setDeleting(selected)}
+                  className="btn-ghost !border-red-300 !text-red-600 hover:!bg-red-50"
+                >
+                  <Trash2 className="h-3.5 w-3.5" aria-hidden />
+                  প্রি-অর্ডার মুছুন
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() =>
+                    openRequestModal({
+                      requestType: "delete",
+                      entity: "pre_orders",
+                      entityId: selected.id,
+                      entityLabel: `#${selected.preorder_no}`,
+                    })
+                  }
+                  className="btn-ghost !border-amber-400/60 !text-amber-800 hover:!bg-amber-50"
+                >
+                  <Send className="h-3.5 w-3.5" aria-hidden />
+                  ডিলিট অনুরোধ
+                </button>
+              )}
               <button type="button" onClick={() => setSelected(null)} className="btn-ghost">
                 বন্ধ
               </button>
@@ -822,25 +854,86 @@ export function PreOrderManager({
         </div>
       ) : null}
 
-      {/* Delete confirm */}
+      {/* Delete confirm — matches general order delete modal */}
       {deleting ? (
-        <div className="fixed inset-0 z-[95] flex items-center justify-center bg-[#1c1917]/65 p-3 backdrop-blur-sm">
-          <div className="w-full max-w-sm rounded-3xl border border-neu-line bg-neu-surface p-5 shadow-2xl">
-            <h3 className="text-[15px] font-bold">প্রি-অর্ডার মুছে ফেলবেন?</h3>
-            <p className="mt-1.5 text-[12.5px] text-neu-muted">
-              <strong className="font-mono text-[#c2410c]">#{deleting.preorder_no}</strong> ({deleting.product_name_bn}) স্থায়ীভাবে মুছে যাবে।
+        <div
+          className="fixed inset-0 z-[95] flex items-center justify-center bg-[#1c1917]/65 p-3 backdrop-blur-sm"
+          role="alertdialog"
+          aria-modal="true"
+          aria-labelledby="delete-preorder-title"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && busyId !== deleting.id) setDeleting(null);
+          }}
+        >
+          <div className="w-full max-w-md rounded-3xl border border-neu-line bg-neu-surface p-5 shadow-2xl">
+            <div className="flex items-start gap-3">
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-red-100 text-red-600">
+                <AlertTriangle className="h-5 w-5" aria-hidden />
+              </span>
+              <div className="min-w-0">
+                <h3 id="delete-preorder-title" className="text-[15px] font-bold text-neu-ink">
+                  প্রি-অর্ডার মুছে ফেলবেন?
+                </h3>
+                <p className="mt-0.5 font-mono text-[11px] font-semibold text-[#c2410c]">
+                  #{deleting.preorder_no}
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={busyId === deleting.id}
+                onClick={() => setDeleting(null)}
+                className="ml-auto rounded-full p-1.5 hover:bg-neu-sunken"
+                aria-label="বন্ধ"
+              >
+                <X className="h-4 w-4" aria-hidden />
+              </button>
+            </div>
+
+            <p className="mt-3 text-[12px] leading-relaxed text-neu-muted">
+              প্রি-অর্ডারটি হিস্ট্রি থেকে <span className="font-semibold text-neu-ink">স্থায়ীভাবে</span> মুছে যাবে।
+              এটি বাতিল নয়: গ্রাহক কোনো নোটিফিকেশন পাবেন না।
             </p>
-            <div className="mt-4 flex gap-2">
+
+            <div className="mt-3 grid gap-2 sm:grid-cols-2">
+              <div className="rounded-xl border border-red-200 bg-red-50/70 p-3">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-red-700">মুছে যাবে</p>
+                <ul className="mt-1.5 space-y-1 text-[11.5px] text-neu-ink">
+                  <li>· {deleting.product_name_bn} ({toBn(deleting.quantity)} {deleting.unit})</li>
+                  <li>· {money(Number(deleting.total), true)} এর প্রি-অর্ডার রেকর্ড</li>
+                  {deleting.payment_status === "paid" ? (
+                    <li className="font-semibold text-red-700">· পরিশোধিত পেমেন্টের রেকর্ডও</li>
+                  ) : null}
+                </ul>
+              </div>
+              <div className="rounded-xl border border-[#e2d8c9] bg-[#faf7f2] p-3">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-[#9a3412]">স্বয়ংক্রিয়</p>
+                <ul className="mt-1.5 space-y-1 text-[11.5px] text-neu-ink">
+                  {deleting.payment_ref ? (
+                    <li>· TrxID লক রিলিজ হবে</li>
+                  ) : (
+                    <li>· কোনো TrxID লক নেই</li>
+                  )}
+                  <li>· অডিট লগে কপি থাকবে</li>
+                </ul>
+              </div>
+            </div>
+
+            <div className="mt-4 flex justify-end gap-2">
+              <button
+                type="button"
+                disabled={busyId === deleting.id}
+                onClick={() => setDeleting(null)}
+                className="btn-ghost btn-sm min-h-[40px]"
+              >
+                বাতিল
+              </button>
               <button
                 type="button"
                 disabled={busyId === deleting.id}
                 onClick={() => confirmDelete(deleting)}
-                className="btn flex-1 bg-red-600 text-white hover:bg-red-700"
+                className="btn-sm min-h-[40px] min-w-[140px] rounded-xl bg-red-600 px-4 font-semibold text-white transition hover:bg-red-700 disabled:opacity-60"
               >
-                হ্যাঁ, মুছুন
-              </button>
-              <button type="button" onClick={() => setDeleting(null)} className="btn-ghost">
-                বাতিল
+                {busyId === deleting.id ? "মুছে ফেলা হচ্ছে…" : "হ্যাঁ, মুছে ফেলুন"}
               </button>
             </div>
           </div>

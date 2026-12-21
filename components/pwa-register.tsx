@@ -48,6 +48,42 @@ async function pruneStaleCaches(keepPrefix: string) {
 export function PWARegister() {
   useEffect(() => {
     if (typeof window === "undefined") return;
+
+    /* ── 0. Installed-app launch splash lifecycle (once per session) ──── */
+    const splash = document.getElementById("ba-pwa-splash");
+    if (splash) {
+      const isStandalone =
+        window.matchMedia?.("(display-mode: standalone)").matches ||
+        (navigator as Navigator & { standalone?: boolean }).standalone === true ||
+        Boolean(window.Capacitor?.isNativePlatform?.());
+      let seen = false;
+      try {
+        seen = window.sessionStorage.getItem("ba_splash_v1") === "1";
+      } catch {
+        seen = false;
+      }
+      if (!isStandalone || seen) {
+        splash.remove();
+      } else {
+        splash.classList.add("is-active");
+        try {
+          window.sessionStorage.setItem("ba_splash_v1", "1");
+        } catch {
+          /* ignore */
+        }
+        const rm = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+        const holdMs = rm ? 650 : 1850;
+        const t1 = window.setTimeout(() => splash.classList.add("is-exit"), holdMs);
+        const t2 = window.setTimeout(() => splash.remove(), holdMs + 550);
+        if (process.env.NODE_ENV !== "production" || !("serviceWorker" in navigator) || window.Capacitor?.isNativePlatform?.()) {
+          return () => {
+            window.clearTimeout(t1);
+            window.clearTimeout(t2);
+          };
+        }
+      }
+    }
+
     if (!("serviceWorker" in navigator)) return;
     if (process.env.NODE_ENV !== "production") return;
     if (window.Capacitor?.isNativePlatform?.()) return;

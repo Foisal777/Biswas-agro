@@ -61,7 +61,13 @@ const OFFLINE_URL = "/offline";
    meant a visitor with no network got a build from whenever they installed it,
    including chunk references that no longer exist. The offline page is static
    and version-independent; nothing else belongs here. */
-const PRECACHE = [OFFLINE_URL, "/favicon.svg", "/manifest.webmanifest"];
+const PRECACHE = [
+  OFFLINE_URL,
+  "/favicon.svg",
+  "/manifest.webmanifest",
+  "/icons/icon-192.png",
+  "/brand/bishwas-agro-splash.webp",
+];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
