@@ -1910,6 +1910,12 @@ export type Database = {
         note: string | null
         status: string
         admin_note: string | null
+        payment_method: string
+        payment_status: string
+        payment_ref: string | null
+        payment_reject_count: number
+        payment_reject_reason: string | null
+        payment_reject_history: Json
         created_at: string
         updated_at: string
       }
@@ -1937,6 +1943,12 @@ export type Database = {
         note?: string | null
         status?: string
         admin_note?: string | null
+        payment_method?: string
+        payment_status?: string
+        payment_ref?: string | null
+        payment_reject_count?: number
+        payment_reject_reason?: string | null
+        payment_reject_history?: Json
         created_at?: string
         updated_at?: string
       }
@@ -1964,6 +1976,12 @@ export type Database = {
         note?: string | null
         status?: string
         admin_note?: string | null
+        payment_method?: string
+        payment_status?: string
+        payment_ref?: string | null
+        payment_reject_count?: number
+        payment_reject_reason?: string | null
+        payment_reject_history?: Json
         created_at?: string
         updated_at?: string
       }

@@ -1,5 +1,6 @@
 import { db } from "@/lib/db";
 import { clientKey, currentUser, fail, handleError, ok, rateLimit, tooMany } from "@/lib/api";
+import { canViewOrder } from "@/lib/order-access";
 import { getPaymentSettings } from "@/lib/site-settings";
 
 export const dynamic = "force-dynamic";
@@ -9,7 +10,7 @@ function normalisePhone(value: string) {
 }
 
 /**
- * GET /api/payments/status?order=BA-...&phone=...  (or ?sub=PC-...)
+ * GET /api/payments/status?order=BA-...&phone=...  (or ?sub=PC-... or ?preorder=PO-...)
  * Returns ONLY payment_status + order status for live polling on the
  * Processing screen. Strictly owner-gated — zero PII leaked.
  */
@@ -21,11 +22,44 @@ export async function GET(req: Request) {
     const url = new URL(req.url);
     const orderNo = (url.searchParams.get("order") ?? "").trim().toUpperCase();
     const subNo = (url.searchParams.get("sub") ?? "").trim().toUpperCase();
+    const preorderNo = (url.searchParams.get("preorder") ?? "").trim().toUpperCase();
     const phone = (url.searchParams.get("phone") ?? "").trim();
 
-    if (!orderNo && !subNo) return fail("রেফারেন্স দিন", 400);
+    if (!orderNo && !subNo && !preorderNo) return fail("রেফারেন্স দিন", 400);
 
     const user = await currentUser().catch(() => null);
+
+    if (preorderNo) {
+      const [{ data, error }, paySettings] = await Promise.all([
+        db()
+          .from("pre_orders")
+          .select("preorder_no, user_id, customer_phone, payment_status, status, payment_ref, payment_reject_count, payment_reject_reason")
+          .eq("preorder_no", preorderNo)
+          .maybeSingle(),
+        getPaymentSettings(),
+      ]);
+      if (error) throw error;
+      if (!data) return fail("প্রি-অর্ডার পাওয়া যায়নি", 404);
+
+      const cookieOk = await canViewOrder({ order_no: data.preorder_no, user_id: data.user_id }).catch(() => false);
+      const isOwner =
+        cookieOk ||
+        (data.user_id && user?.id === data.user_id) ||
+        (!data.user_id && phone && normalisePhone(data.customer_phone ?? "") === normalisePhone(phone));
+      if (!isOwner) return fail("অনুমতি নেই", 403);
+
+      const rejectCount = Math.max(0, Number(data.payment_reject_count ?? 0));
+      const maxAttempts = paySettings.max_reject_attempts;
+      return ok({
+        payment_status: data.payment_status,
+        order_status: data.status,
+        submitted: Boolean(data.payment_ref),
+        reject_count: rejectCount,
+        max_attempts: maxAttempts,
+        reject_reason: data.payment_reject_reason ?? null,
+        locked: rejectCount >= maxAttempts,
+      });
+    }
 
     if (orderNo) {
       const [{ data, error }, paySettings] = await Promise.all([

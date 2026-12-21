@@ -2,6 +2,8 @@ import crypto from "node:crypto";
 import { clientKey, created, currentUser, fail, handleError, rateLimit, tooMany } from "@/lib/api";
 import { db } from "@/lib/db";
 import { preOrderCreateSchema } from "@/lib/validation";
+import { getMethodByCode } from "@/lib/payment-methods";
+import { rememberOrder } from "@/lib/order-access";
 import { notify, notifyAdmins } from "@/lib/notify";
 import { ADMIN_BASE } from "@/lib/paths";
 import {
@@ -65,6 +67,18 @@ export async function POST(req: Request) {
     const preferredDay = weekdayLabelBn(data.preferred_date);
     const preorderNo = generatePreOrderNo();
 
+    // Verify the chosen payment method is active in admin settings (and check min/max).
+    const method = await getMethodByCode(data.payment_method).catch(() => null);
+    if (!method) {
+      return fail("নির্বাচিত পেমেন্ট মাধ্যমটি এখন চালু নেই — অন্য মাধ্যম বেছে নিন।", 422);
+    }
+    if (method.min_amount != null && total < Number(method.min_amount)) {
+      return fail(`এই পেমেন্ট মাধ্যমের জন্য সর্বনিম্ন পরিমাণ ৳${Number(method.min_amount)}।`, 422);
+    }
+    if (method.max_amount != null && total > Number(method.max_amount)) {
+      return fail(`এই পেমেন্ট মাধ্যমের জন্য সর্বোচ্চ পরিমাণ ৳${Number(method.max_amount)}।`, 422);
+    }
+
     const { data: row, error: insertErr } = await client
       .from("pre_orders")
       .insert({
@@ -89,13 +103,24 @@ export async function POST(req: Request) {
         address: data.address,
         note: data.note || null,
         status: "pending",
+        payment_method: method.code,
+        payment_status: "pending",
       })
       .select(
-        "id, preorder_no, product_name_bn, product_slug, unit, quantity, total, preferred_date, preferred_day, preferred_slot, status, created_at"
+        "id, preorder_no, product_name_bn, product_slug, unit, quantity, total, preferred_date, preferred_day, preferred_slot, payment_method, payment_status, status, created_at"
       )
       .single();
 
     if (insertErr) throw insertErr;
+
+    // Remember this pre-order number in the signed httpOnly cookie so guest
+    // customers can open /payment/[method]?preorder=PO-... and poll status.
+    await rememberOrder(preorderNo).catch(() => undefined);
+
+    const paymentUrl =
+      method.kind === "cod"
+        ? null
+        : `/payment/${encodeURIComponent(method.code)}?preorder=${encodeURIComponent(preorderNo)}`;
 
     const dateText = `${preferredDay}, ${formatShortDate(data.preferred_date, true)} (${slotLabel(data.preferred_slot, true)})`;
 
@@ -103,7 +128,7 @@ export async function POST(req: Request) {
       notifyAdmins({
         kind: "order",
         title: `নতুন প্রি-অর্ডার #${preorderNo}`,
-        body: `${product.name_bn} × ${data.quantity} · ${data.customer_name} · ${dateText}`,
+        body: `${product.name_bn} × ${data.quantity} · ${data.customer_name} · ${method.name_bn} · ${dateText}`,
         link: `${ADMIN_BASE}/pre-orders`,
       }),
     ];
@@ -114,8 +139,8 @@ export async function POST(req: Request) {
           userId: user.id,
           kind: "order",
           title: `প্রি-অর্ডার #${preorderNo} গ্রহণ করা হয়েছে`,
-          body: `${product.name_bn} × ${data.quantity} · ডেলিভারি: ${dateText} · মোট ৳${total}`,
-          link: `/products/${product.slug}`,
+          body: `${product.name_bn} × ${data.quantity} · ডেলিভারি: ${dateText} · মোট ৳${total} (${method.name_bn})`,
+          link: paymentUrl ?? `/products/${product.slug}`,
           phone: data.phone,
           email: data.email || undefined,
         })
@@ -124,7 +149,12 @@ export async function POST(req: Request) {
 
     await Promise.allSettled(tasks);
 
-    return created({ pre_order: row });
+    return created({
+      pre_order: row,
+      payment_url: paymentUrl,
+      payment_kind: method.kind,
+      payment_method_name_bn: method.name_bn,
+    });
   } catch (error) {
     return handleError(error);
   }

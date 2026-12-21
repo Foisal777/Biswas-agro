@@ -134,6 +134,7 @@ const CHAIN_FILES = [
   "42_strict_delete_and_change_requests.sql",
   "43_delete_permission_and_admin_order_delete.sql",
   "45_pre_orders.sql",
+  "46_preorder_payments.sql",
 ];
 
 export { CHAIN_FILES };

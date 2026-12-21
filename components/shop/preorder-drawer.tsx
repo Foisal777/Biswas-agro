@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
-import { CalendarClock, CheckCircle2, Clock, Leaf, Minus, Plus, X } from "lucide-react";
+import { CalendarClock, CheckCircle2, Clock, CreditCard, Leaf, Minus, Plus, X } from "lucide-react";
 import { useLocale } from "@/lib/locale";
 import { useToast } from "@/lib/toast";
 import { money, toBn } from "@/lib/format";
@@ -16,7 +16,7 @@ import {
   slotLabel,
   weekdayLabel,
 } from "@/lib/preorder-helpers";
-import type { PreOrderSlot, Product } from "@/lib/types";
+import type { PreOrderSlot, Product, PublicPaymentMethod } from "@/lib/types";
 
 export type PreOrderCustomerDefaults = {
   name?: string;
@@ -24,19 +24,55 @@ export type PreOrderCustomerDefaults = {
   email?: string;
 };
 
+const METHOD_COLORS: Record<string, string> = {
+  bkash: "#E2136E",
+  nagad: "#ED1C24",
+  rocket: "#8C3494",
+  upay: "#0066B2",
+  bank: "#57534E",
+  cod: "#C2410C",
+};
+
+const FALLBACK_COD_METHOD: PublicPaymentMethod = {
+  id: "fallback-cod",
+  code: "cod",
+  name_bn: "ক্যাশ অন ডেলিভারি",
+  name_en: "Cash on Delivery",
+  kind: "cod",
+  logo_url: null,
+  account_type: null,
+  account_number: null,
+  account_name: null,
+  bank_name: null,
+  branch_name: null,
+  instruction_bn: null,
+  min_amount: 0,
+  max_amount: null,
+  requires_trx: false,
+  requires_sender: false,
+  show_on_checkout: true,
+};
+
 export function PreOrderModal({
   product,
   initialQty = 1,
   initialCustomer,
+  paymentMethods,
   onClose,
 }: {
   product: Product;
   initialQty?: number;
   initialCustomer?: PreOrderCustomerDefaults;
+  paymentMethods?: PublicPaymentMethod[];
   onClose: () => void;
 }) {
   const { t, isBn } = useLocale();
   const toast = useToast();
+
+  const methods = useMemo(
+    () => (paymentMethods && paymentMethods.length > 0 ? paymentMethods : [FALLBACK_COD_METHOD]),
+    [paymentMethods]
+  );
 
   const minDate = useMemo(
     () => preorderMinDate(product.preorder_available_from),
@@ -51,6 +87,7 @@ export function PreOrderModal({
   const [qty, setQty] = useState(Math.max(1, initialQty));
   const [preferredDate, setPreferredDate] = useState(minDate);
   const [preferredSlot, setPreferredSlot] = useState<PreOrderSlot>("morning");
+  const [paymentMethod, setPaymentMethod] = useState(methods[0]?.code ?? "cod");
   const [customerName, setCustomerName] = useState(initialCustomer?.name ?? "");
   const [phone, setPhone] = useState(initialCustomer?.phone ?? "");
   const [email, setEmail] = useState(initialCustomer?.email ?? "");
@@ -65,6 +102,8 @@ export function PreOrderModal({
     preferred_slot: string;
     quantity: number;
     total: number;
+    payment_method?: string;
+    payment_method_name_bn?: string;
   } | null>(null);
 
   useEffect(() => {
@@ -77,10 +116,29 @@ export function PreOrderModal({
 
   const total = Number((Number(product.price) * qty).toFixed(2));
   const selectedDayLabel = weekdayLabel(preferredDate, isBn);
+  const selectedMethod = methods.find((m) => m.code === paymentMethod) ?? methods[0];
+  const isOnlinePayment = selectedMethod?.kind !== "cod";
+
+  function methodDisabledReason(m: PublicPaymentMethod): string | null {
+    if (m.min_amount != null && total < Number(m.min_amount)) {
+      return t(`সর্বনিম্ন ${money(Number(m.min_amount), true)}`, `Min ${money(Number(m.min_amount), false)}`);
+    }
+    if (m.max_amount != null && total > Number(m.max_amount)) {
+      return t(`সর্বোচ্চ ${money(Number(m.max_amount), true)}`, `Max ${money(Number(m.max_amount), false)}`);
+    }
+    return null;
+  }
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setErrorMsg(null);
+    if (selectedMethod) {
+      const reason = methodDisabledReason(selectedMethod);
+      if (reason) {
+        setErrorMsg(reason);
+        return;
+      }
+    }
     setSubmitting(true);
     try {
       const res = await fetch("/api/pre-orders", {
@@ -91,6 +149,7 @@ export function PreOrderModal({
           quantity: qty,
           preferred_date: preferredDate,
           preferred_slot: preferredSlot,
+          payment_method: selectedMethod?.code ?? "cod",
           customer_name: customerName.trim(),
           phone: phone.trim(),
           email: email.trim(),
@@ -107,7 +166,20 @@ export function PreOrderModal({
       }
 
       const row = json.data?.pre_order;
-      setCreatedOrder(row);
+      const paymentUrl = json.data?.payment_url as string | null | undefined;
+      if (paymentUrl) {
+        toast.success(
+          t("পেমেন্ট পেজে নিয়ে যাওয়া হচ্ছে…", "Redirecting to payment…"),
+          `${row?.preorder_no ?? ""}`
+        );
+        window.location.assign(paymentUrl);
+        return;
+      }
+
+      setCreatedOrder({
+        ...row,
+        payment_method_name_bn: json.data?.payment_method_name_bn ?? selectedMethod?.name_bn,
+      });
       toast.success(
         t("প্রি-অর্ডার সম্পন্ন!", "Pre-order placed!"),
         `${row?.preorder_no ?? ""}`
@@ -180,6 +252,12 @@ export function PreOrderModal({
               <p className="flex justify-between gap-3">
                 <span className="text-neu-muted">{t("সময়", "Time slot")}</span>
                 <span className="font-medium">{slotLabel(createdOrder.preferred_slot, isBn)}</span>
+              </p>
+              <p className="flex justify-between gap-3">
+                <span className="text-neu-muted">{t("পেমেন্ট মাধ্যম", "Payment method")}</span>
+                <span className="font-medium">
+                  {createdOrder.payment_method_name_bn ?? t("ক্যাশ অন ডেলিভারি", "Cash on Delivery")}
+                </span>
               </p>
               <p className="flex justify-between gap-3 border-t border-neu-line/70 pt-2">
                 <span className="text-neu-muted">{t("মোট মূল্য", "Estimated total")}</span>
@@ -371,6 +449,64 @@ export function PreOrderModal({
               </label>
             </div>
 
+            {/* Payment method selector */}
+            <div>
+              <span className="label flex items-center gap-1">
+                <CreditCard className="h-3.5 w-3.5 text-[#c2410c]" aria-hidden />
+                {t("পেমেন্ট মাধ্যম নির্বাচন করুন *", "Select payment method *")}
+              </span>
+              <div className="grid grid-cols-2 gap-2">
+                {methods.map((m) => {
+                  const active = selectedMethod?.code === m.code;
+                  const disabledReason = methodDisabledReason(m);
+                  const isDisabled = Boolean(disabledReason);
+                  return (
+                    <button
+                      key={m.code}
+                      type="button"
+                      disabled={isDisabled}
+                      onClick={() => setPaymentMethod(m.code)}
+                      className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-left transition ${
+                        active
+                          ? "border-[#c2410c] bg-[#fceee6]/70 ring-1 ring-[#c2410c]/30"
+                          : "border-neu-line bg-neu-surface hover:border-[#c2410c]/40"
+                      } ${isDisabled ? "cursor-not-allowed opacity-50" : ""}`}
+                    >
+                      <span
+                        className="grid h-7 w-7 shrink-0 place-items-center rounded-lg text-[10px] font-extrabold text-white"
+                        style={{ backgroundColor: METHOD_COLORS[m.code] || "#57534E" }}
+                        aria-hidden
+                      >
+                        {(m.name_en || m.code).slice(0, 2).toUpperCase()}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-[12px] font-bold text-neu-ink">
+                          {isBn ? m.name_bn : m.name_en}
+                        </span>
+                        <span className="block truncate text-[10px] text-neu-muted">
+                          {disabledReason
+                            ? disabledReason
+                            : m.kind === "cod"
+                              ? t("পণ্য হাতে পেয়ে টাকা দিন", "Pay on delivery")
+                              : m.kind === "bank"
+                                ? t("ব্যাংক ট্রান্সফার", "Bank transfer")
+                                : t("মোবাইল পেমেন্ট (TrxID)", "Mobile pay (TrxID)")}
+                        </span>
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+              {isOnlinePayment && selectedMethod ? (
+                <p className="mt-1.5 text-[11px] text-[#9a3412]">
+                  {t(
+                    `পরবর্তী ধাপে ${selectedMethod.name_bn}-এ পেমেন্ট ও TrxID জমা দিতে পারবেন।`,
+                    `Next step lets you pay via ${selectedMethod.name_en} and submit your TrxID.`
+                  )}
+                </p>
+              ) : null}
+            </div>
+
             {errorMsg ? (
               <p className="rounded-xl border border-red-300 bg-red-50 px-3 py-2 text-[12px] font-medium text-red-700">
                 {errorMsg}
@@ -385,7 +521,9 @@ export function PreOrderModal({
               <button type="submit" disabled={submitting} className="btn-primary min-w-[165px]">
                 {submitting
                   ? t("পাঠানো হচ্ছে…", "Submitting…")
-                  : t("প্রি-অর্ডার নিশ্চিত করুন", "Confirm Pre-Order")}
+                  : isOnlinePayment
+                    ? t("প্রি-অর্ডার ও পেমেন্ট করুন", "Pre-Order & Pay")
+                    : t("প্রি-অর্ডার নিশ্চিত করুন", "Confirm Pre-Order")}
               </button>
             </div>
           </form>

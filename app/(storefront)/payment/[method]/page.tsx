@@ -23,12 +23,12 @@ export default async function PaymentPage({
   searchParams,
 }: {
   params: Promise<{ method: string }>;
-  searchParams: Promise<{ order?: string; sub?: string }>;
+  searchParams: Promise<{ order?: string; sub?: string; preorder?: string }>;
 }) {
   const { method: methodCode } = await params;
-  const { order: orderNo, sub: subNo } = await searchParams;
+  const { order: orderNo, sub: subNo, preorder: preorderNo } = await searchParams;
 
-  if (!orderNo && !subNo) {
+  if (!orderNo && !subNo && !preorderNo) {
     return (
       <div className="container-x py-20 text-center">
         <h1 className="text-2xl font-bold">অর্ডার নম্বর পাওয়া যায়নি</h1>
@@ -47,17 +47,27 @@ export default async function PaymentPage({
   if (!method) notFound();
 
   // Amount is always resolved server-side — never read from the URL.
-  const [order, sub, viewer] = await Promise.all([
+  const [order, sub, preorder, viewer] = await Promise.all([
     orderNo ? getOrderByNo(orderNo).catch(() => null) : Promise.resolve(null),
     subNo ? getSubscription(subNo).catch(() => null) : Promise.resolve(null),
+    preorderNo ? getPreOrderByNo(preorderNo).catch(() => null) : Promise.resolve(null),
     currentUser().catch(() => null),
   ]);
 
   const ownOrder = order ? await canViewOrder(order) : false;
+  const ownPreOrder = preorder
+    ? await canViewOrder({ order_no: preorder.preorder_no, user_id: preorder.user_id })
+    : false;
   const ownSub = Boolean(sub && viewer && sub.user_id === viewer.id);
   const isCod = method.kind === "cod";
 
-  const amount = order ? Number(order.total) : sub ? Number(sub.amount) : null;
+  const amount = order
+    ? Number(order.total)
+    : preorder
+      ? Number(preorder.total)
+      : sub
+        ? Number(sub.amount)
+        : null;
   const paidByWallet = order
     ? Number((order as { wallet_used?: number }).wallet_used ?? 0)
     : 0;
@@ -77,6 +87,7 @@ export default async function PaymentPage({
 
   const paymentStatus =
     order?.payment_status ??
+    preorder?.payment_status ??
     (sub?.status === "active"
       ? "paid"
       : sub?.status === "cancelled" || subRejectedRetry
@@ -84,21 +95,37 @@ export default async function PaymentPage({
         : "pending");
   const paymentRef = ownOrder
     ? ((order as { payment_ref?: string | null } | null)?.payment_ref ?? null)
-    : ownSub
-      ? sub?.payment_ref ?? null
-      : null;
+    : ownPreOrder
+      ? preorder?.payment_ref ?? null
+      : ownSub
+        ? sub?.payment_ref ?? null
+        : null;
   const rejectCount = ownOrder
     ? Math.max(0, Number((order as { payment_reject_count?: number } | null)?.payment_reject_count ?? 0))
-    : subRejectCount;
-  const maxAttempts = ownOrder ? paySettings.max_reject_attempts : subMaxAttempts;
+    : ownPreOrder
+      ? Math.max(0, Number(preorder?.payment_reject_count ?? 0))
+      : subRejectCount;
+  const maxAttempts = ownOrder || ownPreOrder ? paySettings.max_reject_attempts : subMaxAttempts;
   const rejectReason = ownOrder
     ? ((order as { payment_reject_reason?: string | null } | null)?.payment_reject_reason ?? null)
-    : ownSub
-      ? (sub?.payment_reject_reason ?? sub?.cancel_reason ?? null)
-      : null;
+    : ownPreOrder
+      ? preorder?.payment_reject_reason ?? null
+      : ownSub
+        ? (sub?.payment_reject_reason ?? sub?.cancel_reason ?? null)
+        : null;
 
-  const refLabel = order ? `#${order.order_no}` : sub ? sub.sub_no : "";
-  const trackHref = order ? `/track?order=${order.order_no}` : "/account/premium";
+  const refLabel = order
+    ? `#${order.order_no}`
+    : preorder
+      ? `#${preorder.preorder_no}`
+      : sub
+        ? sub.sub_no
+        : "";
+  const trackHref = order
+    ? `/track?order=${order.order_no}`
+    : preorder
+      ? `/products/${preorder.product_slug}`
+      : "/account/premium";
 
   return (
     <div className="min-h-[75vh] bg-[#eef2f5]/70 px-3 py-8 sm:px-6 sm:py-12">
@@ -152,12 +179,13 @@ export default async function PaymentPage({
             method={method}
             orderNo={order?.order_no ?? orderNo ?? undefined}
             subNo={sub?.sub_no ?? subNo ?? undefined}
+            preorderNo={preorder?.preorder_no ?? preorderNo ?? undefined}
             amount={due}
             paidByWallet={paidByWallet}
-            initialPhone={ownOrder ? order?.phone ?? "" : ""}
+            initialPhone={ownOrder ? order?.phone ?? "" : ownPreOrder ? preorder?.customer_phone ?? "" : ""}
             initialPaymentStatus={paymentStatus}
             initialPaymentRef={paymentRef}
-            canPoll={Boolean(ownOrder || ownSub)}
+            canPoll={Boolean(ownOrder || ownPreOrder || ownSub)}
             trackHref={trackHref}
             helpline={store.phone || null}
             whatsapp={store.whatsapp || null}
@@ -171,6 +199,31 @@ export default async function PaymentPage({
       </div>
     </div>
   );
+}
+
+type PaymentPreOrder = {
+  preorder_no: string;
+  product_slug: string;
+  total: number | string;
+  user_id: string | null;
+  customer_phone: string | null;
+  payment_method: string;
+  payment_status: string;
+  payment_ref: string | null;
+  payment_reject_count?: number | null;
+  payment_reject_reason?: string | null;
+};
+
+async function getPreOrderByNo(preorderNo: string): Promise<PaymentPreOrder | null> {
+  const { data, error } = await db()
+    .from("pre_orders")
+    .select(
+      "preorder_no, product_slug, total, user_id, customer_phone, payment_method, payment_status, payment_ref, payment_reject_count, payment_reject_reason"
+    )
+    .eq("preorder_no", preorderNo.toUpperCase())
+    .maybeSingle();
+  if (error || !data) return null;
+  return data as unknown as PaymentPreOrder;
 }
 
 type PaymentSub = {

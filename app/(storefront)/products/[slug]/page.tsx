@@ -21,6 +21,7 @@ import { getProductReviews } from "@/lib/reviews";
 import { SectionHeader, StarRating } from "@/components/ui";
 import { site } from "@/lib/site";
 import { getDeliverySettings } from "@/lib/site-settings";
+import { getPublicMethods } from "@/lib/payment-methods";
 import {
   absoluteImageUrl,
   absoluteUrl,
@@ -120,12 +121,13 @@ export default async function ProductPage({
   const product = found.value;
   if (!product) notFound();
 
-  const [categories, related, reviews, verified, delivery] = await Promise.all([
+  const [categories, related, reviews, verified, delivery, paymentMethods] = await Promise.all([
     getCategories(),
     getRelatedProducts(product, 4),
     getApprovedReviews(product.id, 5),
     getProductReviews(product.id, { sort: "newest", limit: 5 }).catch(() => []),
     getDeliverySettings(),
+    getPublicMethods().catch(() => []),
   ]);
 
   const category = categories.find((c) => c.id === product.category_id);
@@ -267,6 +269,7 @@ export default async function ProductPage({
           categoryName={category?.name_bn ?? "পণ্য"}
           initialSaved={savedProductIds.includes(product.id)}
           initialOpenPreorder={openPreorder}
+          paymentMethods={paymentMethods}
           initialCustomer={
             session
               ? {

@@ -23,7 +23,7 @@ import { discountPercent, formatDateBn, money } from "@/lib/format";
 import { Badge, StarRating } from "@/components/ui";
 import { WishlistButton } from "@/components/shop/recently-viewed";
 import { ShareLink } from "@/components/share-link";
-import type { Product } from "@/lib/types";
+import type { Product, PublicPaymentMethod } from "@/lib/types";
 import type { PreOrderCustomerDefaults } from "@/components/shop/preorder-drawer";
 
 const PreOrderModal = lazy(() =>
@@ -36,12 +36,14 @@ export function ProductDetail({
   initialSaved = false,
   initialOpenPreorder = false,
   initialCustomer,
+  paymentMethods,
 }: {
   product: Product;
   categoryName: string;
   initialSaved?: boolean;
   initialOpenPreorder?: boolean;
   initialCustomer?: PreOrderCustomerDefaults;
+  paymentMethods?: PublicPaymentMethod[];
 }) {
   const { t, isBn } = useLocale();
   const cart = useCart();
@@ -263,6 +265,7 @@ export function ProductDetail({
               product={product}
               initialQty={qty}
               initialCustomer={initialCustomer}
+              paymentMethods={paymentMethods}
               onClose={() => setPreorderOpen(false)}
             />
           </Suspense>

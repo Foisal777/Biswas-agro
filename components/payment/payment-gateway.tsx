@@ -106,6 +106,7 @@ type Props = {
   method: PaymentMethodRow;
   orderNo?: string;
   subNo?: string;
+  preorderNo?: string;
   amount: number | null;
   paidByWallet: number;
   initialPhone?: string;
@@ -126,6 +127,7 @@ export function PaymentGateway({
   method,
   orderNo,
   subNo,
+  preorderNo,
   amount,
   paidByWallet,
   initialPhone = "",
@@ -176,20 +178,27 @@ export function PaymentGateway({
   const [submitting, setSubmitting] = useState(false);
   const [showInstructions, setShowInstructions] = useState(false);
 
-  const refLabel = orderNo ? `${orderNo}` : subNo ? `${subNo}` : "—";
+  const refLabel = orderNo
+    ? `${orderNo}`
+    : preorderNo
+      ? `${preorderNo}`
+      : subNo
+        ? `${subNo}`
+        : "—";
   const number = method.account_number ?? "";
   const accountLabel =
     method.account_type || method.account_name || method.bank_name || (isBn ? method.name_bn : method.name_en || method.name_bn);
 
   /* Live poll while in Processing so approval flips automatically to Successful */
   useEffect(() => {
-    if (phase !== "processing" || !canPoll || (!orderNo && !subNo)) return;
+    if (phase !== "processing" || !canPoll || (!orderNo && !subNo && !preorderNo)) return;
     let alive = true;
     const poll = async () => {
       try {
         const params = new URLSearchParams();
         if (orderNo) params.set("order", orderNo);
         if (subNo) params.set("sub", subNo);
+        if (preorderNo) params.set("preorder", preorderNo);
         if (sender.trim()) params.set("phone", sender.trim());
         const res = await fetch(`/api/payments/status?${params.toString()}`, { cache: "no-store" });
         if (!res.ok) return;
@@ -236,7 +245,7 @@ export function PaymentGateway({
       alive = false;
       window.clearInterval(timer);
     };
-  }, [phase, canPoll, orderNo, subNo, sender, t, toast]);
+  }, [phase, canPoll, orderNo, subNo, preorderNo, sender, t, toast]);
 
   async function copyNumber() {
     if (!number) return;
@@ -284,6 +293,7 @@ export function PaymentGateway({
         body: JSON.stringify({
           order_no: orderNo ?? undefined,
           sub_no: subNo ?? undefined,
+          preorder_no: preorderNo ?? undefined,
           trx_id: cleanedTrx || "MANUAL",
           sender_number: sender.trim() || undefined,
           amount: Number.isFinite(numAmount) && numAmount > 0 ? numAmount : undefined,
@@ -505,7 +515,7 @@ export function PaymentGateway({
 
             <div className="mt-5 flex flex-col gap-2">
               <Link
-                href={orderNo ? "/account/orders" : "/account"}
+                href={orderNo ? "/account/orders" : preorderNo ? trackHref : "/account"}
                 className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-white px-4 py-3 text-[13px] font-extrabold shadow transition hover:opacity-95"
                 style={{ color: theme.primary }}
               >

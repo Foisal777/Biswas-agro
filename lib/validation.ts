@@ -82,13 +82,18 @@ export const paymentSubmitSchema = z
   .object({
     order_no: z.string().trim().min(1).max(30).optional(),
     sub_no: z.string().trim().min(1).max(30).optional(),
+    preorder_no: z.string().trim().min(1).max(30).optional(),
     trx_id: z.string().trim().min(2, "TrxID দিন").max(60),
     sender_number: z.string().trim().max(30).optional().or(z.literal("")),
     amount: z.number().finite().positive().max(10_000_000).optional(),
   })
-  .refine((v) => Boolean(v.order_no) !== Boolean(v.sub_no), {
-    message: "অর্ডার নম্বর বা সাব নম্বর দিন",
-  });
+  .refine(
+    (v) =>
+      [Boolean(v.order_no), Boolean(v.sub_no), Boolean(v.preorder_no)].filter(Boolean).length === 1,
+    {
+      message: "অর্ডার, প্রি-অর্ডার বা সাব নম্বর দিন",
+    }
+  );
 
 /* ---------------------------------------------------------- subscriptions */
 export const subscriptionSchema = z.object({
@@ -211,17 +216,21 @@ export const preOrderCreateSchema = z.object({
   email: email.optional().or(z.literal("")),
   address: z.string().trim().min(6, "ডেলিভারি ঠিকানা বিস্তারিত লিখুন").max(300),
   note: z.string().trim().max(400).optional().or(z.literal("")),
+  payment_method: z.string().trim().min(2, "পেমেন্ট মাধ্যম নির্বাচন করুন").max(40).default("cod"),
 });
 
 export const preOrderUpdateSchema = z.object({
   id: z.string().uuid(),
   status: z.enum(["pending", "confirmed", "preparing", "ready", "delivered", "cancelled"]).optional(),
+  payment_status: z.enum(["pending", "paid", "failed", "refunded"]).optional(),
   admin_note: z.string().trim().max(500).optional().or(z.literal("")),
   preferred_date: z
     .string()
     .trim()
     .regex(/^\d{4}-\d{2}-\d{2}$/, "সঠিক তারিখ দিন")
     .optional(),
+  action: z.enum(["reject_payment", "reset_payment_attempts"]).optional(),
+  reject_reason: z.string().trim().max(300).optional(),
 });
 
 export const categorySchema = z.object({

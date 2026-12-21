@@ -110,6 +110,12 @@ export type PreOrder = {
   note: string | null;
   status: PreOrderStatus;
   admin_note: string | null;
+  payment_method: string;
+  payment_status: "pending" | "paid" | "failed" | "refunded";
+  payment_ref: string | null;
+  payment_reject_count?: number;
+  payment_reject_reason?: string | null;
+  payment_reject_history?: PaymentRejectEntry[] | null;
   created_at: string;
   updated_at: string;
 };
