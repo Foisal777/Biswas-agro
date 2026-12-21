@@ -1,6 +1,6 @@
 import { invalidateCatalogue } from "@/lib/catalogue-cache";
 import { db } from "@/lib/db";
-import { created, fail, handleError, ok, requirePermission } from "@/lib/api";
+import { canDeleteRecords, created, fail, handleError, ok, requirePermission } from "@/lib/api";
 import { diffOf, recordAudit } from "@/lib/audit";
 import { clientIp } from "@/lib/api";
 import { productSchema } from "@/lib/validation";
@@ -109,8 +109,8 @@ export async function PATCH(req: Request) {
 export async function DELETE(req: Request) {
   try {
     const actor = await requirePermission("products.write");
-    if (actor.role !== "admin") {
-      return fail("পণ্য মুছে ফেলার অনুমতি শুধু মেইন অ্যাডমিনের। প্রয়োজনে অ্যাডমিনের কাছে অনুরোধ পাঠান।", 403);
+    if (!(await canDeleteRecords(actor))) {
+      return fail("পণ্য মুছে ফেলার অনুমতি নেই। রোল ও অ্যাক্সেসে 'ডিলিট অনুমতি' চালু করুন বা মেইন অ্যাডমিনের কাছে অনুরোধ পাঠান।", 403);
     }
     const id = new URL(req.url).searchParams.get("id");
     if (!id) return fail("পণ্যের আইডি দিন", 422);

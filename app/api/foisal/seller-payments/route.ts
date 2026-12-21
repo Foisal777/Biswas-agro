@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { clientIp, fail, handleError, ok, requirePermission } from "@/lib/api";
+import { canDeleteRecords, clientIp, fail, handleError, ok, requirePermission } from "@/lib/api";
 import { recordAudit } from "@/lib/audit";
 
 export const dynamic = "force-dynamic";
@@ -34,8 +34,8 @@ type ItemRow = { price: number | string; quantity: number };
 export async function DELETE(req: Request) {
   try {
     const actor = await requirePermission("payouts.write");
-    if (actor.role !== "admin") {
-      return fail("সেলার পেমেন্ট রেকর্ড রিসেট করার অনুমতি শুধু মেইন অ্যাডমিনের। প্রয়োজনে অ্যাডমিনের কাছে অনুরোধ পাঠান।", 403);
+    if (!(await canDeleteRecords(actor))) {
+      return fail("সেলার পেমেন্ট রেকর্ড রিসেট করার অনুমতি নেই। রোল ও অ্যাক্সেসে 'ডিলিট অনুমতি' চালু করুন বা মেইন অ্যাডমিনের কাছে অনুরোধ পাঠান।", 403);
     }
     const { seller_id } = schema.parse(await req.json());
 

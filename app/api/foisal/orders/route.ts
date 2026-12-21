@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { db } from "@/lib/db";
 import type { Json, TablesUpdate } from "@/lib/database.types";
-import { clientIp, fail, handleError, ok, requirePermission } from "@/lib/api";
+import { canDeleteRecords, clientIp, fail, handleError, ok, requirePermission } from "@/lib/api";
 import { can } from "@/lib/permissions";
 import { getRoleOverrides } from "@/lib/role-access";
 import { notify } from "@/lib/notify";
@@ -415,8 +415,8 @@ export async function PATCH(req: Request) {
 export async function DELETE(req: Request) {
   try {
     const actor = await requirePermission("orders.write");
-    if (actor.role !== "admin") {
-      return fail("অর্ডার ডিলিট করার অনুমতি শুধু মেইন অ্যাডমিনের। প্রয়োজনে অ্যাডমিনের কাছে অনুরোধ পাঠান।", 403);
+    if (!(await canDeleteRecords(actor))) {
+      return fail("অর্ডার ডিলিট করার অনুমতি নেই। রোল ও অ্যাক্সেসে 'ডিলিট অনুমতি' চালু করুন বা মেইন অ্যাডমিনের কাছে অনুরোধ পাঠান।", 403);
     }
     const id = new URL(req.url).searchParams.get("id");
     if (!id) return fail("আইডি দিন", 422);
@@ -429,7 +429,9 @@ export async function DELETE(req: Request) {
     if (loadError) throw loadError;
     if (!before) return fail("অর্ডার পাওয়া যায়নি", 404);
 
-    const outcome = await deleteOrder(id, actor.id);
+    // Main admin can permanently delete delivered/paid orders too (matching the confirm modal).
+    // Non-admins explicitly granted `records.delete` may only delete undelivered, unpaid orders.
+    const outcome = await deleteOrder(id, actor.id, actor.role === "admin");
 
     /* The RPC writes the audit row itself, inside the transaction, so it can
        never record a delete that was rolled back. Nothing is added here — a

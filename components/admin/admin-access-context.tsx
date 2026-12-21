@@ -25,6 +25,7 @@ export type ChangeRequestPreset = {
 
 type AdminAccessValue = {
   isAdmin: boolean;
+  canDelete: boolean;
   permissions: readonly string[];
   can: (perm: Permission) => boolean;
   openRequestModal: (preset: ChangeRequestPreset) => void;
@@ -32,6 +33,7 @@ type AdminAccessValue = {
 
 const AdminAccessContext = createContext<AdminAccessValue>({
   isAdmin: false,
+  canDelete: false,
   permissions: [],
   can: () => false,
   openRequestModal: () => undefined,
@@ -98,9 +100,10 @@ export function AdminAccessProvider({
     setReason(next.defaultReason ?? "");
   }, []);
 
+  const canDelete = isAdmin || permSet.has("records.delete");
   const value = useMemo<AdminAccessValue>(
-    () => ({ isAdmin, permissions, can: canCheck, openRequestModal }),
-    [isAdmin, permissions, canCheck, openRequestModal]
+    () => ({ isAdmin, canDelete, permissions, can: canCheck, openRequestModal }),
+    [isAdmin, canDelete, permissions, canCheck, openRequestModal]
   );
 
   async function submit(e: React.FormEvent) {

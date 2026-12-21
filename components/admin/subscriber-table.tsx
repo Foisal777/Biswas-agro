@@ -66,7 +66,7 @@ function draftOf(r: Subscription): Draft {
 
 export function SubscriberTable({ initial, dbReady }: { initial: Subscription[]; dbReady: boolean }) {
   const toast = useToast();
-  const { isAdmin, openRequestModal } = useAdminAccess();
+  const { canDelete, openRequestModal } = useAdminAccess();
   const [rows, setRows] = useState(initial);
   const [filter, setFilter] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
@@ -241,7 +241,7 @@ export function SubscriberTable({ initial, dbReady }: { initial: Subscription[];
                     >
                       <Edit3 className="h-3.5 w-3.5" />
                     </button>
-                    {isAdmin ? (
+                    {canDelete ? (
                       <button
                         onClick={() => setConfirmId(r.id)}
                         className="rounded p-1.5 text-red-300 hover:bg-red-500/10"

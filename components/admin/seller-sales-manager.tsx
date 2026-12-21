@@ -251,7 +251,7 @@ function Stat({
 
 function SellerDetail({ row, onClose }: { row: SellerSalesRow | null; onClose: () => void }) {
   const toast = useToast();
-  const { isAdmin, openRequestModal } = useAdminAccess();
+  const { canDelete, openRequestModal } = useAdminAccess();
   const router = useRouter();
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -309,7 +309,7 @@ function SellerDetail({ row, onClose }: { row: SellerSalesRow | null; onClose: (
           </div>
           <div className="flex shrink-0 items-center gap-1.5">
             {hasPayments ? (
-              isAdmin ? (
+              canDelete ? (
                 <button
                   onClick={() => setConfirming(true)}
                   className="btn btn-sm min-h-[36px] border border-red-200 bg-red-50 px-2.5 text-[11.5px] font-semibold text-red-600 transition hover:bg-red-100"

@@ -54,7 +54,7 @@ export function CodeManager({
 }) {
   const router = useRouter();
   const { success, error: errorToast } = useToast();
-  const { isAdmin, openRequestModal } = useAdminAccess();
+  const { canDelete, openRequestModal } = useAdminAccess();
   const [rows, setRows] = useState<AccessCodeRow[]>(initial);
   const [count, setCount] = useState(20);
   const [planId, setPlanId] = useState(plans[0]?.id ?? "");
@@ -585,7 +585,7 @@ export function CodeManager({
                             en={`Users (${r.redeemers.length})`}
                           />
                         </button>
-                        {isAdmin ? (
+                        {canDelete ? (
                           <button
                             type="button"
                             onClick={() => {

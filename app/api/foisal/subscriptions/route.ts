@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { clientIp, fail, handleError, ok, requirePermission } from "@/lib/api";
+import { canDeleteRecords, clientIp, fail, handleError, ok, requirePermission } from "@/lib/api";
 import { diffOf, recordAudit } from "@/lib/audit";
 
 export const dynamic = "force-dynamic";
@@ -91,8 +91,8 @@ export async function PATCH(req: Request) {
 export async function DELETE(req: Request) {
   try {
     const actor = await requirePermission("subscriptions.manage");
-    if (actor.role !== "admin") {
-      return fail("সাবস্ক্রিপশন ডিলিট করার অনুমতি শুধু মেইন অ্যাডমিনের। প্রয়োজনে অ্যাডমিনের কাছে অনুরোধ পাঠান।", 403);
+    if (!(await canDeleteRecords(actor))) {
+      return fail("সাবস্ক্রিপশন ডিলিট করার অনুমতি নেই। রোল ও অ্যাক্সেসে 'ডিলিট অনুমতি' চালু করুন বা মেইন অ্যাডমিনের কাছে অনুরোধ পাঠান।", 403);
     }
     const id = new URL(req.url).searchParams.get("id");
     if (!id || !/^[0-9a-f-]{36}$/i.test(id)) return fail("সঠিক id দিন", 422);

@@ -13,7 +13,7 @@ export default async function AdminChatsPage() {
   return (
     <ChatConsole
       me={user?.id ?? ""}
-      initialCanDelete={user?.role === "admin"}
+      initialCanDelete={user ? can(user, "records.delete", overrides) : false}
       initialCanLookup={user ? can(user, "orders.lookup", overrides) : false}
     />
   );

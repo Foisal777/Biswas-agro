@@ -37,7 +37,9 @@ export function OrderManager({
 }) {
   const router = useRouter();
   const toast = useToast();
-  const { isAdmin, can, openRequestModal } = useAdminAccess();
+  const { isAdmin, canDelete, can, openRequestModal } = useAdminAccess();
+  const canDeleteOrder = (o: Order) =>
+    isAdmin || (canDelete && o.status !== "delivered" && o.payment_status !== "paid");
   const canUpdateStatus = can("orders.write");
   const canCancel = can("orders.refund");
   const canManagePayments = can("orders.refund") || can("payments.manage");
@@ -403,7 +405,7 @@ export function OrderManager({
                           <Printer className="h-3.5 w-3.5" />
                         </Link>
                       ) : null}
-                      {isAdmin ? (
+                      {canDeleteOrder(o) ? (
                         <button
                           onClick={(e) => {
                             e.stopPropagation();
@@ -842,7 +844,7 @@ export function OrderManager({
                   <XCircle className="h-3.5 w-3.5" /> অর্ডার বাতিল
                 </button>
               ) : null}
-              {isAdmin ? (
+              {canDeleteOrder(selected) ? (
                 <button
                   onClick={() => setDeleting(selected)}
                   disabled={busy === selected.id}

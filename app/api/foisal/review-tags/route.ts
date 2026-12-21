@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { dbDynamic } from "@/lib/db";
-import { clientIp, created, fail, handleError, ok, requirePermission } from "@/lib/api";
+import { canDeleteRecords, clientIp, created, fail, handleError, ok, requirePermission } from "@/lib/api";
 import { recordAudit } from "@/lib/audit";
 
 export const dynamic = "force-dynamic";
@@ -103,8 +103,8 @@ export async function PATCH(req: Request) {
 export async function DELETE(req: Request) {
   try {
     const actor = await requirePermission("reviews.moderate");
-    if (actor.role !== "admin") {
-      return fail("রিভিউ ট্যাগ ডিলিট করার অনুমতি শুধু মেইন অ্যাডমিনের। প্রয়োজনে অ্যাডমিনের কাছে অনুরোধ পাঠান।", 403);
+    if (!(await canDeleteRecords(actor))) {
+      return fail("রিভিউ ট্যাগ ডিলিট করার অনুমতি নেই। রোল ও অ্যাক্সেসে 'ডিলিট অনুমতি' চালু করুন বা মেইন অ্যাডমিনের কাছে অনুরোধ পাঠান।", 403);
     }
     const slug = new URL(req.url).searchParams.get("slug") ?? "";
     if (!slug) return fail("স্লাগ প্রয়োজন", 400);

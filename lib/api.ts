@@ -143,6 +143,16 @@ export async function requirePermission(permission: Permission): Promise<Session
 }
 
 /**
+ * Delete gate: main `admin` can always delete; other panel roles may delete
+ * only when the admin has explicitly granted `records.delete` in /foisal/access.
+ */
+export async function canDeleteRecords(actor: SessionUser): Promise<boolean> {
+  if (actor.role === "admin") return true;
+  const overrides = await getRoleOverrides();
+  return can(actor, "records.delete", overrides);
+}
+
+/**
  * Strict admin gate. Kept for the handful of surfaces that are genuinely
  * admin-only (settings, destructive maintenance). Everything else uses
  * `requirePermission()` so managers and staff can do their jobs.

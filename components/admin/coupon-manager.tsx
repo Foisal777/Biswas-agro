@@ -58,7 +58,7 @@ function dateOnly(value: unknown): string {
 export function CouponManager({ initial }: { initial: Row[] }) {
   const router = useRouter();
   const toast = useToast();
-  const { isAdmin, openRequestModal } = useAdminAccess();
+  const { canDelete, openRequestModal } = useAdminAccess();
 
   const [rows, setRows] = useState<Row[]>(initial);
   const [form, setForm] = useState<Row | null>(null);
@@ -233,7 +233,7 @@ export function CouponManager({ initial }: { initial: Row[] }) {
                     <button onClick={() => open(r)} className="rounded p-1.5 hover:bg-white/10" aria-label="সম্পাদনা">
                       <Edit3 className="h-3.5 w-3.5" />
                     </button>
-                    {isAdmin ? (
+                    {canDelete ? (
                       <button
                         onClick={() => setConfirmId(String(r.id))}
                         className="rounded p-1.5 text-red-300 hover:bg-red-500/10"

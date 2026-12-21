@@ -1,5 +1,5 @@
 import { db, isDbConfigured } from "@/lib/db";
-import { clientIp, fail, handleError, ok, requirePermission } from "@/lib/api";
+import { canDeleteRecords, clientIp, fail, handleError, ok, requirePermission } from "@/lib/api";
 import { recordAudit } from "@/lib/audit";
 
 export const dynamic = "force-dynamic";
@@ -17,8 +17,8 @@ export const runtime = "nodejs";
 export async function DELETE(req: Request) {
   try {
     const admin = await requirePermission("reviews.moderate");
-    if (admin.role !== "admin") {
-      return fail("রিভিউ ডিলিট করার অনুমতি শুধু মেইন অ্যাডমিনের। প্রয়োজনে অ্যাডমিনের কাছে অনুরোধ পাঠান।", 403);
+    if (!(await canDeleteRecords(admin))) {
+      return fail("রিভিউ ডিলিট করার অনুমতি নেই। রোল ও অ্যাক্সেসে 'ডিলিট অনুমতি' চালু করুন বা মেইন অ্যাডমিনের কাছে অনুরোধ পাঠান।", 403);
     }
     if (!isDbConfigured()) return fail("ডেটাবেস কনফিগার করা নেই", 503);
 

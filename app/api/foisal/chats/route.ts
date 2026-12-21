@@ -148,7 +148,7 @@ export async function GET(req: Request) {
       messages,
       activeId: openId,
       me: user.id,
-      canDelete: user.role === "admin",
+      canDelete: can(user, "records.delete", overrides),
       canLookup: can(user, "orders.lookup", overrides),
     });
   } catch (error) {
@@ -265,12 +265,13 @@ export async function POST(req: Request) {
   }
 }
 
-/** DELETE /api/foisal/chats — MAIN ADMIN ONLY. Deletes chat history (messages cascade). */
+/** DELETE /api/foisal/chats — main admin or roles granted `records.delete`. Deletes chat history (messages cascade). */
 export async function DELETE(req: Request) {
   try {
     const user = await requirePermission("chats.handle");
-    if (user.role !== "admin") {
-      return fail("চ্যাট হিস্ট্রি ডিলিট করার অনুমতি শুধু মেইন অ্যাডমিনের।", 403);
+    const overrides = user.role === "admin" ? null : await getRoleOverrides();
+    if (!can(user, "records.delete", overrides)) {
+      return fail("চ্যাট হিস্ট্রি ডিলিট করার অনুমতি নেই। রোল ও অ্যাক্সেসে 'ডিলিট অনুমতি' চালু করুন বা মেইন অ্যাডমিনের কাছে অনুরোধ পাঠান।", 403);
     }
     if (!isDbConfigured()) return fail("চ্যাট এখনো চালু হয়নি", 503);
 

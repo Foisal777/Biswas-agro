@@ -60,6 +60,7 @@ const PERM_LABEL_EN: Record<string, { label: string; hint: string }> = {
   "premium.manage": { label: "Premium & Plans", hint: "Approve subscriptions and manage plans" },
   "audit.read": { label: "Audit Log", hint: "See who changed what across the panel" },
   "data.export": { label: "Export Data", hint: "Download CSV / backup exports" },
+  "records.delete": { label: "Delete Records", hint: "Delete orders, products, coupons, reviews, and other records in allowed sections (OFF by default — main admin only unless enabled)" },
   "settings.write": { label: "Site Settings", hint: "Delivery charges, commissions, login rules" },
   "orders.read": { label: "View Orders", hint: "View order list & details only (not food plans, subscriptions, or coupons)" },
   "orders.write": { label: "Update Order Status", hint: "Move orders through received/packing/shipped/delivered — no cancel, payment, or delete" },

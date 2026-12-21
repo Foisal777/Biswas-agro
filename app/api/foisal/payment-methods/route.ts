@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { created, fail, handleError, ok, requirePermission, clientIp } from "@/lib/api";
+import { canDeleteRecords, created, fail, handleError, ok, requirePermission, clientIp } from "@/lib/api";
 import { paymentMethodSchema } from "@/lib/validation";
 import { listAllMethods, createMethod, updateMethod, deleteMethod } from "@/lib/payment-methods";
 import { recordAudit, diffOf } from "@/lib/audit";
@@ -176,8 +176,8 @@ export async function PATCH(req: Request) {
 export async function DELETE(req: Request) {
   try {
     const actor = await requirePermission("payments.manage");
-    if (actor.role !== "admin") {
-      return fail("পেমেন্ট মাধ্যম ডিলিট করার অনুমতি শুধু মেইন অ্যাডমিনের।", 403);
+    if (!(await canDeleteRecords(actor))) {
+      return fail("পেমেন্ট মাধ্যম ডিলিট করার অনুমতি নেই। রোল ও অ্যাক্সেসে 'ডিলিট অনুমতি' চালু করুন বা মেইন অ্যাডমিনের কাছে অনুরোধ পাঠান।", 403);
     }
     const { searchParams } = new URL(req.url);
     const id = searchParams.get("id");

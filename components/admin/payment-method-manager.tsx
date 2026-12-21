@@ -109,7 +109,7 @@ export function PaymentMethodManager({
 }) {
   const { t } = useLocale();
   const toast = useToast();
-  const { isAdmin, openRequestModal } = useAdminAccess();
+  const { canDelete, openRequestModal } = useAdminAccess();
   const [methods, setMethods] = useState<PaymentMethodRow[]>(initial);
   const [editing, setEditing] = useState<Draft | null>(null);
   const [saving, setSaving] = useState(false);
@@ -536,7 +536,7 @@ export function PaymentMethodManager({
                         >
                           {t("সম্পাদনা", "Edit")}
                         </button>
-                        {isAdmin ? (
+                        {canDelete ? (
                           <button
                             onClick={() => remove(m)}
                             disabled={busyId === m.id}

@@ -49,7 +49,7 @@ export function ProductManager({
 }) {
   const router = useRouter();
   const toast = useToast();
-  const { isAdmin, openRequestModal } = useAdminAccess();
+  const { canDelete, openRequestModal } = useAdminAccess();
 
   const [products, setProducts] = useState(initial);
   const [query, setQuery] = useState("");
@@ -287,7 +287,7 @@ export function ProductManager({
                       >
                         <Edit3 className="h-3.5 w-3.5" />
                       </button>
-                      {isDemoRow(p.id) ? null : isAdmin ? (
+                      {isDemoRow(p.id) ? null : canDelete ? (
                         confirmDelete === p.id ? (
                           <span className="flex items-center gap-1">
                             <button onClick={() => remove(p.id)} className="rounded-lg bg-red-500/20 px-2 py-1 text-[10px] text-red-200">নিশ্চিত</button>
