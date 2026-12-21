@@ -50,6 +50,11 @@ export function PWARegister() {
     if (typeof window === "undefined") return;
 
     /* ── 0. Installed-app launch splash lifecycle (once per session) ──── */
+    /* NEVER call `.remove()` here — `#ba-pwa-splash` is owned by React 19's
+       RootLayout Fiber tree, and detaching it directly causes React to throw
+       NotFoundError/removeChild crashes (hitting app/global-error.tsx) during
+       reconciliation/navigation. Hide via CSS class instead. */
+    const splashTimers: number[] = [];
     const splash = document.getElementById("ba-pwa-splash");
     if (splash) {
       const isStandalone =
@@ -63,7 +68,8 @@ export function PWARegister() {
         seen = false;
       }
       if (!isStandalone || seen) {
-        splash.remove();
+        splash.classList.remove("is-active");
+        splash.classList.add("is-hidden");
       } else {
         splash.classList.add("is-active");
         try {
@@ -73,20 +79,20 @@ export function PWARegister() {
         }
         const rm = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
         const holdMs = rm ? 650 : 1850;
-        const t1 = window.setTimeout(() => splash.classList.add("is-exit"), holdMs);
-        const t2 = window.setTimeout(() => splash.remove(), holdMs + 550);
-        if (process.env.NODE_ENV !== "production" || !("serviceWorker" in navigator) || window.Capacitor?.isNativePlatform?.()) {
-          return () => {
-            window.clearTimeout(t1);
-            window.clearTimeout(t2);
-          };
-        }
+        splashTimers.push(window.setTimeout(() => splash.classList.add("is-exit"), holdMs));
+        splashTimers.push(window.setTimeout(() => splash.classList.add("is-hidden"), holdMs + 550));
       }
     }
 
-    if (!("serviceWorker" in navigator)) return;
-    if (process.env.NODE_ENV !== "production") return;
-    if (window.Capacitor?.isNativePlatform?.()) return;
+    if (
+      !("serviceWorker" in navigator) ||
+      process.env.NODE_ENV !== "production" ||
+      window.Capacitor?.isNativePlatform?.()
+    ) {
+      return () => {
+        for (const id of splashTimers) window.clearTimeout(id);
+      };
+    }
 
     /* ── 1. record new build and prune older ba-* caches in place ───────── */
     let lastSeen: string | null = null;
@@ -157,6 +163,7 @@ export function PWARegister() {
     else window.addEventListener("load", register, { once: true });
 
     return () => {
+      for (const id of splashTimers) window.clearTimeout(id);
       window.clearTimeout(timer);
       window.removeEventListener("error", onWindowError);
       window.removeEventListener("unhandledrejection", onUnhandledRejection);

@@ -2104,6 +2104,12 @@ html:not([data-locale="en"]) .loc-en {
   animation: none;
 }
 
+#ba-pwa-splash.is-hidden {
+  display: none !important;
+  animation: none !important;
+  will-change: auto;
+}
+
 .ba-splash-glow {
   position: absolute;
   width: 380px;
