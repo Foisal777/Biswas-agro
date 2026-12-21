@@ -2,8 +2,9 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Check, Leaf, MapPin, Minus, Plus, ShoppingBag } from "lucide-react";
+import { Check, Leaf, MapPin, Minus, Plus, ShoppingBag, Zap } from "lucide-react";
 import { useCart } from "@/lib/cart";
 import { useLocale } from "@/lib/locale";
 import { useToast } from "@/lib/toast";
@@ -14,6 +15,7 @@ import type { CardProduct } from "@/lib/types";
 import { DEFAULT_IMAGE } from "@/lib/remote-images";
 
 export function ProductCard({ product, priority = false }: { product: CardProduct; priority?: boolean }) {
+  const router = useRouter();
   const { isBn, t } = useLocale();
   const cart = useCart();
   const toast = useToast();
@@ -45,6 +47,14 @@ export function ProductCard({ product, priority = false }: { product: CardProduc
       t(product.name_bn, product.name_en)
     );
     window.setTimeout(() => setAdding(false), 700);
+  }
+
+  function buyNow() {
+    if (soldOut) return;
+    if (qty === 0) {
+      cart.add(line, 1);
+    }
+    router.push("/checkout");
   }
 
   return (
@@ -131,53 +141,75 @@ export function ProductCard({ product, priority = false }: { product: CardProduc
               </span>
             </p>
             {product.compare_price && product.compare_price > product.price ? (
-              <p className="text-[11px] text-neu-faint line-through">
-                {money(product.compare_price, isBn)}
+              <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-neu-faint">
+                <span className="line-through">{money(product.compare_price, isBn)}</span>
+                <span className="badge-save">
+                  {isBn
+                    ? `সাশ্রয় ${money(product.compare_price - product.price, true)}`
+                    : `Save ${money(product.compare_price - product.price, false)}`}
+                </span>
               </p>
             ) : null}
           </div>
 
-          <div className="mt-2.5">
-            {qty > 0 ? (
-              <div className="flex min-h-[42px] w-full items-center justify-between rounded-xl bg-gradient-to-r from-forest-900 via-forest-800 to-forest-900 p-1 text-white shadow-[0_8px_18px_-8px_rgba(14,79,40,0.65)] ring-1 ring-forest-950/15">
-                <button
-                  type="button"
-                  onClick={() => cart.setQty(product.id, qty - 1)}
-                  className="grid h-[34px] w-10 shrink-0 place-items-center rounded-lg bg-white/15 text-white transition hover:bg-white/25 active:scale-95"
-                  aria-label={t("কমান", "Decrease")}
-                >
-                  <Minus className="h-4 w-4 stroke-[2.5]" />
-                </button>
-                <span className="min-w-8 text-center text-[15px] font-extrabold tabular-nums tracking-tight text-white">
-                  {isBn ? qty.toLocaleString("bn-BD") : qty}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => cart.setQty(product.id, qty + 1)}
-                  disabled={qty >= product.stock}
-                  className="grid h-[34px] w-10 shrink-0 place-items-center rounded-lg bg-white/15 text-white transition hover:bg-white/25 active:scale-95 disabled:opacity-35"
-                  aria-label={t("বাড়ান", "Increase")}
-                >
-                  <Plus className="h-4 w-4 stroke-[2.5]" />
-                </button>
-              </div>
-            ) : (
-              <button
-                type="button"
-                onClick={addToCart}
-                disabled={soldOut}
-                aria-disabled={soldOut || adding}
-                className="btn-primary btn-sm flex min-h-[42px] w-full items-center justify-center gap-1.5 rounded-xl !px-3 !py-2 text-[12px] font-semibold whitespace-nowrap aria-disabled:opacity-75 sm:text-[12.5px]"
-              >
-                {adding ? (
-                  <Check className="h-4 w-4 shrink-0" aria-hidden />
+          {soldOut ? (
+            <button
+              type="button"
+              disabled
+              aria-disabled="true"
+              className="btn-card-buy mt-2.5 w-full opacity-70"
+            >
+              <ShoppingBag className="h-4 w-4 shrink-0" aria-hidden />
+              <span>{t("স্টকে নেই", "Sold out")}</span>
+            </button>
+          ) : (
+            <div className="mt-2.5 flex flex-wrap gap-1.5">
+              <div className="min-w-[112px] flex-1">
+                {qty > 0 ? (
+                  <div className="card-qty-stepper">
+                    <button
+                      type="button"
+                      onClick={() => cart.setQty(product.id, qty - 1)}
+                      className="card-qty-btn"
+                      aria-label={t("কমান", "Decrease")}
+                    >
+                      <Minus className="h-3.5 w-3.5 stroke-[2.5]" />
+                    </button>
+                    <span className="min-w-6 text-center text-[14px] font-extrabold tabular-nums tracking-tight text-white">
+                      {isBn ? qty.toLocaleString("bn-BD") : qty}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => cart.setQty(product.id, qty + 1)}
+                      disabled={qty >= product.stock}
+                      className="card-qty-btn"
+                      aria-label={t("বাড়ান", "Increase")}
+                    >
+                      <Plus className="h-3.5 w-3.5 stroke-[2.5]" />
+                    </button>
+                  </div>
                 ) : (
-                  <ShoppingBag className="h-4 w-4 shrink-0" aria-hidden />
+                  <button
+                    type="button"
+                    onClick={addToCart}
+                    aria-disabled={adding}
+                    className="btn-card-cart"
+                  >
+                    {adding ? (
+                      <Check className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                    ) : (
+                      <ShoppingBag className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                    )}
+                    <span>{t("কার্টে যোগ", "Add to Cart")}</span>
+                  </button>
                 )}
-                <span>{soldOut ? t("স্টকে নেই", "Sold out") : t("কার্টে যোগ করুন", "Add to Cart")}</span>
+              </div>
+              <button type="button" onClick={buyNow} className="btn-card-buy">
+                <Zap className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                <span>{t("এখনই কিনুন", "Buy now")}</span>
               </button>
-            )}
-          </div>
+            </div>
+          )}
         </div>
       </div>
     </article>

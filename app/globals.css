@@ -446,6 +446,29 @@
     box-shadow: var(--neu-inset-sm);
   }
 
+  /* Compact dual action buttons shared by ProductCard and StaticProductCard.
+     Defined once in CSS to keep homepage HTML and /products/[slug] JS lean. */
+  .btn-card-cart {
+    @apply btn flex min-h-[40px] w-full items-center justify-center gap-1 rounded-xl border border-neu-accent/55 bg-white/75 px-2 py-2 text-[11.5px] font-semibold whitespace-nowrap text-neu-accent-strong transition hover:border-neu-accent hover:bg-neu-accent-soft/60 aria-disabled:opacity-75;
+  }
+
+  .btn-card-buy {
+    @apply btn-primary flex min-h-[40px] min-w-[112px] flex-1 items-center justify-center gap-1 rounded-xl px-2 py-2 text-[11.5px] font-semibold whitespace-nowrap;
+  }
+
+  .badge-save {
+    @apply rounded-full bg-neu-accent-soft px-1.5 py-0.5 text-[10px] font-semibold text-neu-accent-strong;
+  }
+
+  .card-qty-stepper {
+    @apply flex min-h-[40px] w-full items-center justify-between rounded-xl p-1 text-white shadow-[0_8px_18px_-8px_rgba(14,79,40,0.65)] ring-1 ring-forest-950/15 [@media(pointer:coarse)]:min-h-[44px];
+    background-image: linear-gradient(145deg, #166534 0%, #0f3d22 100%);
+  }
+
+  .card-qty-btn {
+    @apply grid h-[30px] w-8 shrink-0 place-items-center rounded-lg bg-white/15 text-white transition hover:bg-white/25 active:scale-95 disabled:opacity-35;
+  }
+
   .btn-mint {
     @apply btn px-5 py-3;
     color: #1c6245;

@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { useCart } from "@/lib/cart";
 import { toBn } from "@/lib/format";
@@ -18,23 +19,37 @@ type CompactProductPayload = {
 };
 
 /**
- * Single delegated listener powering Add-to-Cart and quantity controls on all
- * ~44 server-rendered StaticProductCards on `/`. Eliminates ~44 client React
- * fibers (~176 hook/context subscriptions) from initial hydration while keeping
- * full interactive parity (add, toast, live qty badge, decrement/increment).
+ * Single delegated listener powering Add-to-Cart, Buy-now, and quantity
+ * controls on all ~44 server-rendered StaticProductCards on `/`. Eliminates
+ * ~44 client React fibers (~176 hook/context subscriptions) from initial
+ * hydration while keeping full interactive parity (add, quick checkout, toast,
+ * live qty badge, decrement/increment).
  */
 export function HomeCartDelegator() {
+  const router = useRouter();
   const cart = useCart();
   const { t, locale } = useLocale();
   const toast = useToast();
+  const routerRef = useRef(router);
   const cartRef = useRef(cart);
   const tRef = useRef(t);
   const toastRef = useRef(toast);
+  routerRef.current = router;
   cartRef.current = cart;
   tRef.current = t;
   toastRef.current = toast;
 
   useEffect(() => {
+    const parsePayload = (btn: HTMLButtonElement | null): CompactProductPayload | null => {
+      const raw = btn?.getAttribute("data-qa");
+      if (!raw) return null;
+      try {
+        return JSON.parse(raw) as CompactProductPayload;
+      } catch {
+        return null;
+      }
+    };
+
     const onClick = (ev: MouseEvent) => {
       const rawTarget = ev.target;
       const target =
@@ -64,18 +79,36 @@ export function HomeCartDelegator() {
         return;
       }
 
-      const addBtn = target.closest<HTMLButtonElement>("button[data-qa]");
-      if (!addBtn || addBtn.disabled) return;
-      const raw = addBtn.getAttribute("data-qa");
-      if (!raw) return;
-
-      let p: CompactProductPayload;
-      try {
-        p = JSON.parse(raw) as CompactProductPayload;
-      } catch {
+      const buyBtn = target.closest<HTMLButtonElement>("button[data-buy-now]");
+      if (buyBtn && !buyBtn.disabled) {
+        const card = buyBtn.closest("article");
+        const siblingAdd = card?.querySelector<HTMLButtonElement>("button[data-qa]") ?? null;
+        const p = parsePayload(siblingAdd);
+        if (!p || p.k <= 0) return;
+        if (cartRef.current.qtyOf(p.i) === 0) {
+          cartRef.current.add(
+            {
+              id: p.i,
+              kind: "product",
+              slug: p.s,
+              nameBn: p.b,
+              nameEn: p.e,
+              price: p.p,
+              unit: p.u,
+              image: p.m,
+              stock: p.k,
+            },
+            1
+          );
+        }
+        routerRef.current.push("/checkout");
         return;
       }
-      if (p.k <= 0) return;
+
+      const addBtn = target.closest<HTMLButtonElement>("button[data-qa]");
+      if (!addBtn || addBtn.disabled) return;
+      const p = parsePayload(addBtn);
+      if (!p || p.k <= 0) return;
 
       cartRef.current.add(
         {
@@ -109,7 +142,7 @@ export function HomeCartDelegator() {
     if (!hasItems && !prevHasItemsRef.current && locale === "bn") return;
     prevHasItemsRef.current = hasItems;
 
-    const addLabel = locale === "bn" ? "কার্টে যোগ করুন" : "Add to Cart";
+    const addLabel = locale === "bn" ? "কার্টে যোগ" : "Add to Cart";
     const decLabel = locale === "bn" ? "কমান" : "Decrease";
     const incLabel = locale === "bn" ? "বাড়ান" : "Increase";
 
@@ -123,7 +156,7 @@ export function HomeCartDelegator() {
 
       if (qty > 0 && addBtn) {
         const max = Number(slot.getAttribute("data-qa-max") ?? 0);
-        // `.btn-primary` + `flex` overrides the UA `[hidden]` rule, so hide via
+        // `.btn` + `flex` overrides the UA `[hidden]` rule, so hide via
         // class + inline style too — never render Add to Cart beside the stepper.
         addBtn.hidden = true;
         addBtn.classList.add("hidden");
@@ -131,27 +164,24 @@ export function HomeCartDelegator() {
         if (!stepper) {
           stepper = document.createElement("div");
           stepper.setAttribute("data-qa-stepper", "1");
-          stepper.className =
-            "flex min-h-[42px] w-full items-center justify-between rounded-xl bg-gradient-to-r from-forest-900 via-forest-800 to-forest-900 p-1 text-white shadow-[0_8px_18px_-8px_rgba(14,79,40,0.65)] ring-1 ring-forest-950/15";
+          stepper.className = "card-qty-stepper";
 
           const dec = document.createElement("button");
           dec.type = "button";
           dec.setAttribute("data-qa-dec", id);
-          dec.className =
-            "grid h-[34px] w-10 shrink-0 place-items-center rounded-lg bg-white/15 text-[20px] font-bold leading-none text-white transition hover:bg-white/25 active:scale-95";
+          dec.className = "card-qty-btn text-[18px] font-bold leading-none";
           dec.textContent = "−";
 
           const count = document.createElement("span");
           count.setAttribute("data-qa-count", "1");
           count.className =
-            "min-w-8 text-center text-[15px] font-extrabold tabular-nums tracking-tight text-white";
+            "min-w-6 text-center text-[14px] font-extrabold tabular-nums tracking-tight text-white";
 
           const inc = document.createElement("button");
           inc.type = "button";
           inc.setAttribute("data-qa-inc", id);
           inc.setAttribute("data-qa-max", String(max));
-          inc.className =
-            "grid h-[34px] w-10 shrink-0 place-items-center rounded-lg bg-white/15 text-[20px] font-bold leading-none text-white transition hover:bg-white/25 active:scale-95 disabled:opacity-35";
+          inc.className = "card-qty-btn text-[18px] font-bold leading-none";
           inc.textContent = "+";
 
           stepper.append(dec, count, inc);

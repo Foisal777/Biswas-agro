@@ -104,35 +104,59 @@ export function StaticProductCard({ product }: { product: CardProduct }) {
               </span>
             </p>
             {product.compare_price && product.compare_price > product.price ? (
-              <p className="text-[11px] text-neu-faint line-through">
-                <BiText
-                  bn={money(product.compare_price, true)}
-                  en={money(product.compare_price, false)}
-                />
+              <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-neu-faint">
+                <span className="line-through">
+                  <BiText
+                    bn={money(product.compare_price, true)}
+                    en={money(product.compare_price, false)}
+                  />
+                </span>
+                <span className="badge-save">
+                  <BiText
+                    bn={`সাশ্রয় ${money(product.compare_price - product.price, true)}`}
+                    en={`Save ${money(product.compare_price - product.price, false)}`}
+                  />
+                </span>
               </p>
             ) : null}
           </div>
 
-          <div data-qa-slot={product.id} data-qa-max={product.stock} className="mt-2.5 w-full">
+          {soldOut ? (
             <button
               type="button"
-              data-qa={payload}
-              disabled={soldOut}
-              aria-disabled={soldOut}
-              className="btn-primary btn-sm flex min-h-[42px] w-full items-center justify-center gap-1.5 rounded-xl !px-3 !py-2 text-[12px] font-semibold whitespace-nowrap aria-disabled:opacity-75 sm:text-[12.5px]"
+              disabled
+              aria-disabled="true"
+              className="btn-card-buy mt-2.5 w-full opacity-70"
             >
               <svg className="pointer-events-none h-4 w-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                 <use href="#ba-bag" />
               </svg>
-              <span data-qa-label="">
-                {soldOut ? (
-                  <BiText bn="স্টকে নেই" en="Sold out" />
-                ) : (
-                  <BiText bn="কার্টে যোগ করুন" en="Add to Cart" />
-                )}
+              <span>
+                <BiText bn="স্টকে নেই" en="Sold out" />
               </span>
             </button>
-          </div>
+          ) : (
+            <div className="mt-2.5 flex flex-wrap gap-1.5">
+              <div data-qa-slot={product.id} data-qa-max={product.stock} className="min-w-[112px] flex-1">
+                <button type="button" data-qa={payload} className="btn-card-cart">
+                  <svg className="pointer-events-none h-3.5 w-3.5 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                    <use href="#ba-bag" />
+                  </svg>
+                  <span data-qa-label="">
+                    <BiText bn="কার্টে যোগ" en="Add to Cart" />
+                  </span>
+                </button>
+              </div>
+              <button type="button" data-buy-now={product.id} className="btn-card-buy">
+                <svg className="pointer-events-none h-3.5 w-3.5 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                  <use href="#ba-bolt" />
+                </svg>
+                <span>
+                  <BiText bn="এখনই কিনুন" en="Buy now" />
+                </span>
+              </button>
+            </div>
+          )}
         </div>
       </div>
     </article>
