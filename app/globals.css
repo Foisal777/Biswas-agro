@@ -580,7 +580,7 @@
 
   /* Shared name-left / price-right header layout for all product cards. */
   .pc-head {
-    @apply flex items-start justify-between gap-2;
+    @apply flex items-start justify-between gap-1.5 sm:gap-2;
   }
 
   .pc-price-col {
@@ -588,11 +588,11 @@
   }
 
   .pc-price {
-    @apply whitespace-nowrap text-[13.5px] font-bold text-neu-accent-strong sm:text-[15.5px];
+    @apply whitespace-nowrap text-[12.5px] font-bold text-neu-accent-strong sm:text-[15.5px];
   }
 
   .pc-unit {
-    @apply block whitespace-nowrap text-[9.5px] font-medium text-neu-faint sm:ml-0.5 sm:inline sm:text-[10.5px];
+    @apply ml-0.5 inline whitespace-nowrap text-[9.5px] font-medium text-neu-faint sm:text-[10.5px];
   }
 
   .pc-compare-row {
