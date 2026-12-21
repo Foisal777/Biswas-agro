@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Copy, Sparkles, Tag, Truck } from "lucide-react";
+import { Copy, Tag, Truck } from "lucide-react";
 import { currentUser } from "@/lib/api";
 import { db } from "@/lib/db";
 import { money } from "@/lib/format";
@@ -86,7 +86,7 @@ export default async function OffersPage() {
     <div className="container-x py-8 sm:py-12">
       <header className="max-w-2xl">
         <span className="eyebrow mb-3">
-          <Sparkles className="h-3.5 w-3.5" /> চলমান অফার
+          <Tag className="h-3.5 w-3.5" aria-hidden /> চলমান অফার
         </span>
         <h1 className="text-[26px] font-bold sm:text-4xl">কুপন ও অফার</h1>
         <p className="mt-2.5 text-[14px] leading-relaxed text-sand-100/70">
@@ -99,7 +99,6 @@ export default async function OffersPage() {
           const perUserLimit = Math.max(1, Number(c.per_user_limit ?? 1));
           return (
             <article key={c.id} className="card relative overflow-hidden p-5">
-              <div className="pointer-events-none absolute -right-8 -top-8 h-24 w-24 rounded-full bg-leaf-500/10 blur-2xl" />
               <div className="flex items-start justify-between gap-2">
                 <span className="grid h-10 w-10 place-items-center rounded-xl bg-leaf-600/15 text-leaf-300">
                   <Tag className="h-5 w-5" />

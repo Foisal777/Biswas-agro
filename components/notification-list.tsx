@@ -3,12 +3,12 @@
 import { useState } from "react";
 import Link from "next/link";
 import {
+  Award,
   Bell,
   BellOff,
   CheckCheck,
   Leaf,
   Package,
-  Sparkles,
   Store,
   Truck,
   Video,
@@ -28,7 +28,7 @@ type Item = {
 const KIND_ICON: Record<string, LucideIcon> = {
   order: Package,
   status: Truck,
-  premium: Sparkles,
+  premium: Award,
   seller: Store,
   product: Leaf,
   camera: Video,

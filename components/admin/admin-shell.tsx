@@ -6,6 +6,7 @@ import { useCallback, useState, type ReactNode } from "react";
 import {
   Activity,
   AlertTriangle,
+  Award,
   BarChart3,
   BookOpen,
   Camera,
@@ -32,7 +33,6 @@ import {
   Share2,
   ShieldCheck,
   ShoppingCart,
-  Sparkles,
   Sprout,
   Store,
   Tags,
@@ -112,7 +112,7 @@ const navGroups: { title: string; items: NavItem[] }[] = [
   {
     title: "প্রিমিয়াম",
     items: [
-      { href: adminHref("premium"), label: "সাবস্ক্রিপশন", Icon: Sparkles, perm: "premium.manage" },
+      { href: adminHref("premium"), label: "সাবস্ক্রিপশন", Icon: Award, perm: "premium.manage" },
       { href: adminHref("plans"), label: "প্ল্যান", Icon: Ticket, perm: "premium.manage" },
       { href: adminHref("codes"), label: "অ্যাক্সেস কোড", Icon: Ticket, perm: "premium.manage" },
       { href: adminHref("farms"), label: "খামার", Icon: Sprout, perm: "cams.manage" },

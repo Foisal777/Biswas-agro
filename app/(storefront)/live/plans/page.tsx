@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Check, HelpCircle, Sparkles } from "lucide-react";
+import { Award, Check, CheckCircle2, HelpCircle } from "lucide-react";
 import { listPlans, intervalLabelBn, tierLabelBn, getPremiumSettings } from "@/lib/premium";
 import { currentUser } from "@/lib/api";
 import { PlanCheckout } from "@/components/live/plan-checkout";
@@ -54,8 +54,8 @@ export default async function PlansPage({
     <div className="container-x py-10 sm:py-14">
       {params.activated && (
         <div className="mb-6 rounded-xl border border-mint/35 bg-leaf-900/35 p-4 text-center">
-          <p className="flex items-center gap-2 text-[13.5px] font-bold text-mint">
-            <Sparkles className="h-5 w-5 shrink-0" strokeWidth={1.75} aria-hidden />
+          <p className="flex items-center justify-center gap-2 text-[13.5px] font-bold text-mint">
+            <CheckCircle2 className="h-5 w-5 shrink-0" strokeWidth={1.75} aria-hidden />
             <span>পেমেন্ট সফল — আপনার প্রিমিয়াম সক্রিয় হয়েছে</span>
           </p>
           <Link href="/live/farms" className="mt-1 inline-block text-[12px] text-mint/80 hover:underline">
@@ -71,7 +71,7 @@ export default async function PlansPage({
 
       <header className="mb-8 text-center">
         <span className="eyebrow mb-3">
-          <Sparkles className="h-3.5 w-3.5" /> প্রিমিয়াম
+          <Award className="h-3.5 w-3.5" aria-hidden /> প্রিমিয়াম
         </span>
         <h1 className="text-[26px] font-bold leading-tight sm:text-[36px]">আপনার প্ল্যান বেছে নিন</h1>
         <p className="mx-auto mt-3 max-w-xl text-[13.5px] leading-relaxed text-sand-100/60">
@@ -95,7 +95,7 @@ export default async function PlansPage({
             }`}
           >
             {plan.is_popular && (
-              <span className="absolute -top-3 left-1/2 -translate-x-1/2 rounded-full bg-mint px-3 py-0.5 text-[10.5px] font-bold text-white">
+              <span className="absolute -top-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-leaf-700 px-3.5 py-1 text-[10.5px] font-bold uppercase tracking-[0.06em] text-white shadow-sm">
                 সবচেয়ে জনপ্রিয়
               </span>
             )}

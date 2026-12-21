@@ -14,7 +14,6 @@ import {
   Moon,
   Phone,
   Save,
-  Sparkles,
   Sun,
   Trash2,
   User as UserIcon,
@@ -251,7 +250,7 @@ export function ProfileForm({
           </button>
           <div className="flex items-start gap-3">
             <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-leaf-600/25 text-leaf-700">
-              <Sparkles className="h-4.5 w-4.5" />
+              <CheckCircle2 className="h-4.5 w-4.5" aria-hidden />
             </span>
             <div className="min-w-0">
               <p className="text-[13.5px] font-bold text-leaf-100">স্বাগতম! প্রোফাইলটি সম্পূর্ণ করুন</p>

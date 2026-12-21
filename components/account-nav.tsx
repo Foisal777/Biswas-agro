@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Bell, Heart, Layers, LayoutDashboard, LifeBuoy, LogOut, MapPin, Package, Repeat, ShieldCheck, Sparkles, Store, User, Wallet } from "lucide-react";
+import { Award, Bell, Heart, Layers, LayoutDashboard, LifeBuoy, LogOut, MapPin, Package, Repeat, ShieldCheck, Store, User, Wallet } from "lucide-react";
 import { useLocale } from "@/lib/locale";
 import { ADMIN_BASE } from "@/lib/paths";
 import { isStaffRole } from "@/lib/permissions";
@@ -18,7 +18,7 @@ const links = [
   { href: "/account/wallet", labelBn: "ওয়ালেট ও রেফারেল", labelEn: "Wallet & referral", Icon: Wallet },
   { href: "/account/wishlist", labelBn: "পছন্দের তালিকা", labelEn: "Wishlist", Icon: Heart },
   { href: "/account/combos", labelBn: "আমার কম্বো", labelEn: "My combos", Icon: Layers },
-  { href: "/account/premium", labelBn: "প্রিমিয়াম", labelEn: "Premium", Icon: Sparkles },
+  { href: "/account/premium", labelBn: "প্রিমিয়াম", labelEn: "Premium", Icon: Award },
   { href: "/account/notifications", labelBn: "নোটিফিকেশন", labelEn: "Notifications", Icon: Bell },
   { href: "/account/security", labelBn: "নিরাপত্তা", labelEn: "Security", Icon: ShieldCheck },
 ];

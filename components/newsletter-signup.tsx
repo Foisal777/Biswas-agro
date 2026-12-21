@@ -121,10 +121,6 @@ export function NewsletterSignup({ variant = "section" }: { variant?: "section" 
   return (
     <section className="container-x pb-6 pt-2" aria-labelledby="newsletter-heading">
       <div className="card relative overflow-hidden rounded-xl px-4 py-4 sm:px-6 sm:py-5">
-        <div
-          aria-hidden
-          className="pointer-events-none absolute -right-10 -top-12 h-32 w-32 rounded-full bg-leaf-500/15 blur-2xl"
-        />
         <div className="relative flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-6">
           <div className="flex min-w-0 items-center gap-3 sm:w-[46%]">
             <span

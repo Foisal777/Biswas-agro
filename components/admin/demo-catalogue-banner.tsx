@@ -69,7 +69,7 @@ export function DemoCatalogueBanner({
         করে; দ্বিতীয়বার চাপলে নতুন কিছু যোগ হবে না, আপনার বদলানো তথ্যও ওভাররাইট হবে না।
       </p>
       <button type="button" onClick={() => void importDemo()} disabled={busy} className="btn-primary btn-sm mt-2.5">
-        <Download className={`h-4 w-4 ${busy ? "animate-bounce" : ""}`} />
+        <Download className="h-4 w-4" aria-hidden />
         {busy ? "আমদানি হচ্ছে…" : "ডেমো ক্যাটালগ ডেটাবেসে আনুন"}
       </button>
     </div>

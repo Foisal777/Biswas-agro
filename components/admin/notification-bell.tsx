@@ -3,13 +3,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import {
+  Award,
   Bell,
   Camera,
   CheckCheck,
   CreditCard,
   Package,
   ShoppingCart,
-  Sparkles,
   Store,
   AlertCircle,
 } from "lucide-react";
@@ -46,7 +46,7 @@ function KindIcon({ kind }: { kind: string }) {
     case "payment":
       return <CreditCard className="h-4 w-4 text-emerald-700" />;
     case "premium":
-      return <Sparkles className="h-4 w-4 text-amber-600" />;
+      return <Award className="h-4 w-4 text-amber-600" />;
     case "seller":
       return <Store className="h-4 w-4 text-sky-700" />;
     case "product":
