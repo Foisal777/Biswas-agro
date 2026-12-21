@@ -18,12 +18,22 @@ const PRODUCT_TYPES = [
   { id: "agri", label: "কৃষি উপকরণ" },
 ];
 
+const FARM_TYPES = [
+  { id: "vegetables", label: "শাকসবজি খামার" },
+  { id: "fruits", label: "ফলের বাগান" },
+  { id: "dairy", label: "ডেইরি / দুগ্ধ খামার" },
+  { id: "poultry", label: "পোল্ট্রি / মুরগি ও ডিম" },
+  { id: "fish", label: "মৎস্য / পুকুর" },
+] as const;
+
 export function SellerApplyForm({
   defaultPhone,
   defaultEmail,
+  defaultName = "",
 }: {
   defaultPhone: string;
   defaultEmail: string;
+  defaultName?: string;
 }) {
   const router = useRouter();
   const { success, error: errorToast } = useToast();
@@ -50,17 +60,24 @@ export function SellerApplyForm({
     setSaving(true);
 
     try {
+      const yearRaw = String(form.get("established_year") ?? "").trim();
       const res = await fetch("/api/sellers/apply", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
           name_bn: form.get("name_bn"),
+          farm_name_en: form.get("farm_name_en") || "",
+          owner_name_bn: form.get("owner_name_bn") || "",
+          farm_type: form.get("farm_type") || "vegetables",
           phone: form.get("phone"),
           email: form.get("email") || "",
           nid: form.get("nid") || "",
           farm_address_bn: form.get("farm_address_bn"),
           division: form.get("division"),
           district: form.get("district"),
+          upazila: form.get("upazila") || "",
+          farm_description_bn: form.get("farm_description_bn") || "",
+          established_year: yearRaw ? Number(yearRaw) : null,
           product_types: types,
           payout_method: payoutMethod,
           payout_number: form.get("payout_number"),
@@ -90,9 +107,39 @@ export function SellerApplyForm({
     <form onSubmit={submit} className="card space-y-4 p-5 sm:p-6">
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="sm:col-span-2">
-          <label className="label" htmlFor="name_bn">খামার / ব্যবসার নাম *</label>
+          <label className="label" htmlFor="name_bn">খামার / ব্যবসার নাম (বাংলা) *</label>
           <input id="name_bn" name="name_bn" required className="input" placeholder="যেমন: সাভার গ্রিনস খামার" />
           <FieldError message={errors.name_bn} />
+        </div>
+
+        <div>
+          <label className="label" htmlFor="farm_name_en">খামারের ইংরেজি নাম (ঐচ্ছিক)</label>
+          <input id="farm_name_en" name="farm_name_en" className="input" placeholder="Savar Greens Farm" />
+          <FieldError message={errors.farm_name_en} />
+        </div>
+
+        <div>
+          <label className="label" htmlFor="farm_type">খামারের প্রধান ধরন *</label>
+          <select id="farm_type" name="farm_type" className="input" defaultValue="vegetables">
+            {FARM_TYPES.map((ft) => (
+              <option key={ft.id} value={ft.id}>
+                {ft.label}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div>
+          <label className="label" htmlFor="owner_name_bn">খামারি / মালিকের নাম *</label>
+          <input
+            id="owner_name_bn"
+            name="owner_name_bn"
+            required
+            defaultValue={defaultName}
+            className="input"
+            placeholder="আপনার পূর্ণ নাম"
+          />
+          <FieldError message={errors.owner_name_bn} />
         </div>
 
         <div>
@@ -111,6 +158,21 @@ export function SellerApplyForm({
           <label className="label" htmlFor="nid">জাতীয় পরিচয়পত্র নম্বর</label>
           <input id="nid" name="nid" className="input" placeholder="১০–১৭ ডিজিট" inputMode="numeric" />
           <FieldError message={errors.nid} />
+        </div>
+
+        <div>
+          <label className="label" htmlFor="established_year">প্রতিষ্ঠা সাল (ঐচ্ছিক)</label>
+          <input
+            id="established_year"
+            name="established_year"
+            type="number"
+            min="1900"
+            max="2100"
+            inputMode="numeric"
+            className="input"
+            placeholder="যেমন: 2020"
+          />
+          <FieldError message={errors.established_year} />
         </div>
 
         <div>
@@ -142,6 +204,12 @@ export function SellerApplyForm({
         </div>
 
         <div className="sm:col-span-2">
+          <label className="label" htmlFor="upazila">উপজেলা / থানা (ঐচ্ছিক)</label>
+          <input id="upazila" name="upazila" className="input" placeholder="যেমন: সাভার" />
+          <FieldError message={errors.upazila} />
+        </div>
+
+        <div className="sm:col-span-2">
           <label className="label" htmlFor="farm_address_bn">খামারের ঠিকানা *</label>
           <textarea
             id="farm_address_bn"
@@ -152,6 +220,18 @@ export function SellerApplyForm({
             placeholder="গ্রাম, ইউনিয়ন, উপজেলা — বিস্তারিত"
           />
           <FieldError message={errors.farm_address_bn} />
+        </div>
+
+        <div className="sm:col-span-2">
+          <label className="label" htmlFor="farm_description_bn">খামারের সংক্ষিপ্ত বিবরণ (ঐচ্ছিক)</label>
+          <textarea
+            id="farm_description_bn"
+            name="farm_description_bn"
+            rows={2}
+            className="input"
+            placeholder="খামারে কী কী উৎপাদিত হয়, কীভাবে চাষ/পালন করা হয়"
+          />
+          <FieldError message={errors.farm_description_bn} />
         </div>
 
         <div className="sm:col-span-2">
@@ -221,8 +301,8 @@ export function SellerApplyForm({
       </div>
 
       <p className="rounded-lg bg-white/[0.03] px-3 py-2 text-[11px] leading-relaxed text-sand-100/60">
-        আবেদন জমা দিয়ে আপনি সম্মত হচ্ছেন বিশ্বাস এগ্রোর সেলার শর্তাবলি ও ১০% কমিশন কাঠামোতে। যাচাইয়ের জন্য
-        আমাদের টিম প্রয়োজনে কল করতে পারে।
+        আবেদনের সাথে দেওয়া খামার ও মালিকের তথ্য সরাসরি খামার প্রোফাইলে সংরক্ষিত হবে — অনুমোদনের পর ড্যাশবোর্ড থেকে
+        আরও খামার নিবন্ধনের আবেদন করতে পারবেন।
       </p>
 
       <button type="submit" disabled={saving} className="btn-primary w-full">
@@ -235,5 +315,5 @@ export function SellerApplyForm({
 
 function FieldError({ message }: { message?: string }) {
   if (!message) return null;
-  return <p className="mt-1 text-[11px] text-red-300">{message}</p>;
+  return <p className="mt-1 text-[11px] text-red-500">{message}</p>;
 }

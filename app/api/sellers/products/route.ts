@@ -11,19 +11,20 @@ import { ADMIN_BASE } from "@/lib/paths";
 export const dynamic = "force-dynamic";
 
 /**
- * Seller product CRUD.
- * Sellers can only touch their own rows. The seller account itself is what
- * gets reviewed; once it is approved, products publish immediately
- * (approval_status = 'approved') — a per-product queue only meant stock and
- * price edits silently vanished from the store until an admin noticed.
+ * Seller product CRUD — full field parity with the admin product editor,
+ * scoped strictly to the logged-in seller's own products and farms.
+ * Sellers cannot set `is_featured` (that remains an admin editorial decision).
  */
 
-/** The listing pages are ISR-cached; a new or edited product must not wait for the next tick. */
-function refreshStorefront() {
+function refreshStorefront(sellerSlug?: string) {
   try {
-    revalidatePath("/products");
-    revalidatePath("/");
     invalidateCatalogue();
+    revalidatePath("/");
+    revalidatePath("/products");
+    revalidatePath("/products/[slug]", "page");
+    revalidatePath("/categories/[slug]", "page");
+    if (sellerSlug) revalidatePath(`/market/${sellerSlug}`);
+    revalidatePath("/sitemap.xml");
   } catch {
     /* outside a request context — nothing to purge */
   }
@@ -40,18 +41,6 @@ async function requireSeller() {
   return { user, seller };
 }
 
-/**
- * Same as requireSeller(), but the shop must also be open for business.
- *
- * POST already refused a non-approved seller. PATCH and DELETE did not — they
- * only checked "is there a seller row for this user". So a seller who had been
- * suspended (status = 'suspended'), or whose application was rejected, could
- * still rewrite the price, photo and stock of every product already in the
- * catalogue, and could delete them. Suspension was cosmetic.
- *
- * Reads (GET) stay on requireSeller(): a suspended seller should still be able
- * to see their own catalogue and understand what happened.
- */
 async function requireApprovedSeller() {
   const { user, seller } = await requireSeller();
   if (seller.status !== "approved") {
@@ -60,6 +49,29 @@ async function requireApprovedSeller() {
     throw err;
   }
   return { user, seller };
+}
+
+/** Verify a requested `farm_id` belongs to this seller and return its name_bn. */
+async function resolveOwnedFarm(
+  client: ReturnType<typeof db>,
+  userId: string,
+  primaryFarmId: string | null,
+  requestedFarmId?: string | null
+): Promise<{ id: string; name_bn: string } | null> {
+  const candidate = requestedFarmId || primaryFarmId;
+  if (!candidate) return null;
+
+  const { data: farm } = await client
+    .from("farms")
+    .select("id, name_bn, owner_user_id")
+    .eq("id", candidate)
+    .maybeSingle();
+
+  if (!farm) return null;
+  if (farm.owner_user_id === userId || farm.id === primaryFarmId) {
+    return { id: farm.id, name_bn: farm.name_bn };
+  }
+  return null;
 }
 
 export async function GET() {
@@ -102,23 +114,36 @@ export async function POST(req: Request) {
     const client = db();
     const settings = await getSellerSettings();
 
+    // Never trust a foreign farm_id from the browser.
+    if (data.farm_id) {
+      const owned = await resolveOwnedFarm(client, user.id, seller.farm_id, data.farm_id);
+      if (!owned) return fail("নির্বাচিত খামারটি আপনার অ্যাকাউন্টের সাথে যুক্ত নয়", 403);
+    }
+    const farm = await resolveOwnedFarm(client, user.id, seller.farm_id, data.farm_id || null);
+
+    const customSlug = data.slug?.trim() ? data.slug.trim().toLowerCase() : "";
+    const slug = customSlug || slugify(data.name_en);
+
     const payload: TablesInsert<"products"> = {
       seller_id: seller.id,
-      farm_id: seller.farm_id,
+      farm_id: farm?.id ?? null,
+      farm_source_bn: data.farm_source_bn?.trim() || farm?.name_bn || seller.name_bn || null,
       category_id: data.category_id,
-      slug: slugify(data.name_en),
+      slug,
       name_bn: data.name_bn,
       name_en: data.name_en,
       description_bn: data.description_bn || null,
       unit: data.unit,
-      unit_en: data.unit_en,
+      unit_en: data.unit_en || "kg",
       price: data.price,
       compare_price: data.compare_price ?? null,
       stock: data.stock,
       image: data.images?.[0] ?? data.image ?? null,
       images: data.images?.length ? data.images : data.image ? [data.image] : [],
       weight_grams: data.weight_grams ?? null,
-      is_active: true,
+      harvest_date: data.harvest_date || null,
+      badge_bn: data.badge_bn || null,
+      is_active: data.is_active ?? true,
       is_featured: false,
       is_preorder: Boolean(data.is_preorder),
       preorder_note_bn: data.preorder_note_bn || null,
@@ -130,19 +155,22 @@ export async function POST(req: Request) {
     const { data: product, error } = await client.from("products").insert(payload).select().single();
     if (error) throw error;
 
-    refreshStorefront();
+    refreshStorefront(seller.slug);
 
-    // Informational only — the product is already live.
     await notifyAdmins({
       kind: "product",
-      title: settings.auto_approve_products ? "নতুন পণ্য যোগ হয়েছে (স্বয়ংক্রিয় অনুমোদিত)" : "নতুন পণ্য অনুমোদনের অপেক্ষায়",
+      title: settings.auto_approve_products
+        ? "নতুন পণ্য যোগ হয়েছে (স্বয়ংক্রিয় অনুমোদিত)"
+        : "নতুন পণ্য অনুমোদনের অপেক্ষায়",
       body: `${data.name_bn} · ${seller.name_bn}`,
       link: `${ADMIN_BASE}/products`,
     }).catch(() => undefined);
 
     return created({
       product,
-      note: settings.auto_approve_products ? "পণ্যটি এখনই স্টোরে দেখা যাচ্ছে" : "পণ্যটি অ্যাডমিন অনুমোদনের অপেক্ষায় আছে",
+      note: settings.auto_approve_products
+        ? "পণ্যটি এখনই স্টোরে দেখা যাচ্ছে"
+        : "পণ্যটি অ্যাডমিন অনুমোদনের অপেক্ষায় আছে",
       submittedBy: user.id,
     });
   } catch (error) {
@@ -158,7 +186,7 @@ export async function POST(req: Request) {
 
 export async function PATCH(req: Request) {
   try {
-    const { seller } = await requireApprovedSeller();
+    const { user, seller } = await requireApprovedSeller();
     const body = await req.json();
     const data = sellerProductSchema.partial().parse(body);
     const id = String(body.id ?? "");
@@ -190,6 +218,28 @@ export async function PATCH(req: Request) {
     ] as const) {
       if (data[key] !== undefined) patch[key] = data[key];
     }
+    if (data.slug !== undefined && data.slug.trim()) {
+      patch.slug = data.slug.trim().toLowerCase();
+    }
+    if (data.farm_id !== undefined) {
+      if (data.farm_id) {
+        const owned = await resolveOwnedFarm(client, user.id, seller.farm_id, data.farm_id);
+        if (!owned) return fail("নির্বাচিত খামারটি আপনার অ্যাকাউন্টের সাথে যুক্ত নয়", 403);
+        patch.farm_id = owned.id;
+        if (data.farm_source_bn === undefined) patch.farm_source_bn = owned.name_bn;
+      } else {
+        patch.farm_id = null;
+      }
+    }
+    if (data.farm_source_bn !== undefined) {
+      patch.farm_source_bn = data.farm_source_bn || null;
+    }
+    if (data.harvest_date !== undefined) {
+      patch.harvest_date = data.harvest_date || null;
+    }
+    if (data.badge_bn !== undefined) {
+      patch.badge_bn = data.badge_bn || null;
+    }
     if (data.preorder_note_bn !== undefined) {
       patch.preorder_note_bn = data.preorder_note_bn || null;
     }
@@ -198,18 +248,16 @@ export async function PATCH(req: Request) {
     }
     if (typeof body.is_active === "boolean") patch.is_active = body.is_active;
 
-    // The gallery travels with the cover: a new list replaces the old one; a
-    // cover set on its own just takes the front slot and keeps the rest.
     if (data.images !== undefined) {
       patch.images = data.images;
       patch.image = data.images[0] ?? null;
     } else if (data.image !== undefined) {
-      const rest = ((existing.images as string[] | null) ?? []).filter((src) => src !== existing.image).slice(0, 5);
+      const rest = ((existing.images as string[] | null) ?? [])
+        .filter((src) => src !== existing.image)
+        .slice(0, 5);
       patch.images = data.image ? [data.image, ...rest] : rest;
     }
 
-    // No re-queue on edit: a verified seller updating today's stock must not
-    // have the product disappear from the store until someone re-approves it.
     const { data: product, error } = await client
       .from("products")
       .update(patch as TablesUpdate<"products">)
@@ -218,7 +266,7 @@ export async function PATCH(req: Request) {
       .single();
 
     if (error) throw error;
-    refreshStorefront();
+    refreshStorefront(seller.slug);
     return ok(product);
   } catch (error) {
     const code = (error as { status?: number }).status;
@@ -239,7 +287,7 @@ export async function DELETE(req: Request) {
 
     const { error } = await db().from("products").delete().eq("id", id).eq("seller_id", seller.id);
     if (error) throw error;
-    refreshStorefront();
+    refreshStorefront(seller.slug);
     return ok({ deleted: true });
   } catch (error) {
     const code = (error as { status?: number }).status;

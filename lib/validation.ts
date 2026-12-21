@@ -166,14 +166,25 @@ export const productSchema = z.object({
     .or(z.literal("")),
 });
 
+export const farmTypeEnum = z.enum(["vegetables", "fruits", "dairy", "poultry", "fish"]);
+
 export const sellerApplySchema = z.object({
   name_bn: z.string().trim().min(3, "খামার বা ব্যবসার নাম দিন").max(120),
+  farm_name_en: z.string().trim().max(120).optional().or(z.literal("")),
+  owner_name_bn: z.string().trim().max(120).optional().or(z.literal("")),
+  farm_type: farmTypeEnum.optional(),
   phone: bdPhone,
   email: email.optional().or(z.literal("")),
   nid: z.string().trim().regex(/^\d{10,17}$/, "NID নম্বর ১০–১৭ ডিজিট").optional().or(z.literal("")),
   farm_address_bn: z.string().trim().min(8, "ঠিকানা বিস্তারিত লিখুন").max(240),
   division: z.string().trim().min(2),
   district: z.string().trim().min(2),
+  upazila: z.string().trim().max(80).optional().or(z.literal("")),
+  farm_description_bn: z.string().trim().max(1000).optional().or(z.literal("")),
+  established_year: z.preprocess(
+    (v) => (v === "" || v === null || v === undefined ? null : v),
+    z.coerce.number().int().min(1900).max(2100).nullable().optional()
+  ),
   product_types: z.array(z.string().trim()).min(1, "কমপক্ষে একটি পণ্যের ধরন বেছে নিন").max(12),
   payout_method: z.enum(["bkash", "nagad", "bank"]).default("bkash"),
   payout_number: z.string().trim().min(6, "পেমেন্ট নম্বর দিন").max(40),
@@ -181,9 +192,44 @@ export const sellerApplySchema = z.object({
   bank_account: z.string().trim().max(40).optional().or(z.literal("")),
 });
 
+export const sellerFarmSchema = z.object({
+  id: z.string().uuid().optional(),
+  name_bn: z.string().trim().min(2, "খামারের নাম দিন").max(120),
+  name_en: z.string().trim().max(120).optional().or(z.literal("")),
+  type: farmTypeEnum.default("vegetables"),
+  owner_name_bn: z.string().trim().min(2, "খামারির নাম দিন").max(120),
+  owner_phone: bdPhone,
+  division: z.string().trim().min(2, "বিভাগ নির্বাচন করুন").max(60),
+  district: z.string().trim().min(2, "জেলা নির্বাচন করুন").max(60),
+  upazila: z.string().trim().max(80).optional().or(z.literal("")),
+  address_bn: z.string().trim().min(4, "ঠিকানা লিখুন").max(240),
+  description_bn: z.string().trim().max(1000).optional().or(z.literal("")),
+  established_year: z.preprocess(
+    (v) => (v === "" || v === null || v === undefined ? null : v),
+    z.coerce.number().int().min(1900).max(2100).nullable().optional()
+  ),
+  cover: z.string().trim().max(600).optional().or(z.literal("")),
+});
+
 export const sellerProductSchema = z.object({
   id: z.string().uuid().optional(),
+  slug: z
+    .string()
+    .trim()
+    .max(80)
+    .regex(/^([a-z0-9-]+)?$/, "slug: শুধু ছোট হাতের ইংরেজি অক্ষর, সংখ্যা ও হাইফেন")
+    .optional()
+    .or(z.literal("")),
   category_id: z.string().uuid("ক্যাটাগরি নির্বাচন করুন"),
+  farm_id: z.string().uuid().nullable().optional().or(z.literal("")),
+  farm_source_bn: z.string().trim().max(160).optional().or(z.literal("")),
+  harvest_date: z
+    .string()
+    .trim()
+    .regex(/^(\d{4}-\d{2}-\d{2})?$/, "সঠিক তারিখ দিন (YYYY-MM-DD)")
+    .optional()
+    .or(z.literal("")),
+  badge_bn: z.string().trim().max(28).optional().or(z.literal("")),
   name_bn: z.string().trim().min(2, "বাংলা নাম দিন").max(120),
   name_en: z.string().trim().min(2).max(120),
   description_bn: z.string().trim().max(2000).optional().or(z.literal("")),
@@ -196,6 +242,7 @@ export const sellerProductSchema = z.object({
   /** full gallery; [0] is the cover. Sellers upload these from their device. */
   images: z.array(z.string().trim().min(1).max(600)).max(6).optional(),
   weight_grams: z.coerce.number().int().min(0).optional().nullable(),
+  is_active: z.coerce.boolean().optional(),
   is_preorder: z.coerce.boolean().optional(),
   preorder_note_bn: z.string().trim().max(160).optional().or(z.literal("")),
   preorder_available_from: z

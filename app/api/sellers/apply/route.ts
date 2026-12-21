@@ -1,3 +1,4 @@
+import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import type { TablesInsert } from "@/lib/database.types";
 import { created, fail, handleError, limitGuard, ok, requireUser } from "@/lib/api";
@@ -14,6 +15,9 @@ export const dynamic = "force-dynamic";
 /**
  * GET  /api/sellers/apply → the current user's seller record (or null)
  * POST /api/sellers/apply → apply to sell (or update a rejected application)
+ *                           and pre-create the seller's primary farm record
+ *                           with all self-filled details so admins don't have
+ *                           to re-enter them in /foisal/farms.
  */
 export async function GET() {
   try {
@@ -48,15 +52,9 @@ export async function POST(req: Request) {
     const settings = await getSellerSettings();
     const client = db();
 
-    // ASCII only: a Bangla slug becomes a 9-chars-per-letter percent-encoded
-    // URL that breaks when pasted into SMS/WhatsApp, and it was what made the
-    // store page unfindable before route params were decoded.
-    const baseSlug = slugifyAscii(data.name_bn, "seller");
+    const baseSlug = slugifyAscii(data.farm_name_en || data.name_bn, "seller");
     const slug = existing?.slug ?? `${baseSlug}-${Math.random().toString(36).slice(2, 6)}`;
 
-    /* Never take a farm id from the browser: linking to somebody else's farm
-       exposed its cameras and let the applicant change its page. Only a farm
-       this account already owns is linked. */
     const { data: ownFarm, error: ownFarmError } = await client
       .from("farms")
       .select("id")
@@ -75,6 +73,7 @@ export async function POST(req: Request) {
       farm_address_bn: data.farm_address_bn,
       division: data.division,
       district: data.district,
+      upazila: data.upazila || null,
       product_types: data.product_types,
       payout_method: data.payout_method,
       payout_number: data.payout_number,
@@ -95,8 +94,25 @@ export async function POST(req: Request) {
 
     await client.from("profiles").update({ is_seller: true }).eq("id", user.id);
 
-    // auto_approve → the seller is live right away, so the farm must exist now.
-    if (seller.status === "approved") await ensureSellerFarm(seller as unknown as Seller).catch(() => null);
+    // Pre-create (or link) the seller's farm immediately with every field they
+    // filled in — pending sellers get `is_active: false` until approved, so
+    // admins only have to review/activate/edit in /foisal/farms instead of
+    // manually typing owner name, phone, location, and description.
+    await ensureSellerFarm(seller as unknown as Seller, {
+      requireApproved: false,
+      seed: {
+        name_en: data.farm_name_en || null,
+        type: data.farm_type,
+        owner_name_bn: data.owner_name_bn || data.name_bn,
+        owner_phone: data.phone,
+        upazila: data.upazila || null,
+        description_bn: data.farm_description_bn || null,
+        established_year: data.established_year ?? null,
+      },
+    }).catch(() => null);
+
+    revalidatePath("/farm");
+    revalidatePath("/live/farms");
 
     await notify({
       userId: user.id,
