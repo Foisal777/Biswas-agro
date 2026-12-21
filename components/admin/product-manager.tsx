@@ -61,6 +61,8 @@ export function ProductManager({
   const [uploading, setUploading] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
+  const [confirmPurgeInactive, setConfirmPurgeInactive] = useState(false);
+  const [purging, setPurging] = useState(false);
 
   /* Demo rows come from lib/fallback-catalog.ts, not the database: their ids
      start with "fallback-". They can be listed and previewed, but there is no
@@ -76,6 +78,7 @@ export function ProductManager({
     /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(c.id)
   );
   const demoRows = products.filter((p) => isDemoRow(p.id)).length;
+  const inactiveRows = products.filter((p) => !isDemoRow(p.id) && !p.is_active).length;
   const canImportDemo = dbReady && stored === 0 && demoRows > 0;
 
   const filtered = useMemo(() => {
@@ -182,15 +185,33 @@ export function ProductManager({
 
   async function remove(id: string) {
     try {
-      const res = await fetch(`/api/foisal/products?id=${id}`, { method: "DELETE" });
+      const res = await fetch(`/api/foisal/products?id=${encodeURIComponent(id)}`, { method: "DELETE" });
       const json = await res.json();
       if (!res.ok) throw new Error(json.message ?? "মুছে ফেলা যায়নি");
       setProducts((prev) => prev.filter((p) => p.id !== id));
       setConfirmDelete(null);
-      toast.success("পণ্য মুছে ফেলা হয়েছে");
+      toast.success("পণ্য স্থায়ীভাবে মুছে ফেলা হয়েছে");
       router.refresh();
     } catch (err) {
       toast.error("ব্যর্থ", (err as Error).message);
+    }
+  }
+
+  async function purgeInactive() {
+    setPurging(true);
+    try {
+      const res = await fetch("/api/foisal/products?inactive=true", { method: "DELETE" });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.message ?? "মুছে ফেলা যায়নি");
+      const removed = Number(json.data?.deletedCount ?? 0);
+      setProducts((prev) => prev.filter((p) => isDemoRow(p.id) || p.is_active));
+      setConfirmPurgeInactive(false);
+      toast.success(`${toBn(removed)}টি নিষ্ক্রিয় পণ্য স্থায়ীভাবে মুছে ফেলা হয়েছে`);
+      router.refresh();
+    } catch (err) {
+      toast.error("ব্যর্থ", (err as Error).message);
+    } finally {
+      setPurging(false);
     }
   }
 
@@ -199,11 +220,47 @@ export function ProductManager({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h1 className="text-xl font-bold">পণ্য ব্যবস্থাপনা</h1>
-          <p className="text-[12px] text-sand-100/60">{toBn(products.length)}টি পণ্য</p>
+          <p className="text-[12px] text-sand-100/60">
+            {toBn(products.length)}টি পণ্য
+            {inactiveRows > 0 ? ` · ${toBn(inactiveRows)}টি নিষ্ক্রিয়` : ""}
+          </p>
         </div>
-        <button onClick={openNew} className="btn-primary btn-sm" disabled={!dbReady}>
-          <Plus className="h-4 w-4" /> নতুন পণ্য
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          {canDelete && dbReady && inactiveRows > 0 ? (
+            confirmPurgeInactive ? (
+              <span className="flex flex-wrap items-center gap-1.5 rounded-xl border border-red-500/30 bg-red-500/10 px-2.5 py-1.5 text-[11.5px] text-red-700">
+                <span>সব {toBn(inactiveRows)}টি নিষ্ক্রিয় পণ্য স্থায়ীভাবে মুছবেন?</span>
+                <button
+                  type="button"
+                  onClick={purgeInactive}
+                  disabled={purging}
+                  className="rounded-lg bg-[#c0392b] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#a93226] disabled:opacity-60"
+                >
+                  {purging ? "মুছছে…" : "নিশ্চিত"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmPurgeInactive(false)}
+                  disabled={purging}
+                  className="rounded-lg px-2 py-1 text-[11px] font-medium hover:bg-red-500/10"
+                >
+                  না
+                </button>
+              </span>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setConfirmPurgeInactive(true)}
+                className="btn-ghost btn-sm !border-red-500/25 !bg-red-500/[0.06] !text-[#c0392b] hover:!bg-red-500/15"
+              >
+                <Trash2 className="h-3.5 w-3.5" /> নিষ্ক্রিয় সব মুছুন ({toBn(inactiveRows)})
+              </button>
+            )
+          ) : null}
+          <button onClick={openNew} className="btn-primary btn-sm" disabled={!dbReady}>
+            <Plus className="h-4 w-4" /> নতুন পণ্য
+          </button>
+        </div>
       </div>
 
       {!dbReady ? (
