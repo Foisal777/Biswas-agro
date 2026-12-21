@@ -172,16 +172,34 @@ export type PageSeo = {
  *   export const metadata = pageMetadata({ title: "সব পণ্য", path: "/products" });
  */
 /**
- * The `alternates` block a *static* page needs: canonical + bn/en hreflang.
- * Returns root-relative values, which Next resolves against `metadataBase`
- * and renders as absolute URLs.
+ * Valid-from ISO date (YYYY-MM-DD) for schema.org Offer structured data.
+ * Uses the item's creation timestamp clamped to <= today so active listings
+ * always satisfy Google Merchant Listings' `validFrom` recommendation.
  */
-export function alternatesFor(path: string) {
+export function offerValidFrom(createdAt?: string | null): string {
+  const today = new Date().toISOString().slice(0, 10);
+  if (createdAt) {
+    const parsed = new Date(createdAt);
+    if (!Number.isNaN(parsed.getTime())) {
+      const iso = parsed.toISOString().slice(0, 10);
+      return iso <= today ? iso : today;
+    }
+  }
+  return `${new Date().getFullYear()}-01-01`;
+}
+
+/**
+ * The `alternates` block a *static* page needs: canonical + bn-BD/x-default.
+ * Only emit `en-US` when a separate server-rendered English URL exists;
+ * appending `?lang=en` to the same Bengali HTML makes Google report every
+ * URL under "Alternate page with proper canonical tag".
+ */
+export function alternatesFor(path: string, englishAlternate?: string | null) {
   return {
     canonical: path,
     languages: {
       "bn-BD": path,
-      "en-US": `${path}?lang=en`,
+      ...(englishAlternate ? { "en-US": englishAlternate } : {}),
       "x-default": path,
     },
   };
@@ -189,16 +207,15 @@ export function alternatesFor(path: string) {
 
 /**
  * The same for a dynamic route, where the path is only known at request time.
- * `languages` cannot contain a template literal, so absolute URLs are built
- * here instead.
  */
-export function dynamicAlternates(path: string) {
+export function dynamicAlternates(path: string, englishAlternate?: string | null) {
+  const abs = absoluteUrl(path);
   return {
     canonical: path,
     languages: {
-      "bn-BD": absoluteUrl(path),
-      "en-US": `${absoluteUrl(path)}?lang=en`,
-      "x-default": absoluteUrl(path),
+      "bn-BD": abs,
+      ...(englishAlternate ? { "en-US": absoluteUrl(englishAlternate) } : {}),
+      "x-default": abs,
     },
   };
 }
@@ -211,7 +228,7 @@ export function pageMetadata(seo: PageSeo): Metadata {
     ? undefined
     : {
         "bn-BD": canonical,
-        "en-US": absoluteUrl(seo.englishAlternate ?? `${seo.path}?lang=en`),
+        ...(seo.englishAlternate ? { "en-US": absoluteUrl(seo.englishAlternate) } : {}),
         "x-default": canonical,
       };
 
@@ -307,7 +324,7 @@ export const organizationLd = {
   "@type": "Organization",
   "@id": `${site.url}/#organization`,
   name: site.nameBn,
-  alternateName: site.nameEn,
+  alternateName: [site.nameEn, "bishwasagro.com"],
   url: site.url,
   logo: {
     /* The full seal, not the app icon: rich-result logos are shown as a
@@ -349,7 +366,9 @@ export function organizationLdFrom(store: StoreSettings, sameAsUrls?: string[]) 
   return {
     ...organizationLd,
     name: store.name,
-    alternateName: store.name_en || site.nameEn,
+    alternateName: Array.from(
+      new Set([store.name_en || site.nameEn, site.nameEn, "bishwasagro.com"].filter(Boolean))
+    ),
     telephone: store.phone,
     email: store.email,
     address: postalAddressFrom(store),
@@ -381,6 +400,7 @@ export function localBusinessLdFrom(store: StoreSettings) {
   return {
     ...base,
     name: store.name,
+    alternateName: store.name_en || site.nameEn,
     telephone: store.phone,
     email: store.email,
     openingHoursSpecification: openingHoursFrom(store),
@@ -394,6 +414,7 @@ export const localBusinessLd = {
   "@type": "GroceryStore",
   "@id": `${site.url}/#store`,
   name: site.nameBn,
+  alternateName: site.nameEn,
   image: REMOTE_IMAGES.farm,
   url: site.url,
   telephone: site.phone,
@@ -427,9 +448,9 @@ export const websiteLd = {
   "@id": `${site.url}/#website`,
   url: site.url,
   name: site.nameBn,
-  alternateName: site.nameEn,
+  alternateName: [site.nameEn, "bishwasagro.com"],
   description: site.descriptionBn,
-  inLanguage: "bn-BD",
+  inLanguage: ["bn-BD", "en-US"],
   publisher: { "@id": `${site.url}/#organization` },
   potentialAction: {
     "@type": "SearchAction",

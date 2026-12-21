@@ -91,7 +91,7 @@ async function handle(req: Request, segments: string[]) {
   }
 
   const headers: Record<string, string> = {
-    "user-agent": "BiswasAgro-StreamProxy/1.0",
+    "user-agent": "BishwasAgro-StreamProxy/1.0",
   };
   if (STREAM_ORIGIN_SECRET) headers["x-proxy-secret"] = STREAM_ORIGIN_SECRET;
 

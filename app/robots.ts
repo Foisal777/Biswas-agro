@@ -17,36 +17,40 @@ import { ADMIN_BASE } from "@/lib/paths";
 export default function robots(): MetadataRoute.Robots {
   const base = site.url.replace(/\/+$/, "");
 
+  const privatePaths = [
+    ADMIN_BASE,
+    `${ADMIN_BASE}/`,
+    "/account",
+    "/account/",
+    "/api/",
+    "/cart",
+    "/checkout",
+    "/payment",
+    "/payment/",
+    "/login",
+    "/signup",
+    "/register",
+    "/forgot-password",
+    "/reset-password",
+    "/forbidden",
+    "/offline",
+    "/track",
+    "/order-success",
+    "/seller",
+    "/seller/",
+    "/search",
+    "/p/",
+  ];
+
   return {
     rules: [
       {
         userAgent: "*",
         allow: "/",
-        disallow: [
-          ADMIN_BASE,
-          `${ADMIN_BASE}/`,
-          "/account",
-          "/account/",
-          "/api/",
-          "/cart",
-          "/checkout",
-          "/payment",
-          "/payment/",
-          "/login",
-          "/signup",
-          "/register",
-          "/forgot-password",
-          "/forbidden",
-          "/offline",
-          "/track",
-          "/order-success",
-          "/seller",
-          "/seller/",
-          "/search",
-        ],
+        disallow: privatePaths,
       },
-      // Google's own crawler is welcome to the whole catalogue.
-      { userAgent: "Googlebot", allow: "/", disallow: [ADMIN_BASE, "/account", "/api/", "/cart", "/checkout", "/payment", "/seller"] },
+      // Google's own crawler gets the full public catalogue, never private/auth URLs.
+      { userAgent: "Googlebot", allow: "/", disallow: privatePaths },
       // Aggressive scrapers get nothing but the homepage.
       { userAgent: ["AhrefsBot", "SemrushBot", "MJ12bot", "DotBot"], allow: ["/$"], disallow: "/" },
     ],

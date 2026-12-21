@@ -1,4 +1,4 @@
-# বিশ্বাস এগ্রো (Biswas Agro) — Farm to Family
+# বিশ্বাস এগ্রো (Bishwas Agro) — Farm to Family
 
 **বিশুদ্ধতার আস্থায়, খামার থেকে আপনার ঘরে।**
 
@@ -45,7 +45,7 @@ Supabase (Postgres + Auth + Storage).
 13. [npm scripts](#13-npm-scripts)
 14. [Security notes](#14-security-notes)
 15. [Products not loading after deploy?](#15-products-not-loading-after-deploy-ডিপ্লয়ের-পর-পণ্য-লোড-হচ্ছে-না)
-16. [বাংলা বিস্তারিত গাইড](#বিশ্বাস-এগ্রো-biswas-agro--farm-to-family-1) (full Bangla guide below)
+16. [বাংলা বিস্তারিত গাইড](#বিশ্বাস-এগ্রো-bishwas-agro--farm-to-family-1) (full Bangla guide below)
 
 ---
 
@@ -257,7 +257,7 @@ npm run verify
 
 - **Home:** announcement ticker, hero slider, আজকের বাছাই (today's picks),
   9 categories, daily/weekly combos, live-farm preview, family subscription
-  packages, rotating product wheel, why-Biswas-Agro, blog, FAQ, newsletter.
+  packages, rotating product wheel, why-Bishwas-Agro, blog, FAQ, newsletter.
 - **9 categories:** তাজা শাকসবজি (vegetables), ফলমূল (fruits), দেশি ডিম
   (eggs), মাংস — গরু/ছাগল/মুরগি (meat & poultry), মাছ (fish), দুধ ও
   দুগ্ধজাত (milk & dairy), চাল/ডাল/তেল/মসলা (rice, lentils, oil, spices),
@@ -717,7 +717,7 @@ targets, and admin tables that scroll inside their card.
 
 ---
 
-# বিশ্বাস এগ্রো (Biswas Agro) — Farm to Family
+# বিশ্বাস এগ্রো (Bishwas Agro) — Farm to Family
 
 খামার থেকে সরাসরি পরিবারের টেবিলে — অর্ডার, ম্যানুয়াল পেমেন্ট, মাল্টি-সেলার মার্কেটপ্লেস,
 লাইভ খামার ক্যামেরা, প্রিমিয়াম সাবস্ক্রিপশন, ব্লগ আর একটি সম্পূর্ণ বাংলা অ্যাডমিন প্যানেল।

@@ -85,7 +85,7 @@ export default async function DairyLivePage() {
           ))}
         </ul>
         <div className="mt-4 flex flex-wrap gap-2">
-          <Link href="/categories/dairy" className="btn-primary btn-sm">
+          <Link href="/categories/dudh-dudhgiyo" className="btn-primary btn-sm">
             দুধ ও দুগ্ধ পণ্য অর্ডার করুন
           </Link>
           <Link href="/live/plans" className="btn-ghost btn-sm">

@@ -22,12 +22,12 @@ import { CATEGORY_IMAGES, REMOTE_IMAGES } from "@/lib/remote-images";
  */
 
 const RING = [
-  { key: "vegetables", label: "তাজা শাকসবজি", href: "/categories/vegetables", img: CATEGORY_IMAGES.vegetables },
-  { key: "fruits", label: "ফলমূল", href: "/categories/fruits", img: CATEGORY_IMAGES.fruits },
-  { key: "dairy", label: "দুধ ও দুগ্ধজাত", href: "/categories/dairy", img: CATEGORY_IMAGES.dairy },
-  { key: "eggs", label: "দেশি ডিম", href: "/categories/eggs", img: CATEGORY_IMAGES.eggs },
-  { key: "fish", label: "মাছ", href: "/categories/fish", img: CATEGORY_IMAGES.fish },
-  { key: "honey", label: "মধু ও অর্গানিক", href: "/categories/honey", img: CATEGORY_IMAGES.honey },
+  { key: "vegetables", label: "তাজা শাকসবজি", href: "/categories/shakshobji", img: CATEGORY_IMAGES.vegetables },
+  { key: "fruits", label: "ফলমূল", href: "/categories/folmul", img: CATEGORY_IMAGES.fruits },
+  { key: "dairy", label: "দুধ ও দুগ্ধজাত", href: "/categories/dudh-dudhgiyo", img: CATEGORY_IMAGES.dairy },
+  { key: "eggs", label: "দেশি ডিম", href: "/categories/deshi-dim", img: CATEGORY_IMAGES.eggs },
+  { key: "fish", label: "মাছ", href: "/categories/mach", img: CATEGORY_IMAGES.fish },
+  { key: "honey", label: "মধু ও অর্গানিক", href: "/categories/modhu-organic", img: CATEGORY_IMAGES.honey },
 ];
 
 function LeafCanvas({ className = "" }: { className?: string }) {

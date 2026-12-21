@@ -269,7 +269,7 @@ const nextConfig: NextConfig = {
       { source: "/shop", destination: "/products", permanent: true },
       { source: "/farmer", destination: "/farm", permanent: true },
       { source: "/farmers", destination: "/farm", permanent: true },
-      { source: "/organic", destination: "/categories/agri", permanent: true },
+      { source: "/organic", destination: "/categories/modhu-organic", permanent: true },
       { source: "/privacy", destination: "/policies/privacy", permanent: true },
       { source: "/terms", destination: "/policies/terms", permanent: true },
       { source: "/refund", destination: "/policies/refund", permanent: true },

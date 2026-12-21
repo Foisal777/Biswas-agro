@@ -2,7 +2,7 @@
   "name": "biswas-agro",
   "version": "1.0.0",
   "private": true,
-  "description": "বিশ্বাস এগ্রো (Biswas Agro) — Farm to Family. Organic food & fresh produce delivery in Bangladesh.",
+  "description": "বিশ্বাস এগ্রো (Bishwas Agro) — Farm to Family. Organic food & fresh produce delivery in Bangladesh.",
   "scripts": {
     "dev": "next dev -H 0.0.0.0 -p 3000",
     "build": "next build",

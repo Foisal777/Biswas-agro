@@ -36,14 +36,18 @@ export async function generateMetadata({
   const category = found.state === "ok" ? found.value : null;
   if (!category) return { title: "ক্যাটাগরি" };
 
+  const ogImage = absoluteImageUrl(category.image);
   return {
     title: category.name_bn,
-    description: category.description_bn ?? `${category.name_bn} — খামার থেকে সরাসরি তাজা পণ্য।`,
+    description:
+      category.description_bn ??
+      `${category.name_bn}${category.name_en ? ` (${category.name_en})` : ""} — ${site.nameBn} (${site.nameEn}) থেকে সরাসরি তাজা পণ্য।`,
+    keywords: [category.name_bn, category.name_en ?? "", site.nameBn, site.nameEn].filter(Boolean),
     alternates: dynamicAlternates(`/categories/${category.slug}`),
     openGraph: {
-      title: `${category.name_bn} | বিশ্বাস এগ্রো`,
+      title: `${category.name_bn} | ${site.nameBn} (${site.nameEn})`,
       description: category.description_bn ?? "",
-      images: category.image ? [{ url: category.image }] : undefined,
+      images: ogImage ? [{ url: ogImage, alt: category.name_bn }] : undefined,
       url: `/categories/${category.slug}`,
     },
   };
@@ -79,6 +83,7 @@ export default async function CategoryPage({ params }: { params: Promise<{ slug:
         "@type": "CollectionPage",
         "@id": `${site.url}/categories/${category.slug}#collection`,
         name: category.name_bn,
+        alternateName: category.name_en ?? undefined,
         description: category.description_bn ?? undefined,
         url: `${site.url}/categories/${category.slug}`,
         inLanguage: "bn-BD",

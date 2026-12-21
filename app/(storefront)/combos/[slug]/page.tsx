@@ -7,7 +7,17 @@ import { decodeRouteParam } from "@/lib/format";
 import { getCombos, lookupComboBySlug } from "@/lib/data";
 import { money } from "@/lib/format";
 import { ComboAddButton } from "@/components/shop/combo-add-button";
-import { dynamicAlternates } from "@/lib/seo";
+import { site } from "@/lib/site";
+import {
+  absoluteImageUrl,
+  absoluteUrl,
+  breadcrumbLd,
+  dynamicAlternates,
+  jsonLdScript,
+  merchantReturnPolicyLd,
+  offerValidFrom,
+  shippingDetailsLd,
+} from "@/lib/seo";
 
 /* Session-aware components on this page (wishlist, review form) read the
    session cookie per request. In Next 15 an ISR render that touches
@@ -28,15 +38,20 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const found = await lookupComboBySlug(slug);
   const combo = found.state === "ok" ? found.value : null;
   if (!combo) return { title: "কম্বো পাওয়া যায়নি" };
+  const ogImage = absoluteImageUrl(combo.image);
   return {
     title: combo.name_bn,
-    description: combo.description_bn ?? undefined,
+    description:
+      combo.description_bn ??
+      `${combo.name_bn} — ${site.nameBn} (${site.nameEn}) ফ্রি ডেলিভারি কম্বো বক্স।`,
+    keywords: [combo.name_bn, combo.name_en ?? "", site.nameBn, site.nameEn, "কম্বো বক্স"].filter(Boolean),
     alternates: dynamicAlternates(`/combos/${combo.slug}`),
     openGraph: {
-      title: combo.name_bn,
+      title: `${combo.name_bn} | ${site.nameBn}`,
       description: combo.description_bn ?? undefined,
-      images: combo.image ? [{ url: combo.image }] : undefined,
+      images: ogImage ? [{ url: ogImage, alt: combo.name_bn }] : undefined,
       url: `/combos/${combo.slug}`,
+      type: "website",
     },
   };
 }
@@ -56,8 +71,49 @@ export default async function ComboPage({ params }: { params: Promise<{ slug: st
     ? Math.round(((combo.original_price - combo.price) / combo.original_price) * 100)
     : 0;
 
+  const comboImage = absoluteImageUrl(combo.image);
+  const comboPrice = Number(combo.price);
+  const priceValidUntil = `${new Date().getFullYear() + 1}-12-31`;
+  const comboLd = {
+    "@context": "https://schema.org",
+    "@type": "Product",
+    name: combo.name_bn,
+    alternateName: combo.name_en ?? undefined,
+    description: combo.description_bn ?? undefined,
+    image: comboImage ? [comboImage] : undefined,
+    sku: combo.slug,
+    brand: { "@type": "Brand", name: site.nameBn },
+    offers: {
+      "@type": "Offer",
+      url: absoluteUrl(`/combos/${combo.slug}`),
+      priceCurrency: "BDT",
+      price: comboPrice,
+      validFrom: offerValidFrom(),
+      priceValidUntil,
+      itemCondition: "https://schema.org/NewCondition",
+      availability: combo.is_active ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
+      seller: { "@type": "Organization", name: site.nameBn, url: site.url },
+      hasMerchantReturnPolicy: merchantReturnPolicyLd(),
+      shippingDetails: shippingDetailsLd(comboPrice, {
+        inside_dhaka: 0,
+        outside_dhaka: 0,
+        free_over: 0,
+      }),
+    },
+  };
+  const comboBreadcrumbLd = breadcrumbLd([
+    { name: "হোম", href: "/" },
+    { name: "কম্বো বক্স", href: "/combos" },
+    { name: combo.name_bn },
+  ]);
+
   return (
     <div className="container-x py-6 sm:py-10">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(comboLd) }} />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: jsonLdScript(comboBreadcrumbLd) }}
+      />
       <nav aria-label="ব্রেডক্রাম্ব" className="mb-5 flex items-center gap-1 text-[12px] text-sand-100/60">
         <Link href="/" className="hover:text-leaf-200">হোম</Link>
         <ChevronRight className="h-3 w-3" />

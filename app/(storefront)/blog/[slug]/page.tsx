@@ -30,15 +30,16 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const found = await lookupBlogPost(slug);
   const post = found.state === "ok" ? found.value : null;
   if (!post) return { title: "ব্লগ" };
+  const ogImage = absoluteImageUrl(post.cover);
   return {
     title: post.title_bn,
     description: post.excerpt_bn ?? undefined,
     alternates: dynamicAlternates(`/blog/${post.slug}`),
     openGraph: {
       type: "article",
-      title: post.title_bn,
+      title: `${post.title_bn} | ${site.nameBn} (${site.nameEn})`,
       description: post.excerpt_bn ?? undefined,
-      images: post.cover ? [{ url: post.cover }] : undefined,
+      images: ogImage ? [{ url: ogImage, alt: post.title_bn }] : undefined,
       publishedTime: post.published_at,
       authors: [post.author_bn],
       url: `/blog/${post.slug}`,

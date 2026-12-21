@@ -331,7 +331,7 @@ curl -s -o /dev/null -w '%{http_code}\n' -u reader:$MEDIAMTX_READ_PASS \
   http://127.0.0.1:8888/xvr-ch01/index.m3u8        # → 200
 
 # অ্যাপ থেকে: টোকেন মিলছে?
-curl -s -X POST https://biswasagro.com/api/stream/token \
+curl -s -X POST https://bishwasagro.com/api/stream/token \
   -H 'content-type: application/json' -d '{"cameraId":"<id>"}'   # → 200 + url
 ```
 

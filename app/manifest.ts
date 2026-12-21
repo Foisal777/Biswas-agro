@@ -7,10 +7,10 @@ import type { MetadataRoute } from "next";
  */
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "বিশ্বাস এগ্রো — খামার থেকে আপনার ঘরে",
+    name: "বিশ্বাস এগ্রো (Bishwas Agro) — খামার থেকে আপনার ঘরে",
     short_name: "বিশ্বাস এগ্রো",
     description:
-      "বিশুদ্ধতার আস্থায়, খামার থেকে আপনার ঘরে। তাজা শাকসবজি, দুধ, ডিম, মাছ ও অর্গানিক পণ্য — সাথে লাইভ খামার ক্যামেরা।",
+      "Bishwas Agro — বিশুদ্ধতার আস্থায়, খামার থেকে আপনার ঘরে। তাজা শাকসবজি, দুধ, ডিম, মাছ ও অর্গানিক পণ্য — সাথে লাইভ খামার ক্যামেরা।",
     start_url: "/",
     scope: "/",
     display: "standalone",

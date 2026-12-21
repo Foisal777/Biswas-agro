@@ -49,8 +49,8 @@ const customer = "33333333-3333-4333-8333-333333333333";
    order a real signup takes. */
 await db.exec(`
   insert into auth.users (id, email) values
-    ('${staff1}', 'foysal@biswasagro.com'),
-    ('${staff2}', 'rafiq@biswasagro.com'),
+    ('${staff1}', 'foysal@bishwasagro.com'),
+    ('${staff2}', 'rafiq@bishwasagro.com'),
     ('${customer}', 'sumaiya@example.com')
   on conflict (id) do nothing;
 `);
@@ -61,8 +61,8 @@ await db.exec(`
    correctly returned "forbidden" — the functions were right, the test was not. */
 await db.exec(`
   insert into public.profiles (id, full_name, email, role) values
-    ('${staff1}', 'ফয়সাল', 'foysal@biswasagro.com', 'staff'),
-    ('${staff2}', 'রফিক', 'rafiq@biswasagro.com', 'manager'),
+    ('${staff1}', 'ফয়সাল', 'foysal@bishwasagro.com', 'staff'),
+    ('${staff2}', 'রফিক', 'rafiq@bishwasagro.com', 'manager'),
     ('${customer}', 'সুমাইয়া', 'sumaiya@example.com', 'customer')
   on conflict (id) do update
     set full_name = excluded.full_name,
