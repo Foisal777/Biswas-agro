@@ -2,286 +2,296 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowRight, CalendarClock, ChevronLeft, ChevronRight, Leaf } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { ArrowRight, CalendarClock, ChevronLeft, ChevronRight, Leaf, MapPin } from "lucide-react";
 import { useLocale } from "@/lib/locale";
 import { discountPercent, money, toBn } from "@/lib/format";
 import { formatShortDate } from "@/lib/preorder-helpers";
+import { StarRating } from "@/components/ui";
 import type { CardProduct } from "@/lib/types";
 
-const AUTO_INTERVAL_MS = 4500;
+const AUTO_MS = 3800;
+const SLIDE_MS = 650;
 
-/**
- * Homepage "Pre-Order Products" carousel placed between Featured Products and
- * Shop by Category — styled as a crisp 5-column horizontal strip with auto-slide
- * rotation, warm Espresso & Terracotta accents, and pagination dots.
- */
 export function PreOrderCarousel({
   products,
   isFlaggedSet,
 }: {
   products: CardProduct[];
-  /** True when products come directly from admin/seller `is_preorder = true` flags. */
   isFlaggedSet: boolean;
 }) {
   const { t, isBn } = useLocale();
-  const [page, setPage] = useState(0);
-  const [perView, setPerView] = useState(5);
+  const [perView, setPerView] = useState(4);
+  const [index, setIndex] = useState(0);
+  const [instant, setInstant] = useState(false);
   const [paused, setPaused] = useState(false);
-  const [reduceMotion, setReduceMotion] = useState(false);
-  const touchStartX = useRef<number | null>(null);
+  const [tick, setTick] = useState(0);
+  const [rm, setRm] = useState(false);
+  const touchX = useRef<number | null>(null);
+  const wrapRef = useRef<number | null>(null);
+
+  const count = products.length;
+  const canRotate = count > 1;
 
   useEffect(() => {
-    const syncPerView = () => {
+    const sync = () => {
       const w = window.innerWidth;
-      if (w >= 1024) setPerView(5);
-      else if (w >= 640) setPerView(3);
-      else setPerView(2);
+      setPerView(w >= 1280 ? 4 : w >= 1024 ? 3 : 2);
     };
-    syncPerView();
-    window.addEventListener("resize", syncPerView);
-
+    sync();
+    window.addEventListener("resize", sync);
     const mq = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+    const onMq = (e: MediaQueryListEvent) => setRm(e.matches);
     if (mq) {
-      setReduceMotion(mq.matches);
-      const onChange = (e: MediaQueryListEvent) => setReduceMotion(e.matches);
-      mq.addEventListener?.("change", onChange);
-      return () => {
-        window.removeEventListener("resize", syncPerView);
-        mq.removeEventListener?.("change", onChange);
-      };
+      setRm(mq.matches);
+      mq.addEventListener?.("change", onMq);
     }
-    return () => window.removeEventListener("resize", syncPerView);
+    return () => {
+      window.removeEventListener("resize", sync);
+      mq?.removeEventListener?.("change", onMq);
+      if (wrapRef.current) window.clearTimeout(wrapRef.current);
+    };
   }, []);
 
-  const slides = useMemo(() => {
-    if (!products.length) return [];
-    const totalPositions = Math.max(1, Math.ceil(products.length / perView));
-    const chunks: CardProduct[][] = [];
-    for (let i = 0; i < totalPositions; i += 1) {
-      const start = i * perView;
-      const slice = products.slice(start, start + perView);
-      if (slice.length < perView && products.length > perView) {
-        // Fill the last desktop row cleanly by wrapping from the start so there are no blank slots.
-        chunks.push([...slice, ...products.slice(0, perView - slice.length)]);
-      } else {
-        chunks.push(slice);
-      }
+  const clearWrap = () => {
+    if (wrapRef.current) {
+      window.clearTimeout(wrapRef.current);
+      wrapRef.current = null;
     }
-    return chunks;
-  }, [products, perView]);
+  };
 
-  const pageCount = slides.length;
-  const safePage = pageCount > 0 ? page % pageCount : 0;
+  const snapZero = () => {
+    clearWrap();
+    wrapRef.current = window.setTimeout(
+      () => {
+        setInstant(true);
+        setIndex(0);
+        requestAnimationFrame(() => requestAnimationFrame(() => setInstant(false)));
+      },
+      rm ? 30 : SLIDE_MS + 40
+    );
+  };
+
+  const next = () => {
+    if (!canRotate) return;
+    setInstant(false);
+    setIndex((p) => {
+      if (p >= count) return 1;
+      const n = p + 1;
+      if (n === count) snapZero();
+      return n;
+    });
+    setTick((n) => n + 1);
+  };
+
+  const prev = () => {
+    if (!canRotate) return;
+    clearWrap();
+    if (index === 0) {
+      setInstant(true);
+      setIndex(count);
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          setInstant(false);
+          setIndex(count - 1);
+        })
+      );
+    } else {
+      setInstant(false);
+      setIndex((p) => Math.max(0, p - 1));
+    }
+    setTick((n) => n + 1);
+  };
 
   useEffect(() => {
-    if (page >= pageCount && pageCount > 0) setPage(0);
-  }, [page, pageCount]);
-
-  useEffect(() => {
-    if (paused || reduceMotion || pageCount <= 1) return;
+    if (!canRotate || paused) return;
     const id = window.setInterval(() => {
-      setPage((prev) => (prev + 1) % pageCount);
-    }, AUTO_INTERVAL_MS);
+      if (!document.hidden) next();
+    }, AUTO_MS);
     return () => window.clearInterval(id);
-  }, [paused, reduceMotion, pageCount]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [canRotate, paused, count, rm, tick]);
 
-  if (!products.length) return null;
+  if (!count) return null;
 
-  const viewAllHref = isFlaggedSet ? "/products?preorder=1" : "/products";
-  const currentItems = slides[safePage] ?? products.slice(0, perView);
-
-  const prev = () => setPage((p) => (p - 1 + pageCount) % pageCount);
-  const next = () => setPage((p) => (p + 1) % pageCount);
+  const track = canRotate ? [...products, ...products.slice(0, Math.min(perView, count))] : products;
+  const slots = track.length;
+  const visible = Math.min(perView, slots);
+  const activeDot = index % count;
 
   return (
-    <section
-      className="section container-x"
-      aria-labelledby="preorder-heading"
-      onMouseEnter={() => setPaused(true)}
-      onMouseLeave={() => setPaused(false)}
-      onFocusCapture={() => setPaused(true)}
-      onBlurCapture={() => setPaused(false)}
-      onTouchStart={(e) => {
-        touchStartX.current = e.touches[0]?.clientX ?? null;
-      }}
-      onTouchEnd={(e) => {
-        if (touchStartX.current === null || pageCount <= 1) return;
-        const dx = (e.changedTouches[0]?.clientX ?? touchStartX.current) - touchStartX.current;
-        touchStartX.current = null;
-        if (Math.abs(dx) > 40) {
-          if (dx < 0) next();
-          else prev();
-        }
-      }}
-    >
-      {/* Header matching the crisp underline bar + right VIEW ALL ITEMS link */}
-      <div className="mb-5 flex items-end justify-between gap-4 border-b border-neu-line/80 pb-3">
+    <section className="section container-x" aria-labelledby="preorder-heading">
+      <div className="pre-head">
         <div>
-          <h2
-            id="preorder-heading"
-            className="text-[20px] font-bold tracking-tight text-neu-ink sm:text-[24px]"
-          >
+          <h2 id="preorder-heading" className="text-[20px] font-bold tracking-tight text-neu-ink sm:text-[24px]">
             {t("প্রি-অর্ডার পণ্য", "Pre-Order Products")}
           </h2>
           <div className="mt-2 h-[3px] w-14 rounded-full bg-[#c2410c]" aria-hidden />
         </div>
-
         <div className="flex items-center gap-3">
-          {pageCount > 1 ? (
+          {canRotate ? (
             <div className="hidden items-center gap-1.5 sm:flex">
-              <button
-                type="button"
-                onClick={prev}
-                aria-label={t("আগের পণ্য", "Previous")}
-                className="grid h-8 w-8 place-items-center rounded-full border border-neu-line bg-neu-surface text-neu-ink transition hover:border-[#c2410c] hover:text-[#c2410c]"
-              >
+              <button type="button" onClick={prev} aria-label={t("আগের পণ্য", "Previous")} className="pre-arrow">
                 <ChevronLeft className="h-4 w-4" aria-hidden />
               </button>
-              <button
-                type="button"
-                onClick={next}
-                aria-label={t("পরের পণ্য", "Next")}
-                className="grid h-8 w-8 place-items-center rounded-full border border-neu-line bg-neu-surface text-neu-ink transition hover:border-[#c2410c] hover:text-[#c2410c]"
-              >
+              <button type="button" onClick={next} aria-label={t("পরের পণ্য", "Next")} className="pre-arrow">
                 <ChevronRight className="h-4 w-4" aria-hidden />
               </button>
             </div>
           ) : null}
-
           <Link
-            href={viewAllHref}
-            className="inline-flex shrink-0 items-center gap-1 text-[11.5px] font-bold uppercase tracking-wider text-[#c2410c] transition hover:text-[#9a3412] sm:text-[12.5px]"
+            href={isFlaggedSet ? "/products?preorder=1" : "/products"}
+            className="inline-flex shrink-0 items-center gap-1 text-[11.5px] font-bold uppercase tracking-wider text-[#c2410c] hover:text-[#9a3412] sm:text-[12.5px]"
           >
-            <span>{t("সব দেখুন", "VIEW ALL ITEMS")}</span>
+            <span>{t("সব দেখুন", "VIEW ALL")}</span>
             <ArrowRight className="h-3.5 w-3.5" aria-hidden />
           </Link>
         </div>
       </div>
 
-      {/* 5-column desktop / 3 tablet / 2 mobile bordered product strip */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-5">
-        {currentItems.map((product, idx) => {
-          const off = discountPercent(product.price, product.compare_price);
-          const saveAmount =
-            product.compare_price && product.compare_price > product.price
-              ? Math.round(product.compare_price - product.price)
-              : 0;
-          const badgeLabel =
-            product.preorder_note_bn?.trim() ||
-            (isBn ? "প্রি-অর্ডার" : "Pre-Order");
-
-          return (
-            <article
-              key={`${product.id}-${safePage}-${idx}`}
-              className="group relative flex h-full cursor-pointer flex-col overflow-hidden rounded-lg border border-neu-line bg-neu-surface p-2.5 transition duration-300 hover:border-[#c2410c]/55 hover:shadow-[0_10px_28px_-14px_rgba(28,25,23,0.22)] sm:p-3"
-            >
-              {/* Square image area */}
-              <div className="relative aspect-square w-full overflow-hidden rounded-md bg-neu-sunken/70">
-                {product.image ? (
-                  <Image
-                    src={product.image}
-                    alt={t(product.name_bn, product.name_en)}
-                    fill
-                    quality={70}
-                    decoding="async"
-                    sizes="(max-width: 640px) 46vw, (max-width: 1024px) 31vw, 19vw"
-                    className="object-cover transition-transform duration-500 group-hover:scale-105"
-                  />
-                ) : (
-                  <span
-                    className="grid h-full place-items-center text-neu-accent/70"
-                    role="img"
-                    aria-label={t(product.name_bn, product.name_en)}
-                  >
-                    <Leaf className="h-7 w-7" strokeWidth={1.75} aria-hidden />
-                  </span>
-                )}
-
-                {/* Top-left Pre-Order badge */}
-                <span className="pointer-events-none absolute left-2 top-2 max-w-[68%] truncate rounded bg-[#c2410c] px-2 py-0.5 text-[10px] font-bold text-white shadow-sm">
-                  {badgeLabel}
-                </span>
-
-                {/* Top-right discount stamp (Amber/Espresso, no green) */}
-                {off > 0 ? (
-                  <div className="pointer-events-none absolute right-2 top-2 flex flex-col items-end gap-1">
-                    <span className="rounded bg-[#1c1917] px-1.5 py-0.5 text-[9.5px] font-bold text-[#fbbf24]">
-                      {isBn ? `${toBn(off)}% ছাড়` : `Save ${off}%`}
-                    </span>
-                    {saveAmount > 0 ? (
-                      <span className="grid h-10 w-10 place-items-center whitespace-pre-line rounded-full bg-[#9a3412] text-center text-[8.5px] font-bold leading-tight text-white shadow-sm">
-                        {isBn ? `৳${toBn(saveAmount)}\nছাড়` : `${saveAmount}tk\nOFF`}
+      <div
+        className="-mx-1.5 overflow-x-clip py-2 sm:-mx-2"
+        onMouseEnter={() => setPaused(true)}
+        onMouseLeave={() => setPaused(false)}
+        onFocusCapture={() => setPaused(true)}
+        onBlurCapture={() => setPaused(false)}
+        onTouchStart={(e) => {
+          setPaused(true);
+          touchX.current = e.touches[0]?.clientX ?? null;
+        }}
+        onTouchEnd={(e) => {
+          if (touchX.current !== null && canRotate) {
+            const dx = (e.changedTouches[0]?.clientX ?? touchX.current) - touchX.current;
+            touchX.current = null;
+            if (Math.abs(dx) > 40) (dx < 0 ? next : prev)();
+          }
+          setPaused(false);
+        }}
+      >
+        <div
+          className="flex will-change-transform"
+          style={{
+            width: `${(slots / visible) * 100}%`,
+            transform: `translate3d(-${(index / slots) * 100}%, 0, 0)`,
+            transition: instant || rm ? "none" : `transform ${SLIDE_MS}ms cubic-bezier(0.22,1,0.36,1)`,
+          }}
+        >
+          {track.map((p, i) => {
+            const off = discountPercent(p.price, p.compare_price);
+            return (
+              <div key={`${p.id}-${i}`} className="shrink-0 px-1.5 sm:px-2" style={{ width: `${100 / slots}%` }}>
+                <article className="pc-article group">
+                  <div className="pc-media">
+                    {p.image ? (
+                      <Image
+                        src={p.image}
+                        alt={t(p.name_bn, p.name_en)}
+                        fill
+                        quality={70}
+                        decoding="async"
+                        sizes="(max-width: 1024px) 46vw, (max-width: 1280px) 31vw, 24vw"
+                        className="pc-img"
+                      />
+                    ) : (
+                      <span className="pc-empty-img" role="img" aria-label={t(p.name_bn, p.name_en)}>
+                        <Leaf className="h-6 w-6" strokeWidth={1.75} aria-hidden />
                       </span>
-                    ) : null}
+                    )}
+                    <div className="pc-badges">
+                      <div className="flex flex-col items-start gap-1.5">
+                        <span className="badge max-w-[150px] truncate bg-neu-accent text-white shadow-neu-xs">
+                          {p.preorder_note_bn?.trim() || (isBn ? "প্রি-অর্ডার" : "Pre-Order")}
+                        </span>
+                        {off > 0 ? (
+                          <span className="badge bg-amber-400 text-neu-ink shadow-neu-xs">
+                            {isBn ? `${toBn(off)}% ছাড়` : `${off}% off`}
+                          </span>
+                        ) : null}
+                      </div>
+                    </div>
                   </div>
-                ) : null}
-              </div>
-
-              {/* Body */}
-              <div className="mt-3 flex flex-1 flex-col">
-                <h3 className="line-clamp-2 min-h-[2.6em] text-[13.5px] font-semibold leading-snug text-neu-ink sm:text-[14px]">
-                  <Link href={`/products/${product.slug}`} className="card-stretch-link">
-                    {t(product.name_bn, product.name_en)}
-                  </Link>
-                </h3>
-
-                {product.preorder_available_from ? (
-                  <p className="mt-1 text-[10.5px] font-medium text-neu-muted">
-                    {t("পাওয়া যাবে: ", "Available: ")}
-                    {formatShortDate(product.preorder_available_from, isBn)}
-                  </p>
-                ) : null}
-
-                <div className="mt-auto pt-2">
-                  <div className="flex flex-wrap items-baseline gap-1.5">
-                    <span className="text-[15px] font-extrabold text-[#c2410c] sm:text-[16px]">
-                      {money(product.price, isBn)}
-                    </span>
-                    {product.compare_price && product.compare_price > product.price ? (
-                      <span className="text-[11.5px] text-neu-faint line-through">
-                        {money(product.compare_price, isBn)}
+                  <div className="pc-body">
+                    <div className="mb-1.5 flex items-center gap-1.5">
+                      <StarRating value={Number(p.rating)} size={11} />
+                      <span className="text-[10.5px] text-neu-faint">({p.review_count})</span>
+                    </div>
+                    <h3 className="line-clamp-2 text-[14.5px] font-semibold leading-snug text-neu-ink">
+                      <Link href={`/products/${p.slug}`} className="card-stretch-link">
+                        {t(p.name_bn, p.name_en)}
+                      </Link>
+                    </h3>
+                    {p.farm_source_bn ? (
+                      <p className="mt-1 flex items-center gap-1 text-[11.5px] text-neu-muted">
+                        <MapPin className="h-4 w-4 shrink-0 text-neu-accent" strokeWidth={1.75} aria-hidden />
+                        <span className="line-clamp-1">{p.farm_source_bn}</span>
+                      </p>
+                    ) : null}
+                    <div className="mt-2">
+                      <span className="badge-save inline-flex items-center gap-1">
+                        <CalendarClock className="h-3 w-3 shrink-0" aria-hidden />
+                        {p.preorder_available_from
+                          ? formatShortDate(p.preorder_available_from, isBn)
+                          : t("তারিখ বেছে প্রি-অর্ডার", "Pick date")}
                       </span>
-                    ) : null}
+                    </div>
+                    <div className="mt-auto pt-3">
+                      <div className="min-w-0 whitespace-nowrap leading-tight">
+                        <p className="text-[15.5px] font-bold text-neu-accent-strong sm:text-[17px]">
+                          {money(p.price, isBn)}
+                          <span className="ml-1 text-[11px] font-medium text-neu-faint">/{p.unit}</span>
+                        </p>
+                        {p.compare_price && p.compare_price > p.price ? (
+                          <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-neu-faint">
+                            <span className="line-through">{money(p.compare_price, isBn)}</span>
+                            <span className="badge-save">
+                              {isBn
+                                ? `সাশ্রয় ${money(p.compare_price - p.price, true)}`
+                                : `Save ${money(p.compare_price - p.price, false)}`}
+                            </span>
+                          </p>
+                        ) : null}
+                      </div>
+                      <Link href={`/products/${p.slug}?preorder=1`} className="btn-card-buy relative z-[2] mt-2.5 w-full">
+                        <CalendarClock className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                        <span>{t("প্রি-অর্ডার করুন", "Pre-Order")}</span>
+                      </Link>
+                    </div>
                   </div>
-
-                  <Link
-                    href={`/products/${product.slug}?preorder=1`}
-                    className="relative z-[2] mt-2.5 inline-flex h-9 w-full items-center justify-center gap-1.5 rounded border border-[#c2410c]/70 bg-transparent px-2 text-[12px] font-bold text-[#c2410c] transition hover:bg-[#c2410c] hover:text-white active:scale-[0.98]"
-                  >
-                    <CalendarClock className="h-3.5 w-3.5 shrink-0" aria-hidden />
-                    <span className="truncate">{t("প্রি-অর্ডার করুন", "Pre-Order")}</span>
-                  </Link>
-                </div>
+                </article>
               </div>
-            </article>
-          );
-        })}
+            );
+          })}
+        </div>
       </div>
 
-      {/* Pagination dots below matching Screenshot 2 */}
-      {pageCount > 1 ? (
-        <div
-          className="mt-5 flex items-center justify-center gap-2"
-          role="tablist"
-          aria-label={t("প্রি-অর্ডার পাতা", "Pre-order slides")}
-        >
-          {Array.from({ length: pageCount }).map((_, idx) => {
-            const active = idx === safePage;
+      {canRotate ? (
+        <div className="mt-4 flex items-center justify-center gap-2" role="tablist" aria-label={t("প্রি-অর্ডার স্লাইড", "Slides")}>
+          {products.map((p, idx) => {
+            const active = idx === activeDot;
             return (
               <button
-                key={idx}
+                key={p.id}
                 type="button"
                 role="tab"
                 aria-selected={active}
-                aria-label={t(`স্লাইড ${toBn(idx + 1)}`, `Slide ${idx + 1}`)}
-                onClick={() => setPage(idx)}
-                className={`h-2.5 rounded-full transition-all duration-300 ${
-                  active
-                    ? "w-7 bg-[#c2410c]"
-                    : "w-2.5 border border-[#c2410c]/60 bg-transparent hover:bg-[#c2410c]/20"
-                }`}
-              />
+                aria-label={`${idx + 1}`}
+                onClick={() => {
+                  clearWrap();
+                  setInstant(false);
+                  setIndex(idx);
+                  setTick((n) => n + 1);
+                }}
+                className={`pre-dot ${active ? "w-8 bg-[#c2410c]/20" : "w-2.5 border border-[#c2410c]/50"}`}
+              >
+                {active ? (
+                  <span
+                    key={`${activeDot}-${tick}-${paused ? "p" : "r"}`}
+                    className="preorder-dot-progress block h-full w-full origin-left rounded-full bg-[#c2410c]"
+                    style={{ animationDuration: `${AUTO_MS}ms`, animationPlayState: paused ? "paused" : "running" }}
+                    aria-hidden
+                  />
+                ) : null}
+              </button>
             );
           })}
         </div>

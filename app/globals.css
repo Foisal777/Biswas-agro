@@ -862,6 +862,33 @@
   }
 }
 
+@keyframes preorder-dot-fill {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.preorder-dot-progress {
+  animation-name: preorder-dot-fill;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+
+.pre-head {
+  @apply mb-5 flex items-end justify-between gap-4 border-b border-neu-line/80 pb-3;
+}
+
+.pre-arrow {
+  @apply grid h-8 w-8 place-items-center rounded-full border border-neu-line bg-neu-surface text-neu-ink transition hover:border-[#c2410c] hover:text-[#c2410c];
+}
+
+.pre-dot {
+  @apply relative h-2.5 overflow-hidden rounded-full transition-all duration-300;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
