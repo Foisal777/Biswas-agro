@@ -45,6 +45,7 @@ const PreOrderCarousel = dynamicImport(() =>
 import { absoluteUrl, jsonLdScript } from "@/lib/seo";
 import { HeroSlider } from "@/components/home/hero-slider";
 import { NewsletterSignup } from "@/components/newsletter-signup";
+import { isFallbackId } from "@/lib/fallback-catalog";
 import { DemoCatalogNotice } from "@/components/demo-catalog-notice";
 import { alternatesFor } from "@/lib/seo";
 import { withSeo } from "@/lib/seo-db";
@@ -487,7 +488,12 @@ async function HomeSections() {
         </symbol>
       </svg>
       <HomeCartDelegator />
-      {catalogFallbackActive() ? <DemoCatalogNotice /> : null}
+      {catalogFallbackActive() ||
+      categories.some((c) => isFallbackId(c.id)) ||
+      featured.some((p) => isFallbackId(p.id)) ||
+      freshPicks.some((p) => isFallbackId(p.id)) ? (
+        <DemoCatalogNotice />
+      ) : null}
       {sections.map((section) => {
         const block = blocks[section.key];
         if (!block) return null;

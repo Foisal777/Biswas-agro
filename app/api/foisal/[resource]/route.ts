@@ -900,7 +900,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ resour
       const after = data as unknown as Seller;
       const beforeStatus = (before as { status?: string } | null)?.status;
       if (after?.status === "approved" && (!after.farm_id || beforeStatus !== "approved")) {
-        await ensureSellerFarm(after).catch((e) =>
+        await ensureSellerFarm(after, { activateExisting: beforeStatus !== "approved" }).catch((e) =>
           console.warn("[sellers] farm auto-create failed:", (e as Error).message)
         );
       }

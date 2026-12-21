@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
 import { catalogFallbackActive, getCategories, getProducts } from "@/lib/data";
+import { isFallbackId } from "@/lib/fallback-catalog";
 import { DemoCatalogNotice } from "@/components/demo-catalog-notice";
 import { ProductBrowser } from "@/components/shop/product-browser";
 import { alternatesFor } from "@/lib/seo";
@@ -90,7 +91,7 @@ async function ProductsBody({
 
   return (
     <>
-      {catalogFallbackActive() ? (
+      {catalogFallbackActive() || products.some((p) => isFallbackId(p.id)) ? (
         <div className="-mx-4 mb-5 sm:-mx-6 lg:-mx-8">
           <DemoCatalogNotice />
         </div>

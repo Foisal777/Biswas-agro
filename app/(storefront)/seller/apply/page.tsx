@@ -53,10 +53,16 @@ export default async function SellerApplyPage() {
           </Link>
         </div>
       ) : existing && existing.status === "rejected" ? (
-        <div className="mb-4 rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-[12.5px] text-red-200">
-          আপনার আগের আবেদন বাতিল হয়েছে
-          {existing.rejection_reason ? `: ${existing.rejection_reason}` : "."} নিচে তথ্য সংশোধন করে আবার জমা দিন।
-        </div>
+        <>
+          <div className="mb-4 rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-[12.5px] text-red-700">
+            আপনার আগের আবেদন বাতিল হয়েছে
+            {existing.rejection_reason ? `: ${existing.rejection_reason}` : "."} নিচে তথ্য সংশোধন করে আবার জমা দিন।
+          </div>
+          <SellerApplyForm
+            defaultPhone={user.phone ?? ""}
+            defaultEmail={user.email ?? ""}
+          />
+        </>
       ) : existing ? (
         <div className="card p-8 text-center">
           {existing.status === "approved" ? (

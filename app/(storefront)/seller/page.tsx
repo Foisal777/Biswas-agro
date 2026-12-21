@@ -12,9 +12,10 @@ import {
   payoutStatusLabelBn,
   orderStatusLabelBn,
 } from "@/lib/sellers";
-import { ensureSellerFarm, type SellerFarmLink } from "@/lib/seller-farm";
+import { ensureSellerFarm, listSellerFarms, type SellerFarmLink } from "@/lib/seller-farm";
 import { toBn } from "@/lib/format";
 import { Printer } from "lucide-react";
+import { SellerFarmManager } from "@/components/seller/farm-manager";
 import { SellerProductManager } from "@/components/seller/product-manager";
 import { StoreBranding } from "@/components/seller/store-branding";
 
@@ -37,6 +38,10 @@ export default async function SellerDashboard() {
   // is idempotent: once linked it is a single primary-key read.
   const farm: SellerFarmLink | null =
     seller.status === "approved" ? await ensureSellerFarm(seller).catch(() => null) : null;
+  const farms = await listSellerFarms({
+    user_id: seller.user_id,
+    farm_id: farm?.id ?? seller.farm_id,
+  }).catch(() => []);
 
   const client = db();
   const [{ data: products }, { data: subs }, { data: payouts }, { data: categories }] = await Promise.all([
@@ -186,6 +191,9 @@ export default async function SellerDashboard() {
           <SellerProductManager
             initial={productRows}
             categories={(categories ?? []).map((c) => ({ id: c.id, name_bn: c.name_bn }))}
+            farms={farms}
+            defaultFarmId={farm?.id ?? seller.farm_id}
+            sellerName={seller.name_bn}
             canAdd={seller.status === "approved"}
           />
         </section>
@@ -263,33 +271,14 @@ export default async function SellerDashboard() {
             )}
           </div>
 
-          <div className="rounded-xl border border-mint/20 bg-leaf-900/20 p-4">
-            <p className="text-[12.5px] font-bold text-neu-ink">আপনার খামার</p>
-            {farm ? (
-              <>
-                <p className="mt-1 text-[12px] font-semibold text-mint">{farm.name_bn}</p>
-                <p className="mt-0.5 text-[11px] leading-relaxed text-sand-100/70">
-                  অনুমোদনের সাথে সাথে "আমাদের খামার"-এ স্বয়ংক্রিয়ভাবে যুক্ত হয়েছে। উপরের "স্টোরের লোগো ও
-                  ব্যানার" থেকে দেওয়া ছবি এখানেও দেখা যাবে।
-                </p>
-                <div className="mt-3 grid gap-1.5">
-                  <Link href={`/live/farms/${farm.slug}`} className="btn-ghost btn-sm w-full">
-                    লাইভ ক্যামেরা পৃষ্ঠা →
-                  </Link>
-                  <Link href="/farm" className="btn-ghost btn-sm w-full">
-                    "আমাদের খামার" পৃষ্ঠায় দেখুন →
-                  </Link>
-                </div>
-              </>
-            ) : (
-              <p className="mt-1 text-[11px] leading-relaxed text-sand-100/70">
-                অনুমোদিত হলে আপনার খামার স্বয়ংক্রিয়ভাবে "আমাদের খামার"-এ যুক্ত হবে।
-              </p>
-            )}
-            <Link href="/seller/cameras" className="btn-primary btn-sm mt-3 w-full">
-              লাইভ ক্যামেরা রিকোয়েস্ট
-            </Link>
-          </div>
+          <SellerFarmManager
+            initial={farms}
+            defaultOwnerName={seller.name_bn}
+            defaultPhone={seller.phone}
+            defaultDivision={seller.division ?? "ঢাকা"}
+            defaultDistrict={seller.district ?? "ঢাকা"}
+            approved={seller.status === "approved"}
+          />
         </aside>
       </div>
     </div>

@@ -63,7 +63,7 @@ export default async function AdminFarmsPage() {
         { key: "owner_name_bn", label: "খামারি", format: "text" },
         { key: "owner_phone", label: "ফোন", format: "text" },
         { key: "established_year", label: "শুরু", format: "number" },
-        { key: "is_active", label: "স্টেটাস", format: "badge", trueLabel: "সক্রিয়", falseLabel: "বন্ধ" },
+        { key: "is_active", label: "স্টেটাস", format: "badge", trueLabel: "সক্রিয়", falseLabel: "যাচাই / বন্ধ" },
       ]}
       fields={[
         { name: "name_bn", label: "বাংলা নাম", type: "text", required: true, colSpan: 2 },

@@ -154,19 +154,16 @@ async function safeOutcome<T>(
 
 /* ------------------------------------------------------- fallback catalogue
  * A fresh deploy with no Supabase env vars, an unseeded database, RLS denying
- * reads, or a Supabase outage must NEVER render a blank shop (the reported
- * "deploy er por product load hocche na"). When a catalogue read fails or
- * returns zero rows, lib/fallback-catalog.ts seed rows are served instead and
- * `fallbackServed` flips so pages can show a discreet demo-catalogue notice.
- * Real database rows always win the moment they exist. */
-let fallbackServed = false;
-
+ * reads, or a Supabase outage must NEVER render a blank shop. Callers inspect
+ * whether the rows they actually received carry `fallback-*` ids (via
+ * `isFallbackId`) instead of relying on a process-global latch — a single
+ * earlier empty read on a warm serverless container used to keep the demo
+ * banner stuck on even after real products were added. */
 export function catalogFallbackActive(): boolean {
-  return fallbackServed || !isDbConfigured();
+  return !isDbConfigured();
 }
 
 function serveFallback<T>(rows: T): T {
-  fallbackServed = true;
   return rows;
 }
 
@@ -441,16 +438,22 @@ export async function lookupBlogPost(slug: string): Promise<Lookup<BlogPost | nu
 }
 
 export async function getRelatedProducts(product: Product, limit = 4): Promise<Product[]> {
-  const rows = await safe(
+  if (product.id.startsWith("fallback-")) {
+    return FALLBACK_PRODUCTS.filter((p) => p.category_id === product.category_id && p.id !== product.id).slice(0, limit);
+  }
+  const outcome = await safeOutcome(
     (signal) => q.getRelatedProducts(product, limit, signal),
     [] as Product[],
     "related",
     ["related", product.id, limit]
   );
-  if (rows.length) return rows.map(normalizeProduct);
-  return serveFallback(
-    FALLBACK_PRODUCTS.filter((p) => p.category_id === product.category_id && p.id !== product.id).slice(0, limit)
-  );
+  if (outcome.value.length) return outcome.value.map(normalizeProduct);
+  if (!outcome.ok || (await dbCatalogueEmpty())) {
+    return serveFallback(
+      FALLBACK_PRODUCTS.filter((p) => p.category_id === product.category_id && p.id !== product.id).slice(0, limit)
+    );
+  }
+  return [];
 }
 
 /* ------------------------------------------------------- combos & packages */

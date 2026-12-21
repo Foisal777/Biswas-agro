@@ -4,27 +4,56 @@ import type { FarmType, Seller } from "./types";
 import { slugifyAscii, toBn } from "./format";
 
 /* ==========================================================================
-   Seller → farm onboarding
+   Seller → farm onboarding & multi-farm management
    --------------------------------------------------------------------------
    A seller's public life happens on `farms`: the "আমাদের খামার" strip (/farm),
    the live-camera directory (/live/farms) and the store page all read it, and
-   cameras hang off a farm, not a seller. Applications used to write only a
-   `sellers` row, so an approved seller had no farm — nothing to show under
-   "আমাদের খামার", and nowhere to attach the camera they requested.
+   cameras hang off a farm, not a seller.
 
-   ensureSellerFarm() is the single idempotent way to give a seller a farm:
-   linked → returned, dangling → repaired, missing → created from the data the
-   seller already submitted. Called on approval, from the seller dashboard
-   (self-heal for sellers approved before this existed) and before a camera
-   request is filed.
-
-   provisionRequestCameras() turns "ইনস্টল সম্পন্ন" on a camera request into
-   real `cameras` rows, which is the only thing the live page can show.
+   - ensureSellerFarm() idempotently links or creates the seller's primary farm
+     using every field the seller submitted on /seller/apply (owner name,
+     phone, type, upazila, address, description, established year) so admins
+     do not have to re-type farm details in /foisal/farms.
+   - listSellerFarms() returns every farm owned by this seller (primary + any
+     extra farms registered from /seller dashboard).
+   - provisionRequestCameras() turns "ইনস্টল সম্পন্ন" on a camera request into
+     real `cameras` rows.
    ========================================================================== */
 
 export type SellerFarmLink = { id: string; slug: string; name_bn: string };
 
-const FARM_COLS = "id, slug, name_bn" as const;
+export type SellerFarmRow = {
+  id: string;
+  slug: string;
+  name_bn: string;
+  name_en: string | null;
+  type: FarmType;
+  owner_name_bn: string | null;
+  owner_phone: string | null;
+  division: string;
+  district: string;
+  upazila: string | null;
+  address_bn: string | null;
+  description_bn: string | null;
+  established_year: number | null;
+  cover: string | null;
+  is_active: boolean;
+  is_premium: boolean;
+  created_at: string;
+};
+
+export type FarmSeedOverrides = {
+  name_en?: string | null;
+  type?: FarmType;
+  owner_name_bn?: string | null;
+  owner_phone?: string | null;
+  upazila?: string | null;
+  description_bn?: string | null;
+  established_year?: number | null;
+};
+
+const SELLER_FARM_COLS =
+  "id, slug, name_bn, name_en, type, owner_name_bn, owner_phone, division, district, upazila, address_bn, description_bn, established_year, cover, is_active, is_premium, created_at" as const;
 
 /** The apply form's product-type ids → the farm_type enum. Unknown → vegetables. */
 const FARM_TYPE_BY_PRODUCT: Record<string, FarmType> = {
@@ -60,6 +89,28 @@ function randomSuffix(len = 6): string {
   return Math.random().toString(36).slice(2, 2 + len);
 }
 
+/** Returns all farms owned by this seller (primary linked farm + additional farms). */
+export async function listSellerFarms(seller: Pick<Seller, "user_id" | "farm_id">): Promise<SellerFarmRow[]> {
+  if (!isDbConfigured()) return [];
+  const client = db();
+  const filters: string[] = [];
+  if (seller.user_id) filters.push(`owner_user_id.eq.${seller.user_id}`);
+  if (seller.farm_id) filters.push(`id.eq.${seller.farm_id}`);
+  if (!filters.length) return [];
+
+  const { data, error } = await client
+    .from("farms")
+    .select(SELLER_FARM_COLS)
+    .or(filters.join(","))
+    .order("created_at", { ascending: true });
+
+  if (error) {
+    console.warn("[seller-farm] listSellerFarms failed:", error.message);
+    return [];
+  }
+  return (data ?? []) as unknown as SellerFarmRow[];
+}
+
 /**
  * Make sure `seller` has a farm row and `sellers.farm_id` points at it.
  * Never throws for a missing row; a DB error propagates so the caller can
@@ -67,7 +118,7 @@ function randomSuffix(len = 6): string {
  */
 export async function ensureSellerFarm(
   seller: Seller,
-  opts: { requireApproved?: boolean } = {}
+  opts: { requireApproved?: boolean; seed?: FarmSeedOverrides; activateExisting?: boolean } = {}
 ): Promise<SellerFarmLink | null> {
   if (!isDbConfigured()) return null;
   const requireApproved = opts.requireApproved ?? true;
@@ -75,20 +126,43 @@ export async function ensureSellerFarm(
 
   const client = db();
 
-  // 1. already linked → hand it back. A DB error throws rather than falling
-  //    through to "create", which would give the seller a twin farm.
+  // 1. already linked → hand it back (optionally activating when a seller is newly approved).
   if (seller.farm_id) {
-    const { data, error } = await client.from("farms").select(FARM_COLS).eq("id", seller.farm_id).maybeSingle();
+    const { data, error } = await client
+      .from("farms")
+      .select("id, slug, name_bn, is_active")
+      .eq("id", seller.farm_id)
+      .maybeSingle();
     if (error) throw error;
-    if (data) return data as unknown as SellerFarmLink;
+    if (data) {
+      if (opts.activateExisting && seller.status === "approved" && !data.is_active) {
+        await client.from("farms").update({ is_active: true }).eq("id", data.id);
+      }
+      if (opts.seed) {
+        const patch: Partial<TablesInsert<"farms">> = {
+          name_bn: seller.name_bn,
+          division: seller.division || "ঢাকা",
+          district: seller.district || "ঢাকা",
+          address_bn: seller.farm_address_bn ?? null,
+        };
+        if (opts.seed.name_en !== undefined) patch.name_en = opts.seed.name_en || null;
+        if (opts.seed.type !== undefined) patch.type = opts.seed.type;
+        if (opts.seed.owner_name_bn !== undefined) patch.owner_name_bn = opts.seed.owner_name_bn || seller.name_bn;
+        if (opts.seed.owner_phone !== undefined) patch.owner_phone = opts.seed.owner_phone || seller.phone || null;
+        if (opts.seed.upazila !== undefined) patch.upazila = opts.seed.upazila || null;
+        if (opts.seed.description_bn !== undefined) patch.description_bn = opts.seed.description_bn || null;
+        if (opts.seed.established_year !== undefined) patch.established_year = opts.seed.established_year ?? null;
+        await client.from("farms").update(patch).eq("id", data.id);
+      }
+      return { id: data.id, slug: data.slug, name_bn: data.name_bn };
+    }
   }
 
-  // 2. a farm this user already owns (admin-created, or an earlier auto-create
-  //    whose link was lost) → relink instead of making a twin
+  // 2. a farm this user already owns → relink instead of making a twin
   if (seller.user_id) {
     const { data: owned, error } = await client
       .from("farms")
-      .select(FARM_COLS)
+      .select("id, slug, name_bn, is_active")
       .eq("owner_user_id", seller.user_id)
       .order("created_at")
       .limit(1);
@@ -96,12 +170,15 @@ export async function ensureSellerFarm(
     const first = owned?.[0];
     if (first) {
       await client.from("sellers").update({ farm_id: first.id }).eq("id", seller.id);
-      return first as unknown as SellerFarmLink;
+      if (opts.activateExisting && seller.status === "approved" && !first.is_active) {
+        await client.from("farms").update({ is_active: true }).eq("id", first.id);
+      }
+      return { id: first.id, slug: first.slug, name_bn: first.name_bn };
     }
   }
 
-  // 3. create from the application
-  const farm = await createFarmForSeller(client, seller, requireApproved);
+  // 3. create from the application (including owner details submitted by seller)
+  const farm = await createFarmForSeller(client, seller, seller.status === "approved", opts.seed);
   if (!farm) return null;
 
   const { error: linkError } = await client.from("sellers").update({ farm_id: farm.id }).eq("id", seller.id);
@@ -113,32 +190,31 @@ export async function ensureSellerFarm(
 async function createFarmForSeller(
   client: ReturnType<typeof db>,
   seller: Seller,
-  approved: boolean
+  approved: boolean,
+  seed?: FarmSeedOverrides
 ): Promise<SellerFarmLink | null> {
   const photos = Array.isArray(seller.farm_photos) ? seller.farm_photos : [];
 
-  // slug is unique — try twice with a fresh suffix before giving up
   for (let attempt = 0; attempt < 2; attempt++) {
-    const base = slugifyAscii(seller.name_bn, "farm");
+    const base = slugifyAscii(seed?.name_en || seller.name_bn, "farm");
     const payload: TablesInsert<"farms"> = {
       slug: `${base}-${randomSuffix()}`.slice(0, 60),
       name_bn: seller.name_bn,
-      name_en: null,
-      type: farmTypeFor(seller.product_types),
+      name_en: seed?.name_en || null,
+      type: seed?.type ?? farmTypeFor(seller.product_types),
       owner_user_id: seller.user_id,
-      // The seller's phone is a private application field; a public farm phone
-      // is the admin's call to publish (Farms panel).
-      owner_phone: null,
+      owner_name_bn: seed?.owner_name_bn || seller.name_bn,
+      owner_phone: seed?.owner_phone || seller.phone || null,
       division: seller.division || "ঢাকা",
       district: seller.district || "ঢাকা",
-      upazila: seller.upazila ?? null,
+      upazila: seed?.upazila ?? seller.upazila ?? null,
       address_bn: seller.farm_address_bn ?? null,
-      description_bn: `${seller.district} জেলার ${seller.name_bn} — বিশ্বাস এগ্রো মার্কেটপ্লেসের যাচাইকৃত বিক্রেতা।`,
-      // the banner the seller already uploaded from the dashboard wins
+      description_bn:
+        seed?.description_bn ||
+        `${seller.district} জেলার ${seller.name_bn} — বিশ্বাস এগ্রো মার্কেটপ্লেসের যাচাইকৃত বিক্রেতা।`,
+      established_year: seed?.established_year ?? null,
       cover: seller.banner || photos[0] || null,
       images: seller.banner ? [seller.banner, ...photos.filter((p) => p !== seller.banner)] : photos,
-      // Live the moment the seller is approved; a request-driven farm (admin
-      // installing cameras) goes live with its cameras.
       is_active: approved,
       is_premium: false,
       sort_order: 100,
@@ -146,7 +222,7 @@ async function createFarmForSeller(
 
     const { data, error } = await client.from("farms").insert(payload).select("id, slug, name_bn").single();
     if (error) {
-      if (error.code === "23505" && attempt === 0) continue; // slug taken, retry
+      if (error.code === "23505" && attempt === 0) continue;
       console.warn("[seller-farm] create failed:", error.message);
       return null;
     }
@@ -159,15 +235,12 @@ export type ProvisionResult = {
   created: number;
   farmId: string | null;
   farmSlug: string | null;
-  /** sellers.user_id of the requester — for the "your camera is live" notice */
   sellerUserId: string | null;
 };
 
 /**
  * "ইনস্টল সম্পন্ন" on a camera request → `camera_count` cameras on the farm,
  * each with a MediaMTX stream key the installer can point the camera at.
- * Only ever called on the *transition* into `installed` (see the admin CRUD
- * route), so saving the row again never duplicates cameras.
  */
 export async function provisionRequestCameras(request: {
   id: string;
@@ -187,8 +260,6 @@ export async function provisionRequestCameras(request: {
     if (sellerRow) {
       const seller = sellerRow as unknown as Seller;
       sellerUserId = seller.user_id;
-      // Installing hardware for a seller is an implicit go-ahead: give them a
-      // farm even if the status column has not caught up yet.
       const farm = await ensureSellerFarm(seller, { requireApproved: false }).catch(() => null);
       if (farm) farmId = farm.id;
     }
@@ -215,7 +286,6 @@ export async function provisionRequestCameras(request: {
     name_bn: `ক্যামেরা ${toBn(i + 1)}`,
     zone_bn: zone,
     protocol: "hls",
-    // MediaMTX path name — the installer sets the camera to push to this.
     stream_key: `${farm.slug}-cam-${i + 1}`,
     status: "online",
     is_active: true,
@@ -230,7 +300,6 @@ export async function provisionRequestCameras(request: {
     return { created: 0, farmId, farmSlug: farm.slug, sellerUserId };
   }
 
-  // A farm with live cameras is public — that is the whole point of the request.
   if (!farm.is_active) await client.from("farms").update({ is_active: true }).eq("id", farmId);
   await client.from("camera_requests").update({ farm_id: farmId }).eq("id", request.id);
 
