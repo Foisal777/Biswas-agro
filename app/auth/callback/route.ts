@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
+import type { EmailOtpType } from "@supabase/supabase-js";
 import { createServerSupabaseClient, getSessionUser } from "@/lib/supabase/server";
 import { safeNextPath } from "@/lib/session";
 import { isSupabasePublicConfigured } from "@/lib/env";
@@ -8,38 +9,91 @@ import { REF_COOKIE } from "@/lib/referral-cookie";
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-/* ==========================================================================
-   GET /auth/callback — the PKCE return address for Google and email links
-   --------------------------------------------------------------------------
-   Supabase sends the browser here with `?code=…`. The code verifier lives in
-   an httpOnly cookie, so the exchange MUST happen on the server. After it
-   succeeds the Supabase session cookies are written by @supabase/ssr and we
-   redirect to a same-site path only.
+const VALID_OTP_TYPES = new Set<EmailOtpType>([
+  "email",
+  "signup",
+  "recovery",
+  "invite",
+  "magiclink",
+  "email_change",
+]);
 
-   Failures never show a stack trace: they land on /login with
-   `error=callback_failed` and a short encoded reason.
+/* ==========================================================================
+   GET /auth/callback — return address for OAuth (PKCE) & email links
+   --------------------------------------------------------------------------
+   Supports two Supabase verification paths:
+
+   1. `?token_hash=…&type=…` (recommended for email confirmation / recovery /
+      invite / magic links). Does NOT depend on a PKCE `code-verifier` cookie,
+      so opening a link from Gmail's in-app browser, a different browser, or a
+      different device always succeeds.
+   2. `?code=…` (OAuth PKCE round-trip for Google/Facebook, plus legacy email
+      links generated with `{{ .ConfirmationURL }}`).
+
+   If a PKCE exchange fails (e.g. double-tap / reload after the first request
+   already succeeded and consumed the verifier cookie), we check whether a valid
+   session already exists before reporting failure. Error codes are short keys
+   translated into friendly Bengali on `/login` — raw SDK text never reaches
+   the UI.
    ========================================================================== */
+
+function classifyAuthError(raw: string): "pkce_missing" | "link_expired" | "callback_failed" {
+  const m = raw.toLowerCase();
+  if (m.includes("code verifier") || m.includes("pkce")) return "pkce_missing";
+  if (
+    m.includes("otp_expired") ||
+    m.includes("expired") ||
+    m.includes("invalid") ||
+    m.includes("already") ||
+    m.includes("used")
+  ) {
+    return "link_expired";
+  }
+  return "callback_failed";
+}
 
 export async function GET(req: Request) {
   const url = new URL(req.url);
   const code = url.searchParams.get("code");
-  const next = safeNextPath(url.searchParams.get("next"), "/");
+  const tokenHash = url.searchParams.get("token_hash");
+  const rawType = url.searchParams.get("type");
+  const otpType = rawType && VALID_OTP_TYPES.has(rawType as EmailOtpType)
+    ? (rawType as EmailOtpType)
+    : null;
+  const fallbackNext = otpType === "recovery" ? "/reset-password" : "/";
+  const next = safeNextPath(url.searchParams.get("next"), fallbackNext);
+  const isRecovery = otpType === "recovery" || next === "/reset-password";
 
-  const fail = (reason: string, status = 307) => {
+  const redirectTo = (path: string, clearRef = false) => {
+    const res = NextResponse.redirect(new URL(path, url.origin), 303);
+    res.headers.set("Cache-Control", "no-store, max-age=0, must-revalidate");
+    if (clearRef) res.cookies.set(REF_COOKIE, "", { path: "/", maxAge: 0 });
+    return res;
+  };
+
+  const fail = (errorKey: string, reason?: string, status = 307) => {
     const target = new URL("/login", url.origin);
-    target.searchParams.set("error", "callback_failed");
-    target.searchParams.set("reason", reason.slice(0, 180));
+    target.searchParams.set("error", errorKey);
+    if (isRecovery) target.searchParams.set("flow", "recovery");
+    if (errorKey === "callback_failed" && reason) {
+      target.searchParams.set("reason", reason.slice(0, 120));
+    }
     const res = NextResponse.redirect(target, status);
     res.headers.set("Cache-Control", "no-store, max-age=0, must-revalidate");
     return res;
   };
 
-  // The provider (or Supabase) reported a problem instead of a code.
+  // The provider (or Supabase) reported a problem instead of a code/token.
   const providerError = url.searchParams.get("error");
   if (providerError) {
+    const errorCode = url.searchParams.get("error_code") ?? "";
     const description = url.searchParams.get("error_description") ?? providerError;
-    console.error("[auth/callback] provider error:", description);
-    return fail(providerError);
+    console.error("[auth/callback] provider error:", errorCode || providerError, description);
+    if (errorCode === "otp_expired" || /expired|invalid/i.test(description)) {
+      return fail("link_expired");
+    }
+    if (providerError === "access_denied") return fail("access_denied");
+    return fail("callback_failed", providerError);
   }
 
   if (!isSupabasePublicConfigured) {
@@ -47,19 +101,47 @@ export async function GET(req: Request) {
     return fail("not_configured");
   }
 
-  if (!code) {
-    console.error("[auth/callback] no code in the request");
+  if (!code && !(tokenHash && otpType)) {
+    console.error("[auth/callback] no code or token_hash in the request");
     return fail("no_code");
   }
 
   try {
     const supabase = await createServerSupabaseClient();
-    const { data, error } = await supabase.auth.exchangeCodeForSession(code);
+    let userId: string | null = null;
+    let authErrorMessage: string | null = null;
 
-    if (error || !data.user) {
-      const message = error?.message ?? "no user returned";
-      console.error("[auth/callback] exchangeCodeForSession failed:", message);
-      return fail(message);
+    if (tokenHash && otpType) {
+      const { data, error } = await supabase.auth.verifyOtp({
+        token_hash: tokenHash,
+        type: otpType,
+      });
+      if (error || !data.user) {
+        authErrorMessage = error?.message ?? "no user returned";
+        console.error("[auth/callback] verifyOtp failed:", authErrorMessage);
+      } else {
+        userId = data.user.id;
+      }
+    } else if (code) {
+      const { data, error } = await supabase.auth.exchangeCodeForSession(code);
+      if (error || !data.user) {
+        authErrorMessage = error?.message ?? "no user returned";
+        console.error("[auth/callback] exchangeCodeForSession failed:", authErrorMessage);
+      } else {
+        userId = data.user.id;
+      }
+    }
+
+    if (!userId) {
+      /* Double-tap / browser reload / link preload: if the first request
+         already completed and set the session cookies, send the signed-in user
+         straight to their destination instead of flashing a PKCE error. */
+      const { data: existing } = await supabase.auth.getUser().catch(() => ({ data: { user: null } }));
+      if (existing?.user) {
+        return redirectTo(next, true);
+      }
+      const key = classifyAuthError(authErrorMessage ?? "");
+      return fail(key, authErrorMessage ?? undefined);
     }
 
     // Make sure the profile row exists (the DB trigger normally does this).
@@ -74,22 +156,22 @@ export async function GET(req: Request) {
       const ref = (await cookies()).get(REF_COOKIE)?.value;
       if (ref) {
         const { db } = await import("@/lib/db");
-        const code = decodeURIComponent(ref);
+        const refCode = decodeURIComponent(ref);
         // Influencer promo token first, then a normal profile code.
         const { data: viaToken } = await db().rpc("referrer_for_token", {
-          p_code: code,
-          p_user: data.user.id,
+          p_code: refCode,
+          p_user: userId,
         });
         if (viaToken) {
           await db()
             .from("profiles")
             .update({ referred_by: viaToken as string, referred_at: new Date().toISOString() })
-            .eq("id", data.user.id)
+            .eq("id", userId)
             .is("referred_by", null);
         } else {
           const { error: refError } = await db().rpc("apply_referral", {
-            p_user: data.user.id,
-            p_code: code,
+            p_user: userId,
+            p_code: refCode,
           });
           if (refError) console.warn("[auth/callback] referral not applied:", refError.message);
         }
@@ -98,14 +180,10 @@ export async function GET(req: Request) {
       console.warn("[auth/callback] referral step skipped:", (refProblem as Error).message);
     }
 
-    const res = NextResponse.redirect(new URL(next, url.origin), 303);
-    res.headers.set("Cache-Control", "no-store, max-age=0, must-revalidate");
-    // The code has been claimed; leaving it would re-claim on the next login.
-    res.cookies.set(REF_COOKIE, "", { path: "/", maxAge: 0 });
-    return res;
+    return redirectTo(next, true);
   } catch (error) {
     const message = error instanceof Error ? error.message : "unexpected error";
     console.error("[auth/callback] unexpected failure:", message);
-    return fail(message);
+    return fail(classifyAuthError(message), message);
   }
 }

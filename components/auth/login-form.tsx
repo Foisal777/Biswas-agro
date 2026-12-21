@@ -65,6 +65,7 @@ export function LoginForm({
   const nextParam = params.get("next");
   const callbackError = params.get("error");
   const callbackReason = params.get("reason");
+  const callbackFlow = params.get("flow");
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -73,8 +74,10 @@ export function LoginForm({
   const [error, setError] = useState<string | null>(null);
   const [emailError, setEmailError] = useState<string | null>(null);
 
-  /* A guard bounced us back with ?error=callback_failed&reason=… — the email
-     link or Google round-trip failed. Say so once, then let the user retry. */
+  /* A guard bounced us back with ?error=… — the email link or Google
+     round-trip failed. Translate SDK codes into plain Bengali, never dump raw
+     English PKCE internals, and strip the error query params so refreshing or
+     reopening the mobile tab does not keep repeating an old error. */
   const bounced = callbackError === "session_expired" || callbackError === "session_check_failed";
   const [canRetryPanel, setCanRetryPanel] = useState(false);
 
@@ -82,11 +85,49 @@ export function LoginForm({
     if (!callbackError) return;
 
     if (!bounced) {
-      setError(
-        callbackError === "callback_failed"
-          ? `লিংকটা আর কাজ করছে না (${callbackReason || "অজানা কারণ"})। আবার লগইন করুন অথবা নতুন লিংক নিন।`
-          : `লগইন সম্পন্ন হয়নি (${callbackReason || callbackError})। আবার চেষ্টা করুন।`
-      );
+      const reasonLower = (callbackReason ?? "").toLowerCase();
+      const isPkce =
+        callbackError === "pkce_missing" ||
+        reasonLower.includes("code verifier") ||
+        reasonLower.includes("pkce");
+      const isExpired =
+        callbackError === "link_expired" ||
+        reasonLower.includes("otp_expired") ||
+        reasonLower.includes("expired") ||
+        reasonLower.includes("already");
+
+      if (isPkce) {
+        setError(
+          callbackFlow === "recovery"
+            ? "রিসেট লিংকটি অন্য ব্রাউজার বা অ্যাপ থেকে খোলা হয়েছে। যে ব্রাউজার থেকে রিসেট চেয়েছিলেন সেখানে খুলুন, অথবা নতুন রিসেট লিংক নিন।"
+            : "অন্য ব্রাউজার বা অ্যাপ থেকে লিংক খোলায় সরাসরি লগইন করা যায়নি। ইমেইল নিশ্চিত হয়ে থাকলে নিচে ইমেইল ও পাসওয়ার্ড দিয়ে লগইন করুন, অথবা আবার গুগল দিয়ে চেষ্টা করুন।"
+        );
+      } else if (isExpired) {
+        setError("লিংকটির মেয়াদ শেষ অথবা আগেই ব্যবহার করা হয়েছে। আবার লগইন করুন অথবা নতুন লিংক নিন।");
+      } else if (callbackError === "access_denied") {
+        setError("লগইন বাতিল করা হয়েছে। চাইলে আবার চেষ্টা করুন।");
+      } else if (callbackError === "no_code") {
+        setError("লগইন লিংকটি অসম্পূর্ণ। আবার লগইন করুন অথবা নতুন লিংক নিন।");
+      } else if (callbackError === "not_configured") {
+        setError("লগইন সেবাটি এখন কনফিগার করা হয়নি। একটু পরে আবার চেষ্টা করুন।");
+      } else {
+        setError(
+          callbackError === "callback_failed"
+            ? "লিংকটি আর কাজ করছে না। নিচে ইমেইল ও পাসওয়ার্ড দিয়ে লগইন করুন অথবা নতুন লিংক নিন।"
+            : `লগইন সম্পন্ন হয়নি (${callbackReason || callbackError})। আবার চেষ্টা করুন।`
+        );
+      }
+
+      /* Drop stale error params from the address bar (keep `next`). */
+      try {
+        const clean = new URL(window.location.href);
+        clean.searchParams.delete("error");
+        clean.searchParams.delete("reason");
+        clean.searchParams.delete("flow");
+        window.history.replaceState(null, "", `${clean.pathname}${clean.search}${clean.hash}`);
+      } catch {
+        /* ignore history errors in restricted WebViews */
+      }
       return;
     }
 
@@ -150,7 +191,7 @@ export function LoginForm({
     return () => {
       cancelled = true;
     };
-  }, [callbackError, callbackReason, bounced]);
+  }, [callbackError, callbackReason, callbackFlow, bounced]);
 
   const destination = safeNextPath(nextParam, isPanel ? adminBase : "/");
 

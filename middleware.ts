@@ -212,6 +212,35 @@ export async function middleware(req: NextRequest) {
   const { pathname, search } = req.nextUrl;
   const isDev = process.env.NODE_ENV === "development";
 
+  // ── 0a. canonicalize www.bishwasagro.com → bishwasagro.com (GET/HEAD) ──
+  // Keeps PKCE & session cookies on one single origin so login never splits
+  // across www and apex. Skip /auth/* so any in-flight callback keeps reading
+  // the cookie on the host that started it.
+  const hostHeader = (req.headers.get("x-forwarded-host") ?? req.headers.get("host") ?? "")
+    .split(":")[0]
+    .toLowerCase();
+  if (
+    hostHeader === "www.bishwasagro.com" &&
+    (req.method === "GET" || req.method === "HEAD") &&
+    !pathname.startsWith("/api/") &&
+    !pathname.startsWith("/auth/")
+  ) {
+    return NextResponse.redirect(new URL(`https://bishwasagro.com${pathname}${search}`), 308);
+  }
+
+  // ── 0b. safety net: if Supabase ever bounces an auth code/token to `/`,
+  // forward it to `/auth/callback` instead of stranding it on the homepage.
+  if (
+    pathname === "/" &&
+    !req.nextUrl.searchParams.has("error") &&
+    (req.nextUrl.searchParams.has("code") ||
+      (req.nextUrl.searchParams.has("token_hash") && req.nextUrl.searchParams.has("type")))
+  ) {
+    const cb = new URL("/auth/callback", req.url);
+    cb.search = search;
+    return NextResponse.redirect(cb, 307);
+  }
+
   // ── 0. the old admin URL must look like it never existed ────────────────
   if (pathname === LEGACY_ADMIN_BASE || pathname.startsWith(`${LEGACY_ADMIN_BASE}/`)) {
     return plain404();
