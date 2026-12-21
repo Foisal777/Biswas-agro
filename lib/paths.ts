@@ -138,6 +138,7 @@ export const PANEL_PAGE_PERMISSIONS: Record<string, Permission> = {
   farms: "cams.manage",
   /* money + higher — manager and up (food-plans pricing is admin/settings.write) */
   orders: "orders.read",
+  "pre-orders": "orders.read",
   lookup: "orders.lookup",
   "food-plans": "settings.write",
   subscriptions: "subscriptions.manage",

@@ -117,7 +117,7 @@ export function SiteHeader({
              now just the page's top edge: solid backdrop, one hairline, no
              radius, no shadow. Same sticky behaviour, so nothing moves. */}
       <header
-        className="sticky top-0 z-50 border-b border-forest-900/10 bg-white/95 shadow-[0_1px_0_rgba(15,23,42,0.08)]"
+        className="sticky top-0 z-50 border-b border-forest-900/10 bg-[#faf7f2]/95 shadow-[0_1px_0_rgba(194,65,12,0.14)]"
         style={{ paddingTop: "env(safe-area-inset-top)" }}
       >
         <div className="container-x">
@@ -343,7 +343,7 @@ export function SiteHeader({
               }
             }}
             aria-label={t(`কার্ট ড্রয়ার খুলুন — ${cart.count}টি পণ্য`, `Open cart drawer — ${cart.count} items`)}
-            className={`pointer-events-auto group relative flex h-[46px] touch-pan-y items-center rounded-l-[16px] border border-r-0 border-limeleaf/35 bg-gradient-to-br from-[#1e3a8a] via-[#1e293b] to-[#0f172a] text-white shadow-[0_10px_26px_-8px_rgba(15,23,42,0.55),inset_0_1px_0_rgba(255,255,255,0.22)] transition-transform duration-300 ease-out will-change-transform hover:translate-x-0 hover:border-limeleaf/60 focus-visible:translate-x-0 active:scale-[0.98] ${
+            className={`pointer-events-auto group relative flex h-[46px] touch-pan-y items-center rounded-l-[16px] border border-r-0 border-limeleaf/35 bg-gradient-to-br from-[#292524] via-[#1c1917] to-[#141210] text-white shadow-[0_10px_26px_-8px_rgba(28,25,23,0.6),inset_0_1px_0_rgba(255,255,255,0.22)] transition-transform duration-300 ease-out will-change-transform hover:translate-x-0 hover:border-limeleaf/60 focus-visible:translate-x-0 active:scale-[0.98] ${
               cartPeek ? "translate-x-0" : "translate-x-[calc(100%-48px)]"
             } ${
               cartBurst.active
@@ -382,7 +382,7 @@ export function SiteHeader({
                 {cart.count > 0 ? (
                   <span
                     key={`cnt-${cartBurst.key}`}
-                    className={`absolute -right-2 -top-2 grid h-4 min-w-4 place-items-center rounded-full bg-limeleaf px-1 text-[9.5px] font-black leading-none text-forest-950 shadow-sm ring-[1.5px] ring-[#0f172a] ${
+                    className={`absolute -right-2 -top-2 grid h-4 min-w-4 place-items-center rounded-full bg-limeleaf px-1 text-[9.5px] font-black leading-none text-forest-950 shadow-sm ring-[1.5px] ring-[#1c1917] ${
                       cartBurst.active ? "cart-count-pop" : ""
                     }`}
                   >
@@ -391,7 +391,7 @@ export function SiteHeader({
                 ) : (
                   <span
                     aria-hidden
-                    className="absolute -right-0.5 -top-0.5 h-1.5 w-1.5 rounded-full bg-limeleaf/80 ring-1 ring-[#1e293b]"
+                    className="absolute -right-0.5 -top-0.5 h-1.5 w-1.5 rounded-full bg-limeleaf/80 ring-1 ring-[#292524]"
                   />
                 )}
               </span>

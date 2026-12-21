@@ -15,12 +15,13 @@ import { getProductSupplier, getSupplierCameras } from "@/lib/supplier";
 import { resolvePremiumState } from "@/lib/premium";
 import { getWishlistProductIds } from "@/lib/wishlist";
 import { ProductGrid } from "@/components/product-card";
-import { ReviewForm } from "@/components/review-form";
+import { ReviewFormLazy } from "@/components/shop/review-form-lazy";
 import { ReviewList } from "@/components/shop/review-list";
-import { getProductReviews } from "@/lib/reviews";
+import { getProductReviews, checkVerifiedPurchase } from "@/lib/reviews";
 import { SectionHeader, StarRating } from "@/components/ui";
 import { site } from "@/lib/site";
 import { getDeliverySettings } from "@/lib/site-settings";
+import { getPublicMethods } from "@/lib/payment-methods";
 import {
   absoluteImageUrl,
   absoluteUrl,
@@ -102,11 +103,13 @@ export default async function ProductPage({
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ rsort?: string | string[] }>;
+  searchParams: Promise<{ rsort?: string | string[]; preorder?: string | string[] }>;
 }) {
   const { slug: rawSlug } = await params;
   const slug = decodeRouteParam(rawSlug);
-  const sort = normaliseSort((await searchParams).rsort);
+  const sp = await searchParams;
+  const sort = normaliseSort(sp.rsort);
+  const openPreorder = (Array.isArray(sp.preorder) ? sp.preorder[0] : sp.preorder) === "1";
 
   /* Only a genuine "no such row" may answer 404. A failed read used to look
      identical, so one bad minute at Supabase turned every product link into
@@ -118,12 +121,13 @@ export default async function ProductPage({
   const product = found.value;
   if (!product) notFound();
 
-  const [categories, related, reviews, verified, delivery] = await Promise.all([
+  const [categories, related, reviews, verified, delivery, paymentMethods] = await Promise.all([
     getCategories(),
     getRelatedProducts(product, 4),
     getApprovedReviews(product.id, 5),
     getProductReviews(product.id, { sort: "newest", limit: 5 }).catch(() => []),
     getDeliverySettings(),
+    getPublicMethods().catch(() => []),
   ]);
 
   const category = categories.find((c) => c.id === product.category_id);
@@ -144,10 +148,20 @@ export default async function ProductPage({
 
   const canWatch = Boolean(premium?.canWatch);
 
-  // wishlist state for the heart button (guests get an empty list)
-  const savedProductIds = session
+  // wishlist state + verified-buyer review eligibility (guests get empty/false)
+  const savedProductIds: string[] = session
     ? await getWishlistProductIds(session.id).catch(() => [])
     : [];
+  const reviewAccess = session
+    ? await checkVerifiedPurchase(session.id, product.id).catch(() => ({
+        eligible: false,
+        source: null,
+        orderId: null,
+        subOrderId: null,
+        sellerId: null,
+        alreadyReviewed: false,
+      }))
+    : { eligible: false, source: null, orderId: null, subOrderId: null, sellerId: null, alreadyReviewed: false };
 
   const productImages = Array.from(
     new Set(
@@ -264,6 +278,17 @@ export default async function ProductPage({
           product={product}
           categoryName={category?.name_bn ?? "পণ্য"}
           initialSaved={savedProductIds.includes(product.id)}
+          initialOpenPreorder={openPreorder}
+          paymentMethods={paymentMethods}
+          initialCustomer={
+            session
+              ? {
+                  name: session.name ?? undefined,
+                  phone: session.phone ?? undefined,
+                  email: session.email ?? undefined,
+                }
+              : undefined
+          }
         />
 
         {/* ── supplier details + live farm footage */}
@@ -318,7 +343,42 @@ export default async function ProductPage({
             </div>
 
             <div className="space-y-4">
-              <ReviewForm productId={product.id} />
+              {!session ? (
+                <div className="card p-5 text-center sm:p-6">
+                  <h3 className="text-[15px] font-semibold">আপনার মতামত দিন</h3>
+                  <p className="mt-1 text-[12.5px] text-sand-100/70">
+                    শুধুমাত্র এই পণ্যটি ক্রয় ও গ্রহণ করা গ্রাহকরাই রেটিং ও মতামত দিতে পারবেন — লগইন করুন।
+                  </p>
+                  <Link
+                    href={`/login?next=${encodeURIComponent(`/products/${product.slug}`)}`}
+                    className="btn-primary btn-sm mx-auto mt-4"
+                  >
+                    লগইন করুন
+                  </Link>
+                </div>
+              ) : !reviewAccess.eligible ? (
+                <div className="card p-5 text-center sm:p-6">
+                  <h3 className="text-[15px] font-semibold">শুধুমাত্র যাচাইকৃত ক্রেতাদের জন্য</h3>
+                  <p className="mt-1 text-[12.5px] text-sand-100/70">
+                    এই পণ্যটি কিনে ডেলিভারি পাওয়ার পর আপনি এখানে রেটিং ও মতামত দিতে পারবেন।
+                  </p>
+                  <Link href="/account/orders" className="btn-ghost btn-sm mx-auto mt-4">
+                    আমার অর্ডার দেখুন
+                  </Link>
+                </div>
+              ) : reviewAccess.alreadyReviewed ? (
+                <div className="card p-5 text-center sm:p-6">
+                  <h3 className="text-[15px] font-semibold">ধন্যবাদ! আপনার রিভিউ সংরক্ষিত</h3>
+                  <p className="mt-1 text-[12.5px] text-sand-100/70">
+                    আপনি ইতিমধ্যে এই পণ্যের রিভিউ দিয়েছেন — &apos;আমার অর্ডার&apos; থেকে সম্পাদনা করতে পারবেন।
+                  </p>
+                  <Link href="/account/orders" className="btn-ghost btn-sm mx-auto mt-4">
+                    আমার অর্ডার
+                  </Link>
+                </div>
+              ) : (
+                <ReviewFormLazy productId={product.id} />
+              )}
 
               {reviews.length ? (
                 <div className="card p-4">

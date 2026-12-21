@@ -8,7 +8,18 @@ import { useLocale } from "@/lib/locale";
 import { useToast } from "@/lib/toast";
 import { StarRating, Spinner } from "./ui";
 
-export function ReviewForm({ productId }: { productId: string | null }) {
+export function ReviewForm({
+  productId,
+  canReview,
+  alreadyReviewed = false,
+  loginNext = "/products",
+}: {
+  productId: string | null;
+  /** When explicitly passed from the server, hides the form for non-buyers. */
+  canReview?: boolean;
+  alreadyReviewed?: boolean;
+  loginNext?: string;
+}) {
   const { t } = useLocale();
   const toast = useToast();
   const [rating, setRating] = useState(5);
@@ -55,19 +66,49 @@ export function ReviewForm({ productId }: { productId: string | null }) {
     }
   }
 
-  /* The API requires a session now (an anonymous review was untraceable and
-     unbounded). Show the login link instead of a form that would 401. */
-  if (!authLoading && !user) {
+  const gate =
+    !authLoading && !user
+      ? {
+          h: t("আপনার মতামত দিন", "Share your experience"),
+          p: t(
+            "শুধুমাত্র এই পণ্যটি ক্রয় ও গ্রহণ করা গ্রাহকরাই রেটিং ও মতামত দিতে পারবেন — লগইন করুন।",
+            "Only customers who bought and received this product can review — please log in."
+          ),
+          href: `/login?next=${encodeURIComponent(loginNext)}`,
+          cta: t("লগইন করুন", "Log in"),
+          cls: "btn-primary btn-sm mx-auto mt-4",
+        }
+      : !authLoading && user && canReview === false
+        ? {
+            h: t("শুধুমাত্র যাচাইকৃত ক্রেতাদের জন্য", "Verified buyers only"),
+            p: t(
+              "এই পণ্যটি কিনে ডেলিভারি পাওয়ার পর আপনি এখানে রেটিং ও মতামত দিতে পারবেন।",
+              "You can rate and review this product after purchasing and receiving it."
+            ),
+            href: "/account/orders",
+            cta: t("আমার অর্ডার দেখুন", "View my orders"),
+            cls: "btn-ghost btn-sm mx-auto mt-4",
+          }
+        : !authLoading && user && (alreadyReviewed || done) && productId
+          ? {
+              h: t("ধন্যবাদ! আপনার রিভিউ সংরক্ষিত", "Thanks! Your review is saved"),
+              p: t(
+                "আপনি ইতিমধ্যে এই পণ্যের রিভিউ দিয়েছেন — 'আমার অর্ডার' থেকে সম্পাদনা করতে পারবেন।",
+                "You already reviewed this product — edit it anytime from My Orders."
+              ),
+              href: "/account/orders",
+              cta: t("আমার অর্ডার", "My orders"),
+              cls: "btn-ghost btn-sm mx-auto mt-4",
+            }
+          : null;
+
+  if (gate) {
     return (
       <div className="card p-5 text-center sm:p-6">
-        <h3 className="text-[15px] font-semibold">
-          {t("আপনার মতামত দিন", "Share your experience")}
-        </h3>
-        <p className="mt-1 text-[12.5px] text-sand-100/70">
-          {t("রিভিউ দিতে লগইন করুন — এতে আপনার মতামত যাচাইযোগ্য থাকে।", "Log in to review — it keeps reviews accountable.")}
-        </p>
-        <Link href="/login?next=/products" className="btn-primary btn-sm mx-auto mt-4">
-          {t("লগইন করুন", "Log in")}
+        <h3 className="text-[15px] font-semibold">{gate.h}</h3>
+        <p className="mt-1 text-[12.5px] text-sand-100/70">{gate.p}</p>
+        <Link href={gate.href} className={gate.cls}>
+          {gate.cta}
         </Link>
       </div>
     );

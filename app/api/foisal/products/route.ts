@@ -32,6 +32,9 @@ function payload(input: ReturnType<typeof productSchema.parse>) {
     badge_bn: input.badge_bn || null,
     is_featured: input.is_featured,
     is_active: input.is_active,
+    is_preorder: input.is_preorder,
+    preorder_note_bn: input.preorder_note_bn || null,
+    preorder_available_from: input.preorder_available_from || null,
   };
 }
 

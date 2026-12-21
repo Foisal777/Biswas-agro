@@ -9,6 +9,7 @@ import {
   Award,
   BarChart3,
   BookOpen,
+  CalendarClock,
   Camera,
   CreditCard,
   FileText,
@@ -92,6 +93,7 @@ const navGroups: { title: string; items: NavItem[] }[] = [
     title: "বিক্রয়",
     items: [
       { href: adminHref("orders"), label: "অর্ডার", Icon: ShoppingCart, perm: "orders.read" },
+      { href: adminHref("pre-orders"), label: "প্রি-অর্ডার", Icon: CalendarClock, perm: "orders.read" },
       { href: adminHref("lookup"), label: "অর্ডার ও গ্রাহক সার্চ", Icon: Search, perm: "orders.lookup" },
       /* Two different things sit next to each other on purpose:
          "ফুড প্ল্যান" = what the owner SELLS (price, features, who it fits)

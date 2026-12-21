@@ -120,6 +120,9 @@ export async function POST(req: Request) {
       weight_grams: data.weight_grams ?? null,
       is_active: true,
       is_featured: false,
+      is_preorder: Boolean(data.is_preorder),
+      preorder_note_bn: data.preorder_note_bn || null,
+      preorder_available_from: data.preorder_available_from || null,
       approval_status: settings.auto_approve_products ? "approved" : "pending",
       rejection_reason: null,
     };
@@ -183,8 +186,15 @@ export async function PATCH(req: Request) {
       "stock",
       "image",
       "weight_grams",
+      "is_preorder",
     ] as const) {
       if (data[key] !== undefined) patch[key] = data[key];
+    }
+    if (data.preorder_note_bn !== undefined) {
+      patch.preorder_note_bn = data.preorder_note_bn || null;
+    }
+    if (data.preorder_available_from !== undefined) {
+      patch.preorder_available_from = data.preorder_available_from || null;
     }
     if (typeof body.is_active === "boolean") patch.is_active = body.is_active;
 

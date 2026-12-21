@@ -411,12 +411,12 @@ export function LiveChatPanel({
               <span className="relative flex h-2 w-2 shrink-0" aria-hidden>
                 <span
                   className={`absolute inline-flex h-full w-full rounded-full ${
-                    chat?.status === "closed" ? "bg-neu-faint/40" : "animate-ping bg-[#25D366]/70"
+                    chat?.status === "closed" ? "bg-neu-faint/40" : "animate-ping bg-amber-400/80"
                   }`}
                 />
                 <span
                   className={`relative inline-flex h-2 w-2 rounded-full ${
-                    chat?.status === "closed" ? "bg-neu-faint" : "bg-[#25D366]"
+                    chat?.status === "closed" ? "bg-neu-faint" : "bg-amber-500"
                   }`}
                 />
               </span>
@@ -544,7 +544,7 @@ export function LiveChatPanel({
                     }}
                     className={`flex items-center justify-center gap-1.5 rounded-xl border px-2 py-2 text-[11.5px] font-semibold transition ${
                       sentiment === "satisfied"
-                        ? "border-blue-500/40 bg-blue-50 text-blue-800"
+                        ? "border-orange-300 bg-[#fceee6] text-[#9a3412]"
                         : "border-neu-line/70 bg-neu-bg text-neu-ink hover:bg-white/60"
                     }`}
                   >

@@ -192,13 +192,13 @@ export function SignUpForm() {
   if (sent) {
     return (
       <div className="space-y-4 text-center">
-        <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-[#e6eefb] text-[#1d4ed8]">
+        <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-[#fceee6] text-[#c2410c]">
           <CheckCircle2 className="h-7 w-7" />
         </span>
         <div>
           <h2 className="text-[16px] font-bold text-[#1d2a1f]">ইমেইল দেখুন</h2>
           <p className="mt-1.5 text-[12.5px] leading-relaxed text-[#6b7866]">
-            <span className="font-semibold text-[#1e293b]">{email}</span>-এ একটি নিশ্চিতকরণ লিংক পাঠানো হয়েছে।
+            <span className="font-semibold text-[#1c1917]">{email}</span>-এ একটি নিশ্চিতকরণ লিংক পাঠানো হয়েছে।
             লিংকে ক্লিক করলেই অ্যাকাউন্ট চালু হবে।
           </p>
         </div>
@@ -327,15 +327,15 @@ export function SignUpForm() {
             type="checkbox"
             checked={accepted}
             onChange={(e) => setAccepted(e.target.checked)}
-            className="mt-0.5 h-4 w-4 rounded border-[#cbd5e1] text-[#1d4ed8] focus:ring-[#1d4ed8]"
+            className="mt-0.5 h-4 w-4 rounded border-[#d6cfc4] text-[#c2410c] focus:ring-[#c2410c]"
           />
           <span>
             আমি{" "}
-            <Link href="/policies/terms" className="font-semibold text-[#1d4ed8] hover:underline">
+            <Link href="/policies/terms" className="font-semibold text-[#c2410c] hover:underline">
               শর্তাবলী
             </Link>{" "}
             ও{" "}
-            <Link href="/policies/privacy" className="font-semibold text-[#1d4ed8] hover:underline">
+            <Link href="/policies/privacy" className="font-semibold text-[#c2410c] hover:underline">
               গোপনীয়তা নীতি
             </Link>
             -তে সম্মত।
@@ -354,7 +354,7 @@ export function SignUpForm() {
 
         <p className="pt-1 text-center text-[12.5px] text-[#6b7866]">
           আগেই অ্যাকাউন্ট আছে?{" "}
-          <Link href="/login" className="font-semibold text-[#1d4ed8] hover:underline">
+          <Link href="/login" className="font-semibold text-[#c2410c] hover:underline">
             লগইন করুন
           </Link>
         </p>

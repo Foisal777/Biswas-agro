@@ -1806,6 +1806,9 @@ export type Database = {
         review_count: number
         is_featured: boolean
         is_active: boolean
+        is_preorder: boolean
+        preorder_note_bn: string | null
+        preorder_available_from: string | null
         approval_status: Database["public"]["Enums"]["product_approval"]
         rejection_reason: string | null
         sort_order: number
@@ -1837,6 +1840,9 @@ export type Database = {
         review_count?: number
         is_featured?: boolean
         is_active?: boolean
+        is_preorder?: boolean
+        preorder_note_bn?: string | null
+        preorder_available_from?: string | null
         approval_status?: Database["public"]["Enums"]["product_approval"]
         rejection_reason?: string | null
         sort_order?: number
@@ -1868,9 +1874,114 @@ export type Database = {
         review_count?: number
         is_featured?: boolean
         is_active?: boolean
+        is_preorder?: boolean
+        preorder_note_bn?: string | null
+        preorder_available_from?: string | null
         approval_status?: Database["public"]["Enums"]["product_approval"]
         rejection_reason?: string | null
         sort_order?: number
+        created_at?: string
+        updated_at?: string
+      }
+      Relationships: []
+    }
+      pre_orders: {
+      Row: {
+        id: string
+        preorder_no: string
+        user_id: string | null
+        product_id: string | null
+        seller_id: string | null
+        product_slug: string
+        product_name_bn: string
+        product_name_en: string
+        product_image: string | null
+        unit: string
+        unit_price: number
+        quantity: number
+        total: number
+        preferred_date: string
+        preferred_day: string
+        preferred_slot: string
+        customer_name: string
+        customer_phone: string
+        customer_email: string | null
+        address: string
+        note: string | null
+        status: string
+        admin_note: string | null
+        payment_method: string
+        payment_status: string
+        payment_ref: string | null
+        payment_reject_count: number
+        payment_reject_reason: string | null
+        payment_reject_history: Json
+        created_at: string
+        updated_at: string
+      }
+      Insert: {
+        id?: string
+        preorder_no: string
+        user_id?: string | null
+        product_id?: string | null
+        seller_id?: string | null
+        product_slug: string
+        product_name_bn: string
+        product_name_en?: string
+        product_image?: string | null
+        unit?: string
+        unit_price?: number
+        quantity?: number
+        total?: number
+        preferred_date: string
+        preferred_day?: string
+        preferred_slot?: string
+        customer_name: string
+        customer_phone: string
+        customer_email?: string | null
+        address: string
+        note?: string | null
+        status?: string
+        admin_note?: string | null
+        payment_method?: string
+        payment_status?: string
+        payment_ref?: string | null
+        payment_reject_count?: number
+        payment_reject_reason?: string | null
+        payment_reject_history?: Json
+        created_at?: string
+        updated_at?: string
+      }
+      Update: {
+        id?: string
+        preorder_no?: string
+        user_id?: string | null
+        product_id?: string | null
+        seller_id?: string | null
+        product_slug?: string
+        product_name_bn?: string
+        product_name_en?: string
+        product_image?: string | null
+        unit?: string
+        unit_price?: number
+        quantity?: number
+        total?: number
+        preferred_date?: string
+        preferred_day?: string
+        preferred_slot?: string
+        customer_name?: string
+        customer_phone?: string
+        customer_email?: string | null
+        address?: string
+        note?: string | null
+        status?: string
+        admin_note?: string | null
+        payment_method?: string
+        payment_status?: string
+        payment_ref?: string | null
+        payment_reject_count?: number
+        payment_reject_reason?: string | null
+        payment_reject_history?: Json
         created_at?: string
         updated_at?: string
       }

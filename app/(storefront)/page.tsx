@@ -36,6 +36,12 @@ import { SectionBoundary } from "@/components/home/section-boundary";
 import { CategoryRails } from "@/components/home/category-rails";
 import { CategoryStrip } from "@/components/home/category-strip";
 import { HomeCartDelegator } from "@/components/home/home-cart-delegator";
+import dynamicImport from "next/dynamic";
+import { toCardProduct } from "@/lib/types";
+
+const PreOrderCarousel = dynamicImport(() =>
+  import("@/components/home/preorder-carousel").then((m) => m.PreOrderCarousel)
+);
 import { absoluteUrl, jsonLdScript } from "@/lib/seo";
 import { HeroSlider } from "@/components/home/hero-slider";
 import { NewsletterSignup } from "@/components/newsletter-signup";
@@ -230,6 +236,8 @@ async function loadHomeSections() {
     getApprovedReviews(undefined, 6),
     getVisibleSections(),
     getFaqGroups(),
+    getProducts({ preorderOnly: true, limit: 20 }),
+    getProducts({ sort: "featured", limit: 10 }),
   ] as const);
 
   const keys = [
@@ -243,6 +251,8 @@ async function loadHomeSections() {
     "reviews",
     "layout",
     "faq",
+    "preorder_flagged",
+    "preorder_fallback",
   ] as const;
 
   const failed: string[] = [];
@@ -264,6 +274,8 @@ async function loadHomeSections() {
   const reviews = value(7, [] as Awaited<ReturnType<typeof getApprovedReviews>>);
   const layout = value(8, DEFAULT_SECTIONS);
   const faqGroups = value(9, [] as Awaited<ReturnType<typeof getFaqGroups>>);
+  const preorderFlagged = value(10, [] as Awaited<ReturnType<typeof getProducts>>);
+  const preorderFallback = value(11, [] as Awaited<ReturnType<typeof getProducts>>);
 
   /* A layout read that failed is not "the owner hid every section" — it means
      we do not know the order, so the built-in order is the honest answer.
@@ -286,6 +298,9 @@ async function loadHomeSections() {
 
   logHomepage(Date.now() - started, sections.length, failed);
 
+  const hasFlaggedPreorders = preorderFlagged.value.length > 0;
+  const preorderItems = (hasFlaggedPreorders ? preorderFlagged.value : preorderFallback.value).map(toCardProduct);
+
   return {
     categories: categories.value,
     featured: featured.value,
@@ -297,6 +312,8 @@ async function loadHomeSections() {
     farmers: farmers.value,
     reviews: reviews.value,
     faqGroups: faqGroups.value,
+    preorderItems,
+    hasFlaggedPreorders,
     sections,
     failed,
   };
@@ -315,6 +332,8 @@ async function HomeSections() {
     farmers,
     reviews,
     faqGroups,
+    preorderItems,
+    hasFlaggedPreorders,
     sections,
   } = data;
 
@@ -473,10 +492,16 @@ async function HomeSections() {
         return (
           <SectionBoundary key={section.id} name={section.key}>
             {block()}
-            {/* The owner wanted the category shelves straight after আজকের বাছাই,
-                not at the bottom: a visitor meets "the best today", then the
-                shelves by kind, then the rest of the story. */}
-            {section.key === "featured_products" ? <CategoryRails /> : null}
+            {/* Pre-Order Products carousel sits directly between Featured Products
+                and Shop by Category, followed by the category shelves. */}
+            {section.key === "featured_products" ? (
+              <>
+                {preorderItems.length ? (
+                  <PreOrderCarousel products={preorderItems} isFlaggedSet={hasFlaggedPreorders} />
+                ) : null}
+                <CategoryRails />
+              </>
+            ) : null}
             {/* Every category, right under the banner, swipeable both ways. */}
             {section.key === "hero_slider" ? <CategoryStrip categories={categories} /> : null}
           </SectionBoundary>

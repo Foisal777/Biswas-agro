@@ -29,7 +29,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function ProductsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; category?: string }>;
+  searchParams: Promise<{ q?: string; category?: string; preorder?: string }>;
 }) {
   const params = await searchParams;
 
@@ -55,14 +55,26 @@ export default async function ProductsPage({
       </header>
 
       <Suspense fallback={<ProductGridFallback />}>
-        <ProductsBody q={params.q ?? ""} category={params.category ?? ""} />
+        <ProductsBody
+          q={params.q ?? ""}
+          category={params.category ?? ""}
+          preorderOnly={params.preorder === "1"}
+        />
       </Suspense>
     </div>
   );
 }
 
 /** The grid, streamed. This is the only part that reads the catalogue. */
-async function ProductsBody({ q, category }: { q: string; category: string }) {
+async function ProductsBody({
+  q,
+  category,
+  preorderOnly,
+}: {
+  q: string;
+  category: string;
+  preorderOnly: boolean;
+}) {
   const [products, categories] = await Promise.all([getProducts({}), getCategories()]);
 
   if (!products.length) {
@@ -89,6 +101,7 @@ async function ProductsBody({ q, category }: { q: string; category: string }) {
         categories={categories}
         initialQuery={q}
         initialCategory={category}
+        initialPreorderOnly={preorderOnly}
       />
     </>
   );

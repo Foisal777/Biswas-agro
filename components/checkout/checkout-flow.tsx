@@ -1449,7 +1449,7 @@ export function CheckoutFlow({
                 rel="noopener noreferrer"
                 className="chip !py-1.5 !text-[11.5px] font-semibold"
               >
-                <MessageCircle className="h-3.5 w-3.5 text-[#25D366]" />
+                <MessageCircle className="h-3.5 w-3.5 text-[#c2410c]" />
                 {t("হোয়াটসঅ্যাপ", "WhatsApp")}
               </a>
               <span className="chip !py-1.5 !text-[11.5px] text-neu-muted">
@@ -1584,7 +1584,7 @@ function CheckoutShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-dvh bg-neu-bg font-sans text-neu-ink">
       <header
-        className="sticky top-0 z-40 border-b border-forest-900/10 bg-white/95 px-3 pb-2.5 backdrop-blur-md sm:px-6"
+        className="sticky top-0 z-40 border-b border-forest-900/10 bg-[#faf7f2]/95 px-3 pb-2.5 backdrop-blur-md sm:px-6"
         style={{ paddingTop: "max(0.65rem, env(safe-area-inset-top))" }}
       >
         <div className="mx-auto flex max-w-[1180px] items-center justify-between rounded-xl border border-neu-line/70 bg-white px-4 py-2.5 shadow-sm sm:px-5">

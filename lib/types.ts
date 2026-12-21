@@ -32,6 +32,9 @@ export type Product = {
   review_count: number;
   is_featured: boolean;
   is_active: boolean;
+  is_preorder?: boolean;
+  preorder_note_bn?: string | null;
+  preorder_available_from?: string | null;
   created_at: string;
   updated_at: string | null;
 };
@@ -52,6 +55,9 @@ export type CardProduct = Pick<
   | "badge_bn"
   | "rating"
   | "review_count"
+  | "is_preorder"
+  | "preorder_note_bn"
+  | "preorder_available_from"
 >;
 
 /** Strip server-only fields before serializing product cards across RSC boundary. */
@@ -71,8 +77,48 @@ export function toCardProduct(p: Product): CardProduct {
     badge_bn: p.badge_bn,
     rating: p.rating,
     review_count: p.review_count,
+    is_preorder: Boolean(p.is_preorder),
+    preorder_note_bn: p.preorder_note_bn ?? null,
+    preorder_available_from: p.preorder_available_from ?? null,
   };
 }
+
+export type PreOrderSlot = "morning" | "afternoon" | "evening" | "any";
+export type PreOrderStatus = "pending" | "confirmed" | "preparing" | "ready" | "delivered" | "cancelled";
+
+export type PreOrder = {
+  id: string;
+  preorder_no: string;
+  user_id: string | null;
+  product_id: string | null;
+  seller_id: string | null;
+  product_slug: string;
+  product_name_bn: string;
+  product_name_en: string;
+  product_image: string | null;
+  unit: string;
+  unit_price: number;
+  quantity: number;
+  total: number;
+  preferred_date: string;
+  preferred_day: string;
+  preferred_slot: PreOrderSlot;
+  customer_name: string;
+  customer_phone: string;
+  customer_email: string | null;
+  address: string;
+  note: string | null;
+  status: PreOrderStatus;
+  admin_note: string | null;
+  payment_method: string;
+  payment_status: "pending" | "paid" | "failed" | "refunded";
+  payment_ref: string | null;
+  payment_reject_count?: number;
+  payment_reject_reason?: string | null;
+  payment_reject_history?: PaymentRejectEntry[] | null;
+  created_at: string;
+  updated_at: string;
+};
 
 export type ComboContent = { name: string; qty: string };
 

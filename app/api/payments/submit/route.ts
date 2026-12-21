@@ -9,6 +9,7 @@ import {
   tooMany,
 } from "@/lib/api";
 import { paymentSubmitSchema } from "@/lib/validation";
+import { canViewOrder } from "@/lib/order-access";
 import { notify, notifyAdmins } from "@/lib/notify";
 import { adminHref } from "@/lib/paths";
 
@@ -59,14 +60,15 @@ function trxPatternValid(pattern: string): boolean {
 }
 
 type Target = {
-  table: "orders" | "user_subscriptions";
+  table: "orders" | "user_subscriptions" | "pre_orders";
   id: string;
   ref: string | null;
   status: string;
   user_id: string | null;
-  /** subscriptions have no phone column — only orders carry one */
+  /** subscriptions have no phone column — orders and pre_orders carry one */
   customer_phone?: string | null;
   payment_method: string | null;
+  product_slug?: string | null;
 };
 
 export async function POST(req: Request) {
@@ -97,6 +99,24 @@ export async function POST(req: Request) {
         customer_phone: data.customer_phone,
         payment_method: data.payment_method,
       };
+    } else if (body.preorder_no) {
+      const { data, error } = await db()
+        .from("pre_orders")
+        .select("id, payment_status, status, user_id, customer_phone, payment_method, payment_ref, product_slug")
+        .eq("preorder_no", body.preorder_no.toUpperCase())
+        .maybeSingle();
+      if (error) throw error;
+      if (!data) return fail("এই প্রি-অর্ডার নম্বরে কোনো প্রি-অর্ডার পাওয়া যায়নি", 404);
+      target = {
+        table: "pre_orders",
+        id: data.id,
+        ref: data.payment_ref,
+        status: data.payment_status,
+        user_id: data.user_id,
+        customer_phone: data.customer_phone,
+        payment_method: data.payment_method,
+        product_slug: data.product_slug,
+      };
     } else if (body.sub_no) {
       const { data, error } = await db()
         .from("user_subscriptions")
@@ -125,7 +145,11 @@ export async function POST(req: Request) {
       }
     } else {
       const phone = body.sender_number ?? "";
-      if (!phone || normalisePhone(target.customer_phone ?? "") !== normalisePhone(phone)) {
+      const cookieOk =
+        target.table === "pre_orders" && body.preorder_no
+          ? await canViewOrder({ order_no: body.preorder_no.toUpperCase(), user_id: null }).catch(() => false)
+          : false;
+      if (!cookieOk && (!phone || normalisePhone(target.customer_phone ?? "") !== normalisePhone(phone))) {
         return fail("অর্ডারের মোবাইল নম্বর দিন", 403);
       }
     }
@@ -184,7 +208,12 @@ export async function POST(req: Request) {
        It still never marks anything paid. The TrxID is a claim, not proof; the
        admin confirms from the panel. */
     const { data: claim, error: claimError } = await db().rpc("payment_submit" as never, {
-      p_kind: target.table === "orders" ? "order" : "subscription",
+      p_kind:
+        target.table === "orders"
+          ? "order"
+          : target.table === "pre_orders"
+            ? "preorder"
+            : "subscription",
       p_target: target.id,
       p_ref: ref,
       p_user: target.user_id,
@@ -207,18 +236,34 @@ export async function POST(req: Request) {
 
     switch (result?.result) {
       case "claimed": {
-        const refNo = body.order_no?.toUpperCase() || body.sub_no?.toUpperCase() || target.id;
+        const refNo =
+          body.order_no?.toUpperCase() ||
+          body.preorder_no?.toUpperCase() ||
+          body.sub_no?.toUpperCase() ||
+          target.id;
         const amountLabel = body.amount != null ? ` · পরিমাণ: ৳${body.amount}` : "";
         const retryTag =
           result.attempts && result.attempts > 0
             ? ` (রি-সাবমিট · পূর্বের ভুল: ${result.attempts}/${result.max_attempts ?? 3})`
             : "";
+        const adminLink =
+          target.table === "orders"
+            ? adminHref("orders")
+            : target.table === "pre_orders"
+              ? adminHref("pre-orders")
+              : adminHref("premium");
+        const userLink =
+          target.table === "orders"
+            ? "/account/orders"
+            : target.table === "pre_orders"
+              ? `/products/${target.product_slug ?? ""}`
+              : "/account/premium";
         await Promise.allSettled([
           notifyAdmins({
             kind: "payment",
             title: `নতুন TrxID জমা — ${refNo}${retryTag}`,
             body: `মাধ্যম: ${target.payment_method ?? "online"}${amountLabel} · TrxID: ${result.ref ?? ref}`,
-            link: target.table === "orders" ? adminHref("orders") : adminHref("premium"),
+            link: adminLink,
           }),
           ...(target.user_id
             ? [
@@ -227,7 +272,7 @@ export async function POST(req: Request) {
                   kind: "payment",
                   title: `পেমেন্ট তথ্য জমা হয়েছে — ${refNo}`,
                   body: `TrxID: ${result.ref ?? ref} — যাচাইয়ের পর আপনাকে জানানো হবে।`,
-                  link: target.table === "orders" ? "/account/orders" : "/account/premium",
+                  link: userLink,
                 }),
               ]
             : []),

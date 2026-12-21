@@ -71,7 +71,7 @@ export function TextField({ label, hint, error, icon, trailing, id, ...rest }: T
       </label>
       <div className="relative">
         {icon ? (
-          <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#64748b] transition-colors peer-focus:text-[#1d4ed8]">
+          <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#78716c] transition-colors peer-focus:text-[#c2410c]">
             {icon}
           </span>
         ) : null}
@@ -82,7 +82,7 @@ export function TextField({ label, hint, error, icon, trailing, id, ...rest }: T
           className={`${INPUT} ${icon ? "pl-11" : ""} ${trailing ? "pr-12" : ""} ${
             error
               ? "border-[#e3a390] bg-[#fdf7f5] focus:border-[#c4633f] focus:ring-4 focus:ring-[#c4633f]/12"
-              : "border-[#d2dae6] hover:border-[#94a3b8] focus:border-[#1d4ed8] focus:bg-white focus:ring-4 focus:ring-[#1d4ed8]/15"
+              : "border-[#e2d8c9] hover:border-[#b8ab99] focus:border-[#c2410c] focus:bg-white focus:ring-4 focus:ring-[#c2410c]/15"
           }`}
           {...rest}
         />
@@ -122,7 +122,7 @@ export function PasswordField({ label, hint, icon, ...rest }: PasswordFieldProps
           onClick={() => setShown((v) => !v)}
           aria-label={shown ? "পাসওয়ার্ড লুকান" : "পাসওয়ার্ড দেখুন"}
           aria-pressed={shown}
-          className="grid h-9 w-9 place-items-center rounded-xl text-[#64748b] transition hover:bg-[#f0ece0] hover:text-[#1d2a1f]"
+          className="grid h-9 w-9 place-items-center rounded-xl text-[#78716c] transition hover:bg-[#f0ece0] hover:text-[#1d2a1f]"
         >
           {shown ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
         </button>
@@ -146,7 +146,7 @@ export function SubmitButton({
     <button
       type="submit"
       disabled={pending}
-      className="group relative mt-1 inline-flex h-12 w-full items-center justify-center gap-2 overflow-hidden rounded-2xl bg-gradient-to-b from-[#1e3a8a] to-[#0f172a] px-4 text-[14.5px] font-semibold text-white shadow-[0_10px_24px_-12px_rgba(15,23,42,.35),inset_0_1px_0_rgba(255,255,255,.18)] transition-[transform,box-shadow,filter] duration-200 hover:-translate-y-px hover:shadow-[0_16px_30px_-14px_rgba(15,23,42,.4),inset_0_1px_0_rgba(255,255,255,.22)] active:translate-y-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1d4ed8] disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0"
+      className="group relative mt-1 inline-flex h-12 w-full items-center justify-center gap-2 overflow-hidden rounded-2xl bg-gradient-to-b from-[#c2410c] to-[#9a3412] px-4 text-[14.5px] font-semibold text-white shadow-[0_10px_24px_-12px_rgba(194,65,12,.38),inset_0_1px_0_rgba(255,255,255,.18)] transition-[transform,box-shadow,filter] duration-200 hover:-translate-y-px hover:shadow-[0_16px_30px_-14px_rgba(154,52,18,.44),inset_0_1px_0_rgba(255,255,255,.22)] active:translate-y-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c2410c] disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0"
     >
       {/* sheen that sweeps on hover — one transform, no layout work */}
       <span

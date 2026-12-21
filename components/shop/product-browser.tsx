@@ -25,12 +25,14 @@ export function ProductBrowser({
   categories,
   initialCategory = "",
   initialQuery = "",
+  initialPreorderOnly = false,
   showCategoryFilter = true,
 }: {
   products: Product[];
   categories: Category[];
   initialCategory?: string;
   initialQuery?: string;
+  initialPreorderOnly?: boolean;
   showCategoryFilter?: boolean;
 }) {
   const { t } = useLocale();
@@ -39,6 +41,7 @@ export function ProductBrowser({
   const [sort, setSort] = useState<Sort>("featured");
   const [maxPrice, setMaxPrice] = useState<number>(0);
   const [inStock, setInStock] = useState(false);
+  const [preorderOnly, setPreorderOnly] = useState(initialPreorderOnly);
   const [page, setPage] = useState(1);
   const [filtersOpen, setFiltersOpen] = useState(false);
 
@@ -51,6 +54,11 @@ export function ProductBrowser({
     setCategory(initialCategory);
     setPage(1);
   }, [initialCategory]);
+
+  useEffect(() => {
+    setPreorderOnly(initialPreorderOnly);
+    setPage(1);
+  }, [initialPreorderOnly]);
 
   const priceCeiling = useMemo(
     () => Math.max(100, ...products.map((p) => Math.ceil(p.price / 100) * 100)),
@@ -76,6 +84,7 @@ export function ProductBrowser({
     }
     if (maxPrice) list = list.filter((p) => p.price <= maxPrice);
     if (inStock) list = list.filter((p) => p.stock > 0);
+    if (preorderOnly) list = list.filter((p) => Boolean(p.is_preorder));
 
     switch (sort) {
       case "price_asc":
@@ -94,7 +103,7 @@ export function ProductBrowser({
         list.sort((a, b) => Number(b.is_featured) - Number(a.is_featured));
     }
     return list;
-  }, [products, categories, category, query, maxPrice, inStock, sort]);
+  }, [products, categories, category, query, maxPrice, inStock, preorderOnly, sort]);
 
   const totalPages = Math.ceil(filtered.length / PER_PAGE);
   const visible = filtered.slice((page - 1) * PER_PAGE, page * PER_PAGE);
@@ -104,11 +113,12 @@ export function ProductBrowser({
     setQuery("");
     setMaxPrice(0);
     setInStock(false);
+    setPreorderOnly(false);
     setSort("featured");
     setPage(1);
   }
 
-  const activeFilterCount = [category, query, maxPrice && maxPrice !== priceCeiling ? "price" : "", inStock ? "stock" : ""].filter(Boolean).length;
+  const activeFilterCount = [category, query, maxPrice && maxPrice !== priceCeiling ? "price" : "", inStock ? "stock" : "", preorderOnly ? "preorder" : ""].filter(Boolean).length;
 
   const filterPanel = (
     <div className="space-y-5">
@@ -162,6 +172,16 @@ export function ProductBrowser({
           className="h-4 w-4 rounded border-white/20 bg-ink-800 accent-leaf-500"
         />
         <span className="text-[12.5px] text-sand-100/70">{t("শুধু স্টকে থাকা", "In stock only")}</span>
+      </label>
+
+      <label className="flex cursor-pointer items-center gap-2.5">
+        <input
+          type="checkbox"
+          checked={preorderOnly}
+          onChange={(e) => { setPreorderOnly(e.target.checked); setPage(1); }}
+          className="h-4 w-4 rounded border-white/20 bg-ink-800 accent-[#c2410c]"
+        />
+        <span className="text-[12.5px] text-sand-100/70">{t("শুধু প্রি-অর্ডার পণ্য", "Pre-order only")}</span>
       </label>
 
       <button onClick={reset} className="btn-ghost btn-sm w-full">

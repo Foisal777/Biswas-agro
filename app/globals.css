@@ -19,57 +19,57 @@
 :root {
   color-scheme: light;
 
-  /* ── Reference palette — "Executive Slate Navy" (2026 redesign) ───────────────
-     Crisp cool slate-white, executive navy, royal blue, and warm amber gold. The old
+  /* ── Reference palette — "Espresso & Terracotta" (2026 redesign) ───────────────
+     Warm ivory canvas, rich espresso charcoal, burnt terracotta copper, and champagne gold. The old
      grey-blue neumorphism is gone: surfaces are paper, shadows are warm,
-     and the only dark slab left is the deep slate-navy footer. */
-  --neu-bg: #f4f6f9;
+     and the only dark slab left is the rich espresso charcoal footer. */
+  --neu-bg: #faf7f2;
   --neu-surface: #ffffff;
   --neu-raised: #ffffff;
-  --neu-sunken: #e8edf4;
-  --neu-line: #d2dae6;
+  --neu-sunken: #f1ebe1;
+  --neu-line: #e2d8c9;
   --neu-highlight: #ffffff;
-  --neu-ink: #1e293b;
-  --neu-muted: #475569;
-  --neu-faint: #526071; 
-  --neu-accent: #1d4ed8;
-  --neu-accent-strong: #0f172a;
-  --neu-accent-soft: #e6eefb;
+  --neu-ink: #1c1917;
+  --neu-muted: #57534e;
+  --neu-faint: #6b645c; 
+  --neu-accent: #c2410c;
+  --neu-accent-strong: #9a3412;
+  --neu-accent-soft: #fceee6;
 
   /* ── Neumorphic elevation ──────────────────────────────────────────── */
-  --neu-shadow-raised: 10px 10px 24px rgba(15, 23, 42, 0.20), -10px -10px 24px rgba(255, 255, 255, 0.95);
-  --neu-shadow-raised-sm: 6px 6px 14px rgba(15, 23, 42, 0.18), -6px -6px 14px rgba(255, 255, 255, 0.92);
-  --neu-shadow-raised-xs: 3px 3px 8px rgba(15, 23, 42, 0.16), -3px -3px 8px rgba(255, 255, 255, 0.9);
-  --neu-inset: inset 6px 6px 12px rgba(15, 23, 42, 0.16), inset -6px -6px 12px rgba(255, 255, 255, 0.95);
-  --neu-inset-sm: inset 3px 3px 7px rgba(15, 23, 42, 0.14), inset -3px -3px 7px rgba(255, 255, 255, 0.95);
-  --neu-inset-xs: inset 2px 2px 5px rgba(15, 23, 42, 0.12), inset -2px -2px 5px rgba(255, 255, 255, 0.9);
+  --neu-shadow-raised: 10px 10px 24px rgba(28, 25, 23, 0.20), -10px -10px 24px rgba(255, 255, 255, 0.95);
+  --neu-shadow-raised-sm: 6px 6px 14px rgba(28, 25, 23, 0.18), -6px -6px 14px rgba(255, 255, 255, 0.92);
+  --neu-shadow-raised-xs: 3px 3px 8px rgba(28, 25, 23, 0.16), -3px -3px 8px rgba(255, 255, 255, 0.9);
+  --neu-inset: inset 6px 6px 12px rgba(28, 25, 23, 0.16), inset -6px -6px 12px rgba(255, 255, 255, 0.95);
+  --neu-inset-sm: inset 3px 3px 7px rgba(28, 25, 23, 0.14), inset -3px -3px 7px rgba(255, 255, 255, 0.95);
+  --neu-inset-xs: inset 2px 2px 5px rgba(28, 25, 23, 0.12), inset -2px -2px 5px rgba(255, 255, 255, 0.9);
 
   /* ── Tailwind colour channels (light neumorphic values) ────────────── */
-  --ink-950: 15 23 42;
-  --ink-900: 244 246 249;
+  --ink-950: 28 25 23;
+  --ink-900: 250 247 242;
   --ink-850: 255 255 255;
-  --ink-800: 232 237 244;
-  --ink-700: 210 218 230;
-  --ink-600: 148 163 184;
-  --ink: 30 41 59;
+  --ink-800: 241 235 225;
+  --ink-700: 226 216 201;
+  --ink-600: 184 171 153;
+  --ink: 28 25 23;
 
   --sand-50: 255 255 255;
-  --sand-100: 30 41 59;
-  --sand-200: 71 85 105;
-  --sand-300: 148 163 184;
-  --sand: 244 246 249;
+  --sand-100: 28 25 23;
+  --sand-200: 87 83 78;
+  --sand-300: 184 171 153;
+  --sand: 250 247 242;
 
-  --leaf-50: 239 246 255;
-  --leaf-100: 15 23 42;
-  --leaf-200: 30 58 138;
-  --leaf-300: 29 78 216; /* #1d4ed8 — Executive Royal Blue (>= 6:1 on light surface) */
-  --leaf-400: 59 130 246;
-  --leaf-500: 37 99 235;
-  --leaf-600: 29 78 216;
-  --leaf-700: 30 64 175;
-  --leaf-800: 30 58 138;
-  --leaf-900: 15 23 42;
-  --leaf: 29 78 216;
+  --leaf-50: 255 247 237;
+  --leaf-100: 28 25 23;
+  --leaf-200: 124 45 18;
+  --leaf-300: 194 65 12; /* #c2410c — Burnt Terracotta Copper (>= 5.1:1 on light surface) */
+  --leaf-400: 234 88 12;
+  --leaf-500: 245 158 11;
+  --leaf-600: 194 65 12;
+  --leaf-700: 154 52 18;
+  --leaf-800: 124 45 18;
+  --leaf-900: 28 25 23;
+  --leaf: 194 65 12;
 
   /* status text channels (AA on the soft surface) */
   --red-100: 192 57 43;
@@ -80,8 +80,8 @@
   --amber-200: 163 92 7;
   --amber-300: 163 92 7;
   --sky-300: 3 105 161;
-  --emerald-300: 30 64 175;
-  --emerald-400: 30 64 175;
+  --emerald-300: 154 52 18;
+  --emerald-400: 154 52 18;
 }
 
 @layer base {
@@ -100,15 +100,15 @@
        scroll on a phone. `clip` (not `hidden`) keeps `position: sticky` working. */
     overflow-x: clip;
     background-image:
-      radial-gradient(60% 45% at 50% -10%, rgba(255, 255, 255, 0.95), rgba(244, 246, 249, 0) 65%),
-      radial-gradient(45% 35% at 100% 0%, rgba(29, 78, 216, 0.05), rgba(244, 246, 249, 0) 60%),
-      radial-gradient(50% 40% at 0% 100%, rgba(15, 23, 42, 0.04), rgba(244, 246, 249, 0) 60%);
+      radial-gradient(60% 45% at 50% -10%, rgba(255, 255, 255, 0.95), rgba(250, 247, 242, 0) 65%),
+      radial-gradient(45% 35% at 100% 0%, rgba(194, 65, 12, 0.06), rgba(250, 247, 242, 0) 60%),
+      radial-gradient(50% 40% at 0% 100%, rgba(245, 158, 11, 0.06), rgba(250, 247, 242, 0) 60%);
     /* Avoid background-attachment: fixed — it forces full-viewport repaints on
        every scroll frame on mobile and laptop GPUs. */
   }
 
   ::selection {
-    background: rgba(29, 78, 216, 0.20);
+    background: rgba(194, 65, 12, 0.22);
     color: var(--neu-ink);
   }
 
@@ -263,7 +263,7 @@
     border: 1px solid var(--neu-line);
     background-color: var(--neu-surface);
     color: var(--neu-ink);
-    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+    box-shadow: 0 1px 2px rgba(28, 25, 23, 0.06);
   }
 
   /* Opt-in depth, for the rare card that really is floating (a popover menu,
@@ -375,7 +375,7 @@
 
   .btn-primary {
     @apply btn px-5 py-3 text-white;
-    background-image: linear-gradient(145deg, #1e3a8a 0%, #0f172a 100%);
+    background-image: linear-gradient(145deg, #c2410c 0%, #9a3412 100%);
     border-color: rgba(255, 255, 255, 0.24);
     box-shadow:
       7px 7px 16px rgba(163, 177, 198, 0.5),
@@ -449,7 +449,7 @@
   /* Compact dual action buttons shared by ProductCard and StaticProductCard.
      Defined once in CSS to keep homepage HTML and /products/[slug] JS lean. */
   .btn-card-cart {
-    @apply btn flex min-h-[40px] w-full items-center justify-center gap-1 rounded-xl border border-neu-accent/55 bg-white/75 px-2 py-2 text-[11.5px] font-semibold whitespace-nowrap text-neu-accent-strong transition hover:border-neu-accent hover:bg-neu-accent-soft/60 aria-disabled:opacity-75;
+    @apply btn flex min-h-[40px] w-full items-center justify-center gap-1 rounded-xl border border-neu-line bg-white px-2 py-2 text-[11.5px] font-semibold whitespace-nowrap text-neu-ink transition hover:border-neu-accent/50 hover:bg-neu-accent-soft/70 hover:text-neu-accent-strong aria-disabled:opacity-75;
   }
 
   .btn-card-buy {
@@ -461,18 +461,114 @@
   }
 
   .card-qty-stepper {
-    @apply flex min-h-[40px] w-full items-center justify-between rounded-xl p-1 text-white shadow-[0_8px_18px_-8px_rgba(15,23,42,0.45)] ring-1 ring-forest-950/15 [@media(pointer:coarse)]:min-h-[44px];
-    background-image: linear-gradient(145deg, #1e3a8a 0%, #0f172a 100%);
+    @apply flex min-h-[40px] w-full items-center justify-between rounded-xl p-1 text-white shadow-[0_8px_18px_-8px_rgba(28,25,23,0.45)] ring-1 ring-forest-950/15 [@media(pointer:coarse)]:min-h-[44px];
+    background-image: linear-gradient(145deg, #c2410c 0%, #9a3412 100%);
   }
 
   .card-qty-btn {
     @apply grid h-[30px] w-8 shrink-0 place-items-center rounded-lg bg-white/15 text-white transition hover:bg-white/25 active:scale-95 disabled:opacity-35;
   }
 
+  .card-stretch-link {
+    @apply transition-colors group-hover:text-neu-accent after:absolute after:inset-0 after:z-[1] after:content-[''];
+  }
+
+  .card-actions {
+    @apply relative z-[2] mt-2.5 flex flex-wrap gap-1.5;
+  }
+
+  .btn-preorder {
+    @apply mt-2.5 flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full border border-[#c2410c]/55 bg-[#fceee6]/65 px-4 text-[13px] font-bold text-[#9a3412] transition hover:bg-[#c2410c] hover:text-white active:scale-[0.99];
+  }
+
+  .pd-qty-btn {
+    @apply grid h-8 w-8 place-items-center rounded-full text-sand-100/70 transition hover:bg-white/10 disabled:opacity-30;
+  }
+
+  .pd-action-btn {
+    @apply min-h-[48px] flex-1 whitespace-nowrap px-3 text-[13px] sm:px-6 sm:text-sm;
+  }
+
+  .pd-meta-item {
+    @apply flex items-start gap-2;
+  }
+
+  .pd-meta-dt {
+    @apply text-[10.5px] uppercase tracking-wider text-sand-100/60;
+  }
+
+  .pd-assurance {
+    @apply flex items-center gap-2 rounded-xl border border-white/[0.06] bg-white/[0.02] px-3 py-2.5;
+  }
+
+  .pd-tab-btn {
+    @apply flex-1 rounded-full px-3 py-2 text-[12.5px] font-medium transition;
+  }
+
+  .pd-check-row {
+    @apply flex gap-2;
+  }
+
+  .pd-check-ico {
+    @apply mt-1 h-3.5 w-3.5 shrink-0 text-leaf-400;
+  }
+
+  .pd-meta-ico {
+    @apply mt-0.5 h-4 w-4 shrink-0 text-leaf-400;
+  }
+
+  .pd-gallery {
+    @apply card relative aspect-square overflow-hidden rounded-[1.75rem] sm:aspect-[4/3];
+  }
+
+  .pd-share {
+    @apply absolute right-3 top-3 grid h-9 w-9 place-items-center rounded-full bg-ink-950/70 text-white/80 backdrop-blur transition hover:bg-ink-950 hover:text-white;
+  }
+
+  .pd-thumb {
+    @apply relative h-16 w-16 shrink-0 overflow-hidden rounded-xl border-2 transition;
+  }
+
+  .pd-meta-grid {
+    @apply mt-5 grid gap-2.5 rounded-2xl border border-white/[0.07] bg-ink-850/70 p-4 sm:grid-cols-2;
+  }
+
+  .pd-tab-bar {
+    @apply flex gap-1 rounded-full border border-white/[0.07] bg-ink-850/70 p-1;
+  }
+
+  .pd-stepper {
+    @apply flex items-center gap-1 rounded-full border border-white/10 bg-ink-800 p-1;
+  }
+
+  .pc-article {
+    @apply card card-hover relative flex h-full cursor-pointer flex-col overflow-hidden;
+  }
+
+  .pc-media {
+    @apply relative aspect-[4/3] overflow-hidden rounded-t-3xl bg-neu-sunken;
+  }
+
+  .pc-img {
+    @apply object-cover transition-transform duration-500 group-hover:scale-105;
+  }
+
+  .pc-badges {
+    @apply pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-2.5;
+  }
+
+  .pc-body {
+    @apply flex flex-1 flex-col p-3.5;
+  }
+
+  .pc-empty-img {
+    @apply grid h-full place-items-center text-neu-accent/70;
+  }
+
   .btn-mint {
     @apply btn px-5 py-3;
-    color: #1e3a8a;
-    background-image: linear-gradient(145deg, #eff6ff, #e2e8f0);
+    color: #9a3412;
+    background-image: linear-gradient(145deg, #fff5ee, #fde8d8);
     border-color: rgba(255, 255, 255, 0.85);
     box-shadow: var(--neu-shadow-raised-sm), inset 0 1px 0 rgba(255, 255, 255, 0.95);
   }
@@ -489,14 +585,14 @@
     @apply btn px-5 py-3;
     color: var(--neu-accent-strong);
     background-color: rgba(255, 255, 255, 0.32);
-    border-color: rgba(29, 78, 216, 0.32);
+    border-color: rgba(194, 65, 12, 0.32);
     box-shadow: var(--neu-shadow-raised-xs);
   }
 
   @media (hover: hover) {
     .btn-outline:hover:not(:disabled) {
-      background-color: rgba(29, 78, 216, 0.08);
-      border-color: rgba(29, 78, 216, 0.5);
+      background-color: rgba(194, 65, 12, 0.08);
+      border-color: rgba(194, 65, 12, 0.5);
       transform: translateY(-1px);
     }
   }
@@ -520,8 +616,8 @@
   }
 
   .input:focus {
-    border-color: rgba(29, 78, 216, 0.55);
-    box-shadow: var(--neu-inset), 0 0 0 3px rgba(29, 78, 216, 0.12);
+    border-color: rgba(194, 65, 12, 0.55);
+    box-shadow: var(--neu-inset), 0 0 0 3px rgba(194, 65, 12, 0.12);
     outline: none;
   }
 
@@ -567,8 +663,8 @@
   }
 
   .inp:focus {
-    border-color: rgba(29, 78, 216, 0.55);
-    box-shadow: var(--neu-inset-sm), 0 0 0 3px rgba(29, 78, 216, 0.12);
+    border-color: rgba(194, 65, 12, 0.55);
+    box-shadow: var(--neu-inset-sm), 0 0 0 3px rgba(194, 65, 12, 0.12);
     outline: none;
   }
 
@@ -589,14 +685,14 @@
 
   .chip:hover {
     color: var(--neu-accent-strong);
-    border-color: rgba(29, 78, 216, 0.28);
+    border-color: rgba(194, 65, 12, 0.28);
   }
 
   .chip-active {
     color: var(--neu-accent-strong);
     background-color: var(--neu-bg);
     background-image: none;
-    border-color: rgba(29, 78, 216, 0.4);
+    border-color: rgba(194, 65, 12, 0.4);
     box-shadow: var(--neu-inset-xs);
   }
 
@@ -766,6 +862,33 @@
   }
 }
 
+@keyframes preorder-dot-fill {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.preorder-dot-progress {
+  animation-name: preorder-dot-fill;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+
+.pre-head {
+  @apply mb-5 flex items-end justify-between gap-4 border-b border-neu-line/80 pb-3;
+}
+
+.pre-arrow {
+  @apply grid h-8 w-8 place-items-center rounded-full border border-neu-line bg-neu-surface text-neu-ink transition hover:border-[#c2410c] hover:text-[#c2410c];
+}
+
+.pre-dot {
+  @apply relative h-2.5 overflow-hidden rounded-full transition-all duration-300;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -785,7 +908,7 @@
 }
 
 .admin-surface ::selection {
-  background: rgba(29, 78, 216, 0.2);
+  background: rgba(194, 65, 12, 0.2);
 }
 
 .admin-surface table th {
@@ -968,17 +1091,17 @@
 }
 [data-theme="light"] .text-leaf-50,
 [data-theme="light"] .text-leaf-100 {
-  color: #1e40af !important;
+  color: #9a3412 !important;
 }
 
 /* the darkest neutral is used for text on coloured chips */
 [data-theme="light"] .text-ink-900,
 [data-theme="light"] .text-ink-950,
 [data-theme="light"] .text-sand-50 {
-  color: #1e293b !important;
+  color: #1c1917 !important;
 }
 [data-theme="light"] .bg-sand-100 {
-  background-color: #1e293b !important;
+  background-color: #1c1917 !important;
   color: #ffffff;
 }
 
@@ -1185,13 +1308,13 @@
 /* soft halo that repeats around a status dot */
 @keyframes auth-pulse {
   0% {
-    box-shadow: 0 0 0 0 rgba(29, 78, 216, 0.35);
+    box-shadow: 0 0 0 0 rgba(194, 65, 12, 0.35);
   }
   70% {
-    box-shadow: 0 0 0 10px rgba(29, 78, 216, 0);
+    box-shadow: 0 0 0 10px rgba(194, 65, 12, 0);
   }
   100% {
-    box-shadow: 0 0 0 0 rgba(29, 78, 216, 0);
+    box-shadow: 0 0 0 0 rgba(194, 65, 12, 0);
   }
 }
 
@@ -1247,11 +1370,11 @@
   padding: 1px;
   background: conic-gradient(
     from var(--auth-angle),
-    rgba(29, 78, 216, 0.4),
-    rgba(29, 78, 216, 0) 26%,
-    rgba(29, 78, 216, 0.18) 52%,
-    rgba(29, 78, 216, 0) 78%,
-    rgba(29, 78, 216, 0.4)
+    rgba(194, 65, 12, 0.4),
+    rgba(194, 65, 12, 0) 26%,
+    rgba(194, 65, 12, 0.18) 52%,
+    rgba(194, 65, 12, 0) 78%,
+    rgba(194, 65, 12, 0.4)
   );
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   -webkit-mask-composite: xor;
@@ -1272,7 +1395,7 @@
 }
 
 .auth-shine {
-  background-image: linear-gradient(100deg, transparent 35%, rgba(29, 78, 216, 0.12) 50%, transparent 65%);
+  background-image: linear-gradient(100deg, transparent 35%, rgba(194, 65, 12, 0.12) 50%, transparent 65%);
   background-size: 220% 100%;
   animation: auth-shine 6.5s ease-in-out infinite;
 }
@@ -1287,7 +1410,7 @@
   transition: opacity 0.45s ease;
   background: radial-gradient(
     240px circle at var(--auth-mx, 50%) var(--auth-my, 0%),
-    rgba(29, 78, 216, 0.1),
+    rgba(194, 65, 12, 0.1),
     transparent 72%
   );
 }
@@ -1409,7 +1532,7 @@
 }
 
 /* ==========================================================================
-   "Executive Slate Navy" 3D system (2026 redesign) — CSS 3D only, no libraries
+   "Espresso & Terracotta" 3D system (2026 redesign) — CSS 3D only, no libraries
    --------------------------------------------------------------------------
    .tilt-scene / .tilt-card  — mouse-move tilt (see components/3d/tilt-card)
    .hero-scene / .hero-ring  — rotating produce ring + floating depth cards
@@ -1491,7 +1614,7 @@
   overflow: hidden;
   border-radius: 1.25rem;
   border: 1px solid rgba(255, 255, 255, 0.7);
-  box-shadow: 0 24px 48px -18px rgba(15, 23, 42, 0.35);
+  box-shadow: 0 24px 48px -18px rgba(28, 25, 23, 0.35);
   background: #ffffff;
 }
 .hero-float-card span {
@@ -1499,8 +1622,8 @@
   left: 0.75rem;
   bottom: 0.6rem;
   border-radius: 999px;
-  background: rgba(15, 23, 42, 0.90);
-  color: #f1f5f9;
+  background: rgba(28, 25, 23, 0.90);
+  color: #faf7f2;
   padding: 0.3rem 0.7rem;
   font-size: 11.5px;
   font-weight: 700;
@@ -1528,7 +1651,7 @@
   bottom: 6%;
   padding: 0.9rem 1rem;
   transform: translateZ(120px);
-  background: #1e3a5f;
+  background: #c2410c;
   color: #fff7ef;
   animation: hero-float 5.5s ease-in-out 0.4s infinite;
 }
@@ -1568,7 +1691,7 @@
   overflow: hidden;
   border-radius: 1.1rem;
   border: 2px solid rgba(255, 255, 255, 0.9);
-  box-shadow: 0 18px 36px -12px rgba(15, 23, 42, 0.45);
+  box-shadow: 0 18px 36px -12px rgba(28, 25, 23, 0.45);
   transform:
     rotateY(calc(var(--i) * (360deg / var(--n))))
     translateZ(300px);
@@ -1579,8 +1702,8 @@
   left: 0.6rem;
   bottom: 0.55rem;
   border-radius: 999px;
-  background: rgba(15, 23, 42, 0.90);
-  color: #f1f5f9;
+  background: rgba(28, 25, 23, 0.90);
+  color: #faf7f2;
   padding: 0.25rem 0.65rem;
   font-size: 11px;
   font-weight: 700;
@@ -1594,7 +1717,7 @@
   font-size: 11.5px;
   font-weight: 600;
   letter-spacing: 0.04em;
-  color: #475569;
+  color: #57534e;
   white-space: nowrap;
 }
 /* compact ring used inside the admin hero slider (desktop only) */
