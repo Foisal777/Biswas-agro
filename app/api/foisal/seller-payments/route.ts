@@ -1,43 +1,234 @@
+import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { canDeleteRecords, clientIp, fail, handleError, ok, requirePermission } from "@/lib/api";
+import { canDeleteRecords, clientIp, created, fail, handleError, ok, requirePermission } from "@/lib/api";
 import { recordAudit } from "@/lib/audit";
+import { notify } from "@/lib/notify";
+import { ADMIN_BASE } from "@/lib/paths";
+import { toBn } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
 
-const schema = z.object({
+const METHOD_LABEL: Record<string, string> = {
+  bkash: "bKash",
+  nagad: "Nagad",
+  bank: "ব্যাংক",
+  cash: "ক্যাশ",
+};
+
+const createPayoutSchema = z.object({
+  seller_id: z.string().uuid("সেলার নির্বাচন করুন"),
+  amount: z.coerce.number().positive("টাকার পরিমাণ ০-এর বেশি হতে হবে").max(10_000_000),
+  method: z.enum(["bkash", "nagad", "bank", "cash"]).default("bkash"),
+  reference: z.string().trim().max(120).optional().or(z.literal("")),
+  status: z.enum(["paid", "pending"]).default("paid"),
+  note: z.string().trim().max(400).optional().or(z.literal("")),
+});
+
+const updatePayoutSchema = z.object({
+  id: z.string().uuid("পেআউট আইডি দিন"),
+  status: z.enum(["paid", "pending", "failed"]),
+  reference: z.string().trim().max(120).optional().or(z.literal("")),
+  note: z.string().trim().max(400).optional().or(z.literal("")),
+});
+
+const deleteSchema = z.object({
   seller_id: z.string().uuid(),
 });
 
 type SubRow = { id: string; order_id: string; sub_no: string; seller_earning: number | string };
 type ItemRow = { price: number | string; quantity: number };
 
+function refreshPayoutPages() {
+  try {
+    revalidatePath(`${ADMIN_BASE}/seller-sales`);
+    revalidatePath("/seller");
+  } catch {
+    /* ignore outside request context */
+  }
+}
+
+/**
+ * POST /api/foisal/seller-payments — record a payout to a seller (paid or pending).
+ * Updates the seller's paidOut/payable balance immediately, writes an audit log
+ * entry, and notifies the seller in-app.
+ */
+export async function POST(req: Request) {
+  try {
+    const actor = await requirePermission("payouts.write");
+    const data = createPayoutSchema.parse(await req.json());
+    const client = db();
+
+    const { data: seller, error: sellerError } = await client
+      .from("sellers")
+      .select("id, user_id, name_bn, phone")
+      .eq("id", data.seller_id)
+      .maybeSingle();
+    if (sellerError) throw sellerError;
+    if (!seller) return fail("সেলার পাওয়া যায়নি", 404);
+
+    const amount = Math.round(data.amount * 100) / 100;
+    const nowIso = new Date().toISOString();
+
+    const { data: payout, error } = await client
+      .from("seller_payouts")
+      .insert({
+        seller_id: data.seller_id,
+        amount,
+        method: data.method,
+        reference: data.reference || null,
+        status: data.status,
+        note: data.note || null,
+        paid_at: data.status === "paid" ? nowIso : null,
+        created_by: actor.id,
+      })
+      .select("id, seller_id, amount, method, reference, status, note, paid_at, created_at")
+      .single();
+
+    if (error) throw error;
+
+    await recordAudit({
+      actor,
+      action: "create",
+      entity: "seller_payouts",
+      entityId: payout.id,
+      diff: {
+        seller: seller.name_bn,
+        amount,
+        method: data.method,
+        status: data.status,
+        reference: data.reference || null,
+      },
+      ip: clientIp(req),
+      userAgent: req.headers.get("user-agent"),
+    }).catch(() => undefined);
+
+    if (seller.user_id) {
+      const mLabel = METHOD_LABEL[data.method] ?? data.method;
+      const amtBn = `৳${toBn(Math.round(amount).toLocaleString("en-US"))}`;
+      await notify({
+        userId: seller.user_id,
+        audience: "seller",
+        kind: "payment",
+        title: data.status === "paid" ? `${amtBn} পেমেন্ট সম্পন্ন হয়েছে` : `${amtBn} পেমেন্ট প্রক্রিয়াধীন`,
+        body: [mLabel, data.reference ? `TrxID: ${data.reference}` : null, data.note || null]
+          .filter(Boolean)
+          .join(" · "),
+        link: "/seller",
+      }).catch(() => undefined);
+    }
+
+    refreshPayoutPages();
+    return created(payout);
+  } catch (error) {
+    return handleError(error);
+  }
+}
+
+/**
+ * PATCH /api/foisal/seller-payments — update a payout's status (e.g. pending → paid/failed),
+ * reference/TrxID, or note.
+ */
+export async function PATCH(req: Request) {
+  try {
+    const actor = await requirePermission("payouts.write");
+    const data = updatePayoutSchema.parse(await req.json());
+    const client = db();
+
+    const { data: existing, error: fetchError } = await client
+      .from("seller_payouts")
+      .select("id, seller_id, amount, method, status, reference, note, paid_at")
+      .eq("id", data.id)
+      .maybeSingle();
+    if (fetchError) throw fetchError;
+    if (!existing) return fail("পেআউট রেকর্ড পাওয়া যায়নি", 404);
+
+    const paidAt =
+      data.status === "paid"
+        ? existing.paid_at ?? new Date().toISOString()
+        : null;
+
+    const patch: {
+      status: string;
+      paid_at: string | null;
+      updated_at: string;
+      reference?: string | null;
+      note?: string | null;
+    } = {
+      status: data.status,
+      paid_at: paidAt,
+      updated_at: new Date().toISOString(),
+    };
+    if (data.reference !== undefined) patch.reference = data.reference || null;
+    if (data.note !== undefined) patch.note = data.note || null;
+
+    const { data: updated, error } = await client
+      .from("seller_payouts")
+      .update(patch)
+      .eq("id", data.id)
+      .select("id, seller_id, amount, method, reference, status, note, paid_at, created_at")
+      .single();
+    if (error) throw error;
+
+    await recordAudit({
+      actor,
+      action: "update",
+      entity: "seller_payouts",
+      entityId: data.id,
+      diff: {
+        from_status: existing.status,
+        to_status: data.status,
+        reference: patch.reference ?? existing.reference,
+      },
+      ip: clientIp(req),
+      userAgent: req.headers.get("user-agent"),
+    }).catch(() => undefined);
+
+    if (existing.status !== "paid" && data.status === "paid") {
+      const { data: seller } = await client
+        .from("sellers")
+        .select("user_id")
+        .eq("id", existing.seller_id)
+        .maybeSingle();
+      if (seller?.user_id) {
+        const amtBn = `৳${toBn(Math.round(Number(updated.amount)).toLocaleString("en-US"))}`;
+        const mLabel = METHOD_LABEL[updated.method ?? ""] ?? updated.method ?? "";
+        await notify({
+          userId: seller.user_id,
+          audience: "seller",
+          kind: "payment",
+          title: `${amtBn} পেমেন্ট সম্পন্ন হয়েছে`,
+          body: [mLabel, updated.reference ? `TrxID: ${updated.reference}` : null]
+            .filter(Boolean)
+            .join(" · "),
+          link: "/seller",
+        }).catch(() => undefined);
+      }
+    }
+
+    refreshPayoutPages();
+    return ok(updated);
+  } catch (error) {
+    return handleError(error);
+  }
+}
+
 /**
  * DELETE /api/foisal/seller-payments  { seller_id }
  *
- * "Reset this seller's payments": the owner asked for a way to wipe a seller's
- * payment/order history from the panel without touching the seller's products.
- *
- * What goes:      the seller's sub_orders (the rows that carry commission and
- *                 seller_earning), the order_items belonging to them, and every
- *                 seller_payouts row for that seller.
- * What stays:     the seller record, their products, farms, reviews — nothing
- *                 about the shop itself.
- *
- * The parent orders are not left lying: each affected order is re-totalled from
- * the items that are still on it, and an order that just lost its last item is
- * marked cancelled so a half-empty order never shows as a live sale.
- *
- * Destructive on purpose, so it is behind payouts.write and it is audited with
- * the exact counts it removed.
+ * "Reset this seller's payments": wipes the seller's sub_orders, order_items
+ * and seller_payouts without touching products/farms/reviews.
  */
 export async function DELETE(req: Request) {
   try {
     const actor = await requirePermission("payouts.write");
     if (!(await canDeleteRecords(actor))) {
-      return fail("সেলার পেমেন্ট রেকর্ড রিসেট করার অনুমতি নেই। রোল ও অ্যাক্সেসে 'ডিলিট অনুমতি' চালু করুন বা মেইন অ্যাডমিনের কাছে অনুরোধ পাঠান।", 403);
+      return fail(
+        "সেলার পেমেন্ট রেকর্ড রিসেট করার অনুমতি নেই। রোল ও অ্যাক্সেসে 'ডিলিট অনুমতি' চালু করুন বা মেইন অ্যাডমিনের কাছে অনুরোধ পাঠান।",
+        403
+      );
     }
-    const { seller_id } = schema.parse(await req.json());
+    const { seller_id } = deleteSchema.parse(await req.json());
 
     const client = db();
 
@@ -59,7 +250,6 @@ export async function DELETE(req: Request) {
     const subIds = subRows.map((s) => s.id);
     const affectedOrderIds = Array.from(new Set(subRows.map((s) => s.order_id)));
 
-    // ── 1. the seller's payout records ────────────────────────────────
     const { count: payoutCount, error: payoutError } = await client
       .from("seller_payouts")
       .delete()
@@ -67,7 +257,6 @@ export async function DELETE(req: Request) {
       .select("id");
     if (payoutError) throw payoutError;
 
-    // ── 2. the items that belonged to those sub-orders ────────────────
     let itemCount: number | null = 0;
     if (subIds.length) {
       const { count, error } = await client
@@ -79,7 +268,6 @@ export async function DELETE(req: Request) {
       itemCount = count ?? 0;
     }
 
-    // ── 3. the sub-orders themselves ──────────────────────────────────
     const { count: subCount, error: subDeleteError } = await client
       .from("sub_orders")
       .delete()
@@ -87,7 +275,6 @@ export async function DELETE(req: Request) {
       .select("id");
     if (subDeleteError) throw subDeleteError;
 
-    // ── 4. re-total every order that just lost a vendor ───────────────
     const retotalled: string[] = [];
     const cancelled: string[] = [];
     for (const orderId of affectedOrderIds) {
@@ -106,12 +293,10 @@ export async function DELETE(req: Request) {
       if (restError) throw restError;
 
       const remaining = (rest ?? []) as unknown as ItemRow[];
-      const subtotal = Math.round(
-        remaining.reduce((sum, i) => sum + Number(i.price ?? 0) * Number(i.quantity ?? 0), 0) * 100
-      ) / 100;
+      const subtotal =
+        Math.round(remaining.reduce((sum, i) => sum + Number(i.price ?? 0) * Number(i.quantity ?? 0), 0) * 100) / 100;
 
       if (remaining.length === 0) {
-        // Nothing left to deliver: the order cannot stay a live sale.
         await client
           .from("orders")
           .update({
@@ -152,6 +337,8 @@ export async function DELETE(req: Request) {
       ip: clientIp(req),
       userAgent: req.headers.get("user-agent"),
     }).catch(() => undefined);
+
+    refreshPayoutPages();
 
     return ok({
       seller: { id: seller.id, name_bn: seller.name_bn },

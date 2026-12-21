@@ -4,11 +4,14 @@
    The marketplace takes its commission per sub_order, so "how much did this
    seller make" lives in sub_orders, not orders. Pure aggregation, no I/O:
 
-     sold         = sub_orders delivered (products actually handed over)
-     pending      = sub_orders received / packing / shipped
-     owed         = seller_earning of delivered sub_orders
-     payable      = owed minus what has already been paid out (seller_payouts)
-     pending amt  = seller_earning still locked behind undelivered orders
+     sold            = sub_orders delivered (products actually handed over)
+     pending         = sub_orders received / packing / shipped
+     commissionTotal = platform commission kept on delivered sub_orders
+     owed            = seller_earning of delivered sub_orders
+     paidOut         = sum of seller_payouts where status = 'paid'
+     pendingPayout   = sum of seller_payouts where status = 'pending'
+     payable         = owed minus paidOut (floored at 0)
+     pendingAmount   = seller_earning still locked behind undelivered orders
 
    A cancelled sub_order is a dead row: counted nowhere, listed for the record.
    ========================================================================== */
@@ -17,7 +20,19 @@ export type SellerSalesOrder = {
   sub_no: string;
   status: string;
   subtotal: number;
+  commission: number;
   seller_earning: number;
+  created_at: string;
+};
+
+export type SellerSalesPayoutItem = {
+  id: string;
+  amount: number;
+  method: string | null;
+  reference: string | null;
+  status: string;
+  note: string | null;
+  paid_at: string | null;
   created_at: string;
 };
 
@@ -39,16 +54,21 @@ export type SellerSalesRow = {
   commission_percent: number;
   payout_method: string | null;
   payout_number: string | null;
+  bank_name: string | null;
+  bank_account: string | null;
   created_at: string;
   sold: number;
   soldAmount: number;
+  commissionTotal: number;
   pending: number;
   owed: number;
   paidOut: number;
+  pendingPayout: number;
   payable: number;
   pendingAmount: number;
   liveProducts: number;
   pendingProducts: number;
+  payouts: SellerSalesPayoutItem[];
   sub_orders: SellerSalesOrder[];
   products: SellerSalesProduct[];
 };
@@ -62,6 +82,8 @@ export type SellerSalesSeller = {
   commission_percent: number | string | null;
   payout_method: string | null;
   payout_number: string | null;
+  bank_name?: string | null;
+  bank_account?: string | null;
   created_at: string;
 };
 
@@ -75,7 +97,17 @@ export type SellerSalesSub = {
   created_at: string;
 };
 
-export type SellerSalesPayout = { seller_id: string; amount: number | string | null; status: string };
+export type SellerSalesPayout = {
+  id?: string;
+  seller_id: string;
+  amount: number | string | null;
+  method?: string | null;
+  reference?: string | null;
+  status: string;
+  note?: string | null;
+  paid_at?: string | null;
+  created_at?: string;
+};
 
 export type SellerSalesProductRow = {
   id: string;
@@ -90,10 +122,12 @@ export type SellerSalesProductRow = {
 type Agg = {
   sold: number;
   soldAmount: number;
+  commissionTotal: number;
   pending: number;
   owed: number;
   pendingAmount: number;
   paidOut: number;
+  pendingPayout: number;
 };
 
 export function buildSellerSales(
@@ -103,10 +137,20 @@ export function buildSellerSales(
   products: SellerSalesProductRow[]
 ): SellerSalesRow[] {
   const agg = new Map<string, Agg>();
+  const payoutsBySeller = new Map<string, SellerSalesPayoutItem[]>();
   const get = (id: string): Agg => {
     let a = agg.get(id);
     if (!a) {
-      a = { sold: 0, soldAmount: 0, pending: 0, owed: 0, pendingAmount: 0, paidOut: 0 };
+      a = {
+        sold: 0,
+        soldAmount: 0,
+        commissionTotal: 0,
+        pending: 0,
+        owed: 0,
+        pendingAmount: 0,
+        paidOut: 0,
+        pendingPayout: 0,
+      };
       agg.set(id, a);
     }
     return a;
@@ -119,6 +163,7 @@ export function buildSellerSales(
     if (sub.status === "delivered") {
       a.sold += 1;
       a.soldAmount += Number(sub.subtotal ?? 0);
+      a.commissionTotal += Number(sub.commission ?? 0);
       a.owed += Number(sub.seller_earning ?? 0);
     } else {
       a.pending += 1;
@@ -128,7 +173,22 @@ export function buildSellerSales(
 
   for (const p of payouts) {
     if (!p.seller_id) continue;
-    get(p.seller_id).paidOut += Number(p.amount ?? 0);
+    const amount = Number(p.amount ?? 0);
+    if (p.status === "paid") get(p.seller_id).paidOut += amount;
+    else if (p.status === "pending") get(p.seller_id).pendingPayout += amount;
+
+    const list = payoutsBySeller.get(p.seller_id) ?? [];
+    list.push({
+      id: p.id ?? `${p.seller_id}-${p.created_at ?? ""}-${list.length}`,
+      amount,
+      method: p.method ?? null,
+      reference: p.reference ?? null,
+      status: p.status,
+      note: p.note ?? null,
+      paid_at: p.paid_at ?? null,
+      created_at: p.created_at ?? "",
+    });
+    payoutsBySeller.set(p.seller_id, list);
   }
 
   const liveProducts = new Map<string, number>();
@@ -144,6 +204,9 @@ export function buildSellerSales(
 
   return sellers.map((s) => {
     const a = get(s.id);
+    const sellerPayouts = (payoutsBySeller.get(s.id) ?? []).sort((x, y) =>
+      (y.paid_at || y.created_at).localeCompare(x.paid_at || x.created_at)
+    );
     return {
       id: s.id,
       slug: s.slug,
@@ -153,24 +216,30 @@ export function buildSellerSales(
       commission_percent: Number(s.commission_percent ?? 0),
       payout_method: s.payout_method,
       payout_number: s.payout_number,
+      bank_name: s.bank_name ?? null,
+      bank_account: s.bank_account ?? null,
       created_at: s.created_at,
       sold: a.sold,
       soldAmount: a.soldAmount,
+      commissionTotal: a.commissionTotal,
       pending: a.pending,
       owed: a.owed,
       paidOut: a.paidOut,
+      pendingPayout: a.pendingPayout,
       payable: Math.max(0, a.owed - a.paidOut),
       pendingAmount: a.pendingAmount,
       liveProducts: liveProducts.get(s.id) ?? 0,
       pendingProducts: pendingProducts.get(s.id) ?? 0,
+      payouts: sellerPayouts,
       sub_orders: subs
         .filter((x) => x.seller_id === s.id && x.status !== "cancelled")
         .sort((x, y) => y.created_at.localeCompare(x.created_at))
-        .slice(0, 8)
+        .slice(0, 12)
         .map((x) => ({
           sub_no: x.sub_no,
           status: x.status,
           subtotal: Number(x.subtotal ?? 0),
+          commission: Number(x.commission ?? 0),
           seller_earning: Number(x.seller_earning ?? 0),
           created_at: x.created_at,
         })),

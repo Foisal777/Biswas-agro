@@ -68,9 +68,13 @@ export default async function SellerDashboard() {
   const gross = orders.reduce((n, o) => n + Number(o.subtotal ?? 0), 0);
   const commission = orders.reduce((n, o) => n + Number(o.commission ?? 0), 0);
   const net = orders.reduce((n, o) => n + Number(o.seller_earning ?? 0), 0);
+  const deliveredNet = orders
+    .filter((o) => o.status === "delivered")
+    .reduce((n, o) => n + Number(o.seller_earning ?? 0), 0);
   const paidOut = (payouts ?? [])
     .filter((p) => p.status === "paid")
     .reduce((n, p) => n + Number(p.amount ?? 0), 0);
+  const dueBalance = Math.max(0, deliveredNet - paidOut);
 
   // Products submitted before per-product review was removed — publish them
   // now that the seller is verified (idempotent, pending rows only).
@@ -247,7 +251,12 @@ export default async function SellerDashboard() {
           </div>
 
           <div className="card p-4">
-            <h2 className="mb-3 text-[13px] font-bold text-neu-ink">পেমেন্ট</h2>
+            <div className="mb-3 flex items-center justify-between">
+              <h2 className="text-[13px] font-bold text-neu-ink">পেমেন্ট</h2>
+              <span className={`text-[11px] font-bold ${dueBalance > 0 ? "text-leaf-700" : "text-sand-100/60"}`}>
+                পাওনা: ৳{Math.round(dueBalance)}
+              </span>
+            </div>
             {(payouts ?? []).length === 0 ? (
               <p className="text-[11.5px] leading-relaxed text-sand-100/60">
                 প্রতি সপ্তাহে অ্যাডমিন পেমেন্ট রিলিজ করেন। প্রথম পেমেন্ট অর্ডার ডেলিভারির ৭ দিন পর।
@@ -264,7 +273,9 @@ export default async function SellerDashboard() {
                     </div>
                     <p className="mt-0.5 text-[10px] text-sand-100/60">
                       {payoutStatusLabelBn[p.status]} {p.method ? `· ${p.method}` : ""}
+                      {p.reference ? ` · TrxID: ${p.reference}` : ""}
                     </p>
+                    {p.note ? <p className="mt-0.5 text-[10px] text-sand-100/55">{p.note}</p> : null}
                   </li>
                 ))}
               </ul>
