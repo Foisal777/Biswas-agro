@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import {
   Ban,
   CheckCircle2,
+  Clock,
   Copy,
   Download,
   Loader2,
@@ -20,6 +21,16 @@ import {
 import { useToast } from "@/lib/toast";
 import { BiText } from "@/components/i18n/bi-text";
 import type { AccessCodeItem } from "@/lib/access-codes";
+import {
+  ACCESS_DURATION_MAX,
+  ACCESS_DURATION_PRESETS,
+  ACCESS_DURATION_UNITS,
+  ACCESS_DURATION_UNIT_LABELS,
+  formatAccessDurationBn,
+  formatAccessDurationEn,
+  parseAccessDuration,
+  type AccessDurationUnit,
+} from "@/lib/access-duration";
 import { useAdminAccess } from "./admin-access-context";
 
 export type AccessCodeRow = AccessCodeItem;
@@ -59,6 +70,9 @@ export function CodeManager({
   const [count, setCount] = useState(20);
   const [planId, setPlanId] = useState(plans[0]?.id ?? "");
   const [validDays, setValidDays] = useState(180);
+  const [useCustomDuration, setUseCustomDuration] = useState(false);
+  const [durationValue, setDurationValue] = useState<number>(1);
+  const [durationUnit, setDurationUnit] = useState<AccessDurationUnit>("day");
   const [loading, setLoading] = useState(false);
   const [fresh, setFresh] = useState<string[]>([]);
 
@@ -152,12 +166,36 @@ export function CodeManager({
   };
 
   const generate = async () => {
+    const cleanValue = Math.floor(Number(durationValue));
+    const maxForUnit = ACCESS_DURATION_MAX[durationUnit];
+    if (useCustomDuration && (!Number.isFinite(cleanValue) || cleanValue < 1 || cleanValue > maxForUnit)) {
+      errorToast(
+        "সঠিক অ্যাক্সেস লিমিট দিন",
+        `${ACCESS_DURATION_UNIT_LABELS[durationUnit].bn}-এর জন্য ১ থেকে ${maxForUnit} পর্যন্ত সংখ্যা দিন।`
+      );
+      return;
+    }
+
     setLoading(true);
     try {
+      const payload: {
+        count: number;
+        planId?: string;
+        validDays: number;
+        accessDuration?: { value: number; unit: AccessDurationUnit };
+      } = {
+        count,
+        planId: planId || undefined,
+        validDays,
+      };
+      if (useCustomDuration) {
+        payload.accessDuration = { value: cleanValue, unit: durationUnit };
+      }
+
       const res = await fetch("/api/premium/codes", {
         method: "PUT",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ count, planId: planId || undefined, validDays }),
+        body: JSON.stringify(payload),
       });
       const json = await res.json();
 
@@ -316,16 +354,21 @@ export function CodeManager({
   };
 
   const csv = () => {
+    const customLabel = useCustomDuration
+      ? formatAccessDurationEn({ value: Math.max(1, Math.floor(Number(durationValue) || 1)), unit: durationUnit })
+      : "plan_default";
     const data = fresh.length
-      ? fresh.map((c) => `"${c}","unused","","",""`)
+      ? fresh.map((c) => `"${c}","unused","${customLabel}","","",""`)
       : rows.map((r) => {
+          const dur = parseAccessDuration(r.meta);
+          const limitLabel = dur ? formatAccessDurationEn(dur) : "plan_default";
           const users = r.redeemers
             .map((u) => `${displayUser(u)}${u.phone ? ` (${u.phone})` : u.email ? ` (${u.email})` : ""}`)
             .join("; ")
             .replace(/"/g, '""');
-          return `"${r.code}","${r.status}","${r.expires_at ?? ""}","${r.used_at ?? ""}","${users}"`;
+          return `"${r.code}","${r.status}","${limitLabel}","${r.expires_at ?? ""}","${r.used_at ?? ""}","${users}"`;
         });
-    const blob = new Blob([`code,status,expires_at,used_at,redeemers\n${data.join("\n")}`], {
+    const blob = new Blob([`code,status,access_limit,expires_at,used_at,redeemers\n${data.join("\n")}`], {
       type: "text/csv",
     });
     const url = URL.createObjectURL(blob);
@@ -395,7 +438,7 @@ export function CodeManager({
           </div>
           <div>
             <label className="label text-[11px]">
-              <BiText bn="কোডের মেয়াদ (দিন)" en="Expiry (days)" />
+              <BiText bn="কোডের মেয়াদ (দিন)" en="Code validity (days)" />
             </label>
             <input
               type="number"
@@ -407,6 +450,136 @@ export function CodeManager({
             />
           </div>
         </div>
+
+        {/* Custom access limit granted upon redemption */}
+        <div className="space-y-2.5 rounded-xl border border-neu-line/70 bg-neu-sunken/45 p-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="flex items-center gap-1.5 text-[11.5px] font-semibold text-neu-ink">
+              <Clock className="h-3.5 w-3.5 text-leaf-700" aria-hidden />
+              <BiText bn="রিডিম করলে অ্যাক্সেস লিমিট" en="Access Limit on Redeem" />
+            </span>
+            <div className="flex gap-1.5">
+              <button
+                type="button"
+                onClick={() => setUseCustomDuration(false)}
+                className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${
+                  !useCustomDuration
+                    ? "bg-leaf-600 text-white"
+                    : "border border-neu-line/80 bg-white/80 text-sand-100/75 hover:bg-white"
+                }`}
+              >
+                <BiText bn="প্ল্যান অনুযায়ী" en="Plan default" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setUseCustomDuration(true)}
+                className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${
+                  useCustomDuration
+                    ? "bg-leaf-600 text-white"
+                    : "border border-neu-line/80 bg-white/80 text-sand-100/75 hover:bg-white"
+                }`}
+              >
+                <BiText bn="কাস্টম লিমিট" en="Custom limit" />
+              </button>
+            </div>
+          </div>
+
+          {useCustomDuration ? (
+            <div className="space-y-2">
+              <div className="grid grid-cols-[1fr_1.1fr] gap-2 sm:max-w-sm">
+                <div>
+                  <label className="label text-[11px]">
+                    <BiText bn="সময় (সংখ্যা)" en="Duration" />
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={ACCESS_DURATION_MAX[durationUnit]}
+                    step={1}
+                    value={Number.isFinite(durationValue) ? durationValue : ""}
+                    onChange={(e) => {
+                      const raw = e.target.value;
+                      setDurationValue(raw === "" ? 0 : Math.floor(Number(raw)));
+                    }}
+                    className="input py-2 text-[12.5px]"
+                    placeholder="1, 2, 3..."
+                  />
+                </div>
+                <div>
+                  <label className="label text-[11px]">
+                    <BiText bn="একক" en="Unit" />
+                  </label>
+                  <select
+                    value={durationUnit}
+                    onChange={(e) => {
+                      const nextUnit = e.target.value as AccessDurationUnit;
+                      setDurationUnit(nextUnit);
+                      const maxVal = ACCESS_DURATION_MAX[nextUnit];
+                      if (durationValue > maxVal) setDurationValue(maxVal);
+                      if (durationValue < 1) setDurationValue(1);
+                    }}
+                    className="input py-2 text-[12.5px]"
+                  >
+                    {ACCESS_DURATION_UNITS.map((unit) => (
+                      <option key={unit} value={unit}>
+                        {ACCESS_DURATION_UNIT_LABELS[unit].bn} ({ACCESS_DURATION_UNIT_LABELS[unit].en})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap gap-1.5">
+                {ACCESS_DURATION_PRESETS.map((preset) => {
+                  const active = durationValue === preset.value && durationUnit === preset.unit;
+                  return (
+                    <button
+                      key={`${preset.value}-${preset.unit}`}
+                      type="button"
+                      onClick={() => {
+                        setDurationValue(preset.value);
+                        setDurationUnit(preset.unit);
+                      }}
+                      className={`rounded-full border px-2.5 py-1 text-[10.5px] font-semibold transition ${
+                        active
+                          ? "border-leaf-600 bg-leaf-600/15 text-leaf-800"
+                          : "border-neu-line/70 bg-white/75 text-sand-100/75 hover:border-leaf-600/50"
+                      }`}
+                    >
+                      <BiText
+                        bn={formatAccessDurationBn(preset)}
+                        en={formatAccessDurationEn(preset)}
+                      />
+                    </button>
+                  );
+                })}
+              </div>
+
+              <p className="text-[11px] font-medium text-leaf-800">
+                <BiText
+                  bn={`রিডিম করলে ইউজার পাবেন: ${
+                    durationValue >= 1
+                      ? formatAccessDurationBn({ value: Math.floor(durationValue), unit: durationUnit })
+                      : "—"
+                  } অ্যাক্সেস (কোডটি অব্যবহৃত অবস্থায় ${validDays} দিন বৈধ থাকবে)।`}
+                  en={`Users receive ${
+                    durationValue >= 1
+                      ? formatAccessDurationEn({ value: Math.floor(durationValue), unit: durationUnit })
+                      : "—"
+                  } of access (unused code stays redeemable for ${validDays} days).`}
+                />
+              </p>
+            </div>
+          ) : (
+            <p className="text-[11px] text-sand-100/60">
+              <BiText
+                bn="সিলেক্ট করা প্ল্যানের ডিফল্ট মেয়াদই (না থাকলে ৩০ দিন) প্রযোজ্য হবে। মিনিট, ঘণ্টা, দিন বা মাস ঠিক করতে 'কাস্টম লিমিট' বেছে নিন।"
+                en="Uses the selected plan's duration (or 30 days). Choose 'Custom limit' to set minutes, hours, days, or months."
+              />
+            </p>
+          )}
+        </div>
+
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
@@ -511,11 +684,12 @@ export function CodeManager({
                   en: r.status,
                   cls: "bg-black/10 text-sand-100/70",
                 };
+                const customDuration = parseAccessDuration(r.meta);
                 return (
                   <tr key={r.id} className="hover:bg-black/[0.015]">
                     <td className="px-3 py-2.5 align-top">
                       <div className="flex items-center gap-1.5">
-                        <span className="font-mono text-[11.5px] font-semibold text-sand-100">
+                        <span className="whitespace-nowrap font-mono text-[11.5px] font-semibold text-sand-100">
                           {r.code}
                         </span>
                         <button
@@ -528,14 +702,25 @@ export function CodeManager({
                           <Copy className="h-3 w-3" />
                         </button>
                       </div>
-                      {r.note ? (
-                        <p className="mt-0.5 text-[10px] text-sand-100/50">{r.note}</p>
-                      ) : null}
+                      <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                        {r.note ? (
+                          <span className="text-[10px] text-sand-100/50">{r.note}</span>
+                        ) : null}
+                        {customDuration ? (
+                          <span className="inline-flex items-center gap-0.5 whitespace-nowrap rounded-full bg-leaf-600/15 px-1.5 py-0.5 text-[10px] font-semibold text-leaf-800">
+                            <Clock className="h-2.5 w-2.5" aria-hidden />
+                            <BiText
+                              bn={formatAccessDurationBn(customDuration)}
+                              en={formatAccessDurationEn(customDuration)}
+                            />
+                          </span>
+                        ) : null}
+                      </div>
                     </td>
 
                     <td className="px-3 py-2.5 align-top">
                       <span
-                        className={`inline-block rounded-full px-2 py-0.5 text-[10px] font-semibold ${statusInfo.cls}`}
+                        className={`inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] font-semibold ${statusInfo.cls}`}
                       >
                         <BiText bn={statusInfo.bn} en={statusInfo.en} />
                       </span>
@@ -648,8 +833,20 @@ export function CodeManager({
                 <h2 className="text-[15px] font-bold text-sand-100">
                   <BiText bn="কোড ব্যবহারকারী পরিচালনা" en="Manage Code Users" />
                 </h2>
-                <p className="mt-0.5 font-mono text-[12px] font-semibold text-leaf-800">
-                  {manageRow.code}
+                <p className="mt-0.5 flex flex-wrap items-center gap-2 font-mono text-[12px] font-semibold text-leaf-800">
+                  <span>{manageRow.code}</span>
+                  {(() => {
+                    const dur = parseAccessDuration(manageRow.meta);
+                    return dur ? (
+                      <span className="inline-flex items-center gap-0.5 rounded-full bg-leaf-600/15 px-2 py-0.5 font-sans text-[10px] font-semibold text-leaf-800">
+                        <Clock className="h-2.5 w-2.5" aria-hidden />
+                        <BiText
+                          bn={formatAccessDurationBn(dur)}
+                          en={formatAccessDurationEn(dur)}
+                        />
+                      </span>
+                    ) : null;
+                  })()}
                 </p>
               </div>
               <button
