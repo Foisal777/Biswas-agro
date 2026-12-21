@@ -166,6 +166,17 @@ export function CodeManager({
   };
 
   const generate = async () => {
+    const cleanCount = Math.floor(Number(count));
+    if (!Number.isFinite(cleanCount) || cleanCount < 1 || cleanCount > 200) {
+      errorToast("সঠিক সংখ্যা দিন", "একবারে ১ থেকে ২০০টি কোড তৈরি করা যাবে।");
+      return;
+    }
+    const cleanValidDays = Math.floor(Number(validDays));
+    if (!Number.isFinite(cleanValidDays) || cleanValidDays < 1 || cleanValidDays > 730) {
+      errorToast("সঠিক মেয়াদ দিন", "অব্যবহৃত কোডের মেয়াদ ১ থেকে ৭৩০ দিন হতে হবে।");
+      return;
+    }
+
     const cleanValue = Math.floor(Number(durationValue));
     const maxForUnit = ACCESS_DURATION_MAX[durationUnit];
     if (useCustomDuration && (!Number.isFinite(cleanValue) || cleanValue < 1 || cleanValue > maxForUnit)) {
@@ -183,14 +194,17 @@ export function CodeManager({
         planId?: string;
         validDays: number;
         accessDuration?: { value: number; unit: AccessDurationUnit };
-      } = {
-        count,
-        planId: planId || undefined,
-        validDays,
-      };
-      if (useCustomDuration) {
-        payload.accessDuration = { value: cleanValue, unit: durationUnit };
-      }
+      } = useCustomDuration
+        ? {
+            count: cleanCount,
+            validDays: cleanValidDays,
+            accessDuration: { value: cleanValue, unit: durationUnit },
+          }
+        : {
+            count: cleanCount,
+            planId: planId || undefined,
+            validDays: cleanValidDays,
+          };
 
       const res = await fetch("/api/premium/codes", {
         method: "PUT",
@@ -400,41 +414,39 @@ export function CodeManager({
       )}
 
       {/* generator */}
-      <div className="card space-y-3 p-4">
-        <p className="flex items-center gap-1.5 text-[13px] font-semibold text-neu-ink">
-          <Ticket className="h-3.5 w-3.5 text-leaf-700" />{" "}
-          <BiText bn="নতুন ব্যাচ তৈরি করুন" en="Generate New Batch" />
-        </p>
-        <div className="grid gap-2 sm:grid-cols-3">
+      <div className="card space-y-3.5 p-4">
+        <div>
+          <p className="flex items-center gap-1.5 text-[13.5px] font-semibold text-neu-ink">
+            <Ticket className="h-4 w-4 text-leaf-700" />{" "}
+            <BiText bn="নতুন ব্যাচ তৈরি করুন" en="Generate New Batch" />
+          </p>
+          <p className="mt-0.5 text-[11px] text-sand-100/60">
+            <BiText
+              bn="প্ল্যান বেছে নিন অথবা নিজের মতো মিনিট, ঘণ্টা, দিন বা মাসের অ্যাক্সেস ঠিক করুন।"
+              en="Pick either a preset plan or set a custom duration in minutes, hours, days, or months."
+            />
+          </p>
+        </div>
+
+        {/* Step 1: batch size & unused-code validity */}
+        <div className="grid grid-cols-2 gap-2.5">
           <div>
             <label className="label text-[11px]">
-              <BiText bn="সংখ্যা" en="Quantity" />
+              <BiText bn="কোডের সংখ্যা" en="Quantity" />
             </label>
             <input
               type="number"
+              inputMode="numeric"
               min={1}
               max={200}
-              value={count}
-              onChange={(e) => setCount(Number(e.target.value))}
+              value={count > 0 ? count : ""}
+              onChange={(e) => {
+                const raw = e.target.value;
+                setCount(raw === "" ? 0 : Math.floor(Number(raw)));
+              }}
               className="input py-2 text-[12.5px]"
+              placeholder="20"
             />
-          </div>
-          <div>
-            <label className="label text-[11px]">
-              <BiText bn="প্ল্যান" en="Plan" />
-            </label>
-            <select
-              value={planId}
-              onChange={(e) => setPlanId(e.target.value)}
-              className="input py-2 text-[12.5px]"
-            >
-              <option value="">— প্ল্যান ছাড়া —</option>
-              {plans.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.label}
-                </option>
-              ))}
-            </select>
           </div>
           <div>
             <label className="label text-[11px]">
@@ -442,61 +454,91 @@ export function CodeManager({
             </label>
             <input
               type="number"
+              inputMode="numeric"
               min={1}
               max={730}
-              value={validDays}
-              onChange={(e) => setValidDays(Number(e.target.value))}
+              value={validDays > 0 ? validDays : ""}
+              onChange={(e) => {
+                const raw = e.target.value;
+                setValidDays(raw === "" ? 0 : Math.floor(Number(raw)));
+              }}
               className="input py-2 text-[12.5px]"
+              placeholder="180"
             />
           </div>
         </div>
 
-        {/* Custom access limit granted upon redemption */}
-        <div className="space-y-2.5 rounded-xl border border-neu-line/70 bg-neu-sunken/45 p-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="flex items-center gap-1.5 text-[11.5px] font-semibold text-neu-ink">
-              <Clock className="h-3.5 w-3.5 text-leaf-700" aria-hidden />
-              <BiText bn="রিডিম করলে অ্যাক্সেস লিমিট" en="Access Limit on Redeem" />
-            </span>
-            <div className="flex gap-1.5">
-              <button
-                type="button"
-                onClick={() => setUseCustomDuration(false)}
-                className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${
-                  !useCustomDuration
-                    ? "bg-leaf-600 text-white"
-                    : "border border-neu-line/80 bg-white/80 text-sand-100/75 hover:bg-white"
-                }`}
-              >
-                <BiText bn="প্ল্যান অনুযায়ী" en="Plan default" />
-              </button>
-              <button
-                type="button"
-                onClick={() => setUseCustomDuration(true)}
-                className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${
-                  useCustomDuration
-                    ? "bg-leaf-600 text-white"
-                    : "border border-neu-line/80 bg-white/80 text-sand-100/75 hover:bg-white"
-                }`}
-              >
-                <BiText bn="কাস্টম লিমিট" en="Custom limit" />
-              </button>
-            </div>
+        {/* Step 2: ONE unified access mode — zero conflict between plan and custom time */}
+        <div className="space-y-3 rounded-2xl border border-neu-line/75 bg-neu-sunken/45 p-3">
+          <div className="grid grid-cols-2 gap-1 rounded-xl border border-neu-line/70 bg-white/75 p-1">
+            <button
+              type="button"
+              onClick={() => {
+                setUseCustomDuration(false);
+                if (!planId && plans[0]?.id) setPlanId(plans[0].id);
+              }}
+              className={`rounded-lg px-3 py-2 text-[12px] font-semibold transition ${
+                !useCustomDuration
+                  ? "bg-leaf-600 text-white shadow-sm"
+                  : "text-sand-100/75 hover:bg-black/[0.03]"
+              }`}
+            >
+              <BiText bn="প্ল্যান অনুযায়ী" en="Use Plan" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setUseCustomDuration(true)}
+              className={`inline-flex items-center justify-center gap-1 rounded-lg px-3 py-2 text-[12px] font-semibold transition ${
+                useCustomDuration
+                  ? "bg-leaf-600 text-white shadow-sm"
+                  : "text-sand-100/75 hover:bg-black/[0.03]"
+              }`}
+            >
+              <Clock className="h-3.5 w-3.5" aria-hidden />
+              <BiText bn="কাস্টম সময়" en="Custom Time" />
+            </button>
           </div>
 
-          {useCustomDuration ? (
-            <div className="space-y-2">
-              <div className="grid grid-cols-[1fr_1.1fr] gap-2 sm:max-w-sm">
+          {!useCustomDuration ? (
+            <div className="space-y-1.5">
+              <label className="label text-[11px]">
+                <BiText bn="প্ল্যান নির্বাচন করুন" en="Select Plan" />
+              </label>
+              {plans.length > 0 ? (
+                <select
+                  value={planId}
+                  onChange={(e) => setPlanId(e.target.value)}
+                  className="input py-2 text-[12.5px]"
+                >
+                  {plans.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.label}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <p className="rounded-xl border border-dashed border-neu-line bg-white/60 px-3 py-2 text-[11.5px] text-sand-100/65">
+                  <BiText
+                    bn="কোনো প্ল্যান তৈরি নেই — ডিফল্ট ৩০ দিন অ্যাক্সেস হবে। চাইলে 'কাস্টম সময়' বেছে নিন।"
+                    en="No plans found — defaults to 30 days. Switch to 'Custom Time' to customize."
+                  />
+                </p>
+              )}
+            </div>
+          ) : (
+            <div className="space-y-2.5">
+              <div className="grid grid-cols-[1fr_1.2fr] gap-2 sm:max-w-sm">
                 <div>
                   <label className="label text-[11px]">
                     <BiText bn="সময় (সংখ্যা)" en="Duration" />
                   </label>
                   <input
                     type="number"
+                    inputMode="numeric"
                     min={1}
                     max={ACCESS_DURATION_MAX[durationUnit]}
                     step={1}
-                    value={Number.isFinite(durationValue) ? durationValue : ""}
+                    value={durationValue > 0 ? durationValue : ""}
                     onChange={(e) => {
                       const raw = e.target.value;
                       setDurationValue(raw === "" ? 0 : Math.floor(Number(raw)));
@@ -543,7 +585,7 @@ export function CodeManager({
                       className={`rounded-full border px-2.5 py-1 text-[10.5px] font-semibold transition ${
                         active
                           ? "border-leaf-600 bg-leaf-600/15 text-leaf-800"
-                          : "border-neu-line/70 bg-white/75 text-sand-100/75 hover:border-leaf-600/50"
+                          : "border-neu-line/70 bg-white/80 text-sand-100/75 hover:border-leaf-600/50"
                       }`}
                     >
                       <BiText
@@ -554,38 +596,52 @@ export function CodeManager({
                   );
                 })}
               </div>
-
-              <p className="text-[11px] font-medium text-leaf-800">
-                <BiText
-                  bn={`রিডিম করলে ইউজার পাবেন: ${
-                    durationValue >= 1
-                      ? formatAccessDurationBn({ value: Math.floor(durationValue), unit: durationUnit })
-                      : "—"
-                  } অ্যাক্সেস (কোডটি অব্যবহৃত অবস্থায় ${validDays} দিন বৈধ থাকবে)।`}
-                  en={`Users receive ${
-                    durationValue >= 1
-                      ? formatAccessDurationEn({ value: Math.floor(durationValue), unit: durationUnit })
-                      : "—"
-                  } of access (unused code stays redeemable for ${validDays} days).`}
-                />
-              </p>
             </div>
-          ) : (
-            <p className="text-[11px] text-sand-100/60">
-              <BiText
-                bn="সিলেক্ট করা প্ল্যানের ডিফল্ট মেয়াদই (না থাকলে ৩০ দিন) প্রযোজ্য হবে। মিনিট, ঘণ্টা, দিন বা মাস ঠিক করতে 'কাস্টম লিমিট' বেছে নিন।"
-                en="Uses the selected plan's duration (or 30 days). Choose 'Custom limit' to set minutes, hours, days, or months."
-              />
-            </p>
           )}
+
+          {/* Clear live summary separating access limit vs unused-code expiry */}
+          <div className="grid gap-1.5 rounded-xl border border-leaf-600/20 bg-white/75 px-3 py-2 text-[11px] sm:grid-cols-2">
+            <div className="flex items-center justify-between gap-2 sm:flex-col sm:items-start sm:gap-0.5">
+              <span className="text-sand-100/60">
+                <BiText bn="রিডিম করলে পাবেন" en="Access on redeem" />
+              </span>
+              <span className="font-bold text-leaf-800">
+                {useCustomDuration ? (
+                  durationValue >= 1 ? (
+                    <BiText
+                      bn={`${formatAccessDurationBn({ value: Math.floor(durationValue), unit: durationUnit })} (ফুল অ্যাক্সেস)`}
+                      en={`${formatAccessDurationEn({ value: Math.floor(durationValue), unit: durationUnit })} (Full)`}
+                    />
+                  ) : (
+                    "—"
+                  )
+                ) : (
+                  plans.find((p) => p.id === planId)?.label ?? (
+                    <BiText bn="৩০ দিন (ডিফল্ট)" en="30 days (default)" />
+                  )
+                )}
+              </span>
+            </div>
+            <div className="flex items-center justify-between gap-2 border-t border-neu-line/50 pt-1.5 sm:flex-col sm:items-start sm:gap-0.5 sm:border-l sm:border-t-0 sm:pl-3 sm:pt-0">
+              <span className="text-sand-100/60">
+                <BiText bn="অব্যবহৃত কোডের মেয়াদ" en="Unused code valid" />
+              </span>
+              <span className="font-bold text-neu-ink">
+                <BiText
+                  bn={validDays >= 1 ? `${validDays} দিন পর্যন্ত` : "—"}
+                  en={validDays >= 1 ? `${validDays} days` : "—"}
+                />
+              </span>
+            </div>
+          </div>
         </div>
 
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2 pt-0.5">
           <button
             type="button"
             onClick={generate}
             disabled={loading || !dbReady}
-            className="btn-primary btn-sm"
+            className="btn-primary btn-sm flex-1 sm:flex-none"
           >
             {loading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
             {loading ? (
