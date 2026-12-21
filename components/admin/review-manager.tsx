@@ -48,7 +48,7 @@ export function ReviewManager({
 }) {
   const router = useRouter();
   const toast = useToast();
-  const { isAdmin, openRequestModal } = useAdminAccess();
+  const { canDelete, openRequestModal } = useAdminAccess();
   const [rows, setRows] = useState(initial);
   const [filter, setFilter] = useState<"all" | "published" | "hidden" | "low">("all");
   const [busy, setBusy] = useState<string | null>(null);
@@ -251,7 +251,7 @@ export function ReviewManager({
                   </a>
                 ) : null}
 
-                {isAdmin ? (
+                {canDelete ? (
                   <button
                     type="button"
                     onClick={() => void remove(row)}

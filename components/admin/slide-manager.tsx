@@ -61,7 +61,7 @@ const EMPTY: Draft = {
 export function SlideManager({ initial }: { initial: HeroSlide[] }) {
   const router = useRouter();
   const toast = useToast();
-  const { isAdmin, openRequestModal } = useAdminAccess();
+  const { canDelete, openRequestModal } = useAdminAccess();
 
   const [rows, setRows] = useState<HeroSlide[]>(initial);
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -258,7 +258,7 @@ export function SlideManager({ initial }: { initial: HeroSlide[] }) {
                 <button onClick={() => open(row)} className="rounded-lg bg-white/[0.07] px-2 py-1.5 text-[11px] hover:bg-white/[0.12]">
                   সম্পাদনা
                 </button>
-                {isAdmin ? (
+                {canDelete ? (
                   <button onClick={() => setConfirmId(row.id)} className="rounded-lg p-1.5 text-sand-100/30 hover:bg-red-500/15 hover:text-red-300" aria-label="মুছুন">
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>

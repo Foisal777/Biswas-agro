@@ -18,7 +18,7 @@ export type NewsletterRow = {
 export function NewsletterManager({ initial }: { initial: NewsletterRow[] }) {
   const router = useRouter();
   const toast = useToast();
-  const { isAdmin, openRequestModal } = useAdminAccess();
+  const { canDelete, openRequestModal } = useAdminAccess();
   const [rows, setRows] = useState(initial);
   const [email, setEmail] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
@@ -161,7 +161,7 @@ export function NewsletterManager({ initial }: { initial: NewsletterRow[] }) {
                     </button>
                   </td>
                   <td className="px-4 py-2.5 text-right">
-                    {isAdmin ? (
+                    {canDelete ? (
                       <button
                         type="button"
                         disabled={busy === row.id}

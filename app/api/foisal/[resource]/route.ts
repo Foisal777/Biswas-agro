@@ -3,7 +3,7 @@ import { clearCmsCache } from "@/lib/cms";
 import { isFallbackId } from "@/lib/fallback-catalog";
 import { invalidateCatalogue } from "@/lib/catalogue-cache";
 import { dbDynamic } from "@/lib/db";
-import { fail, handleError, ok, requirePermission } from "@/lib/api";
+import { canDeleteRecords, fail, handleError, ok, requirePermission } from "@/lib/api";
 import { slugifyAscii, toBn } from "@/lib/format";
 import { recordAudit, diffOf } from "@/lib/audit";
 import { notify } from "@/lib/notify";
@@ -946,8 +946,8 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ resou
   try {
     const { resource } = await params;
     const actor = await requirePermission(accessFor(resource).write);
-    if (actor.role !== "admin") {
-      return fail("মুছে ফেলার অনুমতি শুধু মেইন অ্যাডমিনের। প্রয়োজনে অ্যাডমিনের কাছে অনুরোধ পাঠান।", 403);
+    if (!(await canDeleteRecords(actor))) {
+      return fail("মুছে ফেলার অনুমতি নেই। রোল ও অ্যাক্সেসে 'ডিলিট অনুমতি' চালু করুন বা মেইন অ্যাডমিনের কাছে অনুরোধ পাঠান।", 403);
     }
     const table = tableFor(resource);
     if (!table) return fail("অজানা রিসোর্স", 404);

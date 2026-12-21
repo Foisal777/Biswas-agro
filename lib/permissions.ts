@@ -73,6 +73,7 @@ export const PERMISSIONS = [
   "premium.manage",
 
   /* ---- dangerous ---- */
+  "records.delete",
   "settings.write",
   "audit.read",
   "data.export",

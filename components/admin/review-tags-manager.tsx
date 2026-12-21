@@ -20,7 +20,7 @@ const EMPTY: ReviewTagRow = { slug: "", label_bn: "", label_en: "", sentiment: "
 export function ReviewTagsManager({ initial }: { initial: ReviewTagRow[] }) {
   const router = useRouter();
   const toast = useToast();
-  const { isAdmin, openRequestModal } = useAdminAccess();
+  const { canDelete, openRequestModal } = useAdminAccess();
   const [rows, setRows] = useState(initial);
   const [form, setForm] = useState<ReviewTagRow>(EMPTY);
   const [editingSlug, setEditingSlug] = useState<string | null>(null);
@@ -198,7 +198,7 @@ export function ReviewTagsManager({ initial }: { initial: ReviewTagRow[] }) {
                       >
                         <BiText bn="এডিট" en="Edit" />
                       </button>
-                      {isAdmin ? (
+                      {canDelete ? (
                         <button
                           type="button"
                           disabled={busy === row.slug}

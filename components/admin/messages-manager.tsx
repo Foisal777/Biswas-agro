@@ -28,7 +28,7 @@ const STATUS_META: Record<string, { bn: string; en: string; cls: string }> = {
 export function MessagesManager({ initial }: { initial: ContactMessageRow[] }) {
   const router = useRouter();
   const toast = useToast();
-  const { isAdmin, openRequestModal } = useAdminAccess();
+  const { canDelete, openRequestModal } = useAdminAccess();
   const [rows, setRows] = useState(initial);
   const [filter, setFilter] = useState<string>("all");
   const [busy, setBusy] = useState<string | null>(null);
@@ -154,7 +154,7 @@ export function MessagesManager({ initial }: { initial: ContactMessageRow[] }) {
                       <option value="replied">উত্তর দেওয়া হয়েছে / Replied</option>
                       <option value="archived">আর্কাইভ / Archived</option>
                     </select>
-                    {isAdmin ? (
+                    {canDelete ? (
                       <button
                         type="button"
                         disabled={busy === row.id}

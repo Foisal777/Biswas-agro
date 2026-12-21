@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { db, isDbConfigured } from "@/lib/db";
 import type { Json } from "@/lib/database.types";
-import { clientIp, created, fail, handleError, ok, requirePermission } from "@/lib/api";
+import { canDeleteRecords, clientIp, created, fail, handleError, ok, requirePermission } from "@/lib/api";
 import { recordAudit } from "@/lib/audit";
 import { getPremiumSettings, grantPremiumProfile } from "@/lib/premium";
 import {
@@ -315,8 +315,8 @@ export async function PATCH(req: Request) {
 export async function DELETE(req: Request) {
   try {
     const actor = await requirePermission("premium.manage");
-    if (actor.role !== "admin") {
-      return fail("অ্যাক্সেস কোড ডিলিট করার অনুমতি শুধু মেইন অ্যাডমিনের। প্রয়োজনে অ্যাডমিনের কাছে অনুরোধ পাঠান।", 403);
+    if (!(await canDeleteRecords(actor))) {
+      return fail("অ্যাক্সেস কোড ডিলিট করার অনুমতি নেই। রোল ও অ্যাক্সেসে 'ডিলিট অনুমতি' চালু করুন বা মেইন অ্যাডমিনের কাছে অনুরোধ পাঠান।", 403);
     }
     const url = new URL(req.url);
     const id = url.searchParams.get("id") ?? "";

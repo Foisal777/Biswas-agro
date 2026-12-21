@@ -38,7 +38,7 @@ const EMPTY: Draft = {
 export function SocialManager({ initial }: { initial: SocialLink[] }) {
   const router = useRouter();
   const toast = useToast();
-  const { isAdmin, openRequestModal } = useAdminAccess();
+  const { canDelete, openRequestModal } = useAdminAccess();
 
   const [rows, setRows] = useState<SocialLink[]>(initial);
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -176,7 +176,7 @@ export function SocialManager({ initial }: { initial: SocialLink[] }) {
               <button onClick={() => open(row)} className="rounded-lg p-1.5 text-sand-100/60 hover:bg-white/10 hover:text-sand-100" aria-label="সম্পাদনা">
                 <Pencil className="h-3.5 w-3.5" />
               </button>
-              {isAdmin ? (
+              {canDelete ? (
                 <button onClick={() => remove(row.id)} className="rounded-lg p-1.5 text-sand-100/30 hover:bg-red-500/15 hover:text-red-300" aria-label="মুছুন">
                   <Trash2 className="h-3.5 w-3.5" />
                 </button>

@@ -132,6 +132,7 @@ const CHAIN_FILES = [
   "40_security_audit_hardening.sql",
   "41_chat_ratings_reopen_and_lookup.sql",
   "42_strict_delete_and_change_requests.sql",
+  "43_delete_permission_and_admin_order_delete.sql",
 ];
 
 export { CHAIN_FILES };

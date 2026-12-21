@@ -352,30 +352,141 @@ export async function cancelOrder(orderId: string, reason: string, actorId: stri
 }
 
 /**
- * Delete an order, refunding whatever it still holds. The function refuses a
- * delivered order (that is a sale) and any order whose payment is still marked
- * paid — those have to be resolved, not erased.
+ * Delete an order, refunding whatever it still holds when undelivered.
+ *
+ * When `force` is true (main admin only):
+ *  • delivered orders are deleted permanently WITHOUT reversing stock/coupon/wallet
+ *  • paid undelivered orders release reservations first, then delete
+ * Includes a safe server-side fallback so main-admin deletion works immediately
+ * even on databases that have not yet run migration 43.
  */
 export async function deleteOrder(
   orderId: string,
-  actorId: string | null
+  actorId: string | null,
+  force = false
 ): Promise<{ orderNo: string; walletRefunded: number; stockRestored: number; couponRestored: boolean }> {
-  const { data, error } = await db().rpc("order_delete", {
+  const rpcRes = await db().rpc("order_delete", {
     p_order: orderId,
     p_actor: actorId,
+    ...(force ? { p_force: true } : {}),
   } as never);
 
-  if (error) {
-    console.error("[orders] order_delete failed:", error.message);
-    raiseFrom(error.message ?? "");
+  if (!rpcRes.error) {
+    const row = (rpcRes.data ?? {}) as CancelRpcRow & { order_no?: string };
+    return {
+      orderNo: String(row.order_no ?? ""),
+      walletRefunded: Number(row.wallet_refunded ?? 0),
+      stockRestored: Number(row.stock_restored ?? 0),
+      couponRestored: Boolean(row.coupon_restored),
+    };
   }
 
-  const row = (data ?? {}) as CancelRpcRow & { order_no?: string };
+  const msg = rpcRes.error.message ?? "";
+  const isLegacySignature =
+    msg.includes("p_force") ||
+    msg.includes("PGRST202") ||
+    msg.includes("42883") ||
+    msg.includes("Could not find the function");
+
+  // Backward-compatible path when live DB still runs the 2-arg order_delete()
+  if (isLegacySignature) {
+    const legacy = await db().rpc("order_delete", {
+      p_order: orderId,
+      p_actor: actorId,
+    } as never);
+    if (!legacy.error) {
+      const row = (legacy.data ?? {}) as CancelRpcRow & { order_no?: string };
+      return {
+        orderNo: String(row.order_no ?? ""),
+        walletRefunded: Number(row.wallet_refunded ?? 0),
+        stockRestored: Number(row.stock_restored ?? 0),
+        couponRestored: Boolean(row.coupon_restored),
+      };
+    }
+    const legacyMsg = legacy.error.message ?? "";
+    if (!force || (!legacyMsg.includes("ORDER_DELIVERED") && !legacyMsg.includes("ORDER_PAYMENT_UNRESOLVED"))) {
+      console.error("[orders] order_delete failed:", legacyMsg);
+      raiseFrom(legacyMsg);
+    }
+  } else if (!force || (!msg.includes("ORDER_DELIVERED") && !msg.includes("ORDER_PAYMENT_UNRESOLVED"))) {
+    console.error("[orders] order_delete failed:", msg);
+    raiseFrom(msg);
+  }
+
+  // Main-admin force-delete fallback for delivered or paid orders when migration 43 is not applied yet
+  const { data: snapshot, error: snapErr } = await db()
+    .from("orders")
+    .select("*, order_items(*)")
+    .eq("id", orderId)
+    .maybeSingle<Record<string, unknown>>();
+  if (snapErr) throw new OrderActionError("ORDER_FAILED", snapErr.message, 500);
+  if (!snapshot) throw new OrderActionError("ORDER_NOT_FOUND", CANCEL_REFUSALS.ORDER_NOT_FOUND, 404);
+
+  const wasDelivered = snapshot.status === "delivered";
+  let walletRefunded = 0;
+  let stockRestored = 0;
+  let couponRestored = false;
+
+  if (!wasDelivered) {
+    const rel = await db().rpc("order_release_order", {
+      p_order: orderId,
+      p_actor: actorId,
+    } as never);
+    if (rel.error) {
+      console.error("[orders] order_release_order failed:", rel.error.message);
+      raiseFrom(rel.error.message ?? "");
+    }
+    const relRow = (rel.data ?? {}) as CancelRpcRow;
+    walletRefunded = Number(relRow.wallet_refunded ?? 0);
+    stockRestored = Number(relRow.stock_restored ?? 0);
+    couponRestored = Boolean(relRow.coupon_restored);
+  }
+
+  const { error: delErr } = await db().from("orders").delete().eq("id", orderId);
+  if (delErr) {
+    console.error("[orders] direct force delete failed:", delErr.message);
+    raiseFrom(delErr.message ?? "");
+  }
+
+  let actorEmail: string | null = null;
+  let actorRole: string | null = "admin";
+  if (actorId) {
+    const { data: prof } = await db()
+      .from("profiles")
+      .select("email, role")
+      .eq("id", actorId)
+      .maybeSingle<{ email?: string | null; role?: string | null }>();
+    actorEmail = prof?.email ?? null;
+    actorRole = prof?.role ?? "admin";
+  }
+
+  await db()
+    .from("audit_log")
+    .insert({
+      actor_id: actorId,
+      actor_email: actorEmail,
+      actor_role: actorRole,
+      action: "delete",
+      entity: "orders",
+      entity_id: orderId,
+      diff: {
+        deleted: snapshot,
+        wallet_refunded: walletRefunded,
+        coupon_restored: couponRestored,
+        stock_restored: stockRestored,
+      },
+      meta: { via: "order_delete_force_fallback", force: true, was_delivered: wasDelivered },
+    } as never)
+    .then(
+      () => undefined,
+      () => undefined
+    );
+
   return {
-    orderNo: String(row.order_no ?? ""),
-    walletRefunded: Number(row.wallet_refunded ?? 0),
-    stockRestored: Number(row.stock_restored ?? 0),
-    couponRestored: Boolean(row.coupon_restored),
+    orderNo: String(snapshot.order_no ?? ""),
+    walletRefunded,
+    stockRestored,
+    couponRestored,
   };
 }
 

@@ -324,7 +324,7 @@ export function SimpleManager({
 }) {
   const router = useRouter();
   const toast = useToast();
-  const { isAdmin, can, openRequestModal } = useAdminAccess();
+  const { isAdmin, canDelete, can, openRequestModal } = useAdminAccess();
   const writePerm = RESOURCE_WRITE_PERM[resource];
   const canWrite = isAdmin || !writePerm || can(writePerm);
 
@@ -442,7 +442,7 @@ export function SimpleManager({
                           <Edit3 className="h-3.5 w-3.5" />
                         </button>
                       ) : null}
-                      {isAdmin ? (
+                      {canDelete ? (
                         confirmId === row.id ? (
                           <span className="flex items-center gap-1">
                             <button onClick={() => remove(String(row.id))} className="rounded-lg bg-red-500/20 px-2 py-1 text-[10px] text-red-200">নিশ্চিত</button>
