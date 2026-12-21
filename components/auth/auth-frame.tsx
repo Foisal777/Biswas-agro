@@ -174,13 +174,13 @@ export function AuthFrame({
             ) : (
               <div className="mb-6 flex items-center justify-between lg:hidden">
                 <Link href="/" className="inline-flex items-center gap-2.5 text-[#1d2a1f]">
-                  <span className="grid h-10 w-10 place-items-center rounded-2xl bg-[#0f172a] text-white shadow-sm">
+                  <span className="grid h-10 w-10 place-items-center rounded-2xl bg-[#1c1917] text-white shadow-sm">
                     <Sprout className="h-[18px] w-[18px]" />
                   </span>
                   <span className="text-[16px] font-bold tracking-tight">বিশ্বাস এগ্রো</span>
                 </Link>
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-[#dcd4bd] bg-white/70 px-2.5 py-1 text-[10.5px] font-semibold text-[#5d6b58]">
-                  <ShieldCheck className="h-3 w-3 text-[#1d4ed8]" /> নিরাপদ
+                  <ShieldCheck className="h-3 w-3 text-[#c2410c]" /> নিরাপদ
                 </span>
               </div>
             )}
@@ -206,7 +206,7 @@ export function AuthFrame({
                     className={`mb-2 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10.5px] font-bold uppercase tracking-[0.12em] ${
                       isPanel
                         ? "bg-white/10 text-[#9fe0ba]"
-                        : "bg-[#1d4ed8]/[0.08] text-[#1e3a8a]"
+                        : "bg-[#c2410c]/[0.08] text-[#9a3412]"
                     }`}
                   >
                     {eyebrow}
@@ -236,7 +236,7 @@ export function AuthFrame({
               <div className="mt-4 flex items-center justify-center gap-4 text-[10.5px] text-[#7d8a77]">
                 {PROOF.map(({ Icon, label }) => (
                   <span key={label} className="inline-flex items-center gap-1.5">
-                    <Icon className="h-3.5 w-3.5 text-[#1d4ed8]/70" /> {label}
+                    <Icon className="h-3.5 w-3.5 text-[#c2410c]/70" /> {label}
                   </span>
                 ))}
               </div>

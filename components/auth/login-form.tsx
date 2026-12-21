@@ -321,7 +321,7 @@ export function LoginForm({
             setPending(true);
             window.location.assign(destination);
           }}
-          className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-[#1d4ed8]/30 bg-[#1d4ed8]/8 px-4 py-2.5 text-[13.5px] font-semibold text-[#1e3a8a] transition hover:bg-[#1d4ed8]/14"
+          className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-[#c2410c]/30 bg-[#fceee6]/80 px-4 py-2.5 text-[13.5px] font-semibold text-[#9a3412] transition hover:bg-[#fceee6]"
         >
           <ArrowRight className="h-4 w-4" /> প্যানেলে ঢুকুন
         </button>
@@ -354,7 +354,7 @@ export function LoginForm({
         required
         hint={
           !isPanel ? (
-            <Link href="/forgot-password" className="font-semibold text-[#1d4ed8] hover:underline">
+            <Link href="/forgot-password" className="font-semibold text-[#c2410c] hover:underline">
               পাসওয়ার্ড ভুলে গেছেন?
             </Link>
           ) : undefined
@@ -367,7 +367,7 @@ export function LoginForm({
             type="checkbox"
             checked={remember}
             onChange={(e) => setRemember(e.target.checked)}
-            className="h-4 w-4 rounded border-[#cbd5e1] text-[#1d4ed8] focus:ring-[#1d4ed8]"
+            className="h-4 w-4 rounded border-[#d6cfc4] text-[#c2410c] focus:ring-[#c2410c]"
           />
           আমাকে মনে রাখুন
         </label>
@@ -389,7 +389,7 @@ export function LoginForm({
           </div>
           <p className="pt-1 text-center text-[12.5px] text-[#6b7866]">
             অ্যাকাউন্ট নেই?{" "}
-            <Link href="/signup" className="font-semibold text-[#1d4ed8] hover:underline">
+            <Link href="/signup" className="font-semibold text-[#c2410c] hover:underline">
               সাইন আপ করুন <ArrowRight className="inline h-3 w-3" />
             </Link>
           </p>

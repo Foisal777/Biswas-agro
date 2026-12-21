@@ -17,7 +17,7 @@ export default function manifest(): MetadataRoute.Manifest {
     orientation: "portrait",
     /* Matches the brand script's splash gradient + badge ring (scripts/generate-brand.mjs). */
     background_color: "#083a0a",
-    theme_color: "#0f172a",
+    theme_color: "#1c1917",
     lang: "bn-BD",
     dir: "ltr",
     categories: ["shopping", "food", "lifestyle"],

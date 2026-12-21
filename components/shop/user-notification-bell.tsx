@@ -40,7 +40,7 @@ function NotifIcon({ kind }: { kind: string }) {
     case "order":
       return <ShoppingBag className="h-4 w-4 text-forest-700" />;
     case "payment":
-      return <CreditCard className="h-4 w-4 text-blue-700" />;
+      return <CreditCard className="h-4 w-4 text-[#c2410c]" />;
     case "premium":
       return <Award className="h-4 w-4 text-amber-600" />;
     default:

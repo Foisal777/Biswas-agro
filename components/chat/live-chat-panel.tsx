@@ -544,7 +544,7 @@ export function LiveChatPanel({
                     }}
                     className={`flex items-center justify-center gap-1.5 rounded-xl border px-2 py-2 text-[11.5px] font-semibold transition ${
                       sentiment === "satisfied"
-                        ? "border-blue-500/40 bg-blue-50 text-blue-800"
+                        ? "border-orange-300 bg-[#fceee6] text-[#9a3412]"
                         : "border-neu-line/70 bg-neu-bg text-neu-ink hover:bg-white/60"
                     }`}
                   >

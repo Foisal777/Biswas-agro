@@ -189,7 +189,7 @@ export function ContactBubble({ openChatRequest = 0 }: { openChatRequest?: numbe
                   className="rounded-xl border border-neu-line/70 px-3 py-2.5 transition hover:border-[#25D366]/60"
                 >
                   <span className="flex items-center gap-1.5 text-[10.5px] font-semibold text-neu-muted">
-                    <MessageCircle className="h-3.5 w-3.5 text-[#1d4ed8]" aria-hidden />
+                    <MessageCircle className="h-3.5 w-3.5 text-[#c2410c]" aria-hidden />
                     {t("হোয়াটসঅ্যাপ", "WhatsApp")}
                   </span>
                   <span className="mt-1 block truncate text-[12.5px] font-bold tabular-nums text-neu-ink">
