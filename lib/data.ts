@@ -329,13 +329,11 @@ export async function getProducts(filters: ProductFilters = {}): Promise<Product
      is never blank after a deploy. */
   const isNarrowSearch = Boolean(filters.search || filters.minPrice != null || filters.maxPrice != null);
   if (outcome.ok && isNarrowSearch) return [];
-  if (outcome.ok && !filters.categorySlug && !filters.categoryId && !filters.featuredOnly && !filters.preorderOnly) {
-    /* Unfiltered catalogue is genuinely empty in the database. */
-    return serveFallback(filterFallbackProducts(filters));
-  }
   if (!outcome.ok) return serveFallback(filterFallbackProducts(filters));
-  /* Filtered read returned nothing: fall back only if the whole catalogue is
-     empty, otherwise the filter honestly matched nothing. */
+  /* Healthy DB returned zero matching products. Only serve the built-in demo
+     catalogue when the whole database catalogue is unseeded (no categories).
+     When real categories exist (e.g. owner deleted demo products to add real
+     ones), honestly return an empty list instead of resurrecting demo rows. */
   if (await dbCatalogueEmpty()) return serveFallback(filterFallbackProducts(filters));
   return [];
 }

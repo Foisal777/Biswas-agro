@@ -22,14 +22,18 @@ export default async function AdminProductsPage() {
   let stored = 0;
 
   // Admin needs inactive products too — read directly when the DB is available.
+  // When the DB query succeeds with 0 rows, keep `initial = []` so deleting the
+  // last real product never resurrects the built-in demo catalogue.
   if (dbReady) {
     try {
-      const { data, count } = await db()
+      const { data, count, error } = await db()
         .from("products")
         .select("*", { count: "exact" })
         .order("created_at", { ascending: false });
-      stored = count ?? data?.length ?? 0;
-      if (data?.length) initial = data;
+      if (!error) {
+        stored = count ?? data?.length ?? 0;
+        initial = data ?? [];
+      }
     } catch {
       /* fall back to the active catalogue */
     }

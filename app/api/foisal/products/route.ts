@@ -1,3 +1,4 @@
+import { revalidatePath } from "next/cache";
 import { invalidateCatalogue } from "@/lib/catalogue-cache";
 import { db } from "@/lib/db";
 import { canDeleteRecords, created, fail, handleError, ok, requirePermission } from "@/lib/api";
@@ -13,6 +14,15 @@ const DEMO_ROW_MESSAGE =
   "এটি ডেমো পণ্য — আগে অ্যাডমিন প্যানেলের পণ্য পেজে “ডেমো ক্যাটালগ ডেটাবেসে আনুন” চাপুন।";
 
 export const dynamic = "force-dynamic";
+
+function refreshStorefront() {
+  invalidateCatalogue();
+  revalidatePath("/");
+  revalidatePath("/products");
+  revalidatePath("/products/[slug]", "page");
+  revalidatePath("/categories/[slug]", "page");
+  revalidatePath("/sitemap.xml");
+}
 
 function payload(input: ReturnType<typeof productSchema.parse>) {
   return {
@@ -56,7 +66,7 @@ export async function POST(req: Request) {
       userAgent: req.headers.get("user-agent"),
     });
 
-    invalidateCatalogue();
+    refreshStorefront();
     return created(product);
   } catch (error) {
     const status = (error as { status?: number }).status;
@@ -99,7 +109,7 @@ export async function PATCH(req: Request) {
       userAgent: req.headers.get("user-agent"),
     });
 
-    invalidateCatalogue();
+    refreshStorefront();
     return ok(product);
   } catch (error) {
     const status = (error as { status?: number }).status;
@@ -115,12 +125,53 @@ export async function DELETE(req: Request) {
     if (!(await canDeleteRecords(actor))) {
       return fail("পণ্য মুছে ফেলার অনুমতি নেই। রোল ও অ্যাক্সেসে 'ডিলিট অনুমতি' চালু করুন বা মেইন অ্যাডমিনের কাছে অনুরোধ পাঠান।", 403);
     }
-    const id = new URL(req.url).searchParams.get("id");
+
+    const searchParams = new URL(req.url).searchParams;
+
+    /* Bulk purge for already-deactivated (`is_active = false`) products so the
+       owner can clean up previously soft-deleted rows in one click. */
+    if (searchParams.get("inactive") === "true") {
+      const { data: removed, error } = await db()
+        .from("products")
+        .delete()
+        .eq("is_active", false)
+        .select("id, slug");
+      if (error) throw error;
+
+      const count = removed?.length ?? 0;
+      await recordAudit({
+        actor,
+        action: "delete",
+        entity: "products",
+        entityId: null,
+        diff: {
+          bulk_inactive_deleted: {
+            from: count,
+            to: 0,
+            slugs: (removed ?? []).map((r) => r.slug),
+          },
+        },
+        ip: clientIp(req),
+        userAgent: req.headers.get("user-agent"),
+      });
+
+      refreshStorefront();
+      return ok({ deletedCount: count });
+    }
+
+    const id = searchParams.get("id");
     if (!id) return fail("পণ্যের আইডি দিন", 422);
     if (isFallbackId(id)) return fail(DEMO_ROW_MESSAGE, 409);
 
-    // Soft delete keeps order history intact.
-    const { error } = await db().from("products").update({ is_active: false }).eq("id", id);
+    const { data: before } = await db().from("products").select("*").eq("id", id).maybeSingle();
+    if (!before) return fail("পণ্য পাওয়া যায়নি", 404);
+
+    /* Real permanent delete. All referencing FKs on public.products are either
+       ON DELETE SET NULL (order_items, complaints, pre_orders) or CASCADE
+       (cart/wishlist/product_images/reviews/combo_items/site_presence), so
+       past order records remain intact. Admins who only want to hide a product
+       temporarily can uncheck "সক্রিয়" inside the Edit modal. */
+    const { error } = await db().from("products").delete().eq("id", id);
     if (error) throw error;
 
     await recordAudit({
@@ -128,13 +179,13 @@ export async function DELETE(req: Request) {
       action: "delete",
       entity: "products",
       entityId: id,
-      diff: { is_active: { from: true, to: false } },
+      diff: { deleted: { from: before, to: null } },
       ip: clientIp(req),
       userAgent: req.headers.get("user-agent"),
     });
 
-    invalidateCatalogue();
-    return ok({ id, archived: true });
+    refreshStorefront();
+    return ok({ id, deleted: true });
   } catch (error) {
     const status = (error as { status?: number }).status;
     if (status === 401) return fail("অনুমতি নেই", 401);
