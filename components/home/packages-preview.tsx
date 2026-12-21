@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Check, Sparkles } from "lucide-react";
+import { Check } from "lucide-react";
 import { BiText } from "@/components/i18n/bi-text";
 import { money } from "@/lib/format";
 import {
@@ -40,8 +40,7 @@ export function PackagesPreview({ packages }: { packages: Package[] }) {
             }`}
           >
             {pkg.is_popular ? (
-              <span className="absolute -top-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-leaf-700 px-3 py-1 text-[10.5px] font-bold text-white">
-                <Sparkles className="mr-1 inline h-3 w-3" aria-hidden />
+              <span className="absolute -top-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-leaf-700 px-3.5 py-1 text-[10.5px] font-bold uppercase tracking-[0.06em] text-white shadow-sm">
                 <BiText bn="সবচেয়ে জনপ্রিয়" en="Most popular" />
               </span>
             ) : null}

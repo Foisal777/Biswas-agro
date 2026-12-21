@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import {
+  Award,
   BadgeCheck,
   Bell,
   Layers,
@@ -12,7 +13,6 @@ import {
   Package,
   Settings,
   ShieldCheck,
-  Sparkles,
   Store,
   User as UserIcon,
 } from "lucide-react";
@@ -45,7 +45,7 @@ const ITEMS = [
   { href: "/account/profile", labelBn: "আমার প্রোফাইল", labelEn: "My profile", Icon: UserIcon },
   { href: "/account/orders", labelBn: "আমার অর্ডার", labelEn: "My orders", Icon: Package },
   { href: "/account/combos", labelBn: "আমার কম্বো", labelEn: "My combos", Icon: Layers },
-  { href: "/account/premium", labelBn: "প্রিমিয়াম স্ট্যাটাস", labelEn: "Premium status", Icon: Sparkles },
+  { href: "/account/premium", labelBn: "প্রিমিয়াম স্ট্যাটাস", labelEn: "Premium status", Icon: Award },
   { href: "/account/notifications", labelBn: "নোটিফিকেশন", labelEn: "Notifications", Icon: Bell },
   { href: "/account/security", labelBn: "সেটিংস", labelEn: "Settings", Icon: Settings },
 ] as const;

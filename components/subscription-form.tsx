@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { ArrowRight, CalendarDays, Check, CheckCircle2, Sparkles } from "lucide-react";
+import { ArrowRight, CalendarDays, Check, CheckCircle2 } from "lucide-react";
 import { useLocale } from "@/lib/locale";
 import { useToast } from "@/lib/toast";
 import { money, todayISO } from "@/lib/format";
@@ -125,8 +125,8 @@ export function SubscriptionForm({ packages }: { packages: Package[] }) {
               aria-pressed={active}
             >
               {p.is_popular ? (
-                <span className="absolute -top-2.5 right-4 badge bg-leaf-400 text-ink-900">
-                  <Sparkles className="h-3 w-3" /> জনপ্রিয়
+                <span className="absolute -top-2.5 right-4 badge bg-leaf-700 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.05em] text-white">
+                  জনপ্রিয়
                 </span>
               ) : null}
 

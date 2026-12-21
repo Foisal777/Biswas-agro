@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
+  Award,
   CheckCircle2,
   Copy,
   CreditCard,
@@ -12,7 +13,6 @@ import {
   Package,
   Phone,
   Search,
-  Sparkles,
   Store,
   UserRound,
   Wallet,
@@ -315,7 +315,7 @@ export function OrderLookup({ initialQuery = "" }: { initialQuery?: string }) {
                         <span className="truncate">{c.full_name ?? "নাম নেই"}</span>
                         {isPremium ? (
                           <span className="inline-flex items-center gap-0.5 rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold text-amber-700">
-                            <Sparkles className="h-2.5 w-2.5" /> প্রিমিয়াম
+                            <Award className="h-2.5 w-2.5" aria-hidden /> প্রিমিয়াম
                           </span>
                         ) : null}
                         {!c.is_active ? (

@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect } from "react";
-import { Leaf, Minus, PartyPopper, Plus, ShoppingBag, ShoppingCart, Trash2, X } from "lucide-react";
+import { CheckCircle2, Leaf, Minus, Plus, ShoppingBag, ShoppingCart, Trash2, X } from "lucide-react";
 import { useCart } from "@/lib/cart";
 import { useDeliveryConfig } from "@/lib/delivery-settings";
 import { useLocale } from "@/lib/locale";
@@ -79,7 +79,7 @@ export function CartDrawer({ open, onClose }: { open: boolean; onClose: () => vo
                   {cart.subtotal >= freeDeliveryTarget
                     ? (
                         <span className="inline-flex items-center gap-1.5 text-neu-accent-strong">
-                          <PartyPopper className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden />
+                          <CheckCircle2 className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden />
                           {t("ফ্রি ডেলিভারি পেয়েছেন!", "You unlocked free delivery!")}
                         </span>
                       )

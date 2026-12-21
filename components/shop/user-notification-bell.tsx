@@ -4,12 +4,12 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import {
+  Award,
   Bell,
   CheckCheck,
   CreditCard,
   Package,
   ShoppingBag,
-  Sparkles,
 } from "lucide-react";
 import { useAuth } from "@/components/auth/auth-provider";
 import { useLocale } from "@/lib/locale";
@@ -42,7 +42,7 @@ function NotifIcon({ kind }: { kind: string }) {
     case "payment":
       return <CreditCard className="h-4 w-4 text-emerald-700" />;
     case "premium":
-      return <Sparkles className="h-4 w-4 text-amber-600" />;
+      return <Award className="h-4 w-4 text-amber-600" />;
     default:
       return <Package className="h-4 w-4 text-forest-700" />;
   }

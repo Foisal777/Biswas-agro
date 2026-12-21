@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CalendarClock, CreditCard, PauseCircle, Sparkles, Truck, XCircle } from "lucide-react";
+import { CalendarClock, CreditCard, PauseCircle, Truck, XCircle } from "lucide-react";
 import { getPackages } from "@/lib/data";
 import { Accordion, SectionHeader } from "@/components/ui";
 import { SubscriptionForm } from "@/components/subscription-form";
@@ -63,12 +63,12 @@ export default async function SubscriptionPage() {
         <div className="container-x py-12 sm:py-16">
           <div className="mx-auto max-w-3xl text-center">
             <span className="eyebrow mb-4">
-              <Sparkles className="h-3.5 w-3.5" /> মাসিক ফুড সাবস্ক্রিপশন
+              <CalendarClock className="h-3.5 w-3.5" aria-hidden /> মাসিক ফুড সাবস্ক্রিপশন
             </span>
             <h1 className="text-[28px] font-bold leading-tight sm:text-[42px]">
               পুরো মাসের তাজা খাবার,
               <br />
-              <span className="bg-gradient-to-r from-leaf-200 to-leaf-500 bg-clip-text text-transparent">
+              <span className="text-leaf-700">
                 একবার সিদ্ধান্তেই
               </span>
             </h1>
