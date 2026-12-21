@@ -342,6 +342,8 @@ async function HomeSections() {
   const faqItems = (faqGroups ?? []).flatMap((group) => group.items ?? []);
 
   const byKey = new Map(sections.map((section) => [section.key, section]));
+  const inlineLiveFarms =
+    byKey.has("live_farms") && byKey.has("featured_products");
 
   const blocks: Record<string, () => React.ReactNode> = {
     /* Rendered above this boundary by HomeHero — see HomePage. */
@@ -370,7 +372,7 @@ async function HomeSections() {
 
     categories: () => <CategoryGrid categories={categories} />,
     combos: () => <Combos combos={combos} />,
-    live_farms: () => <LiveFarms />,
+    live_farms: () => (inlineLiveFarms ? null : <LiveFarms />),
     premium_plans: () => <Packages packages={packages} />,
 
     product_ring: () => {
@@ -499,7 +501,16 @@ async function HomeSections() {
                 {preorderItems.length ? (
                   <PreOrderCarousel products={preorderItems} isFlaggedSet={hasFlaggedPreorders} />
                 ) : null}
-                <CategoryRails />
+                <CategoryRails
+                  interstitial={
+                    inlineLiveFarms ? (
+                      <SectionBoundary name="live_farms">
+                        <LiveFarms />
+                      </SectionBoundary>
+                    ) : undefined
+                  }
+                  interstitialAfterSlug="deshi-dim"
+                />
               </>
             ) : null}
             {/* Every category, right under the banner, swipeable both ways. */}

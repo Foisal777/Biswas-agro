@@ -11,6 +11,11 @@ import {
   syncProfilePremium,
   type RawAccessCode,
 } from "@/lib/access-codes";
+import {
+  computeAccessExpiry,
+  formatAccessDurationBn,
+  parseAccessDuration,
+} from "@/lib/access-duration";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -107,9 +112,13 @@ export async function POST(req: Request) {
       ? (await client.from("plans").select("*").eq("id", row.plan_id).maybeSingle()).data
       : null;
 
-    const days = plan?.duration_days ?? 30;
+    const duration = parseAccessDuration(row.meta);
+    const fallbackDays = plan?.duration_days ?? 30;
     const now = new Date();
-    const expires = new Date(now.getTime() + days * 86_400_000);
+    const expires = computeAccessExpiry(now, duration, fallbackDays);
+    const planLabel = duration
+      ? `${plan?.name_bn ?? "অ্যাক্সেস কোড"} (${formatAccessDurationBn(duration)})`
+      : (plan?.name_bn ?? "অ্যাক্সেস কোড প্ল্যান");
 
     const { data: sub, error: subErr } = await client
       .from("user_subscriptions")
@@ -117,7 +126,7 @@ export async function POST(req: Request) {
         sub_no: `PC-${Date.now().toString(36).toUpperCase()}-${Math.floor(Math.random() * 900 + 100)}`,
         user_id: userId,
         plan_id: plan?.id ?? null,
-        plan_name_bn: plan?.name_bn ?? "অ্যাক্সেস কোড প্ল্যান",
+        plan_name_bn: planLabel,
         tier: plan?.tier ?? "full",
         status: "active",
         amount: 0,
@@ -180,7 +189,14 @@ export async function POST(req: Request) {
       action: "update",
       entity: "access_codes",
       entityId: codeId,
-      diff: { event: "add_user", code: row.code, user_id: userId, subscription_id: sub.id },
+      diff: {
+        event: "add_user",
+        code: row.code,
+        user_id: userId,
+        subscription_id: sub.id,
+        access_duration: duration ?? null,
+        expires_at: expires.toISOString(),
+      },
       ip: clientIp(req),
       userAgent: req.headers.get("user-agent"),
     }).catch(() => undefined);

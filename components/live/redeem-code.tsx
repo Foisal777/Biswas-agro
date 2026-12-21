@@ -42,9 +42,11 @@ export function RedeemCode({ signedIn }: { signedIn: boolean }) {
         return;
       }
 
+      const labelBn = json.data?.durationLabelBn ?? `${json.data.days} দিন`;
+      const labelEn = json.data?.durationLabelEn ?? `${json.data.days} days`;
       success(
         t("কোড সফলভাবে ব্যবহৃত হয়েছে", "Code redeemed"),
-        t(`${json.data.days} দিনের প্রিমিয়াম সক্রিয়`, `${json.data.days} days of Premium activated`)
+        t(`${labelBn} এর প্রিমিয়াম সক্রিয়`, `${labelEn} of Premium activated`)
       );
       setCode("");
       router.refresh();

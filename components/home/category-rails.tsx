@@ -23,13 +23,19 @@ import { toCardProduct } from "@/lib/types";
 
 const PER_RAIL = 4;
 
-export async function CategoryRails() {
+export async function CategoryRails({
+  interstitial,
+  interstitialAfterSlug,
+}: {
+  interstitial?: React.ReactNode;
+  interstitialAfterSlug?: string;
+} = {}) {
   const [categories, products] = await Promise.all([
     getCategories().catch(() => []),
     getProducts().catch(() => []),
   ]);
 
-  if (!categories.length || !products.length) return null;
+  if (!categories.length || !products.length) return interstitial ?? null;
 
   const byCategory = new Map<string, typeof products>();
   for (const product of products) {
@@ -53,55 +59,76 @@ export async function CategoryRails() {
     .filter((rail) => rail.items.length > 0)
     .slice(0, 8);
 
-  if (!rails.length) return null;
+  if (!rails.length) return interstitial ?? null;
 
-  return (
-    <section className="container-x py-2 sm:py-4" aria-labelledby="home-categories-heading">
-      <div className="flex flex-wrap items-end justify-between gap-2">
-        <div>
-          <h2 id="home-categories-heading" className="text-[20px] font-bold sm:text-[24px]">
-            ক্যাটাগরি ধরে বাজার
-          </h2>
-          <p className="mt-1 text-[12.5px] text-sand-100/70">
-            প্রতিটি ক্যাটাগরির সেরা পণ্য — পছন্দেরটা পেলে আরও দেখুন।
-          </p>
-        </div>
+  const splitSlugIndex = interstitialAfterSlug
+    ? rails.findIndex((rail) => rail.category.slug === interstitialAfterSlug)
+    : -1;
+  const splitAt = interstitial
+    ? splitSlugIndex >= 0
+      ? splitSlugIndex + 1
+      : Math.min(3, rails.length)
+    : rails.length;
+  const before = rails.slice(0, splitAt);
+  const after = rails.slice(splitAt);
+
+  const renderRail = ({ category, items }: (typeof rails)[number]) => (
+    <div key={category.id} className="cv-auto">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <h3 className="flex items-center gap-2 text-[15px] font-bold sm:text-[16.5px]">
+          <CategoryIcon icon={category.icon} slug={category.slug} className="h-5 w-5 shrink-0 text-leaf-300" />
+          {category.name_bn}
+          <span className="rounded-full bg-white/[0.06] px-2 py-0.5 text-[10px] font-medium text-sand-100/70">
+            {toBn(items.length)}টি পণ্য
+          </span>
+        </h3>
         <Link
-          href="/categories"
-          className="inline-flex items-center gap-1 text-[12.5px] font-semibold text-leaf-300 hover:underline"
+          href={`/categories/${category.slug}`}
+          className="inline-flex items-center gap-1 text-[12px] font-semibold text-leaf-700 hover:underline"
         >
-          সব ক্যাটাগরি <ArrowRight className="h-3.5 w-3.5" />
+          আরও পণ্য <ArrowRight className="h-3.5 w-3.5" />
         </Link>
       </div>
 
-      <div className="mt-5 space-y-8">
-        {rails.map(({ category, items }) => (
-          <div key={category.id} className="cv-auto">
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <h3 className="flex items-center gap-2 text-[15px] font-bold sm:text-[16.5px]">
-                <CategoryIcon icon={category.icon} slug={category.slug} className="h-5 w-5 shrink-0 text-leaf-300" />
-                {category.name_bn}
-                <span className="rounded-full bg-white/[0.06] px-2 py-0.5 text-[10px] font-medium text-sand-100/70">
-                  {toBn(items.length)}টি পণ্য
-                </span>
-              </h3>
-              <Link
-                href={`/categories/${category.slug}`}
-                className="inline-flex items-center gap-1 text-[12px] font-semibold text-leaf-700 hover:underline"
-              >
-                আরও পণ্য <ArrowRight className="h-3.5 w-3.5" />
-              </Link>
-            </div>
-
-            {/* 2 columns on a phone, 4 on a laptop — balanced rows with lower DOM weight. */}
-            <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-              {items.slice(0, PER_RAIL).map((product) => (
-                <StaticProductCard key={product.id} product={toCardProduct(product)} />
-              ))}
-            </div>
-          </div>
+      {/* 2 columns on a phone, 4 on a laptop — balanced rows with lower DOM weight. */}
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+        {items.slice(0, PER_RAIL).map((product) => (
+          <StaticProductCard key={product.id} product={toCardProduct(product)} />
         ))}
       </div>
+    </div>
+  );
+
+  return (
+    <section className="py-2 sm:py-4" aria-labelledby="home-categories-heading">
+      <div className="container-x">
+        <div className="flex flex-wrap items-end justify-between gap-2">
+          <div>
+            <h2 id="home-categories-heading" className="text-[20px] font-bold sm:text-[24px]">
+              ক্যাটাগরি ধরে বাজার
+            </h2>
+            <p className="mt-1 text-[12.5px] text-sand-100/70">
+              প্রতিটি ক্যাটাগরির সেরা পণ্য — পছন্দেরটা পেলে আরও দেখুন।
+            </p>
+          </div>
+          <Link
+            href="/categories"
+            className="inline-flex items-center gap-1 text-[12.5px] font-semibold text-leaf-300 hover:underline"
+          >
+            সব ক্যাটাগরি <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
+        </div>
+
+        <div className="mt-5 space-y-8">{before.map(renderRail)}</div>
+      </div>
+
+      {interstitial ? <div className="my-8 sm:my-10">{interstitial}</div> : null}
+
+      {after.length ? (
+        <div className="container-x">
+          <div className="space-y-8">{after.map(renderRail)}</div>
+        </div>
+      ) : null}
     </section>
   );
 }
