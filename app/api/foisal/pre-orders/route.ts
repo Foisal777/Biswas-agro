@@ -277,26 +277,59 @@ export async function DELETE(req: Request) {
 
     const { data: existing } = await db()
       .from("pre_orders")
-      .select("id, preorder_no, product_name_bn")
+      .select("id, preorder_no, product_name_bn, status, payment_status, payment_ref, total")
       .eq("id", id)
       .maybeSingle();
 
     if (!existing) return fail("প্রি-অর্ডার পাওয়া যায়নি", 404);
 
+    // Match general order delete rules: main admin may permanently delete any
+    // pre-order (including delivered/paid); non-admins granted `records.delete`
+    // may only delete undelivered, unpaid pre-orders.
+    if (
+      actor.role !== "admin" &&
+      (existing.status === "delivered" || existing.payment_status === "paid")
+    ) {
+      return fail(
+        "ডেলিভার্ড বা পরিশোধিত প্রি-অর্ডার শুধুমাত্র মেইন অ্যাডমিন মুছতে পারবেন।",
+        403
+      );
+    }
+
     const { error } = await db().from("pre_orders").delete().eq("id", id);
     if (error) throw error;
+
+    // Release claimed TrxID references so deleted test/wrong pre-orders don't
+    // leave orphaned payment locks behind.
+    const { data: releasedRefs } = await db()
+      .from("payment_refs")
+      .delete()
+      .eq("kind", "preorder")
+      .eq("target_id", id)
+      .select("id");
 
     await recordAudit({
       actor,
       action: "delete",
       entity: "pre_orders",
       entityId: id,
-      diff: { preorder_no: { from: existing.preorder_no, to: null } },
+      diff: {
+        preorder_no: { from: existing.preorder_no, to: null },
+        status: { from: existing.status, to: null },
+        payment_status: { from: existing.payment_status, to: null },
+        payment_ref: { from: existing.payment_ref ?? null, to: null },
+        total: { from: existing.total, to: null },
+      },
       ip: clientIp(req),
       userAgent: req.headers.get("user-agent"),
     });
 
-    return ok({ id, deleted: true });
+    return ok({
+      id,
+      preorder_no: existing.preorder_no,
+      deleted: true,
+      payment_refs_released: releasedRefs?.length ?? 0,
+    });
   } catch (error) {
     const status = (error as { status?: number }).status;
     if (status === 401) return fail("অনুমতি নেই", 401);
