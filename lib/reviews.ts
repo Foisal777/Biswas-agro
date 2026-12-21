@@ -44,6 +44,136 @@ function shapeReview(row: Record<string, unknown>): ReviewWithProfile {
   };
 }
 
+/* --------------------------------------------- verified purchase check */
+
+export type VerifiedPurchaseCheck = {
+  eligible: boolean;
+  source: "order" | "preorder" | null;
+  orderId: string | null;
+  subOrderId: string | null;
+  sellerId: string | null;
+  alreadyReviewed: boolean;
+};
+
+/**
+ * Check whether `userId` actually purchased and received (`delivered`) the
+ * given product (or any product when `productId` is null for site testimonials).
+ * Covers both regular `orders`/`order_items` and `pre_orders`.
+ */
+export async function checkVerifiedPurchase(
+  userId: string,
+  productId: string | null
+): Promise<VerifiedPurchaseCheck> {
+  const none: VerifiedPurchaseCheck = {
+    eligible: false,
+    source: null,
+    orderId: null,
+    subOrderId: null,
+    sellerId: null,
+    alreadyReviewed: false,
+  };
+  if (!userId || !isDbConfigured()) return none;
+
+  const client = db();
+
+  if (!productId) {
+    const [{ data: ord }, { data: pre }] = await Promise.all([
+      client
+        .from("orders")
+        .select("id")
+        .eq("user_id", userId)
+        .eq("status", "delivered")
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle(),
+      client
+        .from("pre_orders")
+        .select("id")
+        .eq("user_id", userId)
+        .eq("status", "delivered")
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle(),
+    ]);
+
+    if (!ord && !pre) return none;
+    return {
+      eligible: true,
+      source: ord ? "order" : "preorder",
+      orderId: ord?.id ?? null,
+      subOrderId: null,
+      sellerId: null,
+      alreadyReviewed: false,
+    };
+  }
+
+  // 1. Regular delivered order containing this product
+  const { data: items } = await client
+    .from("order_items")
+    .select("order_id, sub_order_id, seller_id, orders!inner(id, user_id, status), sub_orders(status)")
+    .eq("product_id", productId)
+    .eq("orders.user_id", userId)
+    .order("created_at", { ascending: false })
+    .limit(20);
+
+  const deliveredItem = (items ?? []).find((row) => {
+    const o = row.orders as unknown as { status?: string } | null;
+    const so = row.sub_orders as unknown as { status?: string } | null;
+    return o?.status === "delivered" || so?.status === "delivered";
+  });
+
+  if (deliveredItem) {
+    const { data: existing } = await client
+      .from("reviews")
+      .select("id")
+      .eq("user_id", userId)
+      .eq("product_id", productId)
+      .eq("order_id", deliveredItem.order_id)
+      .maybeSingle();
+
+    return {
+      eligible: true,
+      source: "order",
+      orderId: deliveredItem.order_id,
+      subOrderId: deliveredItem.sub_order_id ?? null,
+      sellerId: deliveredItem.seller_id ?? null,
+      alreadyReviewed: Boolean(existing),
+    };
+  }
+
+  // 2. Delivered pre-order for this product
+  const { data: pre } = await client
+    .from("pre_orders")
+    .select("id, seller_id")
+    .eq("user_id", userId)
+    .eq("product_id", productId)
+    .eq("status", "delivered")
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  if (pre) {
+    const { data: existing } = await client
+      .from("reviews")
+      .select("id")
+      .eq("user_id", userId)
+      .eq("product_id", productId)
+      .limit(1)
+      .maybeSingle();
+
+    return {
+      eligible: true,
+      source: "preorder",
+      orderId: null,
+      subOrderId: null,
+      sellerId: pre.seller_id ?? null,
+      alreadyReviewed: Boolean(existing),
+    };
+  }
+
+  return none;
+}
+
 /* -------------------------------------------------------- product reviews */
 
 export async function getProductReviews(
