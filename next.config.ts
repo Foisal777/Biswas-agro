@@ -221,7 +221,12 @@ const nextConfig: NextConfig = {
         headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow, noarchive" }],
       })),
       {
-        source: "/seller/:path*",
+        source: "/seller",
+        headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
+      },
+      // Keep the seller dashboard out of the index while allowing the public /seller/apply landing page.
+      {
+        source: "/seller/((?!apply(?:/|$)).*)",
         headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
       },
       {
