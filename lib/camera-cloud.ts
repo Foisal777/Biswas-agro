@@ -441,7 +441,7 @@ async function fetchPlaylistText(url: string): Promise<{ text: string; finalUrl:
     const { response: res, finalUrl } = await safeFetch(url, {
       signal: controller.signal,
       cache: "no-store",
-      headers: { "user-agent": "BiswasAgro-Playlist/1.0" },
+      headers: { "user-agent": "BishwasAgro-Playlist/1.0" },
     });
     if (!res.ok) throw new CloudError(`চ্যানেল তালিকা পড়া যায়নি (${res.status})`, "upstream");
     const length = Number(res.headers.get("content-length") ?? 0);

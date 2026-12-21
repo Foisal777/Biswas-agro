@@ -86,7 +86,7 @@ export function db(): SupabaseClient<Database> {
 
   adminClient = createClient<Database>(url, key, {
     auth: { persistSession: false, autoRefreshToken: false },
-    global: { headers: { "X-Client-Info": "biswas-agro-server" }, fetch: timeoutFetch },
+    global: { headers: { "X-Client-Info": "bishwas-agro-server" }, fetch: timeoutFetch },
   });
 
   return adminClient;

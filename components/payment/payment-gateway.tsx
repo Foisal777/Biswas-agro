@@ -347,7 +347,7 @@ export function PaymentGateway({
             </span>
             <div className="min-w-0">
               <p className="truncate text-[13.5px] font-bold text-neutral-900">
-                {t("বিশ্বাস এগ্রো", "Biswas Agro")}
+                {t("বিশ্বাস এগ্রো", "Bishwas Agro")}
               </p>
               <p className="truncate font-mono text-[11px] text-neutral-500">
                 {t("ইনভয়েস:", "Invoice:")} {refLabel}

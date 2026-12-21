@@ -70,7 +70,7 @@ export async function POST(req: Request) {
       let finalHopUrl = current;
       try {
         ({ response: res, finalUrl: finalHopUrl } = await safeFetch(gate.url.toString(), {
-          headers: { "user-agent": "BiswasAgro-Playlist/1.0" },
+          headers: { "user-agent": "BishwasAgro-Playlist/1.0" },
           cache: "no-store",
           signal: AbortSignal.timeout(HOP_TIMEOUT_MS),
         }));

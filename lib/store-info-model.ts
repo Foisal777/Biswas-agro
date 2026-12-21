@@ -32,7 +32,7 @@ export type StoreSettings = {
 /** Mirrors lib/site.ts exactly, so an untouched install renders as before. */
 export const defaultStoreSettings: StoreSettings = {
   name: "বিশ্বাস এগ্রো",
-  name_en: "Biswas Agro",
+  name_en: "Bishwas Agro",
   email: "support@bishwasagro.com",
   phone: "+8801703500518",
   phone_display: "০১৭০৩-৫০০৫১৮",

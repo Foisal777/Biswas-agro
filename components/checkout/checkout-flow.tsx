@@ -1631,7 +1631,7 @@ function CheckoutShell({ children }: { children: React.ReactNode }) {
             <Logo size={22} showText={false} href={null} />
             বিশ্বাস এগ্রো · Farm to Family
           </span>
-          <span>© {new Date().getFullYear()} {t("বিশ্বাস এগ্রো", "Biswas Agro")}</span>
+          <span>© {new Date().getFullYear()} {t("বিশ্বাস এগ্রো", "Bishwas Agro")}</span>
         </div>
       </footer>
     </div>

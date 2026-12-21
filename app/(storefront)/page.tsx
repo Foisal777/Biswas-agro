@@ -79,12 +79,12 @@ export async function generateMetadata(): Promise<Metadata> {
   return withSeo("/", {
     // absolute: the root title already carries the brand, so the layout
     // template must not append it again.
-    title: { absolute: "বিশ্বাস এগ্রো | খামার থেকে আপনার ঘরে — তাজা ও অর্গানিক বাজার" },
+    title: { absolute: "বিশ্বাস এগ্রো (Bishwas Agro) | খামার থেকে আপনার ঘরে — তাজা ও অর্গানিক বাজার" },
     description:
-      "খামার থেকে সরাসরি তাজা শাকসবজি, ফলমূল, দেশি ডিম, মাছ, মাংস, দুধ ও অর্গানিক পণ্য। ঢাকায় একই দিনে ডেলিভারি, সারা বাংলাদেশে হোম ডেলিভারি, ক্যাশ অন ডেলিভারি।",
+      "বিশ্বাস এগ্রো (Bishwas Agro) — খামার থেকে সরাসরি তাজা শাকসবজি, ফলমূল, দেশি ডিম, মাছ, মাংস, দুধ ও অর্গানিক পণ্য। ঢাকায় একই দিনে ডেলিভারি, সারা বাংলাদেশে হোম ডেলিভারি, ক্যাশ অন ডেলিভারি।",
     alternates: alternatesFor("/"),
     openGraph: {
-      title: "বিশ্বাস এগ্রো — খামার থেকে আপনার ঘরে",
+      title: "বিশ্বাস এগ্রো (Bishwas Agro) — খামার থেকে আপনার ঘরে",
       description: "তাজা শাকসবজি, দেশি ডিম, খাঁটি মধু ও দুধ — সরাসরি খামার থেকে।",
       url: "/",
     },
@@ -443,7 +443,7 @@ async function HomeSections() {
   const categoriesLd = jsonLdScript({
     "@context": "https://schema.org",
     "@type": "ItemList",
-    name: "বিশ্বাস এগ্রো — ক্যাটাগরি",
+    name: "বিশ্বাস এগ্রো (Bishwas Agro) — ক্যাটাগরি",
     itemListElement: categories.slice(0, 10).map((category, index) => ({
       "@type": "ListItem",
       position: index + 1,

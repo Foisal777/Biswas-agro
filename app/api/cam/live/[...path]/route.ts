@@ -107,7 +107,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ path?: string[]
 
     const { safeFetch } = await import("@/lib/safe-fetch");
     const fetched = await safeFetch(playlistCheck.url.toString(), {
-      headers: { "user-agent": "BiswasAgro-CamProxy/1.0" },
+      headers: { "user-agent": "BishwasAgro-CamProxy/1.0" },
       cache: "no-store",
       signal: AbortSignal.timeout(12_000),
     }).catch(() => null);
@@ -210,7 +210,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ path?: string[]
 
   const { safeFetch } = await import("@/lib/safe-fetch");
   const fetchedSegment = await safeFetch(allowed.url.toString(), {
-    headers: { "user-agent": "BiswasAgro-CamProxy/1.0" },
+    headers: { "user-agent": "BishwasAgro-CamProxy/1.0" },
     cache: "no-store",
     /* A stalled segment must not hold a viewer's connection open forever —
        the same pathology lib/read-deadline.ts fixed for page renders. */

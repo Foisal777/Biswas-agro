@@ -145,7 +145,7 @@ export function SiteHeader({
                 <span className="truncate text-[17px] font-extrabold leading-none tracking-tight text-forest-900 sm:text-[19px]">
                   {locale === "en" ? (
                     <>
-                      Biswas <span className="text-forest-700">Agro</span>
+                      Bishwas <span className="text-forest-700">Agro</span>
                     </>
                   ) : (
                     <>

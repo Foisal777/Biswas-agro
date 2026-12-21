@@ -76,7 +76,7 @@ export function SiteFooter({
               <span className="text-[20px] font-extrabold leading-none tracking-tight text-[#eef5e6]">
                 {locale === "en" ? (
                   <>
-                    Biswas <span className="text-limeleaf">Agro</span>
+                    Bishwas <span className="text-limeleaf">Agro</span>
                   </>
                 ) : (
                   <>
@@ -94,7 +94,7 @@ export function SiteFooter({
             <p className="mt-4 max-w-md text-[13.5px] leading-relaxed text-[#cfe3c2]">
               {t(
                 "২০২১ সাল থেকে বিশ্বাস এগ্রো বাংলাদেশের কৃষকদের কাছ থেকে সরাসরি তাজা ও নিরাপদ খাবার পরিবারের কাছে পৌঁছে দিচ্ছে। কোনো মধ্যস্বত্বভোগী নেই, কোনো ক্ষতিকর কেমিক্যাল নেই।",
-                "Since 2021 Biswas Agro has delivered safe, traceable food from Bangladeshi farmers directly to families — no middlemen, no harmful chemicals."
+                "Since 2021 Bishwas Agro has delivered safe, traceable food from Bangladeshi farmers directly to families — no middlemen, no harmful chemicals."
               )}
             </p>
             <p className="mt-4 inline-flex items-center gap-2 rounded-full bg-[#a64f30] px-3.5 py-1.5 text-[12.5px] font-semibold text-white">

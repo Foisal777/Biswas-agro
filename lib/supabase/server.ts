@@ -77,7 +77,7 @@ export function supabaseAdmin(): SupabaseClient<Database> {
 
   adminClient = createClient<Database>(SUPABASE_URL, SUPABASE_SECRET_KEY, {
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-    global: { headers: { "X-Client-Info": "biswas-agro-server" }, fetch: withDeadline() },
+    global: { headers: { "X-Client-Info": "bishwas-agro-server" }, fetch: withDeadline() },
   });
   return adminClient;
 }

@@ -27,6 +27,7 @@ import {
   dynamicAlternates,
   jsonLdScript,
   merchantReturnPolicyLd,
+  offerValidFrom,
   shippingDetailsLd,
 } from "@/lib/seo";
 
@@ -54,13 +55,21 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const title = `${product.name_bn} — ${product.unit}`;
   const description =
     product.description_bn?.slice(0, 160) ??
-    `${product.name_bn} — খামার থেকে সরাসরি তাজা পণ্য। সারা বাংলাদেশে ডেলিভারি।`;
+    `${product.name_bn}${product.name_en ? ` (${product.name_en})` : ""} — ${site.nameBn} (${site.nameEn}) থেকে সরাসরি তাজা পণ্য। সারা বাংলাদেশে ডেলিভারি।`;
 
   const ogImage = absoluteImageUrl(product.image);
 
   return {
     title,
     description,
+    keywords: [
+      product.name_bn,
+      ...(product.name_en ? [product.name_en] : []),
+      site.nameBn,
+      site.nameEn,
+      "bishwasagro",
+      ...(product.farm_source_bn ? [product.farm_source_bn] : []),
+    ],
     alternates: dynamicAlternates(`/products/${product.slug}`),
     openGraph: {
       title: `${title} | ${site.nameBn}`,
@@ -149,6 +158,7 @@ export default async function ProductPage({
   );
   const numericPrice = Number(product.price);
   const priceValidUntil = `${new Date().getFullYear() + 1}-12-31`;
+  const validFrom = offerValidFrom(product.created_at);
 
   const jsonLd = {
     "@context": "https://schema.org",
@@ -158,17 +168,19 @@ export default async function ProductPage({
     description: product.description_bn,
     image: productImages.length ? productImages : undefined,
     sku: product.slug,
+    category: category?.name_bn,
     brand: { "@type": "Brand", name: site.nameBn },
     offers: {
       "@type": "Offer",
       url: absoluteUrl(`/products/${product.slug}`),
       priceCurrency: "BDT",
       price: numericPrice,
+      validFrom,
       priceValidUntil,
       itemCondition: "https://schema.org/NewCondition",
       availability:
         product.stock > 0 ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
-      seller: { "@type": "Organization", name: site.nameBn },
+      seller: { "@type": "Organization", name: site.nameBn, url: site.url },
       hasMerchantReturnPolicy: merchantReturnPolicyLd(),
       shippingDetails: shippingDetailsLd(numericPrice, delivery),
     },

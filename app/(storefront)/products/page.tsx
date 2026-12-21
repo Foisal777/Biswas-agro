@@ -15,10 +15,11 @@ export async function generateMetadata(): Promise<Metadata> {
   return withSeo("/products", {
     title: "সব পণ্য",
     description:
-      "বিশ্বাস এগ্রোর সব তাজা ও অর্গানিক পণ্য — শাকসবজি, ফল, ডিম, মাংস, মাছ, দুধ, চাল-ডাল-তেল-মসলা ও মধু। সারা বাংলাদেশে হোম ডেলিভারি।",
+      "বিশ্বাস এগ্রোর (Bishwas Agro) সব তাজা ও অর্গানিক পণ্য — শাকসবজি, ফল, ডিম, মাংস, মাছ, দুধ, চাল-ডাল-তেল-মসলা ও মধু। সারা বাংলাদেশে হোম ডেলিভারি।",
+    keywords: ["সব পণ্য", "বিশ্বাস এগ্রো", "Bishwas Agro", "অর্গানিক পণ্য", "fresh produce dhaka"],
     alternates: alternatesFor("/products"),
     openGraph: {
-      title: "সব পণ্য | বিশ্বাস এগ্রো",
+      title: "সব পণ্য | বিশ্বাস এগ্রো (Bishwas Agro)",
       description: "খামার থেকে সরাসরি তাজা পণ্য — সারা বাংলাদেশে ডেলিভারি।",
       url: "/products",
     },
