@@ -7,9 +7,9 @@ import {
   Inbox,
   Package,
   RotateCcw,
-  Sprout,
   Sunrise,
   Truck,
+  Wheat,
   type LucideIcon,
 } from "lucide-react";
 
@@ -18,7 +18,8 @@ const SITE_ICONS: Record<string, LucideIcon> = {
   package: Package,
   truck: Truck,
   "circle-check": CircleCheck,
-  sprout: Sprout,
+  sprout: Wheat,
+  wheat: Wheat,
   award: Award,
   "rotate-ccw": RotateCcw,
   sunrise: Sunrise,
@@ -36,6 +37,6 @@ export function SiteIcon({
   className?: string;
   strokeWidth?: number;
 }) {
-  const Icon = (name ? SITE_ICONS[name.trim()] : undefined) ?? Sprout;
+  const Icon = (name ? SITE_ICONS[name.trim()] : undefined) ?? Wheat;
   return <Icon className={className} strokeWidth={strokeWidth} aria-hidden />;
 }

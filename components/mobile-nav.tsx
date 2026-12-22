@@ -20,7 +20,6 @@ import {
   Search,
   ShieldCheck,
   ShoppingBag,
-  Sprout,
   Store,
   User,
   Video,
@@ -73,7 +72,7 @@ const GROUP_OF: Record<string, { Icon: typeof Layers; group: 0 | 1 | 2 }> = {
   "/market": { Icon: Store, group: 0 },
   // "/live" is a dedicated row above the categories (see the body markup);
   // repeating it in the group list would make the drawer look duplicated.
-  "/farm": { Icon: Sprout, group: 1 },
+  "/farm": { Icon: MapPin, group: 1 },
   "/blog": { Icon: Newspaper, group: 2 },
   "/about": { Icon: Info, group: 2 },
   "/contact": { Icon: MessageSquare, group: 2 },

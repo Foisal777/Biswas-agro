@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { BackLink } from "@/components/back-link";
 import { notFound } from "next/navigation";
-import { CalendarDays, Clock, MapPin, Phone, ShieldCheck, Sprout, User, Users, Video } from "lucide-react";
+import { CalendarDays, Clock, MapPin, Phone, ShieldCheck, Tractor, User, Users, Video } from "lucide-react";
 import { decodeRouteParam } from "@/lib/format";
 import { lookupFarmBySlug, farmTypeLabelBn } from "@/lib/farms";
 import { FarmCameras } from "@/components/live/farm-cameras";
@@ -237,7 +237,7 @@ export default async function FarmDetailPage({ params }: { params: Promise<{ slu
           {farm.story_bn && (
             <section>
               <h2 className="mb-2 flex items-center gap-2 text-lg font-bold">
-                <Sprout className="h-4.5 w-4.5 text-mint" /> খামারের গল্প
+                <Tractor className="h-4.5 w-4.5 text-mint" /> খামারের গল্প
               </h2>
               <p className="whitespace-pre-line text-[13.5px] leading-relaxed text-sand-100/65">{farm.story_bn}</p>
             </section>

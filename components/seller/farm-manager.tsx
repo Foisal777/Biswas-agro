@@ -4,7 +4,7 @@ import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Loader2, MapPin, Pencil, Phone, Plus, Sprout, X } from "lucide-react";
+import { Loader2, MapPin, Pencil, Phone, Plus, Tractor, X } from "lucide-react";
 import { ImageField } from "@/components/admin/image-field";
 import { divisions as DIVISION_MAP, divisionNames } from "@/lib/bd-locations";
 import { toBn } from "@/lib/format";
@@ -176,7 +176,7 @@ export function SellerFarmManager({
                   </div>
                 ) : (
                   <div className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-neu-accent-soft text-neu-accent">
-                    <Sprout className="h-4 w-4" aria-hidden />
+                    <Tractor className="h-4 w-4" aria-hidden />
                   </div>
                 )}
                 <div className="min-w-0 flex-1">

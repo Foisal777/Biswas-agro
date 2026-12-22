@@ -182,44 +182,6 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             components/head-mirror.tsx. Renders nothing itself. */}
         <HeadMirror />
 
-        {/* Signature launch splash — hidden in normal browser tabs via CSS
-            (@media (display-mode: standalone)), visible from frame 0 when the
-            installed mobile app opens, auto-exits smoothly via PWARegister
-            (with a pure-CSS fail-safe exit if JS is delayed). */}
-        <div id="ba-pwa-splash" aria-hidden="true" data-nosnippet="" suppressHydrationWarning>
-          <div className="ba-splash-glow" />
-          <div className="ba-splash-stage">
-            <div className="ba-splash-ring-wrap">
-              <span className="ba-splash-ripple" />
-              <span className="ba-splash-ripple ba-splash-ripple-2" />
-              <span className="ba-splash-orbit" />
-              <span className="ba-splash-dot ba-d1" />
-              <span className="ba-splash-dot ba-d2" />
-              <span className="ba-splash-dot ba-d3" />
-              <span className="ba-splash-dot ba-d4" />
-              <div className="ba-splash-emblem">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src="/brand/bishwas-agro-splash.webp"
-                  alt=""
-                  width={156}
-                  height={141}
-                  loading="lazy"
-                  decoding="async"
-                />
-                <span className="ba-splash-sheen" />
-              </div>
-            </div>
-            <div className="ba-splash-rule" />
-            <p className="ba-splash-title">বিশ্বাস এগ্রো</p>
-            <p className="ba-splash-en">BISHWAS AGRO</p>
-            <p className="ba-splash-tag">নিরাপদ খাদ্য • সুস্থ কৃষি • খামার থেকে ঘরে</p>
-            <div className="ba-splash-track">
-              <span className="ba-splash-fill" />
-            </div>
-          </div>
-        </div>
-
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{

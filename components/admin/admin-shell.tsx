@@ -34,12 +34,13 @@ import {
   Share2,
   ShieldCheck,
   ShoppingCart,
-  Sprout,
   Store,
   Tags,
   Ticket,
+  Tractor,
   Truck,
   Users,
+  UtensilsCrossed,
   Wallet,
   X,
 } from "lucide-react";
@@ -101,7 +102,7 @@ const navGroups: { title: string; items: NavItem[] }[] = [
       /* Two different things sit next to each other on purpose:
          "ফুড প্ল্যান" = what the owner SELLS (price, features, who it fits)
          "সাবস্ক্রিপশন" = the running subscriptions customers already have. */
-      { href: adminHref("food-plans"), label: "ফুড প্ল্যান", Icon: Sprout, perm: "settings.write" },
+      { href: adminHref("food-plans"), label: "ফুড প্ল্যান", Icon: UtensilsCrossed, perm: "settings.write" },
       { href: adminHref("subscriptions"), label: "সাবস্ক্রিপশন", Icon: Repeat, perm: "subscriptions.manage" },
       { href: adminHref("customers"), label: "কাস্টমার", Icon: Users, perm: "customers.read" },
       { href: adminHref("wallet"), label: "ওয়ালেট ও রেফারেল", Icon: Wallet, perm: "customers.read" },
@@ -120,7 +121,7 @@ const navGroups: { title: string; items: NavItem[] }[] = [
       { href: adminHref("premium"), label: "সাবস্ক্রিপশন", Icon: Award, perm: "premium.manage" },
       { href: adminHref("plans"), label: "প্ল্যান", Icon: Ticket, perm: "premium.manage" },
       { href: adminHref("codes"), label: "অ্যাক্সেস কোড", Icon: Ticket, perm: "premium.manage" },
-      { href: adminHref("farms"), label: "খামার", Icon: Sprout, perm: "cams.manage" },
+      { href: adminHref("farms"), label: "খামার", Icon: Tractor, perm: "cams.manage" },
       { href: adminHref("cameras"), label: "ক্যামেরা", Icon: Camera, perm: "cams.manage" },
     ],
   },

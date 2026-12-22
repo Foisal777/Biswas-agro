@@ -2,7 +2,7 @@ import { REMOTE_IMAGES } from "@/lib/remote-images";
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import { Award, FlaskConical, Home, Leaf, Package, ShieldCheck, Snowflake, Sprout, Sunrise, Truck } from "lucide-react";
+import { Award, FlaskConical, Home, Leaf, Package, ShieldCheck, Snowflake, Sunrise, Tractor, Truck } from "lucide-react";
 import { getFarmers } from "@/lib/data";
 import { FarmerCard } from "@/components/farm/farmer-card";
 import { SectionHeader } from "@/components/ui";
@@ -49,7 +49,7 @@ export default async function FarmPage() {
 
         <div className="container-x py-14 sm:py-20">
           <span className="eyebrow mb-4">
-            <Sprout className="h-3.5 w-3.5" /> খামার থেকে টেবিল
+            <Tractor className="h-3.5 w-3.5" /> খামার থেকে টেবিল
           </span>
           <h1 className="max-w-3xl text-[28px] font-bold leading-tight text-white sm:text-[42px]">
             যেখানে আপনার খাবারের যাত্রা শুরু হয়

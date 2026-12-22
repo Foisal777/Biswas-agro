@@ -2,7 +2,7 @@ import { REMOTE_IMAGES } from "@/lib/remote-images";
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, Eye, Lock, MapPin, Milk, Radio, ShieldCheck, Smartphone, Sprout, Video } from "lucide-react";
+import { ArrowRight, Check, Eye, Lock, MapPin, Milk, Radio, ShieldCheck, Smartphone, Video } from "lucide-react";
 import { FarmTypeIcon } from "@/components/icons/farm-type-icon";
 import { listFarms, farmTypeLabelBn, isAnythingLive } from "@/lib/farms";
 import { listPlans } from "@/lib/premium";
@@ -277,7 +277,7 @@ export default async function LiveHubPage() {
                 <ul className="mt-3 space-y-1.5">
                   {(plan.features as string[]).slice(0, 3).map((f) => (
                     <li key={f} className="flex gap-1.5 text-[12px] text-sand-100/60">
-                      <Sprout className="mt-0.5 h-3 w-3 shrink-0 text-leaf-400" /> {f}
+                      <Check className="mt-0.5 h-3 w-3 shrink-0 text-leaf-400" /> {f}
                     </li>
                   ))}
                 </ul>
