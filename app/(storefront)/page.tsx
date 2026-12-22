@@ -228,8 +228,8 @@ async function loadHomeSections() {
 
   const results = await Promise.allSettled([
     getCategories(),
-    getProducts({ featuredOnly: true, limit: 8 }),
-    getProducts({ sort: "newest", limit: 4 }),
+    getProducts({ featuredOnly: true, excludePreorder: true, limit: 8 }),
+    getProducts({ sort: "newest", excludePreorder: true, limit: 4 }),
     getCombos(),
     getPackages(),
     getBlogPosts(3),
@@ -287,7 +287,7 @@ async function loadHomeSections() {
   let ringPool: Awaited<ReturnType<typeof getProducts>> = [];
   if (sections.some((section) => section.key === "product_ring")) {
     try {
-      ringPool = await getProducts({ sort: "newest", inStockOnly: true, limit: 60 });
+      ringPool = await getProducts({ sort: "newest", excludePreorder: true, inStockOnly: true, limit: 60 });
     } catch (err) {
       failed.push("ring");
       console.error(`[home] read failed key=ring err=${redact(err)}`);

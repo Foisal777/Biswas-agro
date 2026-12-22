@@ -194,6 +194,7 @@ function filterFallbackProducts(filters: ProductFilters): Product[] {
   if (filters.categoryId) rows = rows.filter((p) => p.category_id === filters.categoryId);
   if (filters.featuredOnly) rows = rows.filter((p) => p.is_featured);
   if (filters.preorderOnly) rows = rows.filter((p) => p.is_preorder);
+  if (filters.excludePreorder) rows = rows.filter((p) => !p.is_preorder);
   if (filters.inStockOnly) rows = rows.filter((p) => p.stock > 0);
   if (filters.minPrice != null) rows = rows.filter((p) => p.price >= (filters.minPrice as number));
   if (filters.maxPrice != null) rows = rows.filter((p) => p.price <= (filters.maxPrice as number));

@@ -51,6 +51,7 @@ export type ProductFilters = {
   limit?: number;
   featuredOnly?: boolean;
   preorderOnly?: boolean;
+  excludePreorder?: boolean;
   inStockOnly?: boolean;
 };
 
@@ -70,6 +71,7 @@ export async function getProducts(filters: ProductFilters = {}, signal?: AbortSi
   if (categoryId) q = q.eq("category_id", categoryId);
   if (filters.featuredOnly) q = q.eq("is_featured", true);
   if (filters.preorderOnly) q = q.eq("is_preorder", true);
+  if (filters.excludePreorder) q = q.eq("is_preorder", false);
   if (filters.inStockOnly) q = q.gt("stock", 0);
   if (filters.minPrice != null) q = q.gte("price", filters.minPrice);
   if (filters.maxPrice != null) q = q.lte("price", filters.maxPrice);

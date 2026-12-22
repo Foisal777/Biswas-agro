@@ -33,6 +33,7 @@ export default async function ProductsPage({
   searchParams: Promise<{ q?: string; category?: string; preorder?: string }>;
 }) {
   const params = await searchParams;
+  const preorderOnly = params.preorder === "1";
 
   /* THE HEADING MUST NOT WAIT FOR THE CATALOGUE
      This page used to await both queries before returning anything, so the
@@ -45,21 +46,41 @@ export default async function ProductsPage({
       <nav aria-label="ব্রেডক্রাম্ব" className="mb-4 text-[12px] text-sand-100/60">
         <Link href="/" className="hover:text-leaf-200">হোম</Link>
         <span className="mx-1.5">/</span>
-        <span className="text-sand-100/80">সব পণ্য</span>
+        {preorderOnly ? (
+          <>
+            <Link href="/products" className="hover:text-leaf-200">সব পণ্য</Link>
+            <span className="mx-1.5">/</span>
+            <span className="text-sand-100/80">প্রি-অর্ডার পণ্য</span>
+          </>
+        ) : (
+          <span className="text-sand-100/80">সব পণ্য</span>
+        )}
       </nav>
 
-      <header className="mb-7">
-        <h1 className="text-[26px] font-bold sm:text-4xl">সব পণ্য</h1>
-        <p className="mt-2 max-w-2xl text-[14px] leading-relaxed text-sand-100/70">
-          খামার থেকে সরাসরি সংগ্রহ করা তাজা পণ্য। প্রতিটি পণ্যের সাথে আছে খামারের নাম ও তোলার তারিখ।
-        </p>
+      <header className="mb-7 flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-[26px] font-bold sm:text-4xl">
+            {preorderOnly ? "প্রি-অর্ডার পণ্য" : "সব পণ্য"}
+          </h1>
+          <p className="mt-2 max-w-2xl text-[14px] leading-relaxed text-sand-100/70">
+            {preorderOnly
+              ? "আগে থেকে বুকিং করে পছন্দের তারিখে সংগ্রহ করুন — শুধু প্রি-অর্ডার পণ্যগুলো এখানে দেখাচ্ছে।"
+              : "খামার থেকে সরাসরি সংগ্রহ করা তাজা পণ্য। প্রতিটি পণ্যের সাথে আছে খামারের নাম ও তোলার তারিখ।"}
+          </p>
+        </div>
+        <Link
+          href={preorderOnly ? "/products" : "/products?preorder=1"}
+          className="btn-ghost btn-sm shrink-0"
+        >
+          {preorderOnly ? "সাধারণ পণ্য দেখুন →" : "প্রি-অর্ডার পণ্য দেখুন →"}
+        </Link>
       </header>
 
       <Suspense fallback={<ProductGridFallback />}>
         <ProductsBody
           q={params.q ?? ""}
           category={params.category ?? ""}
-          preorderOnly={params.preorder === "1"}
+          preorderOnly={preorderOnly}
         />
       </Suspense>
     </div>
@@ -76,14 +97,19 @@ async function ProductsBody({
   category: string;
   preorderOnly: boolean;
 }) {
-  const [products, categories] = await Promise.all([getProducts({}), getCategories()]);
+  const [products, categories] = await Promise.all([
+    getProducts(preorderOnly ? { preorderOnly: true } : { excludePreorder: true }),
+    getCategories(),
+  ]);
 
   if (!products.length) {
     return (
       <div className="rounded-xl border border-dashed border-neu-line p-10 text-center">
-        <p className="text-[14px] text-neu-muted">এখনো কোনো পণ্য যোগ করা হয়নি।</p>
+        <p className="text-[14px] text-neu-muted">
+          {preorderOnly ? "এই মুহূর্তে কোনো প্রি-অর্ডার পণ্য নেই।" : "এখনো কোনো পণ্য যোগ করা হয়নি।"}
+        </p>
         <Link href="/products" className="btn-primary btn-sm mt-4 inline-flex">
-          আবার চেষ্টা করুন
+          {preorderOnly ? "সব পণ্য দেখুন" : "আবার চেষ্টা করুন"}
         </Link>
       </div>
     );

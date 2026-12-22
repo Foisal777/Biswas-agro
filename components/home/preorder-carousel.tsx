@@ -21,7 +21,6 @@ export function PreOrderCarousel({
   isFlaggedSet: boolean;
 }) {
   const { t, isBn } = useLocale();
-  const [perView, setPerView] = useState(4);
   const [index, setIndex] = useState(0);
   const [instant, setInstant] = useState(false);
   const [paused, setPaused] = useState(false);
@@ -31,7 +30,8 @@ export function PreOrderCarousel({
   const wrapRef = useRef<number | null>(null);
 
   const count = products.length;
-  const canRotate = count > 1;
+  const [perView, setPerView] = useState(4);
+  const canRotate = count > perView;
 
   useEffect(() => {
     const sync = () => {
@@ -114,10 +114,98 @@ export function PreOrderCarousel({
 
   if (!count) return null;
 
-  const track = canRotate ? [...products, ...products.slice(0, Math.min(perView, count))] : products;
+  const track = canRotate ? [...products, ...products.slice(0, perView)] : products;
   const slots = track.length;
-  const visible = Math.min(perView, slots);
+  const visible = perView;
   const activeDot = index % count;
+
+  const renderCard = (p: CardProduct) => {
+    const off = discountPercent(p.price, p.compare_price);
+    return (
+      <article className="pc-article group">
+        <div className="pc-media">
+          {p.image ? (
+            <Image
+              src={p.image}
+              alt={t(p.name_bn, p.name_en)}
+              fill
+              quality={70}
+              decoding="async"
+              sizes="(max-width: 1024px) 46vw, (max-width: 1280px) 31vw, 24vw"
+              className="pc-img"
+            />
+          ) : (
+            <span className="pc-empty-img" role="img" aria-label={t(p.name_bn, p.name_en)}>
+              <Leaf className="h-6 w-6" strokeWidth={1.75} aria-hidden />
+            </span>
+          )}
+          <div className="pc-badges">
+            <div className="flex flex-col items-start gap-1.5">
+              <span className="badge max-w-[150px] truncate bg-neu-accent text-white shadow-neu-xs">
+                {p.preorder_note_bn?.trim() || (isBn ? "প্রি-অর্ডার" : "Pre-Order")}
+              </span>
+              {off > 0 ? (
+                <span className="badge bg-amber-400 text-neu-ink shadow-neu-xs">
+                  {isBn ? `${toBn(off)}% ছাড়` : `${off}% off`}
+                </span>
+              ) : null}
+            </div>
+          </div>
+        </div>
+        <div className="pc-body">
+          <div className="mb-1.5 flex items-center gap-1.5">
+            <StarRating value={Number(p.rating)} size={11} />
+            <span className="text-[10.5px] text-neu-faint">({p.review_count})</span>
+          </div>
+          <div className="pc-head">
+            <div className="min-w-0 flex-1">
+              <h3 className="line-clamp-2 text-[13.5px] font-semibold leading-snug text-neu-ink sm:text-[14.5px]">
+                <Link href={`/products/${p.slug}`} className="card-stretch-link">
+                  {t(p.name_bn, p.name_en)}
+                </Link>
+              </h3>
+              {p.farm_source_bn ? (
+                <p className="mt-0.5 flex items-center gap-0.5 text-[10.5px] text-neu-muted sm:text-[11px]">
+                  <MapPin className="h-3 w-3 shrink-0 text-neu-accent" strokeWidth={1.75} aria-hidden />
+                  <span className="line-clamp-1">{p.farm_source_bn}</span>
+                </p>
+              ) : null}
+            </div>
+            <div className="pc-price-col">
+              <p className="pc-price">
+                {money(p.price, isBn)}
+                <span className="pc-unit">/{p.unit}</span>
+              </p>
+              {p.compare_price && p.compare_price > p.price ? (
+                <p className="pc-compare-row">
+                  <span className="line-through">{money(p.compare_price, isBn)}</span>
+                  <span className="badge-save">
+                    {isBn
+                      ? `সাশ্রয় ${money(p.compare_price - p.price, true)}`
+                      : `Save ${money(p.compare_price - p.price, false)}`}
+                  </span>
+                </p>
+              ) : null}
+            </div>
+          </div>
+          <div className="mt-1.5">
+            <span className="badge-save inline-flex items-center gap-1">
+              <CalendarClock className="h-3 w-3 shrink-0" aria-hidden />
+              {p.preorder_available_from
+                ? formatShortDate(p.preorder_available_from, isBn)
+                : t("তারিখ বেছে প্রি-অর্ডার", "Pick date")}
+            </span>
+          </div>
+          <div className="mt-auto">
+            <Link href={`/products/${p.slug}?preorder=1`} className="btn-card-buy relative z-[2] mt-2.5 w-full">
+              <CalendarClock className="h-3.5 w-3.5 shrink-0" aria-hidden />
+              <span>{t("প্রি-অর্ডার করুন", "Pre-Order")}</span>
+            </Link>
+          </div>
+        </div>
+      </article>
+    );
+  };
 
   return (
     <section className="section container-x" aria-labelledby="preorder-heading">
@@ -149,124 +237,48 @@ export function PreOrderCarousel({
         </div>
       </div>
 
-      <div
-        className="-mx-1.5 overflow-x-clip py-2 sm:-mx-2"
-        onMouseEnter={() => setPaused(true)}
-        onMouseLeave={() => setPaused(false)}
-        onFocusCapture={() => setPaused(true)}
-        onBlurCapture={() => setPaused(false)}
-        onTouchStart={(e) => {
-          setPaused(true);
-          touchX.current = e.touches[0]?.clientX ?? null;
-        }}
-        onTouchEnd={(e) => {
-          if (touchX.current !== null && canRotate) {
-            const dx = (e.changedTouches[0]?.clientX ?? touchX.current) - touchX.current;
-            touchX.current = null;
-            if (Math.abs(dx) > 40) (dx < 0 ? next : prev)();
-          }
-          setPaused(false);
-        }}
-      >
+      {!canRotate ? (
+        <div className="grid grid-cols-2 gap-3 py-2 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4">
+          {products.map((p) => (
+            <div key={p.id}>{renderCard(p)}</div>
+          ))}
+        </div>
+      ) : (
         <div
-          className="flex will-change-transform"
-          style={{
-            width: `${(slots / visible) * 100}%`,
-            transform: `translate3d(-${(index / slots) * 100}%, 0, 0)`,
-            transition: instant || rm ? "none" : `transform ${SLIDE_MS}ms cubic-bezier(0.22,1,0.36,1)`,
+          className="-mx-1.5 overflow-x-clip py-2 sm:-mx-2"
+          onMouseEnter={() => setPaused(true)}
+          onMouseLeave={() => setPaused(false)}
+          onFocusCapture={() => setPaused(true)}
+          onBlurCapture={() => setPaused(false)}
+          onTouchStart={(e) => {
+            setPaused(true);
+            touchX.current = e.touches[0]?.clientX ?? null;
+          }}
+          onTouchEnd={(e) => {
+            if (touchX.current !== null && canRotate) {
+              const dx = (e.changedTouches[0]?.clientX ?? touchX.current) - touchX.current;
+              touchX.current = null;
+              if (Math.abs(dx) > 40) (dx < 0 ? next : prev)();
+            }
+            setPaused(false);
           }}
         >
-          {track.map((p, i) => {
-            const off = discountPercent(p.price, p.compare_price);
-            return (
+          <div
+            className="flex will-change-transform"
+            style={{
+              width: `${(slots / visible) * 100}%`,
+              transform: `translate3d(-${(index / slots) * 100}%, 0, 0)`,
+              transition: instant || rm ? "none" : `transform ${SLIDE_MS}ms cubic-bezier(0.22,1,0.36,1)`,
+            }}
+          >
+            {track.map((p, i) => (
               <div key={`${p.id}-${i}`} className="shrink-0 px-1.5 sm:px-2" style={{ width: `${100 / slots}%` }}>
-                <article className="pc-article group">
-                  <div className="pc-media">
-                    {p.image ? (
-                      <Image
-                        src={p.image}
-                        alt={t(p.name_bn, p.name_en)}
-                        fill
-                        quality={70}
-                        decoding="async"
-                        sizes="(max-width: 1024px) 46vw, (max-width: 1280px) 31vw, 24vw"
-                        className="pc-img"
-                      />
-                    ) : (
-                      <span className="pc-empty-img" role="img" aria-label={t(p.name_bn, p.name_en)}>
-                        <Leaf className="h-6 w-6" strokeWidth={1.75} aria-hidden />
-                      </span>
-                    )}
-                    <div className="pc-badges">
-                      <div className="flex flex-col items-start gap-1.5">
-                        <span className="badge max-w-[150px] truncate bg-neu-accent text-white shadow-neu-xs">
-                          {p.preorder_note_bn?.trim() || (isBn ? "প্রি-অর্ডার" : "Pre-Order")}
-                        </span>
-                        {off > 0 ? (
-                          <span className="badge bg-amber-400 text-neu-ink shadow-neu-xs">
-                            {isBn ? `${toBn(off)}% ছাড়` : `${off}% off`}
-                          </span>
-                        ) : null}
-                      </div>
-                    </div>
-                  </div>
-                  <div className="pc-body">
-                    <div className="mb-1.5 flex items-center gap-1.5">
-                      <StarRating value={Number(p.rating)} size={11} />
-                      <span className="text-[10.5px] text-neu-faint">({p.review_count})</span>
-                    </div>
-                    <div className="pc-head">
-                      <div className="min-w-0 flex-1">
-                        <h3 className="line-clamp-2 text-[13.5px] font-semibold leading-snug text-neu-ink sm:text-[14.5px]">
-                          <Link href={`/products/${p.slug}`} className="card-stretch-link">
-                            {t(p.name_bn, p.name_en)}
-                          </Link>
-                        </h3>
-                        {p.farm_source_bn ? (
-                          <p className="mt-0.5 flex items-center gap-0.5 text-[10.5px] text-neu-muted sm:text-[11px]">
-                            <MapPin className="h-3 w-3 shrink-0 text-neu-accent" strokeWidth={1.75} aria-hidden />
-                            <span className="line-clamp-1">{p.farm_source_bn}</span>
-                          </p>
-                        ) : null}
-                      </div>
-                      <div className="pc-price-col">
-                        <p className="pc-price">
-                          {money(p.price, isBn)}
-                          <span className="pc-unit">/{p.unit}</span>
-                        </p>
-                        {p.compare_price && p.compare_price > p.price ? (
-                          <p className="pc-compare-row">
-                            <span className="line-through">{money(p.compare_price, isBn)}</span>
-                            <span className="badge-save">
-                              {isBn
-                                ? `সাশ্রয় ${money(p.compare_price - p.price, true)}`
-                                : `Save ${money(p.compare_price - p.price, false)}`}
-                            </span>
-                          </p>
-                        ) : null}
-                      </div>
-                    </div>
-                    <div className="mt-1.5">
-                      <span className="badge-save inline-flex items-center gap-1">
-                        <CalendarClock className="h-3 w-3 shrink-0" aria-hidden />
-                        {p.preorder_available_from
-                          ? formatShortDate(p.preorder_available_from, isBn)
-                          : t("তারিখ বেছে প্রি-অর্ডার", "Pick date")}
-                      </span>
-                    </div>
-                    <div className="mt-auto">
-                      <Link href={`/products/${p.slug}?preorder=1`} className="btn-card-buy relative z-[2] mt-2.5 w-full">
-                        <CalendarClock className="h-3.5 w-3.5 shrink-0" aria-hidden />
-                        <span>{t("প্রি-অর্ডার করুন", "Pre-Order")}</span>
-                      </Link>
-                    </div>
-                  </div>
-                </article>
+                {renderCard(p)}
               </div>
-            );
-          })}
+            ))}
+          </div>
         </div>
-      </div>
+      )}
 
       {canRotate ? (
         <div

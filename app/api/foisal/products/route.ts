@@ -27,10 +27,51 @@ function refreshStorefront() {
   revalidatePath("/sitemap.xml");
 }
 
-function payload(input: ReturnType<typeof productSchema.parse>) {
+async function resolveAssignment(input: ReturnType<typeof productSchema.parse>) {
+  const client = db();
+  const seller_id: string | null = input.seller_id || null;
+  let farm_id: string | null = input.farm_id || null;
+  let farm_source_bn: string | null = input.farm_source_bn || null;
+
+  if (seller_id) {
+    const { data: seller, error } = await client
+      .from("sellers")
+      .select("id, name_bn, farm_id")
+      .eq("id", seller_id)
+      .maybeSingle();
+    if (error) throw error;
+    if (!seller) {
+      return { error: fail("নির্বাচিত সেলার পাওয়া যায়নি", 422) as Response };
+    }
+    if (!farm_id && seller.farm_id) farm_id = seller.farm_id;
+    if (!farm_source_bn) farm_source_bn = seller.name_bn;
+  }
+
+  if (farm_id) {
+    const { data: farm, error } = await client
+      .from("farms")
+      .select("id, name_bn")
+      .eq("id", farm_id)
+      .maybeSingle();
+    if (error) throw error;
+    if (!farm) {
+      return { error: fail("নির্বাচিত খামার পাওয়া যায়নি", 422) as Response };
+    }
+    if (!farm_source_bn) farm_source_bn = farm.name_bn;
+  }
+
+  return { seller_id, farm_id, farm_source_bn };
+}
+
+function payload(
+  input: ReturnType<typeof productSchema.parse>,
+  assignment: { seller_id: string | null; farm_id: string | null; farm_source_bn: string | null }
+) {
   return {
     slug: input.slug,
     category_id: input.category_id,
+    seller_id: assignment.seller_id,
+    farm_id: assignment.farm_id,
     name_bn: input.name_bn,
     name_en: input.name_en,
     description_bn: input.description_bn || null,
@@ -40,14 +81,14 @@ function payload(input: ReturnType<typeof productSchema.parse>) {
     compare_price: input.compare_price ?? null,
     stock: input.stock,
     image: input.image || null,
-    farm_source_bn: input.farm_source_bn || null,
+    farm_source_bn: assignment.farm_source_bn,
     harvest_date: input.harvest_date || null,
     badge_bn: input.badge_bn || null,
     is_featured: input.is_featured,
     is_active: input.is_active,
     is_preorder: input.is_preorder,
-    preorder_note_bn: input.preorder_note_bn || null,
-    preorder_available_from: input.preorder_available_from || null,
+    preorder_note_bn: input.is_preorder ? input.preorder_note_bn || null : null,
+    preorder_available_from: input.is_preorder ? input.preorder_available_from || null : null,
   };
 }
 
@@ -55,8 +96,11 @@ export async function POST(req: Request) {
   try {
     const actor = await requirePermission("products.write");
     const data = productSchema.parse(await req.json());
+    const assignment = await resolveAssignment(data);
+    if ("error" in assignment) return assignment.error;
 
-    const { data: product, error } = await db().from("products").insert(payload(data)).select().single();
+    const row = { ...payload(data, assignment), approval_status: "approved" as const };
+    const { data: product, error } = await db().from("products").insert(row).select().single();
     if (error) throw error;
 
     await recordAudit({
@@ -64,7 +108,7 @@ export async function POST(req: Request) {
       action: "create",
       entity: "products",
       entityId: (product as { id?: string })?.id ?? null,
-      diff: diffOf(null, payload(data)),
+      diff: diffOf(null, row),
       ip: clientIp(req),
       userAgent: req.headers.get("user-agent"),
     });
@@ -91,11 +135,15 @@ export async function PATCH(req: Request) {
     }
     const data = productSchema.parse(body);
     if (!data.id) return fail("পণ্যের আইডি দিন", 422);
+    const assignment = await resolveAssignment(data);
+    if ("error" in assignment) return assignment.error;
+
     const { data: before } = await db().from("products").select("*").eq("id", data.id).maybeSingle();
+    const row = payload(data, assignment);
 
     const { data: product, error } = await db()
       .from("products")
-      .update(payload(data))
+      .update(row)
       .eq("id", data.id)
       .select()
       .single();
@@ -107,7 +155,7 @@ export async function PATCH(req: Request) {
       action: "update",
       entity: "products",
       entityId: data.id,
-      diff: diffOf(before as Record<string, unknown> | null, payload(data)),
+      diff: diffOf(before as Record<string, unknown> | null, row),
       ip: clientIp(req),
       userAgent: req.headers.get("user-agent"),
     });
@@ -131,14 +179,14 @@ export async function DELETE(req: Request) {
 
     const searchParams = new URL(req.url).searchParams;
 
-    /* Bulk purge for already-deactivated (`is_active = false`) products so the
-       owner can clean up previously soft-deleted rows in one click. */
+    /* Bulk purge for already-deactivated (`is_active = false`) products,
+       scoped to regular vs pre-order when `?preorder=true|false` is passed. */
     if (searchParams.get("inactive") === "true") {
-      const { data: removed, error } = await db()
-        .from("products")
-        .delete()
-        .eq("is_active", false)
-        .select("id, slug");
+      const preorderParam = searchParams.get("preorder");
+      let query = db().from("products").delete().eq("is_active", false);
+      if (preorderParam === "true") query = query.eq("is_preorder", true);
+      if (preorderParam === "false") query = query.eq("is_preorder", false);
+      const { data: removed, error } = await query.select("id, slug");
       if (error) throw error;
 
       const count = removed?.length ?? 0;
@@ -151,6 +199,7 @@ export async function DELETE(req: Request) {
           bulk_inactive_deleted: {
             from: count,
             to: 0,
+            preorderScope: preorderParam ?? "all",
             slugs: (removed ?? []).map((r) => r.slug),
           },
         },

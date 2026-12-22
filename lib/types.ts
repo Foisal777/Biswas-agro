@@ -15,6 +15,8 @@ export type Product = {
   id: string;
   slug: string;
   category_id: string | null;
+  seller_id?: string | null;
+  farm_id?: string | null;
   name_bn: string;
   name_en: string;
   description_bn: string | null;

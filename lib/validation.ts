@@ -151,6 +151,8 @@ export const productSchema = z.object({
   compare_price: z.coerce.number().min(0).optional().nullable(),
   stock: z.coerce.number().int().min(0),
   image: z.string().trim().optional().or(z.literal("")),
+  seller_id: z.string().uuid("সঠিক সেলার নির্বাচন করুন").optional().nullable().or(z.literal("")),
+  farm_id: z.string().uuid("সঠিক খামার নির্বাচন করুন").optional().nullable().or(z.literal("")),
   farm_source_bn: z.string().trim().max(160).optional().or(z.literal("")),
   harvest_date: z.string().optional().or(z.literal("")),
   badge_bn: z.string().trim().max(28).optional().or(z.literal("")),

@@ -72,7 +72,7 @@ export default async function CategoryPage({ params }: { params: Promise<{ slug:
   }
 
   const [products, categories] = await Promise.all([
-    getProducts({ categorySlug: slug }),
+    getProducts({ categorySlug: slug, excludePreorder: true }),
     getCategories(),
   ]);
 
