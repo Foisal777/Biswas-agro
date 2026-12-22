@@ -25,6 +25,8 @@ import { useToast } from "@/lib/toast";
 import { formatDateBn } from "@/lib/format";
 import type { Profile } from "@/lib/profile";
 import { Badge, Spinner } from "@/components/ui";
+import { emailToPhone, prettyPhone } from "@/lib/phone-account";
+import { LinkedAccountsCard } from "./linked-accounts-card";
 
 type Session = {
   id: string;
@@ -75,6 +77,7 @@ export function ProfileForm({
   const fileRef = useRef<HTMLInputElement>(null);
 
   const [welcome, setWelcome] = useState(showWelcome);
+  const [hasPassword, setHasPassword] = useState(true);
 
   const [form, setForm] = useState({
     full_name: profile?.full_name ?? session.name ?? "",
@@ -354,7 +357,11 @@ export function ProfileForm({
             ) : null}
           </div>
 
-          <p className="mt-0.5 text-[12px] text-sand-100/60">{session.email}</p>
+          <p className="mt-0.5 text-[12px] text-sand-100/60">
+            {emailToPhone(session.email)
+              ? (profile?.email ?? (form.phone ? prettyPhone(form.phone) : session.phone))
+              : session.email}
+          </p>
 
           {/* premium status line */}
           {premium?.active ? (
@@ -415,7 +422,12 @@ export function ProfileForm({
 
       {/* ── details */}
       {tab === "details" ? (
-        <form onSubmit={submitDetails} className="card space-y-4 p-4 sm:p-5">
+        <div className="space-y-4">
+          <LinkedAccountsCard
+            onPhoneSynced={(phone) => setForm((f) => ({ ...f, phone }))}
+            onHasPasswordChange={setHasPassword}
+          />
+          <form onSubmit={submitDetails} className="card space-y-4 p-4 sm:p-5">
           <label className="block">
             <span className="label">{t("পুরো নাম", "Full name")}</span>
             <div className="relative">
@@ -485,6 +497,7 @@ export function ProfileForm({
             </p>
           )}
         </form>
+        </div>
       ) : null}
 
       {/* ── preferences */}
@@ -603,13 +616,21 @@ export function ProfileForm({
       ) : null}
 
       {/* ── security */}
-      {tab === "security" ? <SecurityPanel /> : null}
+      {tab === "security" ? (
+        <SecurityPanel hasPassword={hasPassword} onPasswordSet={() => setHasPassword(true)} />
+      ) : null}
     </div>
   );
 }
 
 /* ---------------------------------------------------------------- security */
-function SecurityPanel() {
+function SecurityPanel({
+  hasPassword,
+  onPasswordSet,
+}: {
+  hasPassword: boolean;
+  onPasswordSet: () => void;
+}) {
   const { t } = useLocale();
   const toast = useToast();
   const [current, setCurrent] = useState("");
@@ -642,20 +663,27 @@ function SecurityPanel() {
       const email = authUser?.email;
       if (!email) throw new Error("অ্যাকাউন্টের ইমেইল পাওয়া যায়নি");
 
-      // Prove the current password first, then set the new one.
-      const { error: checkError } = await supabase.auth.signInWithPassword({
-        email: email.toLowerCase(),
-        password: current,
-      });
-      if (checkError) {
-        setErrors({ currentPassword: "বর্তমান পাসওয়ার্ড মিলছে না" });
-        return;
+      if (hasPassword) {
+        // Prove the current password first, then set the new one.
+        const { error: checkError } = await supabase.auth.signInWithPassword({
+          email: email.toLowerCase(),
+          password: current,
+        });
+        if (checkError) {
+          setErrors({ currentPassword: "বর্তমান পাসওয়ার্ড মিলছে না" });
+          return;
+        }
       }
 
       const { error: updateError } = await supabase.auth.updateUser({ password: next });
       if (updateError) throw new Error(updateError.message);
 
-      toast.success(t("পাসওয়ার্ড পরিবর্তন হয়েছে", "Password changed"));
+      toast.success(
+        hasPassword
+          ? t("পাসওয়ার্ড পরিবর্তন হয়েছে", "Password changed")
+          : t("পাসওয়ার্ড সেট হয়েছে", "Password set")
+      );
+      onPasswordSet();
       setCurrent("");
       setNext("");
       setConfirm("");
@@ -669,26 +697,30 @@ function SecurityPanel() {
   return (
     <form onSubmit={submit} className="card space-y-4 p-4 sm:p-5">
       <div>
-        <h3 className="text-[13.5px] font-semibold">পাসওয়ার্ড পরিবর্তন</h3>
+        <h3 className="text-[13.5px] font-semibold">
+          {hasPassword ? "পাসওয়ার্ড পরিবর্তন" : "পাসওয়ার্ড সেট করুন"}
+        </h3>
         <p className="mt-0.5 text-[11.5px] text-sand-100/60">
           কমপক্ষে ৮ অক্ষর — সংখ্যা ও বড় হাতের অক্ষর মিশিয়ে দিন
         </p>
       </div>
 
-      <label className="block">
-        <span className="label">বর্তমান পাসওয়ার্ড</span>
-        <input
-          required
-          type="password"
-          value={current}
-          onChange={(e) => setCurrent(e.target.value)}
-          className="input"
-          autoComplete="current-password"
-        />
-        {errors.currentPassword ? (
-          <p className="mt-1 text-[11px] text-red-300">{errors.currentPassword}</p>
-        ) : null}
-      </label>
+      {hasPassword ? (
+        <label className="block">
+          <span className="label">বর্তমান পাসওয়ার্ড</span>
+          <input
+            required
+            type="password"
+            value={current}
+            onChange={(e) => setCurrent(e.target.value)}
+            className="input"
+            autoComplete="current-password"
+          />
+          {errors.currentPassword ? (
+            <p className="mt-1 text-[11px] text-red-300">{errors.currentPassword}</p>
+          ) : null}
+        </label>
+      ) : null}
 
       <label className="block">
         <span className="label">নতুন পাসওয়ার্ড</span>
@@ -720,7 +752,7 @@ function SecurityPanel() {
 
       <button type="submit" disabled={saving} className="btn-primary w-full">
         {saving ? <Spinner /> : <Save className="h-4 w-4" />}
-        পাসওয়ার্ড পরিবর্তন করুন
+        {hasPassword ? "পাসওয়ার্ড পরিবর্তন করুন" : "পাসওয়ার্ড সেট করুন"}
       </button>
 
       <Link

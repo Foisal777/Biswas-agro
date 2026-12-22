@@ -26,7 +26,12 @@ export default async function AdminCodesPage() {
   return (
     <CodeManager
       initial={rows}
-      plans={plans.map((p) => ({ id: p.id, label: `${p.name_bn} (${p.duration_days} দিন)` }))}
+      plans={plans.map((p) => ({
+        id: p.id,
+        label: `${p.name_bn} (${p.duration_days} দিন · ${p.max_devices} ডিভাইস)`,
+        max_devices: p.max_devices,
+        duration_days: p.duration_days,
+      }))}
       dbReady={isDbConfigured()}
     />
   );

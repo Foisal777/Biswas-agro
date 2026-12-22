@@ -44,9 +44,15 @@ export function RedeemCode({ signedIn }: { signedIn: boolean }) {
 
       const labelBn = json.data?.durationLabelBn ?? `${json.data.days} দিন`;
       const labelEn = json.data?.durationLabelEn ?? `${json.data.days} days`;
+      const devLimit = Number(json.data?.deviceLimit) || 0;
+      const devSuffixBn = devLimit > 0 ? ` · সর্বোচ্চ ${devLimit}টি ডিভাইস` : "";
+      const devSuffixEn = devLimit > 0 ? ` · up to ${devLimit} device(s)` : "";
       success(
         t("কোড সফলভাবে ব্যবহৃত হয়েছে", "Code redeemed"),
-        t(`${labelBn} এর প্রিমিয়াম সক্রিয়`, `${labelEn} of Premium activated`)
+        t(
+          `${labelBn} এর প্রিমিয়াম সক্রিয়${devSuffixBn}`,
+          `${labelEn} of Premium activated${devSuffixEn}`
+        )
       );
       setCode("");
       router.refresh();

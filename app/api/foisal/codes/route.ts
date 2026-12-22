@@ -5,9 +5,16 @@ import { canDeleteRecords, clientIp, created, fail, handleError, ok, requirePerm
 import { recordAudit } from "@/lib/audit";
 import { getPremiumSettings, grantPremiumProfile } from "@/lib/premium";
 import {
+  ACCESS_CODE_MAX_DEVICES_LIMIT,
+  ACCESS_CODE_MAX_USES_LIMIT,
   buildMetaWithExtraRedeemers,
+  buildMetaWithLimits,
+  codeStatusForCount,
+  computeCodeRedeemedCount,
   hydrateAccessCodes,
+  parseDeviceLimit,
   parseExtraRedeemers,
+  parseMaxUses,
   syncProfilePremium,
   type RawAccessCode,
 } from "@/lib/access-codes";
@@ -21,11 +28,11 @@ export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 /* ==========================================================================
-   /api/foisal/codes — manage access codes & redeemers (premium.manage)
+   /api/foisal/codes — manage access codes, redeemers & limits (premium.manage)
    --------------------------------------------------------------------------
    GET    list hydrated codes + redeemers, OR ?searchUsers=<q> user lookup
    POST   assign / add a user to an access code & grant its subscription
-   PATCH  remove a redeemer from an access code, OR toggle unused/revoked
+   PATCH  update_limits | remove_user | set_status
    DELETE delete an access code (cancels linked subscriptions by default)
    ========================================================================== */
 
@@ -45,6 +52,13 @@ const patchSchema = z.union([
     action: z.literal("set_status"),
     codeId: z.string().uuid(),
     status: z.enum(["unused", "revoked"]),
+  }),
+  z.object({
+    action: z.literal("update_limits"),
+    codeId: z.string().uuid(),
+    maxUses: z.number().int().min(1).max(ACCESS_CODE_MAX_USES_LIMIT),
+    deviceLimit: z.number().int().min(1).max(ACCESS_CODE_MAX_DEVICES_LIMIT).nullable(),
+    syncActiveDevices: z.boolean().default(true),
   }),
 ]);
 
@@ -113,6 +127,8 @@ export async function POST(req: Request) {
       : null;
 
     const duration = parseAccessDuration(row.meta);
+    const maxUses = parseMaxUses(row.meta);
+    const deviceLimit = parseDeviceLimit(row.meta) ?? plan?.max_devices ?? settings.default_device_limit;
     const fallbackDays = plan?.duration_days ?? 30;
     const now = new Date();
     const expires = computeAccessExpiry(now, duration, fallbackDays);
@@ -135,7 +151,7 @@ export async function POST(req: Request) {
         payment_ref: row.code,
         started_at: now.toISOString(),
         expires_at: expires.toISOString(),
-        device_limit: plan?.max_devices ?? settings.default_device_limit,
+        device_limit: deviceLimit,
         auto_renew: false,
       })
       .select("id")
@@ -145,12 +161,15 @@ export async function POST(req: Request) {
 
     await grantPremiumProfile(userId, expires);
 
+    const nextCount = computeCodeRedeemedCount(row) + 1;
+    const nextStatus = codeStatusForCount(row.status === "revoked" ? "unused" : row.status, nextCount, maxUses);
+
     let updatedRaw: RawAccessCode;
     if (!row.user_id) {
       const { data: updated, error: updErr } = await client
         .from("access_codes")
         .update({
-          status: "used",
+          status: nextStatus,
           user_id: userId,
           subscription_id: sub.id,
           used_at: now.toISOString(),
@@ -174,7 +193,7 @@ export async function POST(req: Request) {
       const { data: updated, error: updErr } = await client
         .from("access_codes")
         .update({
-          status: "used",
+          status: nextStatus,
           meta: nextMeta as Json,
         })
         .eq("id", codeId)
@@ -195,6 +214,7 @@ export async function POST(req: Request) {
         user_id: userId,
         subscription_id: sub.id,
         access_duration: duration ?? null,
+        device_limit: deviceLimit,
         expires_at: expires.toISOString(),
       },
       ip: clientIp(req),
@@ -208,7 +228,7 @@ export async function POST(req: Request) {
   }
 }
 
-/** PATCH /api/foisal/codes — remove a redeemer or toggle status */
+/** PATCH /api/foisal/codes — update limits, remove a redeemer, or toggle status */
 export async function PATCH(req: Request) {
   try {
     const actor = await requirePermission("premium.manage");
@@ -224,10 +244,72 @@ export async function PATCH(req: Request) {
     if (error) throw error;
     if (!row) return fail("অ্যাক্সেস কোডটি পাওয়া যায়নি", 404);
 
-    if (body.action === "set_status") {
+    if (body.action === "update_limits") {
+      const nextMeta = buildMetaWithLimits(row.meta, {
+        max_uses: body.maxUses,
+        device_limit: body.deviceLimit,
+      });
+      const currentCount = computeCodeRedeemedCount(row);
+      const nextStatus = codeStatusForCount(row.status, currentCount, body.maxUses);
+
       const { data: updated, error: updErr } = await client
         .from("access_codes")
-        .update({ status: body.status })
+        .update({ meta: nextMeta as Json, status: nextStatus })
+        .eq("id", body.codeId)
+        .select("*")
+        .single();
+      if (updErr) throw updErr;
+
+      let syncedSubscriptions = 0;
+      if (body.syncActiveDevices && body.deviceLimit !== null) {
+        const subIds = [
+          row.subscription_id,
+          ...parseExtraRedeemers(row.meta).map((e) => e.subscription_id),
+        ].filter((s): s is string => Boolean(s));
+        if (subIds.length > 0) {
+          const { data: synced } = await client
+            .from("user_subscriptions")
+            .update({ device_limit: body.deviceLimit })
+            .in("id", [...new Set(subIds)])
+            .in("status", ["active", "grace"])
+            .select("id");
+          syncedSubscriptions = (synced ?? []).length;
+        }
+      }
+
+      await recordAudit({
+        actor,
+        action: "update",
+        entity: "access_codes",
+        entityId: body.codeId,
+        diff: {
+          event: "update_limits",
+          code: row.code,
+          max_uses: body.maxUses,
+          device_limit: body.deviceLimit,
+          status_from: row.status,
+          status_to: nextStatus,
+          synced_subscriptions: syncedSubscriptions,
+        },
+        ip: clientIp(req),
+        userAgent: req.headers.get("user-agent"),
+      }).catch(() => undefined);
+
+      const [hydrated] = await hydrateAccessCodes([updated as RawAccessCode]);
+      return ok({ row: hydrated, syncedSubscriptions });
+    }
+
+    if (body.action === "set_status") {
+      const maxUses = parseMaxUses(row.meta);
+      const currentCount = computeCodeRedeemedCount(row);
+      const nextStatus =
+        body.status === "revoked"
+          ? "revoked"
+          : codeStatusForCount("unused", currentCount, maxUses);
+
+      const { data: updated, error: updErr } = await client
+        .from("access_codes")
+        .update({ status: nextStatus })
         .eq("id", body.codeId)
         .select("*")
         .single();
@@ -238,7 +320,7 @@ export async function PATCH(req: Request) {
         action: "update",
         entity: "access_codes",
         entityId: body.codeId,
-        diff: { event: "status", code: row.code, from: row.status, to: body.status },
+        diff: { event: "status", code: row.code, from: row.status, to: nextStatus },
         ip: clientIp(req),
         userAgent: req.headers.get("user-agent"),
       }).catch(() => undefined);
@@ -248,6 +330,7 @@ export async function PATCH(req: Request) {
     }
 
     const extra = parseExtraRedeemers(row.meta);
+    const maxUses = parseMaxUses(row.meta);
     let targetSubId: string | null = null;
     let updatedRaw: RawAccessCode;
 
@@ -255,20 +338,22 @@ export async function PATCH(req: Request) {
       targetSubId = row.subscription_id ?? null;
       const [promoted, ...remaining] = extra;
       const nextMeta = buildMetaWithExtraRedeemers(row.meta, remaining);
+      const remainingCount = (promoted ? 1 : 0) + remaining.length;
+      const nextStatus = codeStatusForCount(row.status, remainingCount, maxUses);
 
       const patch = promoted
         ? {
             user_id: promoted.user_id,
             subscription_id: promoted.subscription_id,
             used_at: promoted.redeemed_at,
-            status: "used" as const,
+            status: nextStatus,
             meta: nextMeta as Json,
           }
         : {
             user_id: null,
             subscription_id: null,
             used_at: null,
-            status: "unused" as const,
+            status: row.status === "revoked" ? ("revoked" as const) : ("unused" as const),
             meta: nextMeta as Json,
           };
 
@@ -286,10 +371,12 @@ export async function PATCH(req: Request) {
       targetSubId = found.subscription_id;
       const remaining = extra.filter((item) => item.user_id !== body.userId);
       const nextMeta = buildMetaWithExtraRedeemers(row.meta, remaining);
+      const remainingCount = (row.user_id ? 1 : 0) + remaining.length;
+      const nextStatus = codeStatusForCount(row.status, remainingCount, maxUses);
 
       const { data: updated, error: updErr } = await client
         .from("access_codes")
-        .update({ meta: nextMeta as Json })
+        .update({ meta: nextMeta as Json, status: nextStatus })
         .eq("id", body.codeId)
         .select("*")
         .single();
