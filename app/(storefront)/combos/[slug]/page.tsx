@@ -123,9 +123,9 @@ export default async function ComboPage({ params }: { params: Promise<{ slug: st
       </nav>
 
       <div className="grid gap-8 lg:grid-cols-[1fr_1fr]">
-        <div className="card relative aspect-[4/3] overflow-hidden rounded-[1.75rem]">
+        <div className="card relative aspect-[4/3] overflow-hidden rounded-[1.75rem] bg-neu-sunken">
           {combo.image ? (
-            <Image src={combo.image} alt={combo.name_bn} fill priority sizes="(max-width: 1024px) 100vw, 50vw" className="object-cover" />
+            <Image src={combo.image} alt={combo.name_bn} fill priority sizes="(max-width: 1024px) 100vw, 50vw" className="object-contain" />
           ) : null}
           <span className="absolute left-3 top-3 badge bg-leaf-600/90 text-white backdrop-blur">
             {combo.kind === "daily" ? "ডেইলি" : combo.kind === "weekly" ? "উইকলি" : "মাসিক"}
@@ -187,9 +187,8 @@ export default async function ComboPage({ params }: { params: Promise<{ slug: st
           <div className="grid gap-3 sm:grid-cols-3">
             {others.map((c) => (
               <Link key={c.id} href={`/combos/${c.slug}`} className="card card-hover group overflow-hidden">
-                <div className="relative aspect-[16/9]">
-                  {c.image ? <Image src={c.image} alt={c.name_bn} fill sizes="33vw" className="object-cover" /> : null}
-                  <div className="absolute inset-0 bg-gradient-to-t from-ink-950/90 to-transparent" />
+                <div className="relative aspect-[4/3] overflow-hidden bg-neu-sunken">
+                  {c.image ? <Image src={c.image} alt={c.name_bn} fill sizes="(max-width: 640px) 100vw, 33vw" className="object-contain" /> : null}
                 </div>
                 <div className="p-3.5">
                   <p className="text-[13px] font-semibold group-hover:text-leaf-200">{c.name_bn}</p>
