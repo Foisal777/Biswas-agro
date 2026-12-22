@@ -6,14 +6,12 @@ import { useEffect, useState } from "react";
 import { Clock, Heart, Leaf } from "lucide-react";
 import { useLocale } from "@/lib/locale";
 import { money } from "@/lib/format";
-import { readRecentlyFull, pushRecent, type RecentItem } from "./track-view";
+import { loadVerifiedRecent, type RecentItem } from "./track-view";
 
 /* ==========================================================================
    RecentlyViewed — "সম্প্রতি দেখা পণ্য" (section E)
-   --------------------------------------------------------------------------
-   Guests: read from localStorage (written by TrackView).
-   Signed-in: the server list wins so it follows the user across devices.
-   Also renders a compact wishlist toggle on each card.
+   Always validates against the live catalogue before rendering so deleted or
+   deactivated products never appear with broken images or 404 links.
    ========================================================================== */
 
 export function RecentlyViewed({
@@ -25,50 +23,28 @@ export function RecentlyViewed({
 }) {
   const { t } = useLocale();
   const [items, setItems] = useState<RecentItem[]>([]);
+  const [broken, setBroken] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     let cancelled = false;
-
-    async function load() {
-      // guests: local list (seeded with the product we're on right now)
-      const local = readRecentlyFull().filter((p) => p.id !== excludeId);
-
-      setItems(local.slice(0, 8));
-
-      // signed-in: upgrade to the server list
-      try {
-        const res = await fetch("/api/recently-viewed", { cache: "no-store" });
-        if (!res.ok) return;
-        const json = await res.json();
-        const server = (json?.data?.items ?? []) as RecentItem[];
-        if (cancelled || !Array.isArray(server) || !server.length) return;
-
-        const filtered = server.filter((p) => p.id !== excludeId);
-        setItems(filtered.slice(0, 8));
-
-        // mirror into localStorage so the guest view stays warm
-        for (const p of filtered.slice(0, 8)) pushRecent(p);
-      } catch {
-        /* offline → keep the local list */
-      }
-    }
-
-    load();
+    void loadVerifiedRecent(excludeId).then((live) => {
+      if (!cancelled) setItems(live.slice(0, 8));
+    });
     return () => {
       cancelled = true;
     };
-  }, [excludeId, currentProduct]);
+  }, [excludeId, currentProduct?.id]);
 
-  if (items.length < 2) return null;
+  if (items.length < 1) return null;
 
   return (
     <section className="mt-12" aria-labelledby="recent-heading">
       <div className="mb-3 flex items-center justify-between">
-        <h2 id="recent-heading" className="flex items-center gap-2 text-[15px] font-bold">
-          <Clock className="h-4 w-4 text-leaf-300" />
+        <h2 id="recent-heading" className="flex items-center gap-2 text-[15px] font-bold text-neu-ink">
+          <Clock className="h-4 w-4 text-leaf-700" />
           {t("সম্প্রতি দেখা পণ্য", "Recently viewed")}
         </h2>
-        <Link href="/account/wishlist" className="text-[11.5px] text-leaf-300 hover:underline">
+        <Link href="/account/wishlist" className="text-[11.5px] font-medium text-leaf-700 hover:underline">
           {t("পছন্দের তালিকা", "Wishlist")} →
         </Link>
       </div>
@@ -78,10 +54,10 @@ export function RecentlyViewed({
           <Link
             key={p.id}
             href={`/products/${p.slug}`}
-            className="group w-[140px] shrink-0 overflow-hidden rounded-2xl border border-white/[0.07] bg-ink-850/60 transition hover:border-leaf-500/40"
+            className="group w-[140px] shrink-0 overflow-hidden rounded-2xl border border-neu-line bg-neu-surface transition hover:border-leaf-500/40"
           >
-            <div className="relative aspect-square bg-ink-800">
-              {p.image ? (
+            <div className="relative aspect-square bg-neu-bg">
+              {p.image && !broken[p.id] ? (
                 <Image
                   src={p.image}
                   alt={p.name_bn}
@@ -89,16 +65,17 @@ export function RecentlyViewed({
                   sizes="140px"
                   className="object-cover transition group-hover:scale-105"
                   unoptimized
+                  onError={() => setBroken((prev) => (prev[p.id] ? prev : { ...prev, [p.id]: true }))}
                 />
               ) : (
-                  <span className="grid h-full place-items-center text-neu-accent/70">
-                    <Leaf className="h-6 w-6" strokeWidth={1.75} aria-hidden />
-                  </span>
+                <span className="grid h-full place-items-center text-neu-accent/70">
+                  <Leaf className="h-6 w-6" strokeWidth={1.75} aria-hidden />
+                </span>
               )}
             </div>
             <div className="p-2">
-              <p className="line-clamp-2 text-[11.5px] font-medium leading-snug">{p.name_bn}</p>
-              <p className="mt-1 text-[12px] font-bold text-leaf-200">{money(p.price)}</p>
+              <p className="line-clamp-2 text-[11.5px] font-medium leading-snug text-neu-ink">{p.name_bn}</p>
+              <p className="mt-1 text-[12px] font-bold text-leaf-700">{money(p.price)}</p>
             </div>
           </Link>
         ))}

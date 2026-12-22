@@ -21,6 +21,9 @@ function refreshStorefront() {
   revalidatePath("/products");
   revalidatePath("/products/[slug]", "page");
   revalidatePath("/categories/[slug]", "page");
+  revalidatePath("/market/[slug]", "page");
+  revalidatePath("/combos");
+  revalidatePath("/combos/[slug]", "page");
   revalidatePath("/sitemap.xml");
 }
 

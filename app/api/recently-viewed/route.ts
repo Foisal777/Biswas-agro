@@ -7,35 +7,53 @@ export const runtime = "nodejs";
 
 const schema = z.object({ productId: z.string().uuid() });
 
-const COLUMNS =
-  "product_id, viewed_at, products(id, slug, name_bn, name_en, price, compare_price, image, unit, stock, rating, review_count, is_active)";
+const PRODUCT_COLUMNS =
+  "id, slug, name_bn, name_en, price, compare_price, image, unit, stock, rating, review_count, is_active, approval_status";
 
 /**
- * GET  /api/recently-viewed  → the last 12 products this user opened
+ * GET  /api/recently-viewed  → the last 12 live, approved products this user opened
  * POST /api/recently-viewed  → { productId } upsert (called by the product page)
  *
- * Guests keep a localStorage list client-side; this endpoint is the
- * signed-in, cross-device version.
+ * Uses a two-step lookup (no PostgREST FK join dependency) and returns
+ * `{ signedIn: false, items: [] }` for guests so the browser can validate
+ * its localStorage list against /api/cart/validate instead of showing deleted products.
  */
 export async function GET() {
   try {
     const session = await currentUser();
-    if (!session || !isDbConfigured()) return ok({ items: [] });
+    if (!session) return ok({ items: [], signedIn: false });
+    if (!isDbConfigured()) return ok({ items: [], signedIn: true });
 
-    const { data, error } = await db()
+    const { data: recentRows, error } = await db()
       .from("recently_viewed")
-      .select(COLUMNS)
+      .select("product_id, viewed_at")
       .eq("user_id", session.id)
       .order("viewed_at", { ascending: false })
-      .limit(12);
+      .limit(24);
 
-    if (error) return ok({ items: [] });
+    if (error) return ok({ items: [], signedIn: false });
+    const ids = Array.from(new Set((recentRows ?? []).map((r) => r.product_id).filter(Boolean)));
+    if (!ids.length) return ok({ items: [], signedIn: true });
 
-    const items = ((data ?? []) as { products: unknown }[]).map((r) => r.products).filter(Boolean);
-    return ok({ items });
+    const { data: products, error: pErr } = await db()
+      .from("products")
+      .select(PRODUCT_COLUMNS)
+      .in("id", ids)
+      .eq("is_active", true)
+      .eq("approval_status", "approved");
+
+    if (pErr) return ok({ items: [], signedIn: false });
+
+    const byId = new Map((products ?? []).map((p) => [p.id, p]));
+    const items = ids
+      .map((id) => byId.get(id))
+      .filter((p): p is NonNullable<typeof p> => Boolean(p))
+      .slice(0, 12);
+
+    return ok({ items, signedIn: true });
   } catch (error) {
     console.warn("[recently-viewed] read failed:", (error as Error).message);
-    return ok({ items: [] });
+    return ok({ items: [], signedIn: false });
   }
 }
 
@@ -48,6 +66,15 @@ export async function POST(req: Request) {
     if (!session || !isDbConfigured()) return ok({ tracked: false });
 
     const { productId } = schema.parse(await req.json());
+
+    const { data: live } = await db()
+      .from("products")
+      .select("id")
+      .eq("id", productId)
+      .eq("is_active", true)
+      .eq("approval_status", "approved")
+      .maybeSingle();
+    if (!live) return ok({ tracked: false });
 
     await db()
       .from("recently_viewed")

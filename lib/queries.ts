@@ -63,7 +63,10 @@ export async function getProducts(filters: ProductFilters = {}, signal?: AbortSi
     if (!cat) return [];
   }
 
-  let q = withSignal(db().from("products").select("*").eq("is_active", true), signal);
+  let q = withSignal(
+    db().from("products").select("*").eq("is_active", true).eq("approval_status", "approved"),
+    signal
+  );
   if (categoryId) q = q.eq("category_id", categoryId);
   if (filters.featuredOnly) q = q.eq("is_featured", true);
   if (filters.preorderOnly) q = q.eq("is_preorder", true);
@@ -144,6 +147,7 @@ export async function getRelatedProducts(product: Product, limit = 4, signal?: A
       .from("products")
       .select("*")
       .eq("is_active", true)
+      .eq("approval_status", "approved")
       .eq("category_id", product.category_id ?? "")
       .neq("id", product.id)
       .limit(limit),

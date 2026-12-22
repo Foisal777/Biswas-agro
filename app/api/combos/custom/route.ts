@@ -35,7 +35,7 @@ export async function POST(req: Request) {
 
     const { data: products, error } = await client
       .from("products")
-      .select("id, slug, name_bn, name_en, unit, price, compare_price, stock, image, images, seller_id, is_active")
+      .select("id, slug, name_bn, name_en, unit, price, compare_price, stock, image, images, seller_id, is_active, approval_status")
       .in("id", ids);
 
     if (error) throw error;
@@ -47,7 +47,7 @@ export async function POST(req: Request) {
 
     for (const item of data.items) {
       const product = byId.get(item.productId);
-      if (!product || !product.is_active) continue;
+      if (!product || !product.is_active || (product.approval_status && product.approval_status !== "approved")) continue;
       if (Number(product.stock) < item.qty) {
         return fail(`"${product.name_bn}" এর পর্যাপ্ত স্টক নেই`, 409);
       }
