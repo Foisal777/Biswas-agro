@@ -5,6 +5,7 @@ import { createServerSupabaseClient, getSessionUser } from "@/lib/supabase/serve
 import { safeNextPath } from "@/lib/session";
 import { isSupabasePublicConfigured } from "@/lib/env";
 import { REF_COOKIE } from "@/lib/referral-cookie";
+import { extractGoogleIdentity, isRealEmail } from "@/lib/account-identities";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -83,12 +84,29 @@ export async function GET(req: Request) {
     return res;
   };
 
+  const isProfileLinkFlow = next.startsWith("/account/profile");
+
+  const failLink = (rawCode: string, description = "") => {
+    const m = `${rawCode} ${description}`.toLowerCase();
+    let key = "link_failed";
+    if (m.includes("already_exists") || m.includes("already linked")) key = "already_linked";
+    else if (m.includes("manual linking")) key = "manual_linking_disabled";
+    else if (rawCode === "access_denied") key = "access_denied";
+    else if (m.includes("expired") || m.includes("invalid")) key = "link_expired";
+    const target = new URL("/account/profile", url.origin);
+    target.searchParams.set("linkError", key);
+    const res = NextResponse.redirect(target, 303);
+    res.headers.set("Cache-Control", "no-store, max-age=0, must-revalidate");
+    return res;
+  };
+
   // The provider (or Supabase) reported a problem instead of a code/token.
   const providerError = url.searchParams.get("error");
   if (providerError) {
     const errorCode = url.searchParams.get("error_code") ?? "";
     const description = url.searchParams.get("error_description") ?? providerError;
     console.error("[auth/callback] provider error:", errorCode || providerError, description);
+    if (isProfileLinkFlow) return failLink(errorCode || providerError, description);
     if (errorCode === "otp_expired" || /expired|invalid/i.test(description)) {
       return fail("link_expired");
     }
@@ -140,12 +158,50 @@ export async function GET(req: Request) {
       if (existing?.user) {
         return redirectTo(next, true);
       }
+      if (isProfileLinkFlow) {
+        return failLink(authErrorMessage ?? "", authErrorMessage ?? "");
+      }
       const key = classifyAuthError(authErrorMessage ?? "");
       return fail(key, authErrorMessage ?? undefined);
     }
 
     // Make sure the profile row exists (the DB trigger normally does this).
     await getSessionUser();
+
+    /* Keep public.profiles synced after linking Google or confirming a new email. */
+    if (otpType === "email_change" || next.includes("linked=google") || next.includes("linked=email")) {
+      try {
+        const { data: userData } = await supabase.auth.getUser();
+        const authed = userData?.user;
+        if (authed) {
+          const { db } = await import("@/lib/db");
+          const { data: prof } = await db()
+            .from("profiles")
+            .select("email, avatar_url")
+            .eq("id", authed.id)
+            .maybeSingle();
+          const patch: { email?: string; avatar_url?: string; updated_at?: string } = {};
+          if (otpType === "email_change" && authed.email && isRealEmail(authed.email)) {
+            patch.email = authed.email.toLowerCase();
+          }
+          if (next.includes("linked=google")) {
+            const google = extractGoogleIdentity(authed);
+            if (google.email && (!prof?.email || !isRealEmail(prof.email))) {
+              patch.email = google.email;
+            }
+            if (google.avatarUrl && !prof?.avatar_url) {
+              patch.avatar_url = google.avatarUrl;
+            }
+          }
+          if (Object.keys(patch).length > 0) {
+            patch.updated_at = new Date().toISOString();
+            await db().from("profiles").update(patch).eq("id", authed.id);
+          }
+        }
+      } catch (syncErr) {
+        console.warn("[auth/callback] profile sync skipped:", (syncErr as Error).message);
+      }
+    }
 
     /* A referral link is clicked days before signup, so the code waits in a
        cookie (see components/referral-catcher.tsx). This is the first moment

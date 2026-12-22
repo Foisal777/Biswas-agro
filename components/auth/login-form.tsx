@@ -252,6 +252,7 @@ export function LoginForm({
       setEmailError("সঠিক ইমেইল বা মোবাইল নম্বর লিখুন।");
       return;
     }
+    const isMobileLogin = !typed.includes("@") && isBdMobile(typed);
     const cleanEmail = identifierToEmail(typed);
     if (!password) {
       setError("পাসওয়ার্ড লিখুন।");
@@ -266,18 +267,41 @@ export function LoginForm({
     try {
       setRememberSession(remember);
       const supabase = createClient();
-      const { data, error: signInError } = await supabase.auth.signInWithPassword({
-        email: cleanEmail,
-        password,
-      });
+      let signedInUserId: string | null = null;
 
-      if (signInError || !data.user) {
-        setError(explain(signInError?.message ?? "লগইন সম্পন্ন হয়নি।"));
-        return;
+      if (isMobileLogin) {
+        /* Works for both mobile-signup accounts and email/Google accounts that
+           linked a mobile number from /account/profile. */
+        const res = await fetch("/api/auth/phone-login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ phone: typed, password }),
+        });
+        const json = (await res.json().catch(() => null)) as {
+          ok?: boolean;
+          message?: string;
+          data?: { userId?: string };
+        } | null;
+        if (!res.ok || !json?.ok || !json.data?.userId) {
+          setError(json?.message ?? "মোবাইল নম্বর বা পাসওয়ার্ড মিলছে না।");
+          return;
+        }
+        signedInUserId = json.data.userId;
+      } else {
+        const { data, error: signInError } = await supabase.auth.signInWithPassword({
+          email: cleanEmail,
+          password,
+        });
+
+        if (signInError || !data.user) {
+          setError(explain(signInError?.message ?? "লগইন সম্পন্ন হয়নি।"));
+          return;
+        }
+        signedInUserId = data.user.id;
       }
 
       if (isPanel) {
-        const refusal = await goToPanelIfAllowed(data.user.id);
+        const refusal = await goToPanelIfAllowed(signedInUserId);
         if (refusal) {
           /* Not a panel user: do not leave a half-open session behind. */
           await supabase.auth.signOut().catch(() => undefined);
