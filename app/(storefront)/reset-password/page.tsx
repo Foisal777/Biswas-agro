@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { KeyRound, Sprout } from "lucide-react";
+import { KeyRound, ShieldCheck } from "lucide-react";
 import { ResetPasswordForm } from "@/components/auth/reset-password-form";
 
 export const metadata: Metadata = {
@@ -26,7 +26,7 @@ export default function ResetPasswordPage() {
       <div className="relative w-full max-w-md">
         <Link href="/" className="auth-rise mb-4 flex items-center justify-center gap-2.5" style={{ ["--d" as string]: "30ms" }}>
           <span className="auth-pulse grid h-10 w-10 place-items-center rounded-2xl bg-[#1c1917] text-[#fef3c7]">
-            <Sprout className="h-5 w-5" />
+            <ShieldCheck className="h-5 w-5" />
           </span>
           <span className="text-[16px] font-bold tracking-tight text-[#1c1917]">বিশ্বাস এগ্রো</span>
         </Link>

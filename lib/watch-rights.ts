@@ -115,11 +115,14 @@ export async function checkWatchRights(
     : await resolvePremiumState(user?.id ?? null, user?.role ?? null, fingerprint);
 
   if (!isOpen && !state?.canWatch) {
+    const trialUsed = Boolean(state?.trial?.expiresAt && !state.trial.active);
     return {
       denied: fail(
         state?.reason === "anonymous"
           ? "লাইভ দেখতে লগইন করুন বা ফ্রি ট্রায়াল শুরু করুন"
-          : "আপনার ফ্রি ট্রায়াল শেষ হয়েছে — প্রিমিয়াম কিনুন",
+          : trialUsed
+            ? "আপনি ইতিমধ্যে আপনার ফ্রি ট্রায়াল ব্যবহার করেছেন — চালিয়ে যেতে প্রিমিয়াম প্ল্যান নিন।"
+            : "লাইভ দেখতে প্রিমিয়াম প্ল্যান নিন বা ফ্রি ট্রায়াল শুরু করুন",
         402
       ),
     };

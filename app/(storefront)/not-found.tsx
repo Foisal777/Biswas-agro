@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { Metadata } from "next";
-import { ArrowRight, Search, Sprout } from "lucide-react";
+import { ArrowRight, Compass, Search } from "lucide-react";
 import { CategoryIcon } from "@/components/icons/category-icon";
 import { getCategories } from "@/lib/data";
 
@@ -24,7 +24,7 @@ export default async function NotFound() {
 
   return (
     <div className="container-x flex min-h-[60vh] flex-col items-center justify-center py-16 text-center sm:py-20">
-      <Sprout className="h-6 w-6 text-neu-accent" strokeWidth={1.75} aria-hidden />
+      <Compass className="h-6 w-6 text-neu-accent" strokeWidth={1.75} aria-hidden />
       <p className="mt-4 font-mono text-[12px] font-bold tracking-widest text-leaf-300">
         404
       </p>

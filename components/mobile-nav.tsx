@@ -20,13 +20,13 @@ import {
   Search,
   ShieldCheck,
   ShoppingBag,
-  Sprout,
   Store,
   User,
   Video,
   X,
 } from "lucide-react";
 import { useAuth } from "@/components/auth/auth-provider";
+import { useEntitlement } from "@/lib/use-entitlement";
 import { nav } from "@/lib/site";
 import { hasPanelShortcut, isStaffRole, userPanelLabel } from "@/lib/permissions";
 import { useCart } from "@/lib/cart";
@@ -73,7 +73,7 @@ const GROUP_OF: Record<string, { Icon: typeof Layers; group: 0 | 1 | 2 }> = {
   "/market": { Icon: Store, group: 0 },
   // "/live" is a dedicated row above the categories (see the body markup);
   // repeating it in the group list would make the drawer look duplicated.
-  "/farm": { Icon: Sprout, group: 1 },
+  "/farm": { Icon: MapPin, group: 1 },
   "/blog": { Icon: Newspaper, group: 2 },
   "/about": { Icon: Info, group: 2 },
   "/contact": { Icon: MessageSquare, group: 2 },
@@ -108,6 +108,7 @@ export function MobileNav({
 }) {
   const { t, toggle, locale } = useLocale();
   const { user, signOut } = useAuth();
+  const ent = useEntitlement();
   const toast = useToast();
   const router = useRouter();
   const store = useStoreInfo();
@@ -282,7 +283,11 @@ export function MobileNav({
             <Link
               href="/account/profile"
               onClick={onClose}
-              className="mob-item flex items-center gap-2.5 rounded-2xl border border-white/80 bg-white/70 px-2.5 py-2 shadow-neu-xs transition hover:bg-white active:scale-[0.99]"
+              className={`mob-item flex items-center gap-2.5 rounded-2xl border px-2.5 py-2 shadow-neu-xs transition hover:bg-white active:scale-[0.99] ${
+                ent.isPremium
+                  ? "border-amber-300/90 bg-gradient-to-r from-amber-50/90 via-white to-yellow-50/60"
+                  : "border-white/80 bg-white/70"
+              }`}
               style={{ ["--d" as string]: delay() }}
             >
               {user.avatarUrl ? (
@@ -292,22 +297,39 @@ export function MobileNav({
                   width={32}
                   height={32}
                   unoptimized
-                  className="h-8 w-8 shrink-0 rounded-full object-cover"
+                  className={`h-8 w-8 shrink-0 rounded-full object-cover ${
+                    ent.isPremium ? "ring-2 ring-amber-400" : ""
+                  }`}
                 />
               ) : (
-                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-neu-accent text-[13px] font-bold text-white shadow-neu-accent-sm">
+                <span
+                  className={`grid h-8 w-8 shrink-0 place-items-center rounded-full text-[13px] font-bold text-white shadow-neu-accent-sm ${
+                    ent.isPremium
+                      ? "bg-gradient-to-br from-amber-500 to-amber-700 ring-2 ring-amber-300"
+                      : "bg-neu-accent"
+                  }`}
+                >
                   {(user.name ?? user.email ?? "U").trim().charAt(0).toUpperCase()}
                 </span>
               )}
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-[12.5px] font-semibold text-neu-ink">
-                  {user.name ?? t("আমার অ্যাকাউন্ট", "My account")}
+                <span className="flex items-center gap-1.5">
+                  <span className="truncate text-[12.5px] font-semibold text-neu-ink">
+                    {user.name ?? t("আমার অ্যাকাউন্ট", "My account")}
+                  </span>
+                  {ent.isPremium ? (
+                    <span className="shrink-0 rounded-full bg-amber-100 px-1.5 py-0.5 text-[9px] font-bold text-amber-900 ring-1 ring-amber-400/50">
+                      {t("প্রিমিয়াম", "PRO")}
+                    </span>
+                  ) : null}
                 </span>
                 <span className="block truncate text-[10px] text-neu-muted">
-                  {user.email ?? t("অর্ডার, প্রোফাইল ও ঠিকানা", "Orders, profile & addresses")}
+                  {ent.isPremium
+                    ? t("প্রিমিয়াম সদস্য · লাইভ ক্যামেরা চালু", "Premium member · Live cams unlocked")
+                    : user.email ?? t("অর্ডার, প্রোফাইল ও ঠিকানা", "Orders, profile & addresses")}
                 </span>
               </span>
-              <ChevronRight className="h-3.5 w-3.5 shrink-0 text-neu-accent" />
+              <ChevronRight className={`h-3.5 w-3.5 shrink-0 ${ent.isPremium ? "text-amber-600" : "text-neu-accent"}`} />
             </Link>
           ) : (
             <div className="mob-item grid grid-cols-[1fr_auto] gap-1.5" style={{ ["--d" as string]: delay() }}>

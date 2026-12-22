@@ -6,7 +6,6 @@ import {
   Fish,
   Leaf,
   Milk,
-  Sprout,
   Wheat,
   type LucideIcon,
 } from "lucide-react";
@@ -44,10 +43,10 @@ const CATEGORY_ICONS: Record<string, LucideIcon> = {
   honey: Droplets,
   "modhu-organic": Droplets,
   "🍯": Droplets,
-  sprout: Sprout,
-  agri: Sprout,
-  "krishi-upokoron": Sprout,
-  "🌱": Sprout,
+  sprout: Wheat,
+  agri: Wheat,
+  "krishi-upokoron": Wheat,
+  "🌱": Wheat,
 };
 
 export function CategoryIcon({

@@ -213,24 +213,7 @@ export function CloudPlayer({
       {status !== "playing" && (
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-gradient-to-b from-black/70 via-black/80 to-black/90 px-6 text-center">
           {status === "locked" ? (
-            <div className="space-y-3">
-              <Lock className="mx-auto h-6 w-6 text-white/90" strokeWidth={1.75} aria-hidden />
-              <p className="text-sm font-medium text-white/90">{message}</p>
-              <div className="flex flex-wrap items-center justify-center gap-2">
-                <a
-                  href="/live/trial"
-                  className="rounded-full bg-forest-950 px-4 py-1.5 text-xs font-bold text-white transition hover:bg-mint/90"
-                >
-                  ১০ মিনিট ফ্রি দেখুন
-                </a>
-                <a
-                  href="/live/plans"
-                  className="rounded-full bg-white/15 px-4 py-1.5 text-xs font-semibold text-white transition hover:bg-white/25"
-                >
-                  প্রিমিয়াম প্ল্যান
-                </a>
-              </div>
-            </div>
+            <CloudLockedNotice message={message} />
           ) : status === "loading" ? (
             <>
               <span className="h-8 w-8 animate-spin rounded-full border-2 border-mint/30 border-t-mint" />
@@ -270,6 +253,34 @@ export function CloudPlayer({
           <p className="truncate text-[11px] font-medium text-white/85">{cameraName}</p>
         </div>
       )}
+    </div>
+  );
+}
+
+function CloudLockedNotice({ message }: { message: string }) {
+  const hideTrial = /ব্যবহার করেছেন|শেষ|বেসিক/.test(message);
+  return (
+    <div className="space-y-3">
+      <Lock className="mx-auto h-6 w-6 text-white/90" strokeWidth={1.75} aria-hidden />
+      <p className="text-sm font-medium text-white/90">{message}</p>
+      <div className="flex flex-wrap items-center justify-center gap-2">
+        {!hideTrial ? (
+          <a
+            href="/live/trial"
+            className="rounded-full bg-forest-950 px-4 py-1.5 text-xs font-bold text-white transition hover:bg-mint/90"
+          >
+            ১০ মিনিট ফ্রি দেখুন
+          </a>
+        ) : null}
+        <a
+          href="/live/plans"
+          className={`rounded-full px-4 py-1.5 text-xs font-semibold text-white transition ${
+            hideTrial ? "bg-forest-950 font-bold hover:bg-mint/90" : "bg-white/15 hover:bg-white/25"
+          }`}
+        >
+          প্রিমিয়াম প্ল্যান
+        </a>
+      </div>
     </div>
   );
 }

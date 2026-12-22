@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { ArrowUp, ChevronLeft, ChevronRight, Loader2, Sprout, Star } from "lucide-react";
+import { ArrowUp, ChevronLeft, ChevronRight, Loader2, Package, Star } from "lucide-react";
 
 /* ------------------------------------------------------------------ section */
 export function SectionHeader({
@@ -137,7 +137,7 @@ export function Badge({ children, tone = "leaf" }: { children: ReactNode; tone?:
 
 /* ------------------------------------------------------------------- empty */
 export function EmptyState({
-  icon = <Sprout className="h-6 w-6 text-neu-accent" strokeWidth={1.75} aria-hidden />,
+  icon = <Package className="h-6 w-6 text-neu-accent" strokeWidth={1.75} aria-hidden />,
   title,
   body,
   action,

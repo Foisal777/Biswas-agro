@@ -238,7 +238,6 @@ async function loadHomeSections() {
     getVisibleSections(),
     getFaqGroups(),
     getProducts({ preorderOnly: true, limit: 20 }),
-    getProducts({ sort: "featured", limit: 10 }),
   ] as const);
 
   const keys = [
@@ -253,7 +252,6 @@ async function loadHomeSections() {
     "layout",
     "faq",
     "preorder_flagged",
-    "preorder_fallback",
   ] as const;
 
   const failed: string[] = [];
@@ -276,7 +274,6 @@ async function loadHomeSections() {
   const layout = value(8, DEFAULT_SECTIONS);
   const faqGroups = value(9, [] as Awaited<ReturnType<typeof getFaqGroups>>);
   const preorderFlagged = value(10, [] as Awaited<ReturnType<typeof getProducts>>);
-  const preorderFallback = value(11, [] as Awaited<ReturnType<typeof getProducts>>);
 
   /* A layout read that failed is not "the owner hid every section" — it means
      we do not know the order, so the built-in order is the honest answer.
@@ -299,8 +296,10 @@ async function loadHomeSections() {
 
   logHomepage(Date.now() - started, sections.length, failed);
 
+  // Only show products explicitly flagged as pre-order by admin/seller.
+  // Regular products remain pre-orderable individually from their own card/page.
   const hasFlaggedPreorders = preorderFlagged.value.length > 0;
-  const preorderItems = (hasFlaggedPreorders ? preorderFlagged.value : preorderFallback.value).map(toCardProduct);
+  const preorderItems = preorderFlagged.value.map(toCardProduct);
 
   return {
     categories: categories.value,

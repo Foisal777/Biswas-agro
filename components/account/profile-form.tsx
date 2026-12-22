@@ -272,12 +272,24 @@ export function ProfileForm({
       ) : null}
 
       {/* ── identity card */}
-      <div className="card overflow-hidden">
-        <div className="h-20 bg-gradient-to-r from-leaf-800 via-leaf-700 to-leaf-800" />
+      <div className={`card overflow-hidden ${premium?.active && !premium.trialActive ? "border-amber-300/90 shadow-[0_6px_28px_rgba(180,83,9,0.12)]" : ""}`}>
+        <div
+          className={`h-20 ${
+            premium?.active && !premium.trialActive
+              ? "bg-gradient-to-r from-[#3f2e17] via-[#8a5b14] to-[#b45309]"
+              : "bg-gradient-to-r from-leaf-800 via-leaf-700 to-leaf-800"
+          }`}
+        />
         <div className="px-4 pb-4 sm:px-5">
           <div className="-mt-9 flex items-end justify-between gap-3">
             <div className="relative">
-              <div className="grid h-[72px] w-[72px] place-items-center overflow-hidden rounded-2xl border-4 border-ink-900 bg-ink-800 text-2xl font-bold text-leaf-200">
+              <div
+                className={`grid h-[72px] w-[72px] place-items-center overflow-hidden rounded-2xl border-4 bg-ink-800 text-2xl font-bold text-leaf-200 ${
+                  premium?.active && !premium.trialActive
+                    ? "border-amber-300 ring-2 ring-amber-400/50"
+                    : "border-ink-900"
+                }`}
+              >
                 {avatar ? (
                   <Image
                     src={avatar}
@@ -335,9 +347,9 @@ export function ProfileForm({
               <Badge tone="neutral">সেলার</Badge>
             ) : null}
             {premium?.active ? (
-              <span className="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-amber-500/20 to-yellow-400/20 px-2 py-0.5 text-[10.5px] font-bold text-amber-200 ring-1 ring-amber-400/30">
-                <BadgeCheck className="h-3 w-3" />
-                প্রিমিয়াম
+              <span className="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-amber-100 via-yellow-50 to-amber-100 px-2.5 py-0.5 text-[10.5px] font-bold text-amber-900 ring-1 ring-amber-400/60">
+                <BadgeCheck className="h-3 w-3 text-amber-600" />
+                {premium.trialActive ? "ট্রায়াল সক্রিয়" : "প্রিমিয়াম সদস্য"}
               </span>
             ) : null}
           </div>
@@ -346,12 +358,12 @@ export function ProfileForm({
 
           {/* premium status line */}
           {premium?.active ? (
-            <div className="mt-3 rounded-xl border border-amber-400/25 bg-amber-500/[0.07] px-3 py-2">
-              <p className="text-[12px] font-semibold text-amber-100">
-                {premium.planName ?? (premium.trialActive ? "ফ্রি ট্রায়াল" : "প্রিমিয়াম প্ল্যান")}
+            <div className="mt-3 rounded-xl border border-amber-300/80 bg-gradient-to-r from-amber-50 via-yellow-50/70 to-amber-50/60 px-3.5 py-2.5">
+              <p className="text-[12px] font-bold text-amber-950">
+                {premium.planName ?? (premium.trialActive ? "ফ্রি ট্রায়াল" : "প্রিমিয়াম সদস্য")}
                 {premium.tier ? ` · ${premium.tier}` : ""}
               </p>
-              <p className="mt-0.5 text-[11px] text-amber-100/60">
+              <p className="mt-0.5 text-[11px] text-amber-900/75">
                 {premium.expiresAt
                   ? `মেয়াদ শেষ: ${formatDateBn(premium.expiresAt)}`
                   : premium.trialActive
@@ -360,7 +372,7 @@ export function ProfileForm({
               </p>
               <Link
                 href="/account/premium"
-                className="mt-1 inline-block text-[11px] font-semibold text-amber-200 hover:underline"
+                className="mt-1 inline-block text-[11px] font-semibold text-amber-800 hover:underline"
               >
                 প্রিমিয়াম বিস্তারিত →
               </Link>

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, BadgeCheck, Sprout, Star, Truck } from "lucide-react";
+import { ArrowRight, BadgeCheck, Star, Truck } from "lucide-react";
 import { CategoryIcon } from "@/components/icons/category-icon";
 import { useLocale } from "@/lib/locale";
 import { HeroScene } from "@/components/3d/hero-scene";
@@ -31,7 +31,7 @@ export function Hero({ categories }: { categories: { slug: string; name_bn: stri
         <div className="grid items-center gap-10 lg:grid-cols-[1.02fr_.98fr] lg:gap-8">
           <Reveal>
             <span className="eyebrow">
-              <Sprout className="h-3.5 w-3.5" />
+              <BadgeCheck className="h-3.5 w-3.5" />
               {t("খামার থেকে সরাসরি", "Straight from the farm")}
             </span>
 

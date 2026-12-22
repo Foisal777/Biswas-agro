@@ -3,7 +3,7 @@
 import { useState, useSyncExternalStore, type ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { ChevronDown, Clock, Mail, MapPin, Phone, Sprout } from "lucide-react";
+import { ChevronDown, Clock, Mail, MapPin, Phone, Wheat } from "lucide-react";
 import { useLocale } from "@/lib/locale";
 import { footerLinks } from "@/lib/site";
 import { useStoreInfo } from "@/lib/store-info";
@@ -113,7 +113,7 @@ export function SiteFooter({
                   )}
                 </p>
                 <p className="mt-3.5 inline-flex items-center gap-2 rounded-full border border-[#f59e0b]/25 bg-[#9a3412] px-3.5 py-1.5 text-[12px] font-semibold text-white">
-                  <Sprout className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                  <Wheat className="h-3.5 w-3.5 shrink-0" aria-hidden />
                   {t("বিশুদ্ধতার আস্থায়, খামার থেকে আপনার ঘরে", "Trust in purity — from our farms to your home")}
                 </p>
                 {socials ? <div className="mt-3">{socials}</div> : null}

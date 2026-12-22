@@ -235,17 +235,32 @@ export default async function AccountPremiumPage() {
         <div className="card p-5 text-center">
           <Clapperboard className="mx-auto h-6 w-6 text-neu-accent" strokeWidth={1.75} aria-hidden />
           <p className="mt-2 text-[14px] font-semibold text-neu-ink">আপনার কোনো প্রিমিয়াম প্ল্যান নেই</p>
-          <p className="mx-auto mt-1 max-w-sm text-[12px] leading-relaxed text-neu-muted">
-            ফ্রি ট্রায়াল নিয়ে দেখুন, তারপর পছন্দের প্ল্যান নিন।
-          </p>
-          <div className="mt-4 flex flex-wrap justify-center gap-2">
-            <Link href="/live/plans" className="btn-primary btn-sm">
-              <CreditCard className="h-3.5 w-3.5" /> প্ল্যান দেখুন
-            </Link>
-            <Link href="/live/trial" className="btn-ghost btn-sm">
-              ফ্রি ট্রায়াল
-            </Link>
-          </div>
+          {state.trial?.expiresAt && !state.trial.active ? (
+            <>
+              <p className="mx-auto mt-1 max-w-sm text-[12px] leading-relaxed text-amber-900/80">
+                আপনি ইতিমধ্যে আপনার ফ্রি ট্রায়াল ব্যবহার করেছেন। সব লাইভ ক্যামেরা দেখতে প্রিমিয়াম প্ল্যান নিন।
+              </p>
+              <div className="mt-4 flex flex-wrap justify-center gap-2">
+                <Link href="/live/plans" className="btn-primary btn-sm">
+                  <CreditCard className="h-3.5 w-3.5" /> প্রিমিয়াম প্ল্যান দেখুন
+                </Link>
+              </div>
+            </>
+          ) : (
+            <>
+              <p className="mx-auto mt-1 max-w-sm text-[12px] leading-relaxed text-neu-muted">
+                ফ্রি ট্রায়াল নিয়ে দেখুন, তারপর পছন্দের প্ল্যান নিন।
+              </p>
+              <div className="mt-4 flex flex-wrap justify-center gap-2">
+                <Link href="/live/plans" className="btn-primary btn-sm">
+                  <CreditCard className="h-3.5 w-3.5" /> প্ল্যান দেখুন
+                </Link>
+                <Link href="/live/trial" className="btn-ghost btn-sm">
+                  ফ্রি ট্রায়াল
+                </Link>
+              </div>
+            </>
+          )}
         </div>
       )}
 

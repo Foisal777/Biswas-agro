@@ -66,7 +66,6 @@ const PRECACHE = [
   "/favicon.svg",
   "/manifest.webmanifest",
   "/icons/icon-192.png",
-  "/brand/bishwas-agro-splash.webp",
 ];
 
 self.addEventListener("install", (event) => {

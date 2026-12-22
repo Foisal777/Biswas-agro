@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Award, CheckCircle2, HelpCircle } from "lucide-react";
 import { BiText } from "@/components/i18n/bi-text";
-import { listPlans, getPremiumSettings } from "@/lib/premium";
+import { listPlans, getPremiumSettings, resolvePremiumState } from "@/lib/premium";
 import { getPublicMethods } from "@/lib/payment-methods";
 import { currentUser } from "@/lib/api";
 import { db, isDbConfigured } from "@/lib/db";
@@ -100,6 +100,11 @@ export default async function PlansPage({
     getPremiumSettings(),
     loadPlansFaq(),
   ]);
+  const premiumState = user
+    ? await resolvePremiumState(user.id, user.role ?? null).catch(() => null)
+    : null;
+  const isPremiumMember = Boolean(premiumState?.isPremium || premiumState?.reason === "premium");
+  const trialUsed = Boolean(!isPremiumMember && premiumState?.trial?.expiresAt && !premiumState?.trial?.active);
 
   const onlineMethods = methods.filter((m) => m.kind !== "cod" && m.code.toLowerCase() !== "cod");
 
@@ -141,14 +146,28 @@ export default async function PlansPage({
           <BiText bn="আপনার প্ল্যান বেছে নিন" en="Choose your plan" />
         </h1>
         <p className="mx-auto mt-3 max-w-xl text-[13.5px] leading-relaxed text-neu-muted">
-          <BiText
-            bn={`প্রথমে প্ল্যান সিলেক্ট করুন, এরপর সুবিধামতো পেমেন্ট মাধ্যম বেছে নিন। ${bn(settings.trial_minutes)} মিনিট ফ্রি ট্রায়াল আগেই নিতে পারেন — `}
-            en={`Select a plan first, then choose your preferred payment method. You can also start a ${settings.trial_minutes}-minute free trial — `}
-          />
-          <Link href="/live/trial" className="font-semibold text-leaf-700 hover:underline">
-            <BiText bn="এখানে" en="start here" />
-          </Link>
-          <BiText bn="।" en="." />
+          {isPremiumMember ? (
+            <BiText
+              bn="আপনার প্রিমিয়াম মেম্বারশিপ সক্রিয় আছে — নিচে থেকে প্ল্যান পরিবর্তন বা মেয়াদ বাড়াতে পারবেন।"
+              en="Your Premium membership is active — you can renew or upgrade your plan below."
+            />
+          ) : trialUsed ? (
+            <BiText
+              bn="আপনি ইতিমধ্যে আপনার ফ্রি ট্রায়াল ব্যবহার করেছেন — সব লাইভ ক্যামেরা দেখতে পছন্দের প্রিমিয়াম প্ল্যান বেছে নিন।"
+              en="You have already used your free trial — select a Premium plan below to watch all live cameras."
+            />
+          ) : (
+            <>
+              <BiText
+                bn={`প্রথমে প্ল্যান সিলেক্ট করুন, এরপর সুবিধামতো পেমেন্ট মাধ্যম বেছে নিন। ${bn(settings.trial_minutes)} মিনিট ফ্রি ট্রায়াল আগেই নিতে পারেন — `}
+                en={`Select a plan first, then choose your preferred payment method. You can also start a ${settings.trial_minutes}-minute free trial — `}
+              />
+              <Link href="/live/trial" className="font-semibold text-leaf-700 hover:underline">
+                <BiText bn="এখানে" en="start here" />
+              </Link>
+              <BiText bn="।" en="." />
+            </>
+          )}
         </p>
       </header>
 

@@ -11,8 +11,9 @@ import {
   MapPin,
   Package,
   ShieldCheck,
-  Sprout,
   Star,
+  Store,
+  User,
 } from "lucide-react";
 import { useLocale } from "@/lib/locale";
 import { formatDateBn, toBn } from "@/lib/format";
@@ -53,7 +54,7 @@ export function SupplierCard({ supplier }: { supplier: SupplierInfo }) {
       {/* header strip */}
       <div className="flex items-center justify-between border-b border-white/[0.07] px-4 py-3 sm:px-5">
         <h2 id="supplier-heading" className="flex items-center gap-2 text-[14px] font-bold">
-          <Sprout className="h-4 w-4 text-leaf-300" />
+          <Store className="h-4 w-4 text-leaf-300" />
           {t("সরবরাহকারীর তথ্য", "Supplier details")}
         </h2>
         {supplier.certifications.length ? (
@@ -79,7 +80,7 @@ export function SupplierCard({ supplier }: { supplier: SupplierInfo }) {
               />
             ) : (
               <span className="grid h-full w-full place-items-center text-neu-accent/70">
-                <Sprout className="h-6 w-6" strokeWidth={1.75} aria-hidden />
+                <User className="h-6 w-6" strokeWidth={1.75} aria-hidden />
               </span>
             )}
           </div>
