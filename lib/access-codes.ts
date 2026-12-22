@@ -1,19 +1,29 @@
 import { db, isDbConfigured } from "@/lib/db";
 import type { Json } from "@/lib/database.types";
+import {
+  ACCESS_CODE_MAX_DEVICES_LIMIT,
+  ACCESS_CODE_MAX_USES_LIMIT,
+} from "@/lib/access-code-limits";
+
+export { ACCESS_CODE_MAX_DEVICES_LIMIT, ACCESS_CODE_MAX_USES_LIMIT };
 
 /* ==========================================================================
    lib/access-codes.ts — shared helpers for /foisal/codes & /api/foisal/codes
    --------------------------------------------------------------------------
    No DB migration required:
      • primary redeemer lives in `access_codes.user_id` + `subscription_id`
-     • additional admin-assigned redeemers live in `meta.extra_redeemers`
+     • additional redeemers (self-redeemed or admin-assigned) live in
+       `meta.extra_redeemers`
+     • per-code redemption cap lives in `meta.max_uses` (default: 1)
+     • per-user mobile/device cap lives in `meta.device_limit` (nullable →
+       inherits plan's `max_devices` or settings.default_device_limit)
    ========================================================================== */
 
 export type ExtraRedeemer = {
   user_id: string;
   subscription_id: string | null;
   redeemed_at: string;
-  source: "admin";
+  source: "admin" | "redeemed";
 };
 
 export type CodeRedeemer = {
@@ -39,6 +49,14 @@ export type AccessCodeItem = {
   issued_at: string | null;
   meta: Record<string, unknown>;
   redeemers: CodeRedeemer[];
+  /** Maximum distinct user accounts that may redeem this code (>= 1). */
+  max_uses: number;
+  /** How many user accounts have already redeemed / been assigned this code. */
+  used_count: number;
+  /** Remaining redemption slots (`max(0, max_uses - used_count)`). */
+  remaining_uses: number;
+  /** Optional per-code mobile/device limit override (null = inherit plan). */
+  device_limit: number | null;
 };
 
 export type RawAccessCode = {
@@ -69,6 +87,23 @@ export function parseMetaObject(meta: unknown): Record<string, unknown> {
   return {};
 }
 
+export function parseMaxUses(meta: unknown): number {
+  const obj = parseMetaObject(meta);
+  const raw = Number(obj.max_uses);
+  if (!Number.isFinite(raw) || raw < 1) return 1;
+  return Math.min(ACCESS_CODE_MAX_USES_LIMIT, Math.floor(raw));
+}
+
+export function parseDeviceLimit(meta: unknown): number | null {
+  const obj = parseMetaObject(meta);
+  if (obj.device_limit === null || obj.device_limit === undefined || obj.device_limit === "") {
+    return null;
+  }
+  const raw = Number(obj.device_limit);
+  if (!Number.isFinite(raw) || raw < 1) return null;
+  return Math.min(ACCESS_CODE_MAX_DEVICES_LIMIT, Math.floor(raw));
+}
+
 export function parseExtraRedeemers(meta: unknown): ExtraRedeemer[] {
   const obj = parseMetaObject(meta);
   const raw = obj.extra_redeemers;
@@ -86,7 +121,7 @@ export function parseExtraRedeemers(meta: unknown): ExtraRedeemer[] {
       subscription_id: typeof entry.subscription_id === "string" ? entry.subscription_id : null,
       redeemed_at:
         typeof entry.redeemed_at === "string" ? entry.redeemed_at : new Date().toISOString(),
-      source: "admin",
+      source: entry.source === "redeemed" ? "redeemed" : "admin",
     });
   }
   return out;
@@ -102,7 +137,51 @@ export function buildMetaWithExtraRedeemers(
   } else {
     base.extra_redeemers = extra;
   }
+  const prevRev =
+    typeof base._rev === "number" && Number.isFinite(base._rev) ? Math.floor(base._rev) : 0;
+  base._rev = prevRev + 1;
   return base;
+}
+
+export function buildMetaWithLimits(
+  meta: unknown,
+  limits: { max_uses?: number; device_limit?: number | null }
+): Record<string, unknown> {
+  const base = parseMetaObject(meta);
+  if (limits.max_uses !== undefined) {
+    const clean = Math.max(1, Math.min(ACCESS_CODE_MAX_USES_LIMIT, Math.floor(limits.max_uses)));
+    base.max_uses = clean;
+  }
+  if (limits.device_limit !== undefined) {
+    if (limits.device_limit === null) {
+      delete base.device_limit;
+    } else {
+      const clean = Math.max(
+        1,
+        Math.min(ACCESS_CODE_MAX_DEVICES_LIMIT, Math.floor(limits.device_limit))
+      );
+      base.device_limit = clean;
+    }
+  }
+  return base;
+}
+
+export function computeCodeRedeemedCount(row: { user_id: string | null; meta: unknown }): number {
+  const extra = parseExtraRedeemers(row.meta);
+  const seen = new Set<string>();
+  if (row.user_id) seen.add(row.user_id);
+  for (const e of extra) seen.add(e.user_id);
+  return seen.size;
+}
+
+export function codeStatusForCount(
+  currentStatus: string,
+  redeemedCount: number,
+  maxUses: number
+): "unused" | "used" | "revoked" | "expired" {
+  if (currentStatus === "revoked") return "revoked";
+  if (currentStatus === "expired") return "expired";
+  return redeemedCount >= maxUses ? "used" : "unused";
 }
 
 export async function hydrateAccessCodes(rows: RawAccessCode[]): Promise<AccessCodeItem[]> {
@@ -157,9 +236,14 @@ export async function hydrateAccessCodes(rows: RawAccessCode[]): Promise<AccessC
         phone: p?.phone ?? null,
         subscription_id: extra.subscription_id,
         redeemed_at: extra.redeemed_at,
-        source: "admin",
+        source: extra.source,
       });
     }
+
+    const metaObj = parseMetaObject(row.meta);
+    const maxUses = parseMaxUses(metaObj);
+    const deviceLimit = parseDeviceLimit(metaObj);
+    const usedCount = redeemers.length;
 
     return {
       id: row.id,
@@ -172,8 +256,12 @@ export async function hydrateAccessCodes(rows: RawAccessCode[]): Promise<AccessC
       expires_at: row.expires_at,
       used_at: row.used_at,
       issued_at: row.issued_at,
-      meta: parseMetaObject(row.meta),
+      meta: metaObj,
       redeemers,
+      max_uses: maxUses,
+      used_count: usedCount,
+      remaining_uses: Math.max(0, maxUses - usedCount),
+      device_limit: deviceLimit,
     };
   });
 }

@@ -22,6 +22,10 @@ import { useToast } from "@/lib/toast";
 import { BiText } from "@/components/i18n/bi-text";
 import type { AccessCodeItem } from "@/lib/access-codes";
 import {
+  ACCESS_CODE_MAX_DEVICES_LIMIT,
+  ACCESS_CODE_MAX_USES_LIMIT,
+} from "@/lib/access-code-limits";
+import {
   ACCESS_DURATION_MAX,
   ACCESS_DURATION_PRESETS,
   ACCESS_DURATION_UNITS,
@@ -60,7 +64,7 @@ export function CodeManager({
   dbReady,
 }: {
   initial: AccessCodeRow[];
-  plans: { id: string; label: string }[];
+  plans: { id: string; label: string; max_devices: number; duration_days: number }[];
   dbReady: boolean;
 }) {
   const router = useRouter();
@@ -70,17 +74,22 @@ export function CodeManager({
   const [count, setCount] = useState(20);
   const [planId, setPlanId] = useState(plans[0]?.id ?? "");
   const [validDays, setValidDays] = useState(180);
+  const [maxUses, setMaxUses] = useState(Math.max(1, plans[0]?.max_devices ?? 1));
+  const [deviceLimit, setDeviceLimit] = useState(Math.max(1, plans[0]?.max_devices ?? 2));
   const [useCustomDuration, setUseCustomDuration] = useState(false);
   const [durationValue, setDurationValue] = useState<number>(1);
   const [durationUnit, setDurationUnit] = useState<AccessDurationUnit>("day");
   const [loading, setLoading] = useState(false);
   const [fresh, setFresh] = useState<string[]>([]);
 
-  const [filter, setFilter] = useState<"all" | "unused" | "used" | "revoked">("all");
+  const [filter, setFilter] = useState<"all" | "unused" | "partial" | "used" | "revoked">("all");
   const [search, setSearch] = useState("");
 
-  /* Manage-users modal state */
+  /* Manage-users & limits modal state */
   const [manageId, setManageId] = useState<string | null>(null);
+  const [editMaxUses, setEditMaxUses] = useState<number>(1);
+  const [editDeviceLimit, setEditDeviceLimit] = useState<number>(2);
+  const [syncActiveDevices, setSyncActiveDevices] = useState(true);
   const [userQuery, setUserQuery] = useState("");
   const [userResults, setUserResults] = useState<UserLookup[]>([]);
   const [searchingUsers, setSearchingUsers] = useState(false);
@@ -96,24 +105,39 @@ export function CodeManager({
     [manageId, rows]
   );
 
+  useEffect(() => {
+    if (!manageRow) return;
+    setEditMaxUses(manageRow.max_uses);
+    const linkedPlan = manageRow.plan_id ? plans.find((p) => p.id === manageRow.plan_id) : null;
+    setEditDeviceLimit(manageRow.device_limit ?? linkedPlan?.max_devices ?? 2);
+  }, [manageRow, plans]);
+
   const counts = useMemo(() => {
     let unused = 0;
+    let partial = 0;
     let used = 0;
     let revoked = 0;
     let redeemers = 0;
     for (const r of rows) {
-      if (r.status === "unused") unused += 1;
-      else if (r.status === "used") used += 1;
-      else if (r.status === "revoked") revoked += 1;
+      if (r.status === "revoked") revoked += 1;
+      else if (r.status === "used" || r.used_count >= r.max_uses) used += 1;
+      else if (r.used_count > 0 && r.used_count < r.max_uses) partial += 1;
+      else unused += 1;
       redeemers += r.redeemers.length;
     }
-    return { unused, used, revoked, redeemers };
+    return { unused, partial, used, revoked, redeemers };
   }, [rows]);
 
   const visibleRows = useMemo(() => {
     const q = search.trim().toLowerCase();
     return rows.filter((r) => {
-      if (filter !== "all" && r.status !== filter) return false;
+      const isPartial =
+        r.status === "unused" && r.used_count > 0 && r.used_count < r.max_uses;
+      const isExhausted = r.status === "used" || (r.status === "unused" && r.used_count >= r.max_uses);
+      if (filter === "unused" && !(r.status === "unused" && r.used_count === 0)) return false;
+      if (filter === "partial" && !isPartial) return false;
+      if (filter === "used" && !isExhausted) return false;
+      if (filter === "revoked" && r.status !== "revoked") return false;
       if (!q) return true;
       if (r.code.toLowerCase().includes(q)) return true;
       if ((r.note ?? "").toLowerCase().includes(q)) return true;
@@ -187,23 +211,50 @@ export function CodeManager({
       return;
     }
 
+    const cleanMaxUses = Math.floor(Number(maxUses));
+    if (!Number.isFinite(cleanMaxUses) || cleanMaxUses < 1 || cleanMaxUses > ACCESS_CODE_MAX_USES_LIMIT) {
+      errorToast(
+        "সঠিক ইউজার সীমা দিন",
+        `একটি কোড ১ থেকে ${ACCESS_CODE_MAX_USES_LIMIT} জন ইউজার ব্যবহার করতে পারবেন।`
+      );
+      return;
+    }
+    const cleanDeviceLimit = Math.floor(Number(deviceLimit));
+    if (
+      !Number.isFinite(cleanDeviceLimit) ||
+      cleanDeviceLimit < 1 ||
+      cleanDeviceLimit > ACCESS_CODE_MAX_DEVICES_LIMIT
+    ) {
+      errorToast(
+        "সঠিক ডিভাইস সীমা দিন",
+        `প্রতি ইউজার ১ থেকে ${ACCESS_CODE_MAX_DEVICES_LIMIT}টি মোবাইল/ডিভাইস অনুমোদিত।`
+      );
+      return;
+    }
+
     setLoading(true);
     try {
       const payload: {
         count: number;
         planId?: string;
         validDays: number;
+        maxUses: number;
+        deviceLimit: number;
         accessDuration?: { value: number; unit: AccessDurationUnit };
       } = useCustomDuration
         ? {
             count: cleanCount,
             validDays: cleanValidDays,
+            maxUses: cleanMaxUses,
+            deviceLimit: cleanDeviceLimit,
             accessDuration: { value: cleanValue, unit: durationUnit },
           }
         : {
             count: cleanCount,
             planId: planId || undefined,
             validDays: cleanValidDays,
+            maxUses: cleanMaxUses,
+            deviceLimit: cleanDeviceLimit,
           };
 
       const res = await fetch("/api/premium/codes", {
@@ -320,6 +371,65 @@ export function CodeManager({
     }
   };
 
+  const saveCodeLimits = async (row: AccessCodeRow) => {
+    const cleanMaxUses = Math.floor(Number(editMaxUses));
+    const cleanDeviceLimit = Math.floor(Number(editDeviceLimit));
+    if (!Number.isFinite(cleanMaxUses) || cleanMaxUses < 1 || cleanMaxUses > ACCESS_CODE_MAX_USES_LIMIT) {
+      errorToast(
+        "সঠিক ইউজার সীমা দিন",
+        `১ থেকে ${ACCESS_CODE_MAX_USES_LIMIT} পর্যন্ত সংখ্যা দিন।`
+      );
+      return;
+    }
+    if (
+      !Number.isFinite(cleanDeviceLimit) ||
+      cleanDeviceLimit < 1 ||
+      cleanDeviceLimit > ACCESS_CODE_MAX_DEVICES_LIMIT
+    ) {
+      errorToast(
+        "সঠিক ডিভাইস সীমা দিন",
+        `১ থেকে ${ACCESS_CODE_MAX_DEVICES_LIMIT} পর্যন্ত সংখ্যা দিন।`
+      );
+      return;
+    }
+    setBusyKey(`limits:${row.id}`);
+    try {
+      const res = await fetch("/api/foisal/codes", {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          action: "update_limits",
+          codeId: row.id,
+          maxUses: cleanMaxUses,
+          deviceLimit: cleanDeviceLimit,
+          syncActiveDevices,
+        }),
+      });
+      const json = (await res.json()) as {
+        ok?: boolean;
+        message?: string;
+        data?: { row?: AccessCodeRow; syncedSubscriptions?: number };
+      };
+      if (!res.ok || !json.ok || !json.data?.row) {
+        errorToast("সীমা আপডেট হয়নি", json.message);
+        return;
+      }
+      patchRowState(json.data.row);
+      const synced = json.data.syncedSubscriptions ?? 0;
+      success(
+        "ব্যবহার ও ডিভাইস সীমা আপডেট হয়েছে",
+        synced > 0
+          ? `${cleanMaxUses} জন ইউজার · ${cleanDeviceLimit} ডিভাইস (${synced}টি সক্রিয় সাবস্ক্রিপশন আপডেট হয়েছে)`
+          : `${cleanMaxUses} জন ইউজার · ${cleanDeviceLimit} ডিভাইস`
+      );
+      router.refresh();
+    } catch {
+      errorToast("নেটওয়ার্ক সমস্যা");
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
   const confirmDelete = async () => {
     if (!deleteTarget) return;
     setBusyKey(`del:${deleteTarget.id}`);
@@ -372,7 +482,10 @@ export function CodeManager({
       ? formatAccessDurationEn({ value: Math.max(1, Math.floor(Number(durationValue) || 1)), unit: durationUnit })
       : "plan_default";
     const data = fresh.length
-      ? fresh.map((c) => `"${c}","unused","${customLabel}","","",""`)
+      ? fresh.map(
+          (c) =>
+            `"${c}","unused","0","${Math.max(1, Math.floor(Number(maxUses) || 1))}","${Math.max(1, Math.floor(Number(deviceLimit) || 2))}","${customLabel}","","",""`
+        )
       : rows.map((r) => {
           const dur = parseAccessDuration(r.meta);
           const limitLabel = dur ? formatAccessDurationEn(dur) : "plan_default";
@@ -380,11 +493,12 @@ export function CodeManager({
             .map((u) => `${displayUser(u)}${u.phone ? ` (${u.phone})` : u.email ? ` (${u.email})` : ""}`)
             .join("; ")
             .replace(/"/g, '""');
-          return `"${r.code}","${r.status}","${limitLabel}","${r.expires_at ?? ""}","${r.used_at ?? ""}","${users}"`;
+          return `"${r.code}","${r.status}","${r.used_count}","${r.max_uses}","${r.device_limit ?? ""}","${limitLabel}","${r.expires_at ?? ""}","${r.used_at ?? ""}","${users}"`;
         });
-    const blob = new Blob([`code,status,access_limit,expires_at,used_at,redeemers\n${data.join("\n")}`], {
-      type: "text/csv",
-    });
+    const blob = new Blob(
+      [`code,status,used_count,max_uses,device_limit,access_limit,expires_at,used_at,redeemers\n${data.join("\n")}`],
+      { type: "text/csv" }
+    );
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
@@ -401,8 +515,8 @@ export function CodeManager({
         </h1>
         <p className="text-[12px] text-sand-100/65">
           <BiText
-            bn={`${counts.unused}টি অব্যবহৃত · ${counts.used}টি ব্যবহৃত · ${counts.revoked}টি বাতিল · মোট ${counts.redeemers} জন রিডিম করেছেন`}
-            en={`${counts.unused} unused · ${counts.used} used · ${counts.revoked} revoked · ${counts.redeemers} redeemed users`}
+            bn={`${counts.unused}টি অব্যবহৃত · ${counts.partial}টি আংশিক ব্যবহৃত · ${counts.used}টি পূর্ণ · ${counts.revoked}টি বাতিল · মোট ${counts.redeemers} জন রিডিম করেছেন`}
+            en={`${counts.unused} unused · ${counts.partial} partial · ${counts.used} exhausted · ${counts.revoked} revoked · ${counts.redeemers} redeemed users`}
           />
         </p>
       </div>
@@ -507,7 +621,16 @@ export function CodeManager({
               {plans.length > 0 ? (
                 <select
                   value={planId}
-                  onChange={(e) => setPlanId(e.target.value)}
+                  onChange={(e) => {
+                    const nextId = e.target.value;
+                    setPlanId(nextId);
+                    const picked = plans.find((p) => p.id === nextId);
+                    if (picked) {
+                      const nextDevices = Math.max(1, picked.max_devices || 2);
+                      setMaxUses(nextDevices);
+                      setDeviceLimit(nextDevices);
+                    }
+                  }}
                   className="input py-2 text-[12.5px]"
                 >
                   {plans.map((p) => (
@@ -599,8 +722,68 @@ export function CodeManager({
             </div>
           )}
 
-          {/* Clear live summary separating access limit vs unused-code expiry */}
-          <div className="grid gap-1.5 rounded-xl border border-leaf-600/20 bg-white/75 px-3 py-2 text-[11px] sm:grid-cols-2">
+          {/* Multi-user & mobile/device limit controls */}
+          <div className="grid gap-2.5 rounded-xl border border-neu-line/70 bg-white/75 p-3 sm:grid-cols-2">
+            <div>
+              <label className="label text-[11px]">
+                <BiText
+                  bn="একটি কোড কতজন ইউজার ব্যবহার করতে পারবে"
+                  en="Max users per code"
+                />
+              </label>
+              <input
+                type="number"
+                inputMode="numeric"
+                min={1}
+                max={ACCESS_CODE_MAX_USES_LIMIT}
+                step={1}
+                value={maxUses > 0 ? maxUses : ""}
+                onChange={(e) => {
+                  const raw = e.target.value;
+                  setMaxUses(raw === "" ? 0 : Math.floor(Number(raw)));
+                }}
+                className="input py-2 text-[12.5px]"
+                placeholder="2"
+              />
+              <p className="mt-1 text-[10.5px] text-sand-100/55">
+                <BiText
+                  bn="যেমন ২ দিলে ২টি আলাদা অ্যাকাউন্ট থেকে একই কোড অ্যাক্টিভেট করা যাবে।"
+                  en="e.g. 2 allows 2 separate user accounts to redeem the same code."
+                />
+              </p>
+            </div>
+            <div>
+              <label className="label text-[11px]">
+                <BiText
+                  bn="প্রতি ইউজার মোবাইল / ডিভাইস সীমা"
+                  en="Max devices per user"
+                />
+              </label>
+              <input
+                type="number"
+                inputMode="numeric"
+                min={1}
+                max={ACCESS_CODE_MAX_DEVICES_LIMIT}
+                step={1}
+                value={deviceLimit > 0 ? deviceLimit : ""}
+                onChange={(e) => {
+                  const raw = e.target.value;
+                  setDeviceLimit(raw === "" ? 0 : Math.floor(Number(raw)));
+                }}
+                className="input py-2 text-[12.5px]"
+                placeholder="2"
+              />
+              <p className="mt-1 text-[10.5px] text-sand-100/55">
+                <BiText
+                  bn="একজন ইউজার একসাথে কয়টি মোবাইল বা ব্রাউজারে লাইভ দেখতে পারবেন।"
+                  en="Simultaneous phones or browsers allowed per redeemed subscription."
+                />
+              </p>
+            </div>
+          </div>
+
+          {/* Clear live summary separating access limit, usage/device caps, and unused-code expiry */}
+          <div className="grid gap-1.5 rounded-xl border border-leaf-600/20 bg-white/75 px-3 py-2 text-[11px] sm:grid-cols-3">
             <div className="flex items-center justify-between gap-2 sm:flex-col sm:items-start sm:gap-0.5">
               <span className="text-sand-100/60">
                 <BiText bn="রিডিম করলে পাবেন" en="Access on redeem" />
@@ -620,6 +803,17 @@ export function CodeManager({
                     <BiText bn="৩০ দিন (ডিফল্ট)" en="30 days (default)" />
                   )
                 )}
+              </span>
+            </div>
+            <div className="flex items-center justify-between gap-2 border-t border-neu-line/50 pt-1.5 sm:flex-col sm:items-start sm:gap-0.5 sm:border-l sm:border-t-0 sm:pl-3 sm:pt-0">
+              <span className="text-sand-100/60">
+                <BiText bn="ব্যবহার ও ডিভাইস সীমা" en="User & device limit" />
+              </span>
+              <span className="font-bold text-leaf-800">
+                <BiText
+                  bn={`${maxUses >= 1 ? maxUses : "—"} জন · ${deviceLimit >= 1 ? deviceLimit : "—"} ডিভাইস`}
+                  en={`${maxUses >= 1 ? maxUses : "—"} user(s) · ${deviceLimit >= 1 ? deviceLimit : "—"} device(s)`}
+                />
               </span>
             </div>
             <div className="flex items-center justify-between gap-2 border-t border-neu-line/50 pt-1.5 sm:flex-col sm:items-start sm:gap-0.5 sm:border-l sm:border-t-0 sm:pl-3 sm:pt-0">
@@ -675,7 +869,7 @@ export function CodeManager({
       {/* filters + search */}
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-wrap gap-1.5">
-          {(["all", "unused", "used", "revoked"] as const).map((key) => (
+          {(["all", "unused", "partial", "used", "revoked"] as const).map((key) => (
             <button
               key={key}
               type="button"
@@ -690,8 +884,10 @@ export function CodeManager({
                 <BiText bn={`সব (${rows.length})`} en={`All (${rows.length})`} />
               ) : key === "unused" ? (
                 <BiText bn={`অব্যবহৃত (${counts.unused})`} en={`Unused (${counts.unused})`} />
+              ) : key === "partial" ? (
+                <BiText bn={`আংশিক (${counts.partial})`} en={`Partial (${counts.partial})`} />
               ) : key === "used" ? (
-                <BiText bn={`ব্যবহৃত (${counts.used})`} en={`Used (${counts.used})`} />
+                <BiText bn={`পূর্ণ (${counts.used})`} en={`Exhausted (${counts.used})`} />
               ) : (
                 <BiText bn={`বাতিল (${counts.revoked})`} en={`Revoked (${counts.revoked})`} />
               )}
@@ -775,11 +971,39 @@ export function CodeManager({
                     </td>
 
                     <td className="px-3 py-2.5 align-top">
-                      <span
-                        className={`inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] font-semibold ${statusInfo.cls}`}
-                      >
-                        <BiText bn={statusInfo.bn} en={statusInfo.en} />
-                      </span>
+                      <div className="flex flex-col items-start gap-1">
+                        {r.status === "unused" && r.used_count > 0 && r.used_count < r.max_uses ? (
+                          <span className="inline-block whitespace-nowrap rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold text-amber-800">
+                            <BiText
+                              bn={`আংশিক (${r.used_count}/${r.max_uses})`}
+                              en={`Partial (${r.used_count}/${r.max_uses})`}
+                            />
+                          </span>
+                        ) : (
+                          <span
+                            className={`inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] font-semibold ${statusInfo.cls}`}
+                          >
+                            <BiText
+                              bn={
+                                r.max_uses > 1
+                                  ? `${statusInfo.bn} (${r.used_count}/${r.max_uses})`
+                                  : statusInfo.bn
+                              }
+                              en={
+                                r.max_uses > 1
+                                  ? `${statusInfo.en} (${r.used_count}/${r.max_uses})`
+                                  : statusInfo.en
+                              }
+                            />
+                          </span>
+                        )}
+                        <span className="whitespace-nowrap text-[10px] text-sand-100/55">
+                          <BiText
+                            bn={`${r.device_limit ?? plans.find((p) => p.id === r.plan_id)?.max_devices ?? 2} ডিভাইস/ইউজার`}
+                            en={`${r.device_limit ?? plans.find((p) => p.id === r.plan_id)?.max_devices ?? 2} dev/user`}
+                          />
+                        </span>
+                      </div>
                     </td>
 
                     <td className="px-3 py-2.5 align-top">
@@ -822,8 +1046,8 @@ export function CodeManager({
                         >
                           <Users className="h-3.5 w-3.5" />
                           <BiText
-                            bn={`ব্যবহারকারী (${r.redeemers.length})`}
-                            en={`Users (${r.redeemers.length})`}
+                            bn={`ব্যবহারকারী (${r.redeemers.length}/${r.max_uses})`}
+                            en={`Users (${r.redeemers.length}/${r.max_uses})`}
                           />
                         </button>
                         {canDelete ? (
@@ -946,13 +1170,89 @@ export function CodeManager({
               )}
             </div>
 
+            {/* Editable usage & device limits for this code */}
+            <div className="mt-3 space-y-2 rounded-xl border border-leaf-600/25 bg-leaf-600/5 p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-[12px] font-semibold text-sand-100">
+                  <BiText bn="ব্যবহার ও ডিভাইস সীমা" en="Usage & Device Limits" />
+                </p>
+                <span className="rounded-full bg-white/80 px-2 py-0.5 text-[10.5px] font-semibold text-leaf-800">
+                  <BiText
+                    bn={`ব্যবহৃত: ${manageRow.used_count}/${manageRow.max_uses} জন (বাকি ${manageRow.remaining_uses}টি)`}
+                    en={`Used: ${manageRow.used_count}/${manageRow.max_uses} (${manageRow.remaining_uses} left)`}
+                  />
+                </span>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="label text-[10.5px]">
+                    <BiText bn="সর্বোচ্চ ইউজার" en="Max users" />
+                  </label>
+                  <input
+                    type="number"
+                    inputMode="numeric"
+                    min={1}
+                    max={ACCESS_CODE_MAX_USES_LIMIT}
+                    value={editMaxUses > 0 ? editMaxUses : ""}
+                    onChange={(e) => {
+                      const raw = e.target.value;
+                      setEditMaxUses(raw === "" ? 0 : Math.floor(Number(raw)));
+                    }}
+                    className="input py-1.5 text-[12px]"
+                  />
+                </div>
+                <div>
+                  <label className="label text-[10.5px]">
+                    <BiText bn="ডিভাইস/মোবাইল সীমা" en="Devices / user" />
+                  </label>
+                  <input
+                    type="number"
+                    inputMode="numeric"
+                    min={1}
+                    max={ACCESS_CODE_MAX_DEVICES_LIMIT}
+                    value={editDeviceLimit > 0 ? editDeviceLimit : ""}
+                    onChange={(e) => {
+                      const raw = e.target.value;
+                      setEditDeviceLimit(raw === "" ? 0 : Math.floor(Number(raw)));
+                    }}
+                    className="input py-1.5 text-[12px]"
+                  />
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                <label className="inline-flex cursor-pointer items-center gap-1.5 text-[11px] text-sand-100/75">
+                  <input
+                    type="checkbox"
+                    checked={syncActiveDevices}
+                    onChange={(e) => setSyncActiveDevices(e.target.checked)}
+                    className="rounded border-neu-line"
+                  />
+                  <BiText
+                    bn="সক্রিয় সাবস্ক্রিপশনেও ডিভাইস সীমা আপডেট করুন"
+                    en="Sync device limit to active subs"
+                  />
+                </label>
+                <button
+                  type="button"
+                  disabled={busyKey === `limits:${manageRow.id}`}
+                  onClick={() => saveCodeLimits(manageRow)}
+                  className="btn-primary btn-sm"
+                >
+                  {busyKey === `limits:${manageRow.id}` ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : null}
+                  <BiText bn="সীমা সেভ করুন" en="Save Limits" />
+                </button>
+              </div>
+            </div>
+
             {/* Existing redeemers */}
             <div className="mt-4 space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-[12.5px] font-semibold text-sand-100">
                   <BiText
-                    bn={`যারা রিডিম করেছেন (${manageRow.redeemers.length})`}
-                    en={`Redeemed Users (${manageRow.redeemers.length})`}
+                    bn={`যারা রিডিম করেছেন (${manageRow.redeemers.length}/${manageRow.max_uses})`}
+                    en={`Redeemed Users (${manageRow.redeemers.length}/${manageRow.max_uses})`}
                   />
                 </p>
                 <label className="inline-flex cursor-pointer items-center gap-1.5 text-[11px] text-sand-100/70">
