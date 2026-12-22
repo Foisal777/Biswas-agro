@@ -24,19 +24,31 @@ const LiveChatPanel = dynamic(
 /* ==========================================================================
    components/chat/contact-bubble.tsx
    --------------------------------------------------------------------------
-   Floating draggable support bubble. Opens a clean contact menu first
-   ("সরাসরি কথা বলুন", direct phone call, WhatsApp). Tapping "সরাসরি কথা বলুন"
-   switches inside the widget to the dedicated LiveChatPanel page where the
-   message history and composer live.
+   Floating draggable support bubble. `pos` always tracks the 48×48 button
+   itself (never the optional "সাপোর্ট" pill, which is positioned absolutely
+   inward toward the viewport center) so dragging/docking to any edge or
+   resizing the window can never push the button off-screen or behind the
+   scrollbar.
    ========================================================================== */
 
 const BUBBLE_POS_KEY = "ba_bubble_pos";
+const BUBBLE_SIZE = 48;
+const BUBBLE_PAD = 12;
 
-function clampBubble(x: number, y: number, size = 48) {
-  const pad = 8;
-  const maxX = Math.max(pad, window.innerWidth - size - pad);
-  const maxY = Math.max(pad, window.innerHeight - size - pad);
-  return { x: Math.min(Math.max(pad, x), maxX), y: Math.min(Math.max(pad, y), maxY) };
+function viewportSize() {
+  const w = document.documentElement?.clientWidth || window.innerWidth;
+  const h = window.visualViewport?.height || window.innerHeight;
+  return { w, h };
+}
+
+function clampBubble(x: number, y: number, size = BUBBLE_SIZE) {
+  const { w, h } = viewportSize();
+  const maxX = Math.max(BUBBLE_PAD, w - size - BUBBLE_PAD);
+  const maxY = Math.max(BUBBLE_PAD, h - size - BUBBLE_PAD);
+  return {
+    x: Math.round(Math.min(Math.max(BUBBLE_PAD, x), maxX)),
+    y: Math.round(Math.min(Math.max(BUBBLE_PAD, y), maxY)),
+  };
 }
 
 export function ContactBubble({ openChatRequest = 0 }: { openChatRequest?: number }) {
@@ -55,21 +67,59 @@ export function ContactBubble({ openChatRequest = 0 }: { openChatRequest?: numbe
   }, [openChatRequest]);
 
   const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
+  const [labelOnRight, setLabelOnRight] = useState(false);
   const [dragging, setDragging] = useState(false);
+  const latestPosRef = useRef<{ x: number; y: number } | null>(null);
   const movedRef = useRef(false);
   const dragStart = useRef<{ dx: number; dy: number; x: number; y: number } | null>(null);
 
+  const applyPos = (next: { x: number; y: number }) => {
+    const clamped = clampBubble(next.x, next.y);
+    latestPosRef.current = clamped;
+    setPos(clamped);
+    const { w } = viewportSize();
+    setLabelOnRight(clamped.x + BUBBLE_SIZE / 2 < w / 2);
+    return clamped;
+  };
+
+  /* Restore saved position (clamped to current viewport so previously
+     off-screen values recover automatically). */
   useEffect(() => {
     try {
       const raw = localStorage.getItem(BUBBLE_POS_KEY);
       if (!raw) return;
       const saved = JSON.parse(raw) as { x?: number; y?: number };
       if (typeof saved.x === "number" && typeof saved.y === "number") {
-        setPos(clampBubble(saved.x, saved.y));
+        if (Number.isFinite(saved.x) && Number.isFinite(saved.y)) {
+          const clamped = applyPos({ x: saved.x, y: saved.y });
+          localStorage.setItem(BUBBLE_POS_KEY, JSON.stringify(clamped));
+        }
       }
     } catch {
       /* ignore corrupt storage */
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  /* Re-clamp whenever the viewport resizes or rotates. */
+  useEffect(() => {
+    const onResize = () => {
+      const current = latestPosRef.current;
+      if (!current) return;
+      const clamped = applyPos(current);
+      try {
+        localStorage.setItem(BUBBLE_POS_KEY, JSON.stringify(clamped));
+      } catch {
+        /* private mode */
+      }
+    };
+    window.addEventListener("resize", onResize);
+    window.visualViewport?.addEventListener("resize", onResize);
+    return () => {
+      window.removeEventListener("resize", onResize);
+      window.visualViewport?.removeEventListener("resize", onResize);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const closePanel = () => {
@@ -93,13 +143,14 @@ export function ContactBubble({ openChatRequest = 0 }: { openChatRequest?: numbe
       movedRef.current = true;
       setDragging(true);
     }
-    setPos(clampBubble(e.clientX - start.dx, e.clientY - start.dy));
+    applyPos({ x: e.clientX - start.dx, y: e.clientY - start.dy });
   };
 
   const onBubblePointerUp = () => {
-    if (movedRef.current && pos) {
+    if (movedRef.current && latestPosRef.current) {
+      const clamped = applyPos(latestPosRef.current);
       try {
-        localStorage.setItem(BUBBLE_POS_KEY, JSON.stringify(pos));
+        localStorage.setItem(BUBBLE_POS_KEY, JSON.stringify(clamped));
       } catch {
         /* private mode */
       }
@@ -202,52 +253,55 @@ export function ContactBubble({ openChatRequest = 0 }: { openChatRequest?: numbe
         </div>
       ) : null}
 
+      {/* Fixed container matches the exact 48×48 button box so edge clamping
+          always keeps the entire button inside the viewport. */}
       <div
-        className="print:hidden fixed z-40 flex flex-col items-end gap-2"
+        className={`print:hidden fixed z-40 h-12 w-12 ${open ? "hidden sm:block" : "block"}`}
         style={
           pos
             ? { left: pos.x, top: pos.y, bottom: "auto" }
             : {
-                right: "0.85rem",
+                right: "max(0.85rem, env(safe-area-inset-right))",
                 bottom: "calc(1rem + env(safe-area-inset-bottom))",
-                paddingRight: "env(safe-area-inset-right)",
               }
         }
       >
-        <div className={`items-center gap-2 ${open ? "hidden sm:flex" : "flex"}`}>
-          {!open ? (
-            <span className="pointer-events-none hidden rounded-full border border-neu-line/70 bg-neu-bg/95 px-3 py-1.5 text-[11px] font-semibold text-neu-ink shadow-lg sm:block">
-              {t("সাপোর্ট", "Support")}
-            </span>
-          ) : null}
-          <button
-            ref={triggerRef}
-            type="button"
-            onPointerDown={onBubblePointerDown}
-            onPointerMove={onBubblePointerMove}
-            onPointerUp={onBubblePointerUp}
-            onPointerCancel={onBubblePointerUp}
-            onClick={() => {
-              if (movedRef.current) return;
-              if (open) {
-                closePanel();
-              } else {
-                setView("menu");
-                setOpen(true);
-              }
-            }}
-            aria-label={t("যোগাযোগ ও লাইভ চ্যাট — টেনে যেকোনো জায়গায় রাখুন", "Contact and live chat — drag to move")}
-            aria-expanded={open}
-            title={t("টেনে সরাতে পারেন", "Drag to move")}
-            className={`relative grid h-12 w-12 touch-none select-none place-items-center rounded-full text-white ring-1 ring-white/25 transition-transform ${
-              open
-                ? "bg-gradient-to-br from-forest-900 to-forest-950"
-                : "bg-gradient-to-br from-[#c2410c] to-[#9a3412] shadow-[0_12px_30px_-8px_rgba(194,65,12,0.55)]"
-            } ${dragging ? "scale-95 cursor-grabbing" : "cursor-grab hover:scale-105"}`}
+        {!open ? (
+          <span
+            className={`pointer-events-none absolute top-1/2 hidden -translate-y-1/2 whitespace-nowrap rounded-full border border-neu-line/70 bg-neu-bg/95 px-3 py-1.5 text-[11px] font-semibold text-neu-ink shadow-lg sm:block ${
+              labelOnRight ? "left-full ml-2" : "right-full mr-2"
+            }`}
           >
-            {open ? <X className="h-5 w-5" aria-hidden /> : <Headset className="h-6 w-6" aria-hidden />}
-          </button>
-        </div>
+            {t("সাপোর্ট", "Support")}
+          </span>
+        ) : null}
+        <button
+          ref={triggerRef}
+          type="button"
+          onPointerDown={onBubblePointerDown}
+          onPointerMove={onBubblePointerMove}
+          onPointerUp={onBubblePointerUp}
+          onPointerCancel={onBubblePointerUp}
+          onClick={() => {
+            if (movedRef.current) return;
+            if (open) {
+              closePanel();
+            } else {
+              setView("menu");
+              setOpen(true);
+            }
+          }}
+          aria-label={t("যোগাযোগ ও লাইভ চ্যাট — টেনে যেকোনো জায়গায় রাখুন", "Contact and live chat — drag to move")}
+          aria-expanded={open}
+          title={t("টেনে সরাতে পারেন", "Drag to move")}
+          className={`relative grid h-12 w-12 touch-none select-none place-items-center rounded-full text-white ring-1 ring-white/25 transition-transform ${
+            open
+              ? "bg-gradient-to-br from-forest-900 to-forest-950"
+              : "bg-gradient-to-br from-[#c2410c] to-[#9a3412] shadow-[0_12px_30px_-8px_rgba(194,65,12,0.55)]"
+          } ${dragging ? "scale-95 cursor-grabbing" : "cursor-grab hover:scale-105"}`}
+        >
+          {open ? <X className="h-5 w-5" aria-hidden /> : <Headset className="h-6 w-6" aria-hidden />}
+        </button>
       </div>
     </>
   );
