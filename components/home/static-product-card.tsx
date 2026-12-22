@@ -124,7 +124,20 @@ export function StaticProductCard({ product }: { product: CardProduct }) {
         </div>
 
         <div className="mt-auto">
-          {soldOut ? (
+          {product.is_preorder ? (
+            <Link
+              href={`/products/${product.slug}?preorder=1`}
+              className="btn-card-buy relative z-[2] mt-2.5 w-full"
+            >
+              <svg className="pointer-events-none h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                <rect x="3" y="4" width="18" height="18" rx="2" />
+                <path d="M16 2v4M8 2v4M3 10h18" />
+              </svg>
+              <span>
+                <BiText bn="প্রি-অর্ডার করুন" en="Pre-Order" />
+              </span>
+            </Link>
+          ) : soldOut ? (
             <button
               type="button"
               disabled

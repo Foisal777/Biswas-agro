@@ -59,6 +59,8 @@ export function ProductDetail({
 
   const off = discountPercent(product.price, product.compare_price);
   const soldOut = product.stock <= 0;
+  const isPreorderOnly = Boolean(product.is_preorder);
+  const maxQty = isPreorderOnly ? (product.stock > 0 ? Math.min(product.stock, 999) : 999) : product.stock || 1;
 
   const line = {
     id: product.id,
@@ -223,9 +225,9 @@ export function ProductDetail({
             </button>
             <span className="min-w-8 text-center text-sm font-bold">{qty}</span>
             <button
-              onClick={() => setQty((q) => Math.min(product.stock || 1, q + 1))}
+              onClick={() => setQty((q) => Math.min(maxQty, q + 1))}
               className="pd-qty-btn"
-              disabled={qty >= product.stock}
+              disabled={qty >= maxQty}
               aria-label={t("বাড়ান", "Increase")}
             >
               <Plus className="h-4 w-4" />
@@ -235,32 +237,47 @@ export function ProductDetail({
           <WishlistButton productId={product.id} initial={initialSaved} />
 
           <div className="flex w-full gap-3 sm:w-auto sm:flex-1">
-            <button
-              type="button"
-              onClick={add}
-              disabled={soldOut}
-              className="btn-ghost pd-action-btn"
-            >
-              <ShoppingBag className="h-4 w-4 shrink-0" />
-              {t("কার্টে যোগ করুন", "Add to cart")}
-            </button>
-            <button
-              type="button"
-              onClick={buyNow}
-              disabled={soldOut}
-              className="btn-primary pd-action-btn"
-            >
-              <Zap className="h-4 w-4 shrink-0" />
-              {t("এখনই অর্ডার", "Buy now")}
-            </button>
+            {isPreorderOnly ? (
+              <button
+                type="button"
+                onClick={() => setPreorderOpen(true)}
+                className="btn-primary pd-action-btn"
+              >
+                <CalendarDays className="h-4 w-4 shrink-0" aria-hidden />
+                <span>{t("প্রি-অর্ডার করুন (তারিখ ও দিন বেছে নিন)", "Pre-Order (pick delivery date & day)")}</span>
+              </button>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  onClick={add}
+                  disabled={soldOut}
+                  className="btn-ghost pd-action-btn"
+                >
+                  <ShoppingBag className="h-4 w-4 shrink-0" />
+                  {t("কার্টে যোগ করুন", "Add to cart")}
+                </button>
+                <button
+                  type="button"
+                  onClick={buyNow}
+                  disabled={soldOut}
+                  className="btn-primary pd-action-btn"
+                >
+                  <Zap className="h-4 w-4 shrink-0" />
+                  {t("এখনই অর্ডার", "Buy now")}
+                </button>
+              </>
+            )}
           </div>
         </div>
 
-        {/* Pre-order is available on ANY product — even sold-out items — with a chosen date/day. */}
-        <button type="button" onClick={() => setPreorderOpen(true)} className="btn-preorder">
-          <CalendarDays className="h-4 w-4 shrink-0" aria-hidden />
-          <span>{t("প্রি-অর্ডার করুন (তারিখ ও দিন বেছে নিন)", "Pre-Order (pick delivery date & day)")}</span>
-        </button>
+        {/* Regular products also offer optional pre-order (even when sold out). */}
+        {!isPreorderOnly ? (
+          <button type="button" onClick={() => setPreorderOpen(true)} className="btn-preorder">
+            <CalendarDays className="h-4 w-4 shrink-0" aria-hidden />
+            <span>{t("প্রি-অর্ডার করুন (তারিখ ও দিন বেছে নিন)", "Pre-Order (pick delivery date & day)")}</span>
+          </button>
+        ) : null}
 
         {preorderOpen ? (
           <Suspense fallback={null}>

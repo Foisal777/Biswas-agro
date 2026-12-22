@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Check, Leaf, MapPin, Minus, Plus, ShoppingBag, Zap } from "lucide-react";
+import { CalendarDays, Check, Leaf, MapPin, Minus, Plus, ShoppingBag, Zap } from "lucide-react";
 import { useCart } from "@/lib/cart";
 import { useLocale } from "@/lib/locale";
 import { useToast } from "@/lib/toast";
@@ -154,7 +154,15 @@ export function ProductCard({ product, priority = false }: { product: CardProduc
         </div>
 
         <div className="mt-auto">
-          {soldOut ? (
+          {product.is_preorder ? (
+            <Link
+              href={`/products/${product.slug}?preorder=1`}
+              className="btn-card-buy relative z-[2] mt-2.5 w-full"
+            >
+              <CalendarDays className="h-3.5 w-3.5 shrink-0" aria-hidden />
+              <span>{t("প্রি-অর্ডার করুন", "Pre-Order")}</span>
+            </Link>
+          ) : soldOut ? (
             <button
               type="button"
               disabled
