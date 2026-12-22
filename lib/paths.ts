@@ -117,6 +117,7 @@ export const PANEL_PAGE_PERMISSIONS: Record<string, Permission> = {
   banners: "content.write",
   blog: "content.write",
   cms: "content.write",
+  pages: "content.write",
   faq: "content.write",
   slides: "content.layout",
   homepage: "content.layout",

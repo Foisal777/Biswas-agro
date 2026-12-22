@@ -155,6 +155,7 @@ const navGroups: { title: string; items: NavItem[] }[] = [
     items: [
       { href: adminHref("slides"), label: "হিরো স্লাইডার", Icon: PlaySquare, perm: "content.layout" },
       { href: adminHref("homepage"), label: "হোমপেজ সেকশন", Icon: LayoutTemplate, perm: "content.layout" },
+      { href: adminHref("pages"), label: "খামার ও আমাদের পেজ", Icon: BookOpen, perm: "content.write" },
       { href: adminHref("social"), label: "সোশ্যাল লিংক", Icon: Share2, perm: "content.social" },
     ],
   },
