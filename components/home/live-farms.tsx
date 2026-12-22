@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ArrowRight, Radio, Video } from "lucide-react";
 import { listFarms } from "@/lib/farms";
 import { liveBadgeParts } from "@/lib/live-counts";
+import { HomeTrialBanner } from "@/components/live/trial-banner-lazy";
 
 /* ==========================================================================
    LiveFarmsStrip — homepage teaser for the premium CCTV feature
@@ -95,14 +96,7 @@ export async function LiveFarmsStrip() {
           ))}
         </div>
 
-        <div className="mt-5 flex flex-wrap items-center gap-3 rounded-xl border border-mint/20 bg-leaf-900/20 px-4 py-3">
-          <p className="flex-1 text-[12px] leading-relaxed text-sand-100/65">
-            <span className="font-semibold text-leaf-700">১০ মিনিট ফ্রি</span> — কার্ড ছাড়াই সব ক্যামেরা দেখুন।
-          </p>
-          <Link href="/live/trial" className="btn-mint btn-sm shrink-0">
-            ফ্রি ট্রায়াল
-          </Link>
-        </div>
+        <HomeTrialBanner />
       </div>
     </section>
   );

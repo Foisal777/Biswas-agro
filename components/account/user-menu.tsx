@@ -6,7 +6,6 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import {
   Award,
-  BadgeCheck,
   Bell,
   Layers,
   LogOut,
@@ -17,6 +16,7 @@ import {
   User as UserIcon,
 } from "lucide-react";
 import { useAuth } from "@/components/auth/auth-provider";
+import { useEntitlement } from "@/lib/use-entitlement";
 import { useLocale } from "@/lib/locale";
 import { useToast } from "@/lib/toast";
 import { ADMIN_BASE } from "@/lib/paths";
@@ -55,6 +55,8 @@ export function UserMenu({ premium = false }: { premium?: boolean }) {
   const toast = useToast();
   const router = useRouter();
   const { user, loading, signOut } = useAuth();
+  const ent = useEntitlement();
+  const isPremium = premium || ent.isPremium;
   const [open, setOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -119,7 +121,11 @@ export function UserMenu({ premium = false }: { premium?: boolean }) {
     <div ref={ref} className="relative">
       <button
         onClick={() => setOpen((v) => !v)}
-        className="relative grid h-10 w-10 place-items-center rounded-full transition hover:ring-2 hover:ring-neu-accent/40"
+        className={`relative grid h-10 w-10 place-items-center rounded-full transition ${
+          isPremium
+            ? "ring-2 ring-amber-400 shadow-[0_0_0_3px_rgba(245,158,11,0.18)]"
+            : "hover:ring-2 hover:ring-neu-accent/40"
+        }`}
         aria-label={t("অ্যাকাউন্ট মেনু", "Account menu")}
         aria-expanded={open}
         aria-haspopup="menu"
@@ -134,25 +140,52 @@ export function UserMenu({ premium = false }: { premium?: boolean }) {
             unoptimized
           />
         ) : (
-          <span className="grid h-10 w-10 place-items-center rounded-full bg-gradient-to-br from-leaf-400 to-leaf-600 text-[13px] font-bold text-white shadow-neu-accent-sm">
+          <span
+            className={`grid h-10 w-10 place-items-center rounded-full text-[13px] font-bold text-white shadow-neu-accent-sm ${
+              isPremium
+                ? "bg-gradient-to-br from-amber-500 to-amber-700"
+                : "bg-gradient-to-br from-leaf-400 to-leaf-600"
+            }`}
+          >
             {initial}
           </span>
         )}
-        {premium ? (
-          <BadgeCheck className="absolute -bottom-0.5 -right-0.5 h-4 w-4 rounded-full bg-neu-highlight text-amber-500 ring-1 ring-neu-line" />
+        {isPremium ? (
+          <span
+            className="absolute -bottom-0.5 -right-0.5 grid h-4 w-4 place-items-center rounded-full bg-gradient-to-br from-amber-400 to-amber-600 text-white ring-2 ring-white"
+            aria-label={t("প্রিমিয়াম সদস্য", "Premium member")}
+          >
+            <Award className="h-2.5 w-2.5" strokeWidth={2.25} aria-hidden />
+          </span>
         ) : null}
       </button>
 
       {open ? (
         <div
           role="menu"
-          className="absolute right-0 top-[52px] z-[70] w-60 overflow-hidden rounded-3xl border border-white/85 bg-neu-surface p-1.5 shadow-neu-lg animate-fade-up"
+          className={`absolute right-0 top-[52px] z-[70] w-60 overflow-hidden rounded-3xl border bg-neu-surface p-1.5 shadow-neu-lg animate-fade-up ${
+            isPremium ? "border-amber-300/80" : "border-white/85"
+          }`}
         >
-          <div className="border-b border-neu-line/50 px-3 py-3">
-            <p className="truncate text-[13px] font-semibold">{user.name ?? t("গ্রাহক", "Customer")}</p>
+          <div
+            className={`rounded-2xl border-b px-3 py-3 ${
+              isPremium
+                ? "border-amber-200/70 bg-gradient-to-r from-amber-50 via-yellow-50/70 to-amber-50/60"
+                : "border-neu-line/50"
+            }`}
+          >
+            <div className="flex items-center gap-1.5">
+              <p className="truncate text-[13px] font-semibold">{user.name ?? t("গ্রাহক", "Customer")}</p>
+              {isPremium ? (
+                <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-amber-100 px-1.5 py-0.5 text-[9.5px] font-bold text-amber-900 ring-1 ring-amber-400/50">
+                  <Award className="h-2.5 w-2.5 text-amber-600" aria-hidden />
+                  {t("প্রিমিয়াম", "PRO")}
+                </span>
+              ) : null}
+            </div>
             <p className="mt-0.5 truncate text-[11px] text-neu-muted">
               {user.email ??
-                (premium ? t("প্রিমিয়াম সদস্য", "Premium member") : t("গ্রাহক", "Customer"))}
+                (isPremium ? t("প্রিমিয়াম সদস্য", "Premium member") : t("গ্রাহক", "Customer"))}
             </p>
           </div>
 

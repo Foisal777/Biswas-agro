@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { CheckCircle2, Clapperboard, Clock, Loader2, Play, Timer } from "lucide-react";
 import { useToast } from "@/lib/toast";
+import { invalidateEntitlement } from "@/lib/use-entitlement";
 
 /* ==========================================================================
    TrialStarter
@@ -85,6 +86,7 @@ export function TrialStarter() {
       }
 
       setExpiresAt(json.data.expiresAt);
+      invalidateEntitlement();
       setState((prev) =>
         prev
           ? {
@@ -159,19 +161,21 @@ export function TrialStarter() {
 
   if (expired) {
     return (
-      <div className="card border-amber-500/25 bg-amber-500/5 p-8 text-center">
-        <Clock className="mx-auto h-6 w-6 text-amber-500" strokeWidth={1.75} aria-hidden />
-        <p className="mt-3 text-[15px] font-bold text-neu-ink">আপনার ফ্রি ট্রায়াল শেষ হয়েছে</p>
-        <p className="mt-1 text-[12.5px] leading-relaxed text-sand-100/70">
-          চালিয়ে যেতে প্রিমিয়াম প্ল্যান নিন — মাসে মাত্র ৳১৪৯ থেকে।
+      <div className="card border-amber-400/35 bg-amber-50/80 p-8 text-center">
+        <Clock className="mx-auto h-6 w-6 text-amber-600" strokeWidth={1.75} aria-hidden />
+        <p className="mt-3 text-[15px] font-bold text-amber-950">আপনি ইতিমধ্যে আপনার ফ্রি ট্রায়াল ব্যবহার করেছেন</p>
+        <p className="mt-1 text-[12.5px] leading-relaxed text-amber-900/80">
+          সব লাইভ খামার ক্যামেরা দেখতে প্রিমিয়াম প্ল্যান নিন — মাসে মাত্র ৳১৪৯ থেকে।
         </p>
         <div className="mt-5 flex flex-wrap justify-center gap-2">
           <Link href="/live/plans" className="btn-primary btn-sm">
-            প্ল্যান দেখুন
+            প্রিমিয়াম প্ল্যান দেখুন
           </Link>
-          <Link href="/login?next=/live/plans" className="btn-ghost btn-sm">
-            লগইন করুন
-          </Link>
+          {state?.signedIn === false ? (
+            <Link href="/login?next=/live/plans" className="btn-ghost btn-sm">
+              লগইন করুন
+            </Link>
+          ) : null}
         </div>
       </div>
     );

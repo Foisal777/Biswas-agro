@@ -7,6 +7,7 @@ import { notFound } from "next/navigation";
 import { CalendarDays, Clock, MapPin, Phone, ShieldCheck, Tractor, User, Users, Video } from "lucide-react";
 import { decodeRouteParam } from "@/lib/format";
 import { lookupFarmBySlug, farmTypeLabelBn } from "@/lib/farms";
+import { TrialBanner } from "@/components/live/trial-banner";
 import { FarmCameras } from "@/components/live/farm-cameras";
 import { FarmDetailMap } from "@/components/live/farm-detail-map";
 import { absoluteImageUrl, breadcrumbLd, dynamicAlternates, jsonLdScript } from "@/lib/seo";
@@ -339,21 +340,7 @@ export default async function FarmDetailPage({ params }: { params: Promise<{ slu
           )}
 
           {/* CTA */}
-          <div className="rounded-2xl border border-mint/25 bg-leaf-900/25 p-5">
-            <p className="text-[13px] font-bold text-neu-ink">সব খামার একসাথে দেখতে চান?</p>
-            <p className="mt-1 text-[12px] leading-relaxed text-sand-100/70">
-              ১০ মিনিট ফ্রি ট্রায়াল — কোনো কার্ড লাগবে না।
-            </p>
-            <Link href="/live/trial" className="btn-mint btn-sm mt-3 w-full">
-              ফ্রি ট্রায়াল শুরু
-            </Link>
-            <Link
-              href="/live/plans"
-              className="mt-2 block text-center text-[11.5px] text-mint/80 hover:underline"
-            >
-              অথবা প্রিমিয়াম প্ল্যান দেখুন →
-            </Link>
-          </div>
+          <TrialBanner variant="card" />
         </aside>
       </div>
     </div>

@@ -5,7 +5,8 @@ import Link from "next/link";
 import { ArrowRight, Check, Eye, Lock, MapPin, Milk, Radio, ShieldCheck, Smartphone, Video } from "lucide-react";
 import { FarmTypeIcon } from "@/components/icons/farm-type-icon";
 import { listFarms, farmTypeLabelBn, isAnythingLive } from "@/lib/farms";
-import { listPlans } from "@/lib/premium";
+import { listPlans, resolvePremiumState } from "@/lib/premium";
+import { currentUser } from "@/lib/api";
 import { SectionHeader } from "@/components/ui";
 import { getStoreSettings } from "@/lib/site-settings";
 import { alternatesFor } from "@/lib/seo";
@@ -26,11 +27,17 @@ export const metadata: Metadata = {
 export const dynamic = "force-dynamic";
 
 export default async function LiveHubPage() {
-  const [farms, plans, store] = await Promise.all([
+  const [farms, plans, store, user] = await Promise.all([
     listFarms({}),
     listPlans(true),
     getStoreSettings(),
+    currentUser().catch(() => null),
   ]);
+  const premiumState = user
+    ? await resolvePremiumState(user.id, user.role ?? null).catch(() => null)
+    : null;
+  const isPremiumMember = Boolean(premiumState?.isPremium || premiumState?.reason === "premium");
+  const trialUsed = Boolean(!isPremiumMember && premiumState?.trial?.expiresAt && !premiumState?.trial?.active);
   const online = farms.reduce((n, f) => n + (f.online_cameras ?? 0), 0);
   const cameras = farms.reduce((n, f) => n + (f.camera_count ?? 0), 0);
   /* Channels are counted apart from cameras — see `setCameraCounts` in
@@ -81,18 +88,40 @@ export default async function LiveHubPage() {
           )}
 
           <div className="mt-7 flex flex-wrap items-center gap-3">
-            <Link href="/live/trial" className="btn-primary">
-              <Video className="h-4 w-4" /> ১০ মিনিট ফ্রি দেখুন
-            </Link>
-            <Link href="/live/farms" className="btn-ghost">
-              সব খামার দেখুন <ArrowRight className="h-4 w-4" />
-            </Link>
-            {featured && (
+            {isPremiumMember ? (
+              <Link href="/live/farms" className="btn-primary">
+                <Video className="h-4 w-4" /> লাইভ খামার দেখুন
+              </Link>
+            ) : trialUsed ? (
+              <>
+                <Link href="/live/plans" className="btn-primary">
+                  প্রিমিয়াম প্ল্যান নিন
+                </Link>
+                <Link href="/live/farms" className="btn-ghost">
+                  সব খামার দেখুন <ArrowRight className="h-4 w-4" />
+                </Link>
+              </>
+            ) : (
+              <>
+                <Link href="/live/trial" className="btn-primary">
+                  <Video className="h-4 w-4" /> ১০ মিনিট ফ্রি দেখুন
+                </Link>
+                <Link href="/live/farms" className="btn-ghost">
+                  সব খামার দেখুন <ArrowRight className="h-4 w-4" />
+                </Link>
+              </>
+            )}
+            {!isPremiumMember && !trialUsed && featured && (
               <Link href="/live/plans" className="text-[13px] text-[#7CE3B4]/90 underline-offset-4 hover:underline">
                 প্রিমিয়াম {formatTaka(featured.price)}/মাস থেকে
               </Link>
             )}
           </div>
+          {trialUsed ? (
+            <p className="mt-3 text-[12.5px] font-medium text-amber-200/95">
+              আপনি ইতিমধ্যে আপনার ফ্রি ট্রায়াল ব্যবহার করেছেন — সব লাইভ ক্যামেরা দেখতে প্রিমিয়াম প্ল্যান নিন।
+            </p>
+          ) : null}
 
           <dl className="mt-10 grid grid-cols-2 gap-3 sm:grid-cols-4">
             {[
@@ -252,7 +281,13 @@ export default async function LiveHubPage() {
             align="center"
             eyebrow="প্রিমিয়াম"
             title="যেকোনো সময়, যেকোনো ক্যামেরা"
-            subtitle="১০ মিনিট ফ্রি ট্রায়াল দিয়ে শুরু করুন — তারপর মাসিক, ষান্মাসিক বা বাৎসরিক প্ল্যান নিন।"
+            subtitle={
+              isPremiumMember
+                ? "আপনার প্রিমিয়াম প্ল্যান সক্রিয় আছে — নিচে থেকে প্ল্যান পরিবর্তন বা মেয়াদ বাড়াতে পারবেন।"
+                : trialUsed
+                  ? "আপনি ইতিমধ্যে আপনার ফ্রি ট্রায়াল ব্যবহার করেছেন — সব ক্যামেরা দেখতে মাসিক, ষান্মাসিক বা বাৎসরিক প্ল্যান নিন।"
+                  : "১০ মিনিট ফ্রি ট্রায়াল দিয়ে শুরু করুন — তারপর মাসিক, ষান্মাসিক বা বাৎসরিক প্ল্যান নিন।"
+            }
           />
           <div className="grid gap-3 sm:grid-cols-3">
             {plans.slice(0, 3).map((plan) => (
