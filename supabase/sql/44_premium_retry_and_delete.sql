@@ -19,6 +19,13 @@
 -- Safe to run more than once.
 -- ============================================================================
 
+-- 0. Ensure retry tracking columns exist on public.orders (referenced by
+--    payment_submit() below; originally added out-of-band without a migration).
+alter table public.orders
+  add column if not exists payment_reject_count integer not null default 0,
+  add column if not exists payment_reject_reason text,
+  add column if not exists payment_reject_history jsonb not null default '[]'::jsonb;
+
 -- 1. Retry tracking columns on user_subscriptions
 alter table public.user_subscriptions
   add column if not exists payment_reject_count integer not null default 0,

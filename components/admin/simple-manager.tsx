@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Edit3, Plus, Send, Trash2, X } from "lucide-react";
 import { CategoryIcon } from "@/components/icons/category-icon";
@@ -336,6 +336,27 @@ export function SimpleManager({
   const [saving, setSaving] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [confirmId, setConfirmId] = useState<string | null>(null);
+  const dialogTitleId = useId();
+  const dialogRef = useRef<HTMLFormElement>(null);
+  const openerRef = useRef<HTMLElement | null>(null);
+  const savingRef = useRef(false);
+  savingRef.current = saving;
+  const dialogOpen = Boolean(form);
+
+  useEffect(() => {
+    if (!dialogOpen) return;
+    openerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const focusTimer = window.setTimeout(() => dialogRef.current?.focus(), 0);
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !savingRef.current) setForm(null);
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.clearTimeout(focusTimer);
+      document.removeEventListener("keydown", onKeyDown);
+      openerRef.current?.focus();
+    };
+  }, [dialogOpen]);
 
   /* Demo rows (lib/fallback-catalog.ts) have ids like "fallback-palong-shak".
      They are not database rows, so PATCH/DELETE would fail with a confusing
@@ -484,10 +505,15 @@ export function SimpleManager({
       </div>
 
       {form ? (
-        <div className="fixed inset-0 z-[90] flex items-start justify-center overflow-y-auto bg-ink-950/80 p-3 backdrop-blur-sm sm:p-6">
-          <form onSubmit={save} className="card my-4 w-full max-w-xl p-5">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby={dialogTitleId}
+          className="fixed inset-0 z-[90] flex items-start justify-center overflow-y-auto bg-ink-950/80 p-3 backdrop-blur-sm sm:p-6"
+        >
+          <form ref={dialogRef} tabIndex={-1} onSubmit={save} className="card my-4 w-full max-w-xl p-5 outline-none">
             <div className="flex items-center justify-between">
-              <h2 className="text-[15px] font-bold">{form.id ? "সম্পাদনা" : "নতুন যোগ করুন"}</h2>
+              <h2 id={dialogTitleId} className="text-[15px] font-bold">{form.id ? "সম্পাদনা" : "নতুন যোগ করুন"}</h2>
               <button type="button" onClick={() => setForm(null)} className="rounded-full p-1.5 hover:bg-white/10" aria-label="বন্ধ">
                 <X className="h-4 w-4" />
               </button>

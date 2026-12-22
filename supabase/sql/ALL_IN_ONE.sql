@@ -9822,6 +9822,1146 @@ revoke all on function public.order_delete(uuid, uuid, boolean) from public, ano
 grant execute on function public.order_delete(uuid, uuid, boolean) to service_role;
 
 -- ############################################################################
+-- ## SECTION 44 — 44_premium_retry_and_delete.sql
+-- ############################################################################
+
+-- ============================================================================
+-- 44_premium_retry_and_delete.sql
+-- ----------------------------------------------------------------------------
+-- Adds:
+--   1. Retry tracking columns on public.user_subscriptions mirroring orders:
+--        • payment_reject_count   integer not null default 0
+--        • payment_reject_reason  text
+--        • payment_reject_history jsonb not null default '[]'::jsonb
+--        • payment_max_attempts   integer (nullable; 1..10, falls back to
+--                                 site_settings['payments'].max_reject_attempts)
+--   2. Updates public.payment_submit(p_kind, p_target, p_ref, p_user) so
+--      subscriptions enforce the same retry limit (3-5 configurable attempts)
+--      as regular orders, while preserving 100% of the live order behavior.
+--   3. Seeds the 4 default /live/plans FAQ items in public.faq_items under
+--      group_bn = 'প্রিমিয়াম প্ল্যান' (distinct from existing 'প্রিমিয়াম'
+--      general FAQ rows) only if that group is currently empty, so admins can
+--      immediately add / edit / remove / reorder them from /foisal/plans and
+--      /foisal/faq.
+-- Safe to run more than once.
+-- ============================================================================
+
+-- 0. Ensure retry tracking columns exist on public.orders (referenced by
+--    payment_submit() below; originally added out-of-band without a migration).
+alter table public.orders
+  add column if not exists payment_reject_count integer not null default 0,
+  add column if not exists payment_reject_reason text,
+  add column if not exists payment_reject_history jsonb not null default '[]'::jsonb;
+
+-- 1. Retry tracking columns on user_subscriptions
+alter table public.user_subscriptions
+  add column if not exists payment_reject_count integer not null default 0,
+  add column if not exists payment_reject_reason text,
+  add column if not exists payment_reject_history jsonb not null default '[]'::jsonb,
+  add column if not exists payment_max_attempts integer;
+
+do $$ begin
+  if not exists (
+    select 1
+      from pg_constraint
+     where conname = 'user_subscriptions_payment_max_attempts_check'
+       and conrelid = 'public.user_subscriptions'::regclass
+  ) then
+    alter table public.user_subscriptions
+      add constraint user_subscriptions_payment_max_attempts_check
+      check (payment_max_attempts is null or payment_max_attempts between 1 and 10);
+  end if;
+end $$;
+
+-- 2. Mirror order retry logic inside public.payment_submit() for subscriptions
+create or replace function public.payment_submit(
+  p_kind   text,
+  p_target uuid,
+  p_ref    text,
+  p_user   uuid default null
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_key            text := public.payment_ref_key(p_ref);
+  v_claimed_by     uuid;
+  v_is_new         boolean := false;
+  v_updated        integer := 0;
+  v_status         text;
+  v_owner          uuid;
+  v_old_ref        text;
+  v_reject_count   integer := 0;
+  v_sub_max        integer;
+  v_max_raw        text;
+  v_max_attempts   integer := 3;
+begin
+  if not public.is_service_request() then
+    raise exception 'PAYMENT_FORBIDDEN' using
+      hint = 'payment_submit() may only be called by the server (service role).';
+  end if;
+
+  if v_key is null then
+    raise exception 'PAYMENT_REF_EMPTY';
+  end if;
+
+  if p_kind is null or p_kind not in ('order', 'subscription') then
+    raise exception 'PAYMENT_BAD_KIND:%', coalesce(p_kind, '(null)');
+  end if;
+
+  if p_target is null then
+    raise exception 'PAYMENT_NO_TARGET';
+  end if;
+
+  select value->>'max_reject_attempts'
+    into v_max_raw
+    from public.site_settings
+   where key = 'payments';
+
+  if v_max_raw is not null and v_max_raw ~ '^\d+$' then
+    v_max_attempts := greatest(1, least(10, v_max_raw::integer));
+  end if;
+
+  if p_kind = 'order' then
+    select payment_status::text, user_id, payment_ref, coalesce(payment_reject_count, 0)
+      into v_status, v_owner, v_old_ref, v_reject_count
+      from public.orders
+     where id = p_target
+       for update;
+
+    if not found then
+      return jsonb_build_object('result', 'not_found');
+    end if;
+
+    if v_status = 'paid' then
+      return jsonb_build_object('result', 'paid');
+    end if;
+
+    if exists (select 1 from public.orders o where o.id = p_target and o.status = 'cancelled') then
+      return jsonb_build_object('result', 'cancelled');
+    end if;
+
+    if v_reject_count >= v_max_attempts then
+      return jsonb_build_object(
+        'result', 'locked',
+        'attempts', v_reject_count,
+        'max_attempts', v_max_attempts
+      );
+    end if;
+  else
+    select status::text, user_id, payment_ref, coalesce(payment_reject_count, 0), payment_max_attempts
+      into v_status, v_owner, v_old_ref, v_reject_count, v_sub_max
+      from public.user_subscriptions
+     where id = p_target
+       for update;
+
+    if not found then
+      return jsonb_build_object('result', 'not_found');
+    end if;
+
+    if v_status = 'active' then
+      return jsonb_build_object('result', 'paid');
+    end if;
+
+    if v_status = 'cancelled' then
+      return jsonb_build_object('result', 'cancelled');
+    end if;
+
+    if v_sub_max is not null then
+      v_max_attempts := greatest(1, least(10, v_sub_max));
+    end if;
+
+    if v_reject_count >= v_max_attempts then
+      return jsonb_build_object(
+        'result', 'locked',
+        'attempts', v_reject_count,
+        'max_attempts', v_max_attempts
+      );
+    end if;
+  end if;
+
+  if v_owner is not null and p_user is distinct from v_owner then
+    return jsonb_build_object('result', 'forbidden');
+  end if;
+
+  insert into public.payment_refs (ref, kind, target_id, user_id)
+  values (v_key, p_kind, p_target, v_owner)
+  on conflict (ref) do nothing;
+
+  if found then
+    v_is_new := true;
+  else
+    select target_id into v_claimed_by from public.payment_refs where ref = v_key;
+    if v_claimed_by is distinct from p_target then
+      return jsonb_build_object('result', 'duplicate');
+    end if;
+  end if;
+
+  if p_kind = 'order' then
+    update public.orders
+       set payment_ref = p_ref,
+           payment_status = 'pending',
+           updated_at = now()
+     where id = p_target
+       and payment_status in ('pending', 'failed');
+  else
+    update public.user_subscriptions
+       set payment_ref = p_ref,
+           updated_at = now()
+     where id = p_target
+       and status = 'pending';
+  end if;
+
+  get diagnostics v_updated = row_count;
+
+  if v_updated = 0 then
+    raise exception 'PAYMENT_STALE' using
+      hint = 'The order changed state while the claim was being written.';
+  end if;
+
+  return jsonb_build_object(
+    'result', case when v_is_new or v_status = 'failed' or v_old_ref is distinct from p_ref then 'claimed' else 'already' end,
+    'ref', p_ref,
+    'attempts', v_reject_count,
+    'max_attempts', v_max_attempts
+  );
+end;
+$$;
+
+comment on function public.payment_submit(text, uuid, text, uuid) is
+  'Claims a TrxID and writes the order/subscription payment_ref in ONE transaction, enforcing configurable retry limits (payment_max_attempts or site_settings payments.max_reject_attempts). Never marks anything paid.';
+
+revoke all on function public.payment_submit(text, uuid, text, uuid)
+  from public, anon, authenticated;
+grant execute on function public.payment_submit(text, uuid, text, uuid) to service_role;
+
+-- 3. Seed default /live/plans FAQ items if the 'প্রিমিয়াম প্ল্যান' group has no rows yet
+insert into public.faq_items (group_bn, question_bn, answer_bn, sort_order, is_active)
+select v.group_bn, v.question_bn, v.answer_bn, v.sort_order, true
+from (
+  values
+    (
+      'প্রিমিয়াম প্ল্যান',
+      'প্রিমিয়ামে ঠিক কী পাওয়া যায়?',
+      'খামারের লাইভ ক্যামেরা, HD স্ট্রিমিং, ফিডিং ও হেলথ লগ, এবং অগ্রাধিকার সাপোর্ট। প্রতিটি প্ল্যানের সাথে যেসব সুবিধা আছে তা উপরের প্ল্যান কার্ডেই লেখা থাকে।',
+      1
+    ),
+    (
+      'প্রিমিয়াম প্ল্যান',
+      'একসাথে কতটি ডিভাইস চলবে?',
+      'আপনার প্ল্যানে যতটি ডিভাইস আছে (যেমন ২টি)। নতুন ডিভাইসে লগইন করে দেখতে পারবেন, সীমা পূর্ণ হলে পুরোনো ডিভাইস /account/premium থেকে রিমুভ করে নিন।',
+      2
+    ),
+    (
+      'প্রিমিয়াম প্ল্যান',
+      'মেয়াদ শেষ হলে কী হয়?',
+      'তিন দিন গ্রেস পিরিয়ড থাকে — এর মধ্যে রিনিউ করলে কোনো বিরতি হবে না। তারপর লাইভ বন্ধ হবে, তবে আপনার অর্ডার ও অ্যাকাউন্ট আগের মতোই থাকবে।',
+      3
+    ),
+    (
+      'প্রিমিয়াম প্ল্যান',
+      'টাকা ফেরত পাওয়া যাবে?',
+      'পেমেন্ট ভেরিফাই হওয়ার আগে ভুল হলে বাতিল করে টাকা ফেরত পাবেন। ভেরিফাই হয়ে চালু হওয়ার পর রিফান্ড প্রযোজ্য নয় — কোনো সমস্যা হলে হেল্পলাইনে যোগাযোগ করুন।',
+      4
+    )
+) as v(group_bn, question_bn, answer_bn, sort_order)
+where not exists (
+  select 1 from public.faq_items where group_bn = 'প্রিমিয়াম প্ল্যান'
+);
+
+-- ############################################################################
+-- ## SECTION 45 — 45_pre_orders.sql
+-- ############################################################################
+
+-- ==========================================================================
+-- 45_pre_orders.sql
+-- Pre-Order System:
+--   1. Product pre-order flags (is_preorder, preorder_note_bn, preorder_available_from)
+--   2. public.pre_orders table (any product can be pre-ordered with a chosen date/day/slot)
+--   3. Strict RLS: customers read their own rows, staff read all rows; writes go
+--      exclusively through server route handlers (service_role) so unit_price/total
+--      are always computed server-side from public.products.
+-- ==========================================================================
+
+-- 1. Product-level pre-order flags (set by admins and sellers)
+alter table public.products
+  add column if not exists is_preorder boolean not null default false,
+  add column if not exists preorder_note_bn text,
+  add column if not exists preorder_available_from date;
+
+create index if not exists idx_products_preorder
+  on public.products (is_preorder, sort_order, created_at desc)
+  where is_active = true and is_preorder = true;
+
+comment on column public.products.is_preorder is
+  'When true, this product is featured in the homepage Pre-Order Products carousel.';
+comment on column public.products.preorder_note_bn is
+  'Optional short Bangla badge/note shown on pre-order cards (e.g. আগামী শুক্রবার ডেলিভারি).';
+comment on column public.products.preorder_available_from is
+  'Optional earliest delivery/harvest date allowed when pre-ordering this product.';
+
+-- 2. Customer pre-orders table (supports pre-ordering ANY active product)
+create table if not exists public.pre_orders (
+  id uuid primary key default gen_random_uuid(),
+  preorder_no text not null unique,
+  user_id uuid references auth.users(id) on delete set null,
+  product_id uuid references public.products(id) on delete set null,
+  seller_id uuid references public.sellers(id) on delete set null,
+  product_slug text not null,
+  product_name_bn text not null,
+  product_name_en text not null default '',
+  product_image text,
+  unit text not null default 'কেজি',
+  unit_price numeric(12,2) not null check (unit_price >= 0),
+  quantity integer not null default 1 check (quantity between 1 and 999),
+  total numeric(12,2) not null check (total >= 0),
+  preferred_date date not null,
+  preferred_day text not null default '',
+  preferred_slot text not null default 'any'
+    check (preferred_slot in ('morning', 'afternoon', 'evening', 'any')),
+  customer_name text not null,
+  customer_phone text not null,
+  customer_email text,
+  address text not null,
+  note text,
+  status text not null default 'pending'
+    check (status in ('pending', 'confirmed', 'preparing', 'ready', 'delivered', 'cancelled')),
+  admin_note text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists idx_pre_orders_status_date
+  on public.pre_orders (status, preferred_date asc, created_at desc);
+
+create index if not exists idx_pre_orders_user_created
+  on public.pre_orders (user_id, created_at desc)
+  where user_id is not null;
+
+create index if not exists idx_pre_orders_product
+  on public.pre_orders (product_id)
+  where product_id is not null;
+
+drop trigger if exists trg_pre_orders_updated_at on public.pre_orders;
+create trigger trg_pre_orders_updated_at
+  before update on public.pre_orders
+  for each row execute function public.set_updated_at();
+
+comment on table public.pre_orders is
+  'Customer pre-orders for any product with a user-selected delivery date, weekday, and time slot.';
+
+-- 3. Row-level security & least-privilege grants
+alter table public.pre_orders enable row level security;
+
+drop policy if exists pre_orders_select_own on public.pre_orders;
+create policy pre_orders_select_own
+  on public.pre_orders
+  for select
+  to authenticated
+  using (user_id = auth.uid());
+
+drop policy if exists pre_orders_select_staff on public.pre_orders;
+create policy pre_orders_select_staff
+  on public.pre_orders
+  for select
+  to authenticated
+  using (public.is_staff());
+
+revoke all on table public.pre_orders from public, anon, authenticated;
+grant select on table public.pre_orders to authenticated;
+grant all on table public.pre_orders to service_role;
+
+-- ############################################################################
+-- ## SECTION 46 — 46_preorder_payments.sql
+-- ############################################################################
+
+-- ==========================================================================
+-- 46_preorder_payments.sql
+-- Wire Pre-Orders into the existing site-wide payment system:
+--   1. Payment columns on public.pre_orders (method, status, ref, reject retry)
+--   2. Allow 'preorder' in public.payment_refs.kind check constraint
+--   3. Extend public.payment_submit() to handle p_kind = 'preorder' atomically
+-- ==========================================================================
+
+-- 1. Payment columns on public.pre_orders
+alter table public.pre_orders
+  add column if not exists payment_method text not null default 'cod',
+  add column if not exists payment_status text not null default 'pending',
+  add column if not exists payment_ref text,
+  add column if not exists payment_reject_count integer not null default 0,
+  add column if not exists payment_reject_reason text,
+  add column if not exists payment_reject_history jsonb not null default '[]'::jsonb;
+
+do $$
+begin
+  if not exists (
+    select 1 from pg_constraint
+    where conrelid = 'public.pre_orders'::regclass
+      and conname = 'pre_orders_payment_status_check'
+  ) then
+    alter table public.pre_orders
+      add constraint pre_orders_payment_status_check
+      check (payment_status in ('pending', 'paid', 'failed', 'refunded'));
+  end if;
+end $$;
+
+create index if not exists idx_pre_orders_payment_status
+  on public.pre_orders (payment_status, created_at desc);
+
+comment on column public.pre_orders.payment_method is
+  'Active payment_methods.code chosen during pre-order (e.g. bkash, nagad, rocket, cod).';
+comment on column public.pre_orders.payment_status is
+  'pending | paid | failed | refunded — verified manually by admin like regular orders.';
+comment on column public.pre_orders.payment_ref is
+  'Reported TrxID (and optional sender number) submitted via /payment/[method]?preorder=PO-...';
+
+-- 2. Allow 'preorder' in public.payment_refs so TrxIDs remain globally unique
+alter table public.payment_refs
+  drop constraint if exists payment_refs_kind_check;
+
+alter table public.payment_refs
+  add constraint payment_refs_kind_check
+  check (kind in ('order', 'subscription', 'preorder'));
+
+-- 3. Extend payment_submit() to atomically claim TrxIDs for pre-orders too
+create or replace function public.payment_submit(
+  p_kind text,
+  p_target uuid,
+  p_ref text,
+  p_user uuid default null
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_key            text := public.payment_ref_key(p_ref);
+  v_claimed_by     uuid;
+  v_is_new         boolean := false;
+  v_updated        integer := 0;
+  v_status         text;
+  v_owner          uuid;
+  v_old_ref        text;
+  v_reject_count   integer := 0;
+  v_sub_max        integer;
+  v_max_raw        text;
+  v_max_attempts   integer := 3;
+begin
+  if not public.is_service_request() then
+    raise exception 'PAYMENT_FORBIDDEN' using
+      hint = 'payment_submit() may only be called by the server (service role).';
+  end if;
+
+  if v_key is null then
+    raise exception 'PAYMENT_REF_EMPTY';
+  end if;
+
+  if p_kind is null or p_kind not in ('order', 'subscription', 'preorder') then
+    raise exception 'PAYMENT_BAD_KIND:%', coalesce(p_kind, '(null)');
+  end if;
+
+  if p_target is null then
+    raise exception 'PAYMENT_NO_TARGET';
+  end if;
+
+  select value->>'max_reject_attempts'
+    into v_max_raw
+    from public.site_settings
+   where key = 'payments';
+
+  if v_max_raw is not null and v_max_raw ~ '^\d+$' then
+    v_max_attempts := greatest(1, least(10, v_max_raw::integer));
+  end if;
+
+  if p_kind = 'order' then
+    select payment_status::text, user_id, payment_ref, coalesce(payment_reject_count, 0)
+      into v_status, v_owner, v_old_ref, v_reject_count
+      from public.orders
+     where id = p_target
+       for update;
+
+    if not found then
+      return jsonb_build_object('result', 'not_found');
+    end if;
+
+    if v_status = 'paid' then
+      return jsonb_build_object('result', 'paid');
+    end if;
+
+    if exists (select 1 from public.orders o where o.id = p_target and o.status = 'cancelled') then
+      return jsonb_build_object('result', 'cancelled');
+    end if;
+
+    if v_reject_count >= v_max_attempts then
+      return jsonb_build_object(
+        'result', 'locked',
+        'attempts', v_reject_count,
+        'max_attempts', v_max_attempts
+      );
+    end if;
+  elsif p_kind = 'preorder' then
+    select payment_status::text, user_id, payment_ref, coalesce(payment_reject_count, 0)
+      into v_status, v_owner, v_old_ref, v_reject_count
+      from public.pre_orders
+     where id = p_target
+       for update;
+
+    if not found then
+      return jsonb_build_object('result', 'not_found');
+    end if;
+
+    if v_status = 'paid' then
+      return jsonb_build_object('result', 'paid');
+    end if;
+
+    if exists (select 1 from public.pre_orders po where po.id = p_target and po.status = 'cancelled') then
+      return jsonb_build_object('result', 'cancelled');
+    end if;
+
+    if v_reject_count >= v_max_attempts then
+      return jsonb_build_object(
+        'result', 'locked',
+        'attempts', v_reject_count,
+        'max_attempts', v_max_attempts
+      );
+    end if;
+  else
+    select status::text, user_id, payment_ref, coalesce(payment_reject_count, 0), payment_max_attempts
+      into v_status, v_owner, v_old_ref, v_reject_count, v_sub_max
+      from public.user_subscriptions
+     where id = p_target
+       for update;
+
+    if not found then
+      return jsonb_build_object('result', 'not_found');
+    end if;
+
+    if v_status = 'active' then
+      return jsonb_build_object('result', 'paid');
+    end if;
+
+    if v_status = 'cancelled' then
+      return jsonb_build_object('result', 'cancelled');
+    end if;
+
+    if v_sub_max is not null then
+      v_max_attempts := greatest(1, least(10, v_sub_max));
+    end if;
+
+    if v_reject_count >= v_max_attempts then
+      return jsonb_build_object(
+        'result', 'locked',
+        'attempts', v_reject_count,
+        'max_attempts', v_max_attempts
+      );
+    end if;
+  end if;
+
+  if v_owner is not null and p_user is distinct from v_owner then
+    return jsonb_build_object('result', 'forbidden');
+  end if;
+
+  insert into public.payment_refs (ref, kind, target_id, user_id)
+  values (v_key, p_kind, p_target, v_owner)
+  on conflict (ref) do nothing;
+
+  if found then
+    v_is_new := true;
+  else
+    select target_id into v_claimed_by from public.payment_refs where ref = v_key;
+    if v_claimed_by is distinct from p_target then
+      return jsonb_build_object('result', 'duplicate');
+    end if;
+  end if;
+
+  if p_kind = 'order' then
+    update public.orders
+       set payment_ref = p_ref,
+           payment_status = 'pending',
+           updated_at = now()
+     where id = p_target
+       and payment_status in ('pending', 'failed');
+  elsif p_kind = 'preorder' then
+    update public.pre_orders
+       set payment_ref = p_ref,
+           payment_status = 'pending',
+           updated_at = now()
+     where id = p_target
+       and payment_status in ('pending', 'failed');
+  else
+    update public.user_subscriptions
+       set payment_ref = p_ref,
+           updated_at = now()
+     where id = p_target
+       and status = 'pending';
+  end if;
+
+  get diagnostics v_updated = row_count;
+
+  if v_updated = 0 then
+    raise exception 'PAYMENT_STALE' using
+      hint = 'The record changed state while the claim was being written.';
+  end if;
+
+  return jsonb_build_object(
+    'result', case when v_is_new or v_status = 'failed' or v_old_ref is distinct from p_ref then 'claimed' else 'already' end,
+    'ref', p_ref,
+    'attempts', v_reject_count,
+    'max_attempts', v_max_attempts
+  );
+end;
+$$;
+
+revoke all on function public.payment_submit(text, uuid, text, uuid)
+  from public, anon, authenticated;
+grant execute on function public.payment_submit(text, uuid, text, uuid) to service_role;
+
+-- ############################################################################
+-- ## SECTION 47 — 47_verified_purchase_reviews.sql
+-- ############################################################################
+
+-- ==========================================================================
+-- 47_verified_purchase_reviews.sql
+-- Only customers who actually purchased & received (delivered) a product
+-- may submit a rating/review for it — enforced at both API and RLS layers.
+-- ==========================================================================
+
+-- 1. Check whether `p_user` has a delivered order item or delivered pre-order
+--    for `p_product` (or any delivered purchase when `p_product` is null,
+--    used for homepage testimonials).
+create or replace function public.user_has_purchased_product(
+  p_user uuid,
+  p_product uuid
+)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public, pg_temp
+as $$
+  select case
+    when p_user is null then false
+    when p_product is null then (
+      exists (
+        select 1 from public.orders o
+        where o.user_id = p_user
+          and o.status = 'delivered'
+      )
+      or exists (
+        select 1 from public.pre_orders po
+        where po.user_id = p_user
+          and po.status = 'delivered'
+      )
+    )
+    else (
+      exists (
+        select 1
+        from public.order_items oi
+        join public.orders o on o.id = oi.order_id
+        left join public.sub_orders so on so.id = oi.sub_order_id
+        where o.user_id = p_user
+          and oi.product_id = p_product
+          and (o.status = 'delivered' or so.status = 'delivered')
+      )
+      or exists (
+        select 1
+        from public.pre_orders po
+        where po.user_id = p_user
+          and po.product_id = p_product
+          and po.status = 'delivered'
+      )
+    )
+  end;
+$$;
+
+revoke all on function public.user_has_purchased_product(uuid, uuid) from public, anon;
+grant execute on function public.user_has_purchased_product(uuid, uuid) to authenticated, service_role;
+
+-- 2. Tighten RLS on public.reviews so direct browser/JWT inserts or updates
+--    cannot bypass the API to rate a product the user never received.
+drop policy if exists "customers write own reviews" on public.reviews;
+create policy "customers write own reviews" on public.reviews
+  for insert to authenticated
+  with check (
+    user_id = auth.uid()
+    and is_verified_purchase = true
+    and public.user_has_purchased_product(auth.uid(), product_id)
+  );
+
+drop policy if exists "customers edit own reviews" on public.reviews;
+create policy "customers edit own reviews" on public.reviews
+  for update to authenticated
+  using (user_id = auth.uid())
+  with check (
+    user_id = auth.uid()
+    and public.user_has_purchased_product(auth.uid(), product_id)
+  );
+
+-- 3. Helpful index for fast buyer-verification lookups on pre-orders too
+create index if not exists idx_pre_orders_user_product_status
+  on public.pre_orders (user_id, product_id, status);
+
+-- ############################################################################
+-- ## SECTION 48 — 48_live_presence.sql
+-- ############################################################################
+
+-- ==========================================================================
+-- 48_live_presence.sql
+-- Anonymous real-time presence tracking (zero PII, zero IP storage, zero
+-- browser Supabase SDK needed). Service-role only via server API routes.
+-- ==========================================================================
+
+create table if not exists public.site_presence (
+  session_id text primary key check (char_length(session_id) between 12 and 64),
+  product_id uuid references public.products(id) on delete cascade,
+  path text not null default '/' check (char_length(path) between 1 and 160),
+  device_kind text not null default 'desktop' check (device_kind in ('mobile', 'desktop')),
+  last_seen timestamptz not null default now()
+);
+
+create index if not exists site_presence_last_seen_idx
+  on public.site_presence (last_seen desc);
+
+create index if not exists site_presence_product_seen_idx
+  on public.site_presence (product_id, last_seen desc)
+  where product_id is not null;
+
+alter table public.site_presence enable row level security;
+
+revoke all on public.site_presence from public, anon, authenticated;
+grant all on public.site_presence to service_role;
+
+-- --------------------------------------------------------------------------
+-- Record a heartbeat and return live counts for the site & optional product.
+-- Active window = 90 seconds; stale rows (> 10 min) are pruned inline.
+-- --------------------------------------------------------------------------
+create or replace function public.presence_heartbeat(
+  p_session_id text,
+  p_product_id uuid default null,
+  p_path text default '/',
+  p_device text default 'desktop'
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_session text := trim(coalesce(p_session_id, ''));
+  v_path text := left(coalesce(nullif(trim(p_path), ''), '/'), 160);
+  v_device text := case when p_device = 'mobile' then 'mobile' else 'desktop' end;
+  v_product_id uuid := null;
+  v_cutoff timestamptz := now() - interval '90 seconds';
+  v_site_viewers integer := 0;
+  v_product_viewers integer := 0;
+begin
+  if char_length(v_session) < 12 or char_length(v_session) > 64 then
+    return jsonb_build_object('site_viewers', 0, 'product_viewers', 0);
+  end if;
+
+  if left(v_path, 1) <> '/' then
+    v_path := '/';
+  end if;
+
+  if p_product_id is not null then
+    select id into v_product_id
+    from public.products
+    where id = p_product_id
+      and is_active = true;
+  end if;
+
+  insert into public.site_presence (session_id, product_id, path, device_kind, last_seen)
+  values (v_session, v_product_id, v_path, v_device, now())
+  on conflict (session_id) do update
+    set product_id = excluded.product_id,
+        path = excluded.path,
+        device_kind = excluded.device_kind,
+        last_seen = now();
+
+  delete from public.site_presence
+  where last_seen < now() - interval '10 minutes';
+
+  select
+    count(*)::integer,
+    case
+      when v_product_id is null then 0
+      else count(*) filter (where product_id = v_product_id)::integer
+    end
+  into v_site_viewers, v_product_viewers
+  from public.site_presence
+  where last_seen >= v_cutoff;
+
+  return jsonb_build_object(
+    'site_viewers', v_site_viewers,
+    'product_viewers', v_product_viewers
+  );
+end;
+$$;
+
+-- --------------------------------------------------------------------------
+-- Remove a session immediately when a tab closes or navigates away.
+-- Only create when absent so re-running 48 after 49_presence_broadcast_returns.sql
+-- neither fails on return-type mismatch nor downgrades jsonb -> void.
+-- --------------------------------------------------------------------------
+do $$
+begin
+  if to_regprocedure('public.presence_leave(text)') is null then
+    execute $fn$
+      create function public.presence_leave(p_session_id text)
+      returns void
+      language sql
+      security definer
+      set search_path = public, pg_temp
+      as $body$
+        delete from public.site_presence
+        where session_id = trim(coalesce(p_session_id, ''));
+      $body$;
+    $fn$;
+  end if;
+end $$;
+
+-- --------------------------------------------------------------------------
+-- Full real-time snapshot for the admin panel (/foisal).
+-- --------------------------------------------------------------------------
+create or replace function public.presence_snapshot(p_window_seconds integer default 90)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_seconds integer := greatest(30, least(coalesce(p_window_seconds, 90), 600));
+  v_cutoff timestamptz := now() - make_interval(secs => v_seconds);
+  v_site_viewers integer := 0;
+  v_mobile_viewers integer := 0;
+  v_desktop_viewers integer := 0;
+  v_product_page_viewers integer := 0;
+  v_products jsonb := '[]'::jsonb;
+  v_pages jsonb := '[]'::jsonb;
+begin
+  delete from public.site_presence
+  where last_seen < now() - interval '10 minutes';
+
+  select
+    count(*)::integer,
+    count(*) filter (where device_kind = 'mobile')::integer,
+    count(*) filter (where device_kind = 'desktop')::integer,
+    count(*) filter (where product_id is not null)::integer
+  into
+    v_site_viewers,
+    v_mobile_viewers,
+    v_desktop_viewers,
+    v_product_page_viewers
+  from public.site_presence
+  where last_seen >= v_cutoff;
+
+  select coalesce(
+    jsonb_agg(
+      jsonb_build_object(
+        'product_id', agg.product_id,
+        'slug', agg.slug,
+        'name_bn', agg.name_bn,
+        'name_en', agg.name_en,
+        'image', agg.image,
+        'price', agg.price,
+        'viewers', agg.viewers,
+        'mobile_viewers', agg.mobile_viewers
+      )
+      order by agg.viewers desc, agg.name_bn asc
+    ),
+    '[]'::jsonb
+  )
+  into v_products
+  from (
+    select
+      sp.product_id,
+      p.slug,
+      p.name_bn,
+      p.name_en,
+      p.image,
+      p.price,
+      count(*)::integer as viewers,
+      count(*) filter (where sp.device_kind = 'mobile')::integer as mobile_viewers
+    from public.site_presence sp
+    join public.products p on p.id = sp.product_id
+    where sp.last_seen >= v_cutoff
+      and sp.product_id is not null
+    group by sp.product_id, p.slug, p.name_bn, p.name_en, p.image, p.price
+    order by viewers desc, p.name_bn asc
+    limit 20
+  ) agg;
+
+  select coalesce(
+    jsonb_agg(
+      jsonb_build_object(
+        'path', pg.path,
+        'viewers', pg.viewers
+      )
+      order by pg.viewers desc, pg.path asc
+    ),
+    '[]'::jsonb
+  )
+  into v_pages
+  from (
+    select
+      sp.path,
+      count(*)::integer as viewers
+    from public.site_presence sp
+    where sp.last_seen >= v_cutoff
+    group by sp.path
+    order by viewers desc, sp.path asc
+    limit 12
+  ) pg;
+
+  return jsonb_build_object(
+    'site_viewers', v_site_viewers,
+    'mobile_viewers', v_mobile_viewers,
+    'desktop_viewers', v_desktop_viewers,
+    'product_page_viewers', v_product_page_viewers,
+    'window_seconds', v_seconds,
+    'products', v_products,
+    'pages', v_pages
+  );
+end;
+$$;
+
+revoke all on function public.presence_heartbeat(text, uuid, text, text) from public, anon, authenticated;
+grant execute on function public.presence_heartbeat(text, uuid, text, text) to service_role;
+
+revoke all on function public.presence_leave(text) from public, anon, authenticated;
+grant execute on function public.presence_leave(text) to service_role;
+
+revoke all on function public.presence_snapshot(integer) from public, anon, authenticated;
+grant execute on function public.presence_snapshot(integer) to service_role;
+
+-- ############################################################################
+-- ## SECTION 49 — 49_presence_broadcast_returns.sql
+-- ############################################################################
+
+-- ==========================================================================
+-- 49_presence_broadcast_returns.sql
+-- Return previous product_id and updated counts from presence_heartbeat() and
+-- presence_leave() so the server can broadcast instant (<200ms) count drops
+-- and joins to every connected viewer via Supabase Realtime Broadcast.
+-- ==========================================================================
+
+-- Return type of presence_leave changes from void -> jsonb; drop first.
+drop function if exists public.presence_leave(text);
+
+create or replace function public.presence_heartbeat(
+  p_session_id text,
+  p_product_id uuid default null,
+  p_path text default '/',
+  p_device text default 'desktop'
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_session text := trim(coalesce(p_session_id, ''));
+  v_path text := left(coalesce(nullif(trim(p_path), ''), '/'), 160);
+  v_device text := case when p_device = 'mobile' then 'mobile' else 'desktop' end;
+  v_product_id uuid := null;
+  v_prev_product_id uuid := null;
+  v_cutoff timestamptz := now() - interval '90 seconds';
+  v_site_viewers integer := 0;
+  v_product_viewers integer := 0;
+  v_prev_product_viewers integer := 0;
+begin
+  if char_length(v_session) < 12 or char_length(v_session) > 64 then
+    return jsonb_build_object(
+      'site_viewers', 0,
+      'product_viewers', 0,
+      'prev_product_id', null,
+      'prev_product_viewers', 0
+    );
+  end if;
+
+  if left(v_path, 1) <> '/' then
+    v_path := '/';
+  end if;
+
+  if p_product_id is not null then
+    select id into v_product_id
+    from public.products
+    where id = p_product_id
+      and is_active = true;
+  end if;
+
+  -- Capture the previous product this session was viewing (for instant leave broadcast).
+  select product_id into v_prev_product_id
+  from public.site_presence
+  where session_id = v_session;
+
+  insert into public.site_presence (session_id, product_id, path, device_kind, last_seen)
+  values (v_session, v_product_id, v_path, v_device, now())
+  on conflict (session_id) do update
+    set product_id = excluded.product_id,
+        path = excluded.path,
+        device_kind = excluded.device_kind,
+        last_seen = now();
+
+  delete from public.site_presence
+  where last_seen < now() - interval '10 minutes';
+
+  select
+    count(*)::integer,
+    case
+      when v_product_id is null then 0
+      else count(*) filter (where product_id = v_product_id)::integer
+    end,
+    case
+      when v_prev_product_id is null or v_prev_product_id = v_product_id then 0
+      else count(*) filter (where product_id = v_prev_product_id)::integer
+    end
+  into v_site_viewers, v_product_viewers, v_prev_product_viewers
+  from public.site_presence
+  where last_seen >= v_cutoff;
+
+  return jsonb_build_object(
+    'site_viewers', v_site_viewers,
+    'product_viewers', v_product_viewers,
+    'prev_product_id', case when v_prev_product_id is distinct from v_product_id then v_prev_product_id else null end,
+    'prev_product_viewers', v_prev_product_viewers
+  );
+end;
+$$;
+
+create or replace function public.presence_leave(p_session_id text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_session text := trim(coalesce(p_session_id, ''));
+  v_left_product_id uuid := null;
+  v_cutoff timestamptz := now() - interval '90 seconds';
+  v_site_viewers integer := 0;
+  v_product_viewers integer := 0;
+begin
+  delete from public.site_presence
+  where session_id = v_session
+  returning product_id into v_left_product_id;
+
+  select
+    count(*)::integer,
+    case
+      when v_left_product_id is null then 0
+      else count(*) filter (where product_id = v_left_product_id)::integer
+    end
+  into v_site_viewers, v_product_viewers
+  from public.site_presence
+  where last_seen >= v_cutoff;
+
+  return jsonb_build_object(
+    'left', v_left_product_id is not null,
+    'product_id', v_left_product_id,
+    'site_viewers', v_site_viewers,
+    'product_viewers', v_product_viewers
+  );
+end;
+$$;
+
+-- Helper for fast fallback polling (GET /api/presence?productId=...)
+create or replace function public.presence_counts(p_product_id uuid default null)
+returns jsonb
+language sql
+stable
+security definer
+set search_path = public, pg_temp
+as $$
+  select jsonb_build_object(
+    'site_viewers', count(*)::integer,
+    'product_viewers', case
+      when p_product_id is null then 0
+      else count(*) filter (where product_id = p_product_id)::integer
+    end
+  )
+  from public.site_presence
+  where last_seen >= now() - interval '90 seconds';
+$$;
+
+revoke all on function public.presence_heartbeat(text, uuid, text, text) from public, anon, authenticated;
+grant execute on function public.presence_heartbeat(text, uuid, text, text) to service_role;
+
+revoke all on function public.presence_leave(text) from public, anon, authenticated;
+grant execute on function public.presence_leave(text) to service_role;
+
+revoke all on function public.presence_counts(uuid) from public, anon, authenticated;
+grant execute on function public.presence_counts(uuid) to service_role;
+
+-- ############################################################################
+-- ## SECTION 50 — 50_category_banner.sql
+-- ############################################################################
+
+-- ==========================================================================
+-- 50_category_banner.sql
+-- Adds an optional hero banner column to public.categories so admins can
+-- upload a dedicated category card pic (`image`), logo/icon (`icon`), and
+-- hero banner (`banner`) independently from /foisal/categories.
+-- ==========================================================================
+
+alter table public.categories
+  add column if not exists banner text;
+
+comment on column public.categories.image is 'Card thumbnail URL shown on /categories and homepage cards.';
+comment on column public.categories.banner is 'Optional hero banner URL shown on /categories/[slug]; falls back to image.';
+comment on column public.categories.icon is 'Lucide icon keyword, emoji, or uploaded logo URL rendered by CategoryIcon.';
+
+-- ############################################################################
+-- ## SECTION 51 — 51_custom_roles.sql
+-- ############################################################################
+
+-- ==========================================================================
+-- 51_custom_roles.sql
+-- Adds public.custom_roles and public.profiles.custom_role so custom admin-
+-- defined designations (used by middleware, server auth, auth-provider,
+-- /api/foisal/access, /api/foisal/team, /api/foisal/lookup) are tracked in
+-- the repository SQL chain and generated database types.
+-- Safe to run more than once.
+-- ==========================================================================
+
+create table if not exists public.custom_roles (
+  slug text primary key check (slug ~ '^[a-z0-9][a-z0-9_-]{1,39}$'),
+  label_bn text not null,
+  label_en text,
+  description_bn text,
+  sort_order integer not null default 100,
+  created_by uuid references public.profiles(id) on delete set null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+alter table public.profiles
+  add column if not exists custom_role text references public.custom_roles(slug) on delete set null;
+
+create index if not exists profiles_custom_role_idx
+  on public.profiles (custom_role)
+  where custom_role is not null;
+
+alter table public.custom_roles enable row level security;
+
+revoke all on table public.custom_roles from public, anon, authenticated;
+grant select on table public.custom_roles to authenticated;
+grant select, insert, update, delete on table public.custom_roles to service_role;
+
+drop policy if exists custom_roles_read_authenticated on public.custom_roles;
+create policy custom_roles_read_authenticated
+  on public.custom_roles
+  for select
+  to authenticated
+  using (true);
+
+comment on table public.custom_roles is 'Admin-defined custom role labels; permission overrides live in public.role_permissions.';
+comment on column public.profiles.custom_role is 'Optional custom role slug (public.custom_roles.slug) for non-admin team members.';
+
+-- ############################################################################
 -- ## DONE — পুরো ডেটাবেস তৈরি (ডেটা মোছা হয়নি) ✅
 -- ############################################################################
 -- এরপর: MAKE_ADMINS.sql (admin) → 13_verify_setup.sql (যাচাই) → /foisal/login

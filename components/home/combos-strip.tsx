@@ -56,15 +56,15 @@ export function CombosStrip({ combos }: { combos: Combo[] }) {
               : 0;
 
             return (
-              <article key={combo.id} className="card card-hover flex flex-col overflow-hidden sm:flex-row">
-                <div className="relative aspect-[16/10] shrink-0 sm:aspect-auto sm:w-40">
+              <article key={combo.id} className="card card-hover flex flex-col overflow-hidden xl:flex-row">
+                <div className="relative aspect-[4/3] shrink-0 overflow-hidden bg-neu-sunken xl:aspect-auto xl:w-60">
                   {combo.image ? (
                     <Image
                       src={combo.image}
                       alt={combo.name_bn}
                       fill
-                      sizes="(max-width: 768px) 100vw, 200px"
-                      className="object-cover"
+                      sizes="(max-width: 1280px) 100vw, 240px"
+                      className="object-contain"
                     />
                   ) : null}
                   <span className="absolute left-2.5 top-2.5 badge bg-ink-950/90 text-[#fceee6]">

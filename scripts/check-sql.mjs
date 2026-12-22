@@ -10,45 +10,17 @@
  * safe without ever touching a real project.
  */
 import fs from "node:fs";
-import { createHarness, runFile, ORDERED_FILES, SQL_DIR } from "./lib/sql-harness.mjs";
+import { createHarness, runFile, ORDERED_FILES, CHAIN_FILES, SQL_DIR } from "./lib/sql-harness.mjs";
 
 const db = await createHarness();
 await db.exec("insert into auth.users (email) values ('foysaliqbal09@gmail.com')");
 
 /**
- * Second-wave files: the storage fix, seller applications + panel path,
- * the payments rebuild and its RLS/storage/seed. They build on the base
- * chain and must be run in order after 13. Validated twice like the base.
+ * Second-wave migrations (`CHAIN_FILES`, shared with sql-harness.mjs and
+ * build-sql-bundles.mjs so the lists never drift apart). Validated twice
+ * like the base chain.
  */
-const EXTRA_FILES = [
-  "14_storage_fix.sql",
-  "15_seller_applications_and_panel_path.sql",
-  "16_verify_seller_rls_and_storage.sql",
-  "17_payments_reset.sql",
-  "18_payments_schema.sql",
-  "19_payments_functions.sql",
-  "20_payments_rls_storage.sql",
-  "21_payments_seed.sql",
-  "22_seller_logo_banner.sql",
-  "23_premium_payment_approval.sql",
-  "24_camera_cloud_bridge.sql",
-  "25_coupons_referrals_wallet.sql",
-  "26_footer_payments.sql",
-  "27_live_chat.sql",
-  "28_security_hardening.sql",
-  /* 29 hardens wallet/payment/CCTV *and* is required for a fresh project:
-     without it place_order() stays callable by anon. So it sits in the chain
-     that 13_verify_setup.sql checks, not in the optional extras. */
-  "29_security_hardening.sql",
-  "30_critical_fixes.sql",
-  "31_security_reliability_fixes.sql",
-  "32_team_permission_console.sql",
-  "33_seller_farm_profile_sync.sql",
-  "34_live_tv_channels.sql",
-  "35_seller_tv_channels.sql",
-  "36_lock_client_writes.sql",
-  "37_lock_cameras_and_leftovers.sql",
-];
+const EXTRA_FILES = CHAIN_FILES;
 
 async function run(file, round) {
   try {

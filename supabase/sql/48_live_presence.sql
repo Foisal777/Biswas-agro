@@ -93,16 +93,25 @@ $$;
 
 -- --------------------------------------------------------------------------
 -- Remove a session immediately when a tab closes or navigates away.
+-- Only create when absent so re-running 48 after 49_presence_broadcast_returns.sql
+-- neither fails on return-type mismatch nor downgrades jsonb -> void.
 -- --------------------------------------------------------------------------
-create or replace function public.presence_leave(p_session_id text)
-returns void
-language sql
-security definer
-set search_path = public, pg_temp
-as $$
-  delete from public.site_presence
-  where session_id = trim(coalesce(p_session_id, ''));
-$$;
+do $$
+begin
+  if to_regprocedure('public.presence_leave(text)') is null then
+    execute $fn$
+      create function public.presence_leave(p_session_id text)
+      returns void
+      language sql
+      security definer
+      set search_path = public, pg_temp
+      as $body$
+        delete from public.site_presence
+        where session_id = trim(coalesce(p_session_id, ''));
+      $body$;
+    $fn$;
+  end if;
+end $$;
 
 -- --------------------------------------------------------------------------
 -- Full real-time snapshot for the admin panel (/foisal).

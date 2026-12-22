@@ -79,15 +79,15 @@ export default async function CombosPage() {
 
                 return (
                   <article key={combo.id} className="card card-hover overflow-hidden">
-                    <div className="grid sm:grid-cols-[180px_1fr]">
-                      <div className="relative aspect-[16/10] sm:aspect-auto">
+                    <div className="grid sm:grid-cols-[220px_1fr] lg:grid-cols-1 xl:grid-cols-[240px_1fr]">
+                      <div className="relative aspect-[4/3] overflow-hidden bg-neu-sunken sm:aspect-auto sm:min-h-[190px] lg:aspect-[4/3] xl:aspect-auto">
                         {combo.image ? (
                           <Image
                             src={combo.image}
                             alt={combo.name_bn}
                             fill
-                            sizes="(max-width: 640px) 100vw, 200px"
-                            className="object-cover"
+                            sizes="(max-width: 640px) 100vw, (max-width: 1024px) 220px, (max-width: 1280px) 50vw, 240px"
+                            className="object-contain"
                           />
                         ) : null}
                         {saving > 0 ? (
