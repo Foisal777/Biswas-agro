@@ -31,12 +31,14 @@ const EXT: Record<string, string> = {
 
 const ADMIN_BUCKETS = new Set([
   "product-images",
+  "category-images",
   "farm-media",
   "farm-images",
   "avatars",
   "cms-media",
   "hero-slides",
   "payment-logos",
+  "logos",
 ]);
 
 /** Magic-byte sniff — a renamed executable cannot pass as a JPEG. */
@@ -83,7 +85,12 @@ export async function POST(req: Request) {
       "cms-media": "logos",
     };
     const resolvedBucket = BUCKET_ALIAS[bucket] ?? bucket;
-    const folderPrefix = bucket === "payment-logos" ? "payment-methods/" : "library/";
+    const folderPrefix =
+      bucket === "payment-logos"
+        ? "payment-methods/"
+        : bucket === "category-images"
+          ? "categories/"
+          : "library/";
     const path = `${folderPrefix}${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
 
     const storage = supabaseAdmin().storage.from(resolvedBucket);

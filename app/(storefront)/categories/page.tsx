@@ -85,9 +85,9 @@ async function CategoryGrid() {
             {/* Keep the photo completely unobstructed — no text sits on top of
                 bright vegetable/fruit imagery where contrast breaks down. */}
             <div className="relative aspect-[16/10] w-full overflow-hidden bg-neu-sunken">
-              {c.image ? (
+              {c.image || c.banner ? (
                 <Image
-                  src={c.image}
+                  src={(c.image || c.banner)!}
                   alt={c.name_bn}
                   fill
                   sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"

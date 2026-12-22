@@ -288,7 +288,9 @@ export const categorySchema = z.object({
   name_bn: z.string().trim().min(2, "বাংলা নাম দিন"),
   name_en: z.string().trim().min(2),
   description_bn: z.string().trim().max(400).optional().or(z.literal("")),
-  icon: z.string().trim().max(32).default("leaf"),
+  icon: z.string().trim().max(600).optional().nullable().or(z.literal("")).default("leaf"),
+  image: z.string().trim().max(600).optional().nullable().or(z.literal("")),
+  banner: z.string().trim().max(600).optional().nullable().or(z.literal("")),
   sort_order: z.coerce.number().int().default(0),
   is_active: z.coerce.boolean().default(true),
 });

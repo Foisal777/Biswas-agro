@@ -270,6 +270,17 @@ function offlineLookup<T>(value: T): Lookup<T> {
   return { state: "ok", value };
 }
 
+function normalizeCategory(c: Category): Category {
+  const icon = c.icon?.trim() ?? null;
+  const isIconUrl = Boolean(icon && /^(https?:\/\/|\/)/i.test(icon));
+  return {
+    ...c,
+    image: normalizeImage(c.image),
+    banner: normalizeImage(c.banner ?? null),
+    icon: isIconUrl ? normalizeImage(icon) : icon,
+  };
+}
+
 /* --------------------------------------------------------------- categories */
 export async function getCategories(activeOnly = true): Promise<Category[]> {
   const outcome = await safeOutcome(
@@ -279,7 +290,7 @@ export async function getCategories(activeOnly = true): Promise<Category[]> {
     ["categories", activeOnly]
   );
   if (outcome.ok && outcome.value.length) {
-    return outcome.value.map((c) => ({ ...c, image: normalizeImage(c.image) }));
+    return outcome.value.map(normalizeCategory);
   }
   return serveFallback(FALLBACK_CATEGORIES.filter((c) => !activeOnly || c.is_active));
 }
@@ -291,7 +302,7 @@ export async function getCategoryBySlug(slug: string): Promise<Category | null> 
     "category",
     ["category", slug]
   );
-  if (outcome.value) return { ...outcome.value, image: normalizeImage(outcome.value.image) };
+  if (outcome.value) return normalizeCategory(outcome.value);
   const fallback = FALLBACK_CATEGORIES.find((c) => c.slug === slug);
   if (fallback && (!outcome.ok || (await dbCatalogueEmpty()))) return serveFallback(fallback);
   return null;
@@ -390,7 +401,7 @@ export async function lookupCategoryBySlug(slug: string): Promise<Lookup<Categor
   const result = await lookup((signal) => q.getCategoryBySlug(slug, signal), "category");
   if (result.state === "ok" && result.value) {
     if (result.value.is_active === false) return { state: "ok", value: null };
-    return { state: "ok", value: { ...result.value, image: normalizeImage(result.value.image) } };
+    return { state: "ok", value: normalizeCategory(result.value) };
   }
   const fallback = FALLBACK_CATEGORIES.find((c) => c.slug === slug);
   if (fallback && (result.state === "error" || (await dbCatalogueEmpty()))) {

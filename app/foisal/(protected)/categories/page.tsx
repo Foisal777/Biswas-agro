@@ -32,9 +32,21 @@ export default async function AdminCategoriesPage() {
       initial={rows}
       dbReady={dbReady}
       notice={dbReady && !stored ? <DemoCatalogueBanner rows={rows.length} what="ক্যাটাগরি" /> : null}
-      emptyRow={{ slug: "", name_bn: "", name_en: "", description_bn: "", icon: "leaf", sort_order: 0, is_active: true }}
+      emptyRow={{
+        slug: "",
+        name_bn: "",
+        name_en: "",
+        description_bn: "",
+        icon: "leaf",
+        image: "",
+        banner: "",
+        sort_order: 0,
+        is_active: true,
+      }}
       columns={[
-        { key: "icon", label: "আইকন", format: "icon" },
+        { key: "image", label: "ছবি", format: "thumb" },
+        { key: "icon", label: "লোগো", format: "icon" },
+        { key: "banner", label: "ব্যানার", format: "thumb" },
         { key: "name_bn", label: "নাম", format: "stack", subKey: "slug" },
         { key: "name_en", label: "English" },
         { key: "sort_order", label: "ক্রম", format: "number" },
@@ -44,9 +56,33 @@ export default async function AdminCategoriesPage() {
         { name: "name_bn", label: "বাংলা নাম", type: "text", required: true },
         { name: "name_en", label: "English name", type: "text", required: true },
         { name: "slug", label: "Slug", type: "text", required: true, placeholder: "vegetables" },
-        { name: "icon", label: "আইকন", type: "text", placeholder: "leaf" },
-        { name: "description_bn", label: "বিবরণ", type: "textarea", colSpan: 2 },
         { name: "sort_order", label: "ক্রম", type: "number" },
+        {
+          name: "image",
+          label: "ক্যাটাগরি ছবি (Card Pic)",
+          type: "image",
+          bucket: "category-images",
+          ratio: "wide",
+          hint: "ক্যাটাগরি কার্ড, হোমপেজ ও স্ট্রিপে দেখাবে",
+        },
+        {
+          name: "icon",
+          label: "ক্যাটাগরি লোগো / আইকন",
+          type: "image",
+          bucket: "category-images",
+          ratio: "square",
+          hint: "PNG/WEBP লোগো আপলোড করুন। সরালে ডিফল্ট আইকন দেখাবে (চাইলে লিংক/আইকন নামও দিতে পারেন)",
+        },
+        {
+          name: "banner",
+          label: "ক্যাটাগরি ব্যানার",
+          type: "image",
+          bucket: "category-images",
+          ratio: "banner",
+          colSpan: 2,
+          hint: "ক্যাটাগরি পেজের উপরের বড় ব্যানারে দেখাবে। খালি রাখলে ক্যাটাগরি ছবিটাই ব্যানার হিসেবে দেখাবে",
+        },
+        { name: "description_bn", label: "বিবরণ", type: "textarea", colSpan: 2 },
         { name: "is_active", label: "সক্রিয়", type: "checkbox", hint: "সাইটে দেখাবে" },
       ]}
     />

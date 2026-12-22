@@ -7,7 +7,7 @@ import { CategoryIcon } from "@/components/icons/category-icon";
 import { useToast } from "@/lib/toast";
 import { formatDateBn, money, toBn } from "@/lib/format";
 import { Spinner } from "@/components/ui";
-import { ImageField } from "@/components/admin/image-field";
+import { ImageField, type ImageFieldProps } from "@/components/admin/image-field";
 import type { Permission } from "@/lib/permissions";
 import { useAdminAccess } from "./admin-access-context";
 
@@ -58,6 +58,9 @@ export type Field = {
   placeholder?: string;
   hint?: string;
   colSpan?: 1 | 2;
+  /** for type: "image" */
+  bucket?: ImageFieldProps["bucket"];
+  ratio?: ImageFieldProps["ratio"];
 };
 
 /**
@@ -508,7 +511,8 @@ export function SimpleManager({
                         onChange={set}
                         label={`${f.label}${f.required ? " *" : ""}`}
                         hint={f.hint}
-                        ratio="banner"
+                        bucket={f.bucket ?? "product-images"}
+                        ratio={f.ratio ?? "banner"}
                         allowUrl
                       />
                     ) : f.type === "lines" ? (
