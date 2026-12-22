@@ -32,6 +32,7 @@ export type Product = {
   review_count: number;
   is_featured: boolean;
   is_active: boolean;
+  approval_status?: string | null;
   is_preorder?: boolean;
   preorder_note_bn?: string | null;
   preorder_available_from?: string | null;

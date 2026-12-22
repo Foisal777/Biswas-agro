@@ -25,16 +25,27 @@ export async function GET() {
 
     const { data, error } = await db()
       .from("wishlist")
-      .select("product_id, created_at, products(id, slug, name_bn, name_en, price, compare_price, image, unit, stock, rating, review_count, is_active)")
+      .select("product_id, created_at, products(id, slug, name_bn, name_en, price, compare_price, image, unit, stock, rating, review_count, is_active, approval_status)")
       .eq("user_id", session.id)
       .order("created_at", { ascending: false });
 
     if (error) return ok({ items: [], ids: [] });
 
-    const rows = (data ?? []) as { product_id: string; products: unknown }[];
-    const items = rows.map((r) => r.products).filter(Boolean);
+    const rows = (data ?? []) as {
+      product_id: string;
+      products: { is_active?: boolean | null; approval_status?: string | null } | null;
+    }[];
+    const liveRows = rows.filter(
+      (r) =>
+        r.products &&
+        r.products.is_active !== false &&
+        (!r.products.approval_status || r.products.approval_status === "approved")
+    );
 
-    return ok({ items, ids: rows.map((r) => r.product_id) });
+    return ok({
+      items: liveRows.map((r) => r.products),
+      ids: liveRows.map((r) => r.product_id),
+    });
   } catch (error) {
     // Offline / DB unreachable: an empty wishlist is a valid degraded answer —
     // never break the page or the header over it.

@@ -226,7 +226,7 @@ function filterFallbackProducts(filters: ProductFilters): Product[] {
 }
 
 /** True when the database has no catalogue at all (unseeded / unreachable). */
-async function dbCatalogueEmpty(): Promise<boolean> {
+export async function dbCatalogueEmpty(): Promise<boolean> {
   if (!isDbConfigured()) return true;
   const outcome = await safeOutcome(
     (signal) => q.getCategories(true, signal),
@@ -335,6 +335,14 @@ export async function getProducts(filters: ProductFilters = {}): Promise<Product
   return [];
 }
 
+function isPublicProduct(product: Product | null | undefined): product is Product {
+  return Boolean(
+    product &&
+      product.is_active !== false &&
+      (!product.approval_status || product.approval_status === "approved")
+  );
+}
+
 export async function getProductBySlug(slug: string): Promise<Product | null> {
   const outcome = await safeOutcome(
     (signal) => q.getProductBySlug(slug, signal),
@@ -342,7 +350,7 @@ export async function getProductBySlug(slug: string): Promise<Product | null> {
     "product",
     ["product", slug]
   );
-  if (outcome.value) return normalizeProduct(outcome.value);
+  if (outcome.value) return isPublicProduct(outcome.value) ? normalizeProduct(outcome.value) : null;
   const fallback = FALLBACK_PRODUCTS.find((p) => p.slug === slug);
   if (fallback && (!outcome.ok || (await dbCatalogueEmpty()))) return serveFallback(fallback);
   return null;
@@ -352,7 +360,9 @@ export async function getProductBySlug(slug: string): Promise<Product | null> {
 export async function lookupProductBySlug(slug: string): Promise<Lookup<Product | null>> {
   const result = await lookup((signal) => q.getProductBySlug(slug, signal), "product");
   if (result.state === "ok" && result.value) {
-    return { state: "ok", value: normalizeProduct(result.value) };
+    return isPublicProduct(result.value)
+      ? { state: "ok", value: normalizeProduct(result.value) }
+      : { state: "ok", value: null };
   }
   const fallback = FALLBACK_PRODUCTS.find((p) => p.slug === slug);
   if (fallback && (result.state === "error" || (await dbCatalogueEmpty()))) {
@@ -364,7 +374,9 @@ export async function lookupProductBySlug(slug: string): Promise<Lookup<Product 
 
 export async function lookupComboBySlug(slug: string): Promise<Lookup<Combo | null>> {
   const result = await lookup((signal) => q.getComboBySlug(slug, signal), "combo");
-  if (result.state === "ok" && result.value) return result;
+  if (result.state === "ok" && result.value) {
+    return result.value.is_active === false ? { state: "ok", value: null } : result;
+  }
   const fallback = FALLBACK_COMBOS.find((c) => c.slug === slug);
   if (fallback && (result.state === "error" || (await dbCatalogueEmpty()))) {
     return { state: "ok", value: serveFallback(fallback) };
@@ -376,6 +388,7 @@ export async function lookupComboBySlug(slug: string): Promise<Lookup<Combo | nu
 export async function lookupCategoryBySlug(slug: string): Promise<Lookup<Category | null>> {
   const result = await lookup((signal) => q.getCategoryBySlug(slug, signal), "category");
   if (result.state === "ok" && result.value) {
+    if (result.value.is_active === false) return { state: "ok", value: null };
     return { state: "ok", value: { ...result.value, image: normalizeImage(result.value.image) } };
   }
   const fallback = FALLBACK_CATEGORIES.find((c) => c.slug === slug);
@@ -480,7 +493,9 @@ export async function getComboBySlug(slug: string): Promise<Combo | null> {
     "combo",
     ["combo", slug]
   );
-  if (outcome.value) return { ...outcome.value, image: normalizeImage(outcome.value.image) };
+  if (outcome.value) {
+    return outcome.value.is_active === false ? null : { ...outcome.value, image: normalizeImage(outcome.value.image) };
+  }
   const fallback = FALLBACK_COMBOS.find((c) => c.slug === slug);
   if (fallback && (!outcome.ok || (await dbCatalogueEmpty()))) return serveFallback(fallback);
   return null;
@@ -544,13 +559,19 @@ export function getCouponByCode(code: string): Promise<Coupon | null> {
 export const getOrderByNo = q.getOrderByNo;
 export const getOrdersForUser = q.getOrdersForUser;
 
-/** Cart re-pricing: fallback rows stay recognisable while the DB is absent. */
+/** Cart re-pricing: only consult demo rows when DB is absent/unseeded or failed. */
 export async function getProductsByIds(ids: string[]): Promise<Product[]> {
+  if (!isDbConfigured()) {
+    return serveFallback(FALLBACK_PRODUCTS.filter((p) => ids.includes(p.id)));
+  }
   try {
     const rows = await q.getProductsByIds(ids);
     if (rows.length) return rows.map(normalizeProduct);
+    if (await dbCatalogueEmpty()) {
+      return serveFallback(FALLBACK_PRODUCTS.filter((p) => ids.includes(p.id)));
+    }
+    return [];
   } catch {
-    /* fall through to the fallback catalogue */
+    return serveFallback(FALLBACK_PRODUCTS.filter((p) => ids.includes(p.id)));
   }
-  return serveFallback(FALLBACK_PRODUCTS.filter((p) => ids.includes(p.id)));
 }

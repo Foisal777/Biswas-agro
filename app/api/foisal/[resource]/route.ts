@@ -479,9 +479,33 @@ async function afterWrite(resource: string) {
     revalidatePath("/");
     return;
   }
+  if (resource === "categories") {
+    revalidatePath("/categories");
+    revalidatePath("/categories/[slug]", "page");
+    revalidatePath("/products");
+    revalidatePath("/sitemap.xml");
+    revalidatePath("/");
+    return;
+  }
+  if (resource === "blog") {
+    revalidatePath("/blog");
+    revalidatePath("/blog/[slug]", "page");
+    revalidatePath("/sitemap.xml");
+    return;
+  }
+  if (resource === "farms") {
+    revalidatePath("/farm");
+    revalidatePath("/live");
+    revalidatePath("/live/farms");
+    revalidatePath("/live/farms/[slug]", "page");
+    revalidatePath("/sitemap.xml");
+    revalidatePath("/");
+    return;
+  }
   if (resource !== "combos") return;
   revalidatePath("/combos");
   revalidatePath("/combos/[slug]", "page");
+  revalidatePath("/sitemap.xml");
   revalidatePath("/");
 }
 

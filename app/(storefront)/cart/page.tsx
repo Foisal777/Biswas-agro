@@ -47,19 +47,30 @@ export default function CartPage() {
         if (!json.ok || !Array.isArray(lines)) return;
 
         const bad: CartIssue[] = [];
+        let dropped = false;
         const healed = snapshot.flatMap((line, i) => {
           const check = lines[i] as
-            | { id: string; ok: boolean; name: string; reason?: string; price: number; stock: number }
+            | { id: string; slug?: string | null; ok: boolean; name: string; reason?: string; price: number; stock: number }
             | undefined;
           if (!check) return [line];
           if (!check.ok) {
-            bad.push({ id: line.id, name: check.name || line.nameBn, reason: check.reason ?? "পাওয়া যাচ্ছে না" });
+            const removed = !check.name || /বিক্রিতে নেই|পাওয়া যাচ্ছে না/.test(check.reason ?? "");
+            bad.push({
+              id: line.id,
+              name: check.name || line.nameBn,
+              reason: removed ? `${check.reason ?? "আর পাওয়া যাচ্ছে না"} (কার্ট থেকে সরানো হয়েছে)` : check.reason ?? "পাওয়া যাচ্ছে না",
+            });
+            if (removed) {
+              dropped = true;
+              return [];
+            }
             return [line];
           }
           return [
             {
               ...line,
               id: check.id, // repaired id
+              slug: check.slug || line.slug,
               price: check.price,
               stock: check.stock,
               nameBn: check.name || line.nameBn,
@@ -67,7 +78,8 @@ export default function CartPage() {
           ];
         });
 
-        const changed = healed.some((l, i) => l.id !== snapshot[i].id || l.price !== snapshot[i].price);
+        const changed =
+          dropped || healed.some((l, i) => l.id !== snapshot[i].id || l.price !== snapshot[i].price || l.slug !== snapshot[i].slug);
         if (changed) replaceAll(healed);
         setIssues(bad);
       })
@@ -98,12 +110,12 @@ export default function CartPage() {
       <h1 className="text-[26px] font-bold sm:text-3xl">{t("শপিং কার্ট", "Shopping cart")}</h1>
 
       {issues.length ? (
-        <div className="mt-4 rounded-2xl border border-amber-400/30 bg-amber-500/10 p-4">
-          <p className="flex items-center gap-2 text-[13px] font-semibold text-amber-200">
-            <AlertTriangle className="h-4 w-4" />
+        <div className="mt-4 rounded-2xl border border-amber-400/40 bg-amber-50/90 p-4">
+          <p className="flex items-center gap-2 text-[13px] font-semibold text-amber-950">
+            <AlertTriangle className="h-4 w-4 text-amber-600" />
             {t("কিছু পণ্য এখন পাওয়া যাচ্ছে না", "Some items are unavailable")}
           </p>
-          <ul className="mt-2 space-y-1 text-[12px] text-amber-100/80">
+          <ul className="mt-2 space-y-1 text-[12px] text-amber-900">
             {issues.map((i) => (
               <li key={i.id}>
                 • {i.name} — {i.reason}
@@ -116,7 +128,7 @@ export default function CartPage() {
               issues.forEach((i) => cart.remove(i.id));
               setIssues([]);
             }}
-            className="btn-ghost btn-sm mt-3 !border-amber-300/30 !text-amber-100"
+            className="btn-ghost btn-sm mt-3 !border-amber-400/60 !text-amber-900"
           >
             {t("সরিয়ে ফেলুন", "Remove them")}
           </button>

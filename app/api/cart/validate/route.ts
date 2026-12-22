@@ -1,10 +1,14 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { isDbConfigured } from "@/lib/db";
+import { dbCatalogueEmpty } from "@/lib/data";
 import { getProductsByIds, getProductsBySlugs, getCombosBySlugs, getCombos } from "@/lib/queries";
 import { FALLBACK_COMBOS, FALLBACK_PRODUCTS } from "@/lib/fallback-catalog";
 import { handleError } from "@/lib/api";
 
 export const dynamic = "force-dynamic";
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const bodySchema = z.object({
   items: z
@@ -37,43 +41,63 @@ type Line = {
 /**
  * POST /api/cart/validate
  *
- * Cheap, read-only re-check of a cart against the live catalogue. The cart page
- * calls it on mount so a customer sees "এই পণ্যটি আর নেই" *before* filling in
- * an address, and so a cart saved before a catalogue re-seed (ids changed,
- * slugs did not) is healed in place instead of failing at checkout.
+ * Cheap, read-only re-check of a cart (or guest recently-viewed list) against
+ * the live catalogue. Demo fallback rows are consulted ONLY when the DB is
+ * unconfigured, genuinely unseeded, or the read errored — never when a live
+ * DB confirms a product/combo was deleted.
  */
 export async function POST(req: Request) {
   try {
     const { items } = bodySchema.parse(await req.json());
     if (!items.length) return NextResponse.json({ ok: true, data: { lines: [] } });
 
-    const productIds = items.filter((i) => i.kind === "product").map((i) => i.id);
-    const productSlugs = items.filter((i) => i.kind === "product" && i.slug).map((i) => i.slug as string);
+    const productIds = Array.from(
+      new Set(items.filter((i) => i.kind === "product" && UUID_RE.test(i.id)).map((i) => i.id))
+    );
+    const productSlugs = Array.from(
+      new Set(items.filter((i) => i.kind === "product" && i.slug).map((i) => i.slug as string))
+    );
     const needsCombos = items.some((i) => i.kind === "combo");
+    const comboSlugs = Array.from(
+      new Set(items.filter((i) => i.kind === "combo" && i.slug).map((i) => i.slug as string))
+    );
 
-    /* A missing/unseeded database must not purge a demo-catalogue cart:
-       failed reads degrade to the fallback rows instead of throwing. */
-    const safe = async <T,>(read: Promise<T>, empty: T): Promise<T> => {
-      try {
-        return await read;
-      } catch {
-        return empty;
-      }
-    };
-    const [byId, bySlug, allCombos, combosBySlug] = await Promise.all([
-      productIds.length ? safe(getProductsByIds(productIds), []) : Promise.resolve([]),
-      productSlugs.length ? safe(getProductsBySlugs(productSlugs), []) : Promise.resolve([]),
-      needsCombos ? safe(getCombos(), []) : Promise.resolve([]),
-      needsCombos
-        ? safe(
-            getCombosBySlugs(items.filter((i) => i.kind === "combo" && i.slug).map((i) => i.slug as string)),
-            []
-          )
+    const dbReady = isDbConfigured();
+    let productsFailed = !dbReady;
+    let combosFailed = !dbReady;
+
+    const [byId, bySlug, allCombos, combosBySlug, catalogueEmpty] = await Promise.all([
+      dbReady && productIds.length
+        ? getProductsByIds(productIds).catch(() => {
+            productsFailed = true;
+            return [];
+          })
         : Promise.resolve([]),
+      dbReady && productSlugs.length
+        ? getProductsBySlugs(productSlugs).catch(() => {
+            productsFailed = true;
+            return [];
+          })
+        : Promise.resolve([]),
+      dbReady && needsCombos
+        ? getCombos().catch(() => {
+            combosFailed = true;
+            return [];
+          })
+        : Promise.resolve([]),
+      dbReady && comboSlugs.length
+        ? getCombosBySlugs(comboSlugs).catch(() => {
+            combosFailed = true;
+            return [];
+          })
+        : Promise.resolve([]),
+      dbReady ? dbCatalogueEmpty().catch(() => false) : Promise.resolve(true),
     ]);
 
-    const products = [...byId, ...bySlug, ...FALLBACK_PRODUCTS];
-    const combos = [...allCombos, ...combosBySlug, ...FALLBACK_COMBOS];
+    const useFallbackProducts = productsFailed || catalogueEmpty;
+    const useFallbackCombos = combosFailed || catalogueEmpty;
+    const products = useFallbackProducts ? [...byId, ...bySlug, ...FALLBACK_PRODUCTS] : [...byId, ...bySlug];
+    const combos = useFallbackCombos ? [...allCombos, ...combosBySlug, ...FALLBACK_COMBOS] : [...allCombos, ...combosBySlug];
 
     const lines: Line[] = items.map((item) => {
       if (item.kind === "product") {
@@ -81,7 +105,7 @@ export async function POST(req: Request) {
           products.find((p) => p.id === item.id) ??
           (item.slug ? products.find((p) => p.slug === item.slug) : undefined);
 
-        if (!product) {
+        if (!product || (product.approval_status && product.approval_status !== "approved")) {
           return {
             id: item.id,
             kind: "product",

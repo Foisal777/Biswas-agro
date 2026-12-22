@@ -17,11 +17,13 @@ type SavedCombo = {
   created_at: string;
   items: Array<{
     productId: string;
+    slug?: string;
     name_bn: string;
     unit: string;
     price: number;
     qty: number;
     image?: string | null;
+    unavailable?: boolean;
   }>;
 };
 
@@ -39,12 +41,17 @@ export function SavedCombos({ initial }: { initial: SavedCombo[] }) {
   const [busy, setBusy] = useState<string | null>(null);
 
   const reorder = (combo: SavedCombo) => {
-    for (const item of combo.items) {
+    const available = combo.items.filter((i) => !i.unavailable);
+    if (!available.length) {
+      errorToast("এই কম্বোর পণ্যগুলো আর পাওয়া যাচ্ছে না");
+      return;
+    }
+    for (const item of available) {
       cart.add(
         {
           id: item.productId,
           kind: "product",
-          slug: item.productId,
+          slug: item.slug || item.productId,
           nameBn: item.name_bn,
           nameEn: item.name_bn,
           price: item.price,
@@ -55,7 +62,13 @@ export function SavedCombos({ initial }: { initial: SavedCombo[] }) {
         item.qty
       );
     }
-    success("কার্টে যোগ হয়েছে", `${combo.items.length}টি পণ্য`);
+    const skipped = combo.items.length - available.length;
+    success(
+      "কার্টে যোগ হয়েছে",
+      skipped > 0
+        ? `${available.length}টি পণ্য (${skipped}টি অনুপলব্ধ পণ্য বাদ দেওয়া হয়েছে)`
+        : `${available.length}টি পণ্য`
+    );
     router.push("/cart");
   };
 
@@ -102,15 +115,22 @@ export function SavedCombos({ initial }: { initial: SavedCombo[] }) {
                 {toBn(combo.item_count)}টি পণ্য · {money(combo.price_cached, true)} ·{" "}
                 {REPEAT_BN[combo.repeat_interval] ?? "একবার"}
               </p>
-              <p className="mt-1 line-clamp-1 text-[11px] text-sand-100/60">
-                {combo.items.map((i) => i.name_bn).join(", ")}
+              <p className="mt-1 line-clamp-2 text-[11px] text-sand-100/60">
+                {combo.items.map((i, idx) => (
+                  <span key={`${i.productId}-${idx}`} className={i.unavailable ? "text-amber-700 line-through" : ""}>
+                    {idx > 0 ? ", " : ""}
+                    {i.name_bn}
+                    {i.unavailable ? " (আর নেই)" : ""}
+                  </span>
+                ))}
               </p>
             </div>
             <div className="flex shrink-0 gap-1">
               <button
                 type="button"
                 onClick={() => reorder(combo)}
-                className="btn-primary btn-sm"
+                disabled={combo.items.every((i) => i.unavailable)}
+                className="btn-primary btn-sm disabled:opacity-50"
                 title="আবার অর্ডার করুন"
               >
                 <RefreshCw className="h-3.5 w-3.5" /> অর্ডার
