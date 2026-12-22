@@ -443,6 +443,7 @@ export type Database = {
         description_bn: string | null
         icon: string | null
         image: string | null
+        banner: string | null
         sort_order: number
         is_active: boolean
         created_at: string
@@ -457,6 +458,7 @@ export type Database = {
         description_bn?: string | null
         icon?: string | null
         image?: string | null
+        banner?: string | null
         sort_order?: number
         is_active?: boolean
         created_at?: string
@@ -471,6 +473,7 @@ export type Database = {
         description_bn?: string | null
         icon?: string | null
         image?: string | null
+        banner?: string | null
         sort_order?: number
         is_active?: boolean
         created_at?: string

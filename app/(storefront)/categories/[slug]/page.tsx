@@ -36,7 +36,8 @@ export async function generateMetadata({
   const category = found.state === "ok" ? found.value : null;
   if (!category) return { title: "ক্যাটাগরি" };
 
-  const ogImage = absoluteImageUrl(category.image);
+  const heroBanner = category.banner || category.image;
+  const ogImage = absoluteImageUrl(heroBanner);
   return {
     title: category.name_bn,
     description:
@@ -72,7 +73,7 @@ export default async function CategoryPage({ params }: { params: Promise<{ slug:
   }
 
   const [products, categories] = await Promise.all([
-    getProducts({ categorySlug: slug }),
+    getProducts({ categorySlug: slug, excludePreorder: true }),
     getCategories(),
   ]);
 
@@ -121,8 +122,8 @@ export default async function CategoryPage({ params }: { params: Promise<{ slug:
       {/* category hero */}
       <section className="relative overflow-hidden border-b border-white/[0.06]">
         <div className="absolute inset-0 -z-10">
-          {category.image ? (
-            <Image src={category.image} alt="" fill sizes="100vw" className="object-cover opacity-25" priority />
+          {category.banner || category.image ? (
+            <Image src={(category.banner || category.image)!} alt="" fill sizes="100vw" className="object-cover opacity-25" priority />
           ) : null}
           <div className="absolute inset-0 bg-gradient-to-b from-scrim/70 via-scrim/85 to-scrim" />
         </div>

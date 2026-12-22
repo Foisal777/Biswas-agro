@@ -30,7 +30,7 @@ export type ImageFieldProps = {
   value: string;
   onChange: (url: string) => void;
   label?: string;
-  bucket?: "product-images" | "hero-slides" | "payment-logos" | "cms-media" | "farm-images" | "logos";
+  bucket?: "product-images" | "category-images" | "hero-slides" | "payment-logos" | "cms-media" | "farm-images" | "logos";
   hint?: string;
   /** aspect ratio of the preview */
   ratio?: "square" | "wide" | "banner";
@@ -61,7 +61,8 @@ export function ImageField({
   const [urlMode, setUrlMode] = useState(false);
 
   const ratioClass =
-    ratio === "square" ? "aspect-square" : ratio === "banner" ? "aspect-[21/9]" : "aspect-video";
+    ratio === "square" ? "aspect-square max-h-44 w-full" : ratio === "banner" ? "aspect-[21/9]" : "aspect-video";
+  const isImageValue = value ? /^(https?:\/\/|\/|data:)/i.test(value.trim()) : false;
 
   async function handleFile(file: File) {
     setError(null);
@@ -148,14 +149,14 @@ export function ImageField({
               htmlFor={inputId}
               className={`flex ${ratioClass} cursor-pointer items-center justify-center`}
             >
-              {value ? (
+              {isImageValue ? (
                 <>
                   <Image
                     src={value}
                     alt=""
                     fill
                     sizes="(max-width: 768px) 100vw, 320px"
-                    className={ratio === "square" ? "object-contain" : "object-cover"}
+                    className={ratio === "square" ? "object-contain p-2" : "object-cover"}
                     unoptimized={value.startsWith("data:")}
                   />
                   <span className="absolute inset-0 grid place-items-center bg-ink-950/0 text-[11px] font-semibold text-transparent transition hover:bg-ink-950/55 hover:text-sand-100">
@@ -168,6 +169,8 @@ export function ImageField({
                 <span className="flex flex-col items-center gap-1.5 px-3 py-6 text-center text-sand-100/60">
                   {busy ? (
                     <Loader2 className="h-5 w-5 animate-spin" />
+                  ) : value ? (
+                    <span className="text-lg font-medium text-sand-100/85">{value}</span>
                   ) : (
                     <ImagePlus className="h-5 w-5" />
                   )}

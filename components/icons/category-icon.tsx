@@ -60,9 +60,11 @@ export function CategoryIcon({
   className?: string;
   strokeWidth?: number;
 }) {
-  const Icon =
-    (icon ? CATEGORY_ICONS[icon.trim()] : undefined) ??
-    (slug ? CATEGORY_ICONS[slug.trim()] : undefined) ??
-    Leaf;
+  const t = icon?.trim();
+  if (t && (t[0] === "/" || t.startsWith("http"))) {
+    // eslint-disable-next-line @next/next/no-img-element -- tiny uploaded logo/icon asset in mixed UI slots
+    return <img src={t} alt="" className={className + " rounded object-cover"} />;
+  }
+  const Icon = (t && CATEGORY_ICONS[t]) || (slug && CATEGORY_ICONS[slug.trim()]) || Leaf;
   return <Icon className={className} strokeWidth={strokeWidth} aria-hidden />;
 }

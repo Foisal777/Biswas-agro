@@ -32,7 +32,7 @@ export async function CategoryRails({
 } = {}) {
   const [categories, products] = await Promise.all([
     getCategories().catch(() => []),
-    getProducts().catch(() => []),
+    getProducts({ excludePreorder: true }).catch(() => []),
   ]);
 
   if (!categories.length || !products.length) return interstitial ?? null;

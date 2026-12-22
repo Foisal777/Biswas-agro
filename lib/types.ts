@@ -6,6 +6,7 @@ export type Category = {
   description_bn: string | null;
   icon: string | null;
   image: string | null;
+  banner?: string | null;
   sort_order: number;
   is_active: boolean;
   created_at: string;
@@ -15,6 +16,8 @@ export type Product = {
   id: string;
   slug: string;
   category_id: string | null;
+  seller_id?: string | null;
+  farm_id?: string | null;
   name_bn: string;
   name_en: string;
   description_bn: string | null;
