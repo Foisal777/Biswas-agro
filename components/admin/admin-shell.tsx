@@ -381,7 +381,7 @@ export function AdminShell({
           </div>
         </header>
 
-        <main className="p-3 sm:p-5">{children}</main>
+        <main id="main" tabIndex={-1} className="p-3 sm:p-5">{children}</main>
       </div>
     </div>
     </AdminAccessProvider>

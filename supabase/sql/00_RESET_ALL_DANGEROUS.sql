@@ -75,7 +75,9 @@ declare
     -- migration 29: reported TrxIDs. Same reason.
     'payment_refs',
     -- migration 30: what the admin granted each role.
-    'permission_catalog','role_permissions'
+    'permission_catalog','role_permissions',
+    -- migrations 42, 45, 48, 51: change requests, pre-orders, presence, custom roles.
+    'admin_change_requests','pre_orders','site_presence','custom_roles'
   ];
 begin
   foreach t in array tables loop

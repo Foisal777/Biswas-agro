@@ -42,12 +42,16 @@ export async function POST(req: Request) {
     const client = db();
     const { data: product, error: prodErr } = await client
       .from("products")
-      .select("id, slug, name_bn, name_en, image, unit, price, seller_id, is_active, preorder_available_from")
+      .select("id, slug, name_bn, name_en, image, unit, price, seller_id, is_active, approval_status, preorder_available_from")
       .eq("id", data.product_id)
       .maybeSingle();
 
     if (prodErr) throw prodErr;
-    if (!product || !product.is_active) {
+    if (
+      !product ||
+      !product.is_active ||
+      (product.approval_status && product.approval_status !== "approved")
+    ) {
       return fail("এই পণ্যটি এখন পাওয়া যাচ্ছে না।", 404);
     }
 

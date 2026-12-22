@@ -133,9 +133,14 @@ const CHAIN_FILES = [
   "41_chat_ratings_reopen_and_lookup.sql",
   "42_strict_delete_and_change_requests.sql",
   "43_delete_permission_and_admin_order_delete.sql",
+  "44_premium_retry_and_delete.sql",
   "45_pre_orders.sql",
   "46_preorder_payments.sql",
   "47_verified_purchase_reviews.sql",
+  "48_live_presence.sql",
+  "49_presence_broadcast_returns.sql",
+  "50_category_banner.sql",
+  "51_custom_roles.sql",
 ];
 
 export { CHAIN_FILES };
