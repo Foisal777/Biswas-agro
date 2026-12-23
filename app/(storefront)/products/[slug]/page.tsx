@@ -29,6 +29,9 @@ import {
   jsonLdScript,
   merchantReturnPolicyLd,
   offerValidFrom,
+  productCategoryLd,
+  productDescriptionLd,
+  productRatingLd,
   shippingDetailsLd,
 } from "@/lib/seo";
 
@@ -174,15 +177,33 @@ export default async function ProductPage({
   const priceValidUntil = `${new Date().getFullYear() + 1}-12-31`;
   const validFrom = offerValidFrom(product.created_at);
 
+  /* aggregateRating + review are emitted together, and only from real
+     published reviews (see productRatingLd): the rollup alone is seeded
+     demo data on some rows and 0/0 on others, so trusting it alone
+     published phantom star ratings with no review behind them. */
+  const ratingLd = productRatingLd({
+    rating: Number(product.rating),
+    reviewCount: product.review_count,
+    reviews: verified.map((r) => ({
+      rating: Number(r.rating),
+      comment: r.comment,
+      authorName: r.reviewer?.full_name,
+      datePublished: r.created_at,
+      isVerifiedPurchase: r.is_verified_purchase,
+    })),
+  });
+
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "Product",
     name: product.name_bn,
     alternateName: product.name_en,
-    description: product.description_bn,
+    description: productDescriptionLd(product.description_bn, product.name_bn, product.name_en),
     image: productImages.length ? productImages : undefined,
     sku: product.slug,
-    category: category?.name_bn,
+    // English name only: a Bengali free-text category is flagged by Google
+    // Merchant listings as "Invalid value in field 'category'".
+    category: productCategoryLd(category),
     brand: { "@type": "Brand", name: site.nameBn },
     offers: {
       "@type": "Offer",
@@ -198,38 +219,7 @@ export default async function ProductPage({
       hasMerchantReturnPolicy: merchantReturnPolicyLd(),
       shippingDetails: shippingDetailsLd(numericPrice, delivery),
     },
-    aggregateRating:
-      product.review_count > 0
-        ? {
-            "@type": "AggregateRating",
-            ratingValue: Number(product.rating),
-            reviewCount: product.review_count,
-            bestRating: 5,
-            worstRating: 1,
-          }
-        : undefined,
-    review: verified.length
-      ? verified.slice(0, 5).map((r) => ({
-          "@type": "Review",
-          reviewRating: {
-            "@type": "Rating",
-            ratingValue: r.rating,
-            bestRating: 5,
-            worstRating: 1,
-          },
-          author: {
-            "@type": "Person",
-            name: r.reviewer?.full_name?.trim() || "Verified customer",
-          },
-          datePublished: r.created_at.slice(0, 10),
-          ...(r.comment ? { reviewBody: r.comment } : {}),
-          ...(r.is_verified_purchase
-            ? {
-                publisher: { "@type": "Organization", name: site.nameBn },
-              }
-            : {}),
-        }))
-      : undefined,
+    ...ratingLd,
   };
 
   const breadcrumbLd = {

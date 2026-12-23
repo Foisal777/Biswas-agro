@@ -118,6 +118,17 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     });
   }
 
+  // ── watch pages for hero banner videos (only slides with a video)
+  const watchIds = await getWatchSlideIds();
+  for (const id of watchIds) {
+    entries.push({
+      url: `${BASE}/watch/${id}`,
+      lastModified: now,
+      changeFrequency: "weekly",
+      priority: 0.6,
+    });
+  }
+
   // ── blog: real publish dates so Google can judge freshness
   for (const post of posts) {
     entries.push({
@@ -143,6 +154,17 @@ async function getFarmSlugs(): Promise<string[]> {
     const { listFarms } = await import("@/lib/farms");
     const farms = await listFarms();
     return farms.map((farm) => farm.slug).filter(Boolean);
+  } catch {
+    return [];
+  }
+}
+
+/** Hero slides that have a video and therefore a /watch/[id] page. */
+async function getWatchSlideIds(): Promise<string[]> {
+  try {
+    const { getHeroSlides } = await import("@/lib/content");
+    const slides = await getHeroSlides();
+    return slides.filter((slide) => slide.video_url).map((slide) => slide.id);
   } catch {
     return [];
   }

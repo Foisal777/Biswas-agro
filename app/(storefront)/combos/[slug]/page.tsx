@@ -16,6 +16,7 @@ import {
   jsonLdScript,
   merchantReturnPolicyLd,
   offerValidFrom,
+  productDescriptionLd,
   shippingDetailsLd,
 } from "@/lib/seo";
 
@@ -74,12 +75,18 @@ export default async function ComboPage({ params }: { params: Promise<{ slug: st
   const comboImage = absoluteImageUrl(combo.image);
   const comboPrice = Number(combo.price);
   const priceValidUntil = `${new Date().getFullYear() + 1}-12-31`;
+  /* Combos have no review system (reviews are keyed to products only), so
+     aggregateRating/review are deliberately omitted rather than fabricated:
+     Search Console's non-critical "missing field" warnings for them only
+     clear when real combo reviews exist. No `category` either — combos
+     belong to no category, and a guessed value is what Google flagged as
+     "Invalid value in field 'category'". */
   const comboLd = {
     "@context": "https://schema.org",
     "@type": "Product",
     name: combo.name_bn,
     alternateName: combo.name_en ?? undefined,
-    description: combo.description_bn ?? undefined,
+    description: productDescriptionLd(combo.description_bn, combo.name_bn, combo.name_en),
     image: comboImage ? [comboImage] : undefined,
     sku: combo.slug,
     brand: { "@type": "Brand", name: site.nameBn },
