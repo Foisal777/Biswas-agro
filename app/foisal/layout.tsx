@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import "./admin.css";
 
 export const metadata: Metadata = {
   title: { default: "অ্যাডমিন", template: "%s | অ্যাডমিন — বিশ্বাস এগ্রো" },
