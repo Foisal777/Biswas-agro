@@ -207,7 +207,7 @@ export function ComboBuilder({
               >
                 <div className="relative mb-2 aspect-square overflow-hidden rounded-lg bg-ink-800">
                   {p.image ? (
-                    <Image src={p.image} alt="" fill sizes="120px" className="object-cover" />
+                    <Image src={p.image} alt="" fill loading="lazy" sizes="120px" className="object-cover" />
                   ) : (
                             <div className="grid h-full place-items-center text-neu-accent/70">
                               <Leaf className="h-5 w-5" strokeWidth={1.75} aria-hidden />

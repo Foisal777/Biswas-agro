@@ -296,6 +296,7 @@ export function MobileNav({
                   alt={user.name ?? ""}
                   width={32}
                   height={32}
+                  loading="lazy"
                   unoptimized
                   className={`h-8 w-8 shrink-0 rounded-full object-cover ${
                     ent.isPremium ? "ring-2 ring-amber-400" : ""

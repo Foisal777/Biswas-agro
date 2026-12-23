@@ -116,6 +116,7 @@ export function CategoryGrid({ categories }: { categories: Category[] }) {
                   alt={c.name_bn}
                   fill
                   quality={70}
+                  loading="lazy"
                   fetchPriority="low"
                   decoding="async"
                   sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 20vw"
@@ -213,6 +214,8 @@ export function StoryBlock({
               src={REMOTE_IMAGES.farm}
               alt="বিশ্বাস এগ্রোর খামার — ভোরে সবজি তোলা হচ্ছে"
               fill
+              loading="lazy"
+              fetchPriority="low"
               sizes="(max-width: 1024px) 100vw, 50vw"
               className="object-cover"
             />
@@ -324,7 +327,7 @@ export function FarmerGrid({ farmers }: { farmers: Farmer[] }) {
           <article key={f.id} className="card card-hover overflow-hidden">
             <div className="relative aspect-[4/3]">
               {f.image ? (
-                <Image src={f.image} alt={f.name_bn} fill sizes="(max-width: 640px) 100vw, 25vw" className="object-cover" />
+                <Image src={f.image} alt={f.name_bn} fill loading="lazy" fetchPriority="low" sizes="(max-width: 640px) 100vw, 25vw" className="object-cover" />
               ) : null}
               <div className="absolute inset-0 bg-gradient-to-t from-ink-950/95 via-ink-950/30 to-transparent" />
               <span className="absolute right-2.5 top-2.5 badge bg-ink-950/90 text-[#fceee6]">
@@ -372,7 +375,7 @@ export function BlogGrid({ posts }: { posts: BlogPost[] }) {
           <Link key={p.id} href={`/blog/${p.slug}`} className="card card-hover group overflow-hidden">
             <div className="relative aspect-[16/10] overflow-hidden">
               {p.cover ? (
-                <Image src={p.cover} alt={p.title_bn} fill sizes="(max-width: 768px) 100vw, 33vw" className="object-cover transition-transform duration-500 group-hover:scale-105" />
+                <Image src={p.cover} alt={p.title_bn} fill loading="lazy" fetchPriority="low" sizes="(max-width: 768px) 100vw, 33vw" className="object-cover transition-transform duration-500 group-hover:scale-105" />
               ) : null}
               <span className="absolute left-3 top-3 badge bg-leaf-700 text-white">
                 {p.tag_bn}

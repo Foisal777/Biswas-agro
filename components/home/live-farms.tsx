@@ -64,6 +64,8 @@ export async function LiveFarmsStrip() {
                 src={farm.cover || REMOTE_IMAGES.farm}
                 alt={farm.name_bn}
                 fill
+                loading="lazy"
+                fetchPriority="low"
                 sizes="(max-width:640px) 50vw, 25vw"
                 className="object-cover opacity-65 transition duration-500 group-hover:scale-105 group-hover:opacity-80"
               />
@@ -81,7 +83,7 @@ export async function LiveFarmsStrip() {
                 <div className="flex items-center gap-2">
                   {farm.logo ? (
                     <span className="relative h-7 w-7 shrink-0 overflow-hidden rounded-lg bg-white ring-1 ring-white/80">
-                      <Image src={farm.logo} alt="" fill sizes="28px" className="object-contain p-px" />
+                      <Image src={farm.logo} alt="" fill loading="lazy" sizes="28px" className="object-contain p-px" />
                     </span>
                   ) : null}
                   <p className="text-[11.5px] font-bold leading-tight text-white drop-shadow">{farm.name_bn}</p>

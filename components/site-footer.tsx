@@ -82,6 +82,7 @@ export function SiteFooter({
                   width={480}
                   height={435}
                   sizes="(max-width: 640px) 128px, 160px"
+                  loading="lazy"
                   className="relative h-auto w-[124px] select-none drop-shadow-[0_10px_24px_rgba(0,0,0,0.5)] transition-transform duration-300 group-hover:scale-[1.03] sm:w-[152px]"
                 />
               </Link>

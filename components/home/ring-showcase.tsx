@@ -849,6 +849,8 @@ export function RingShowcase({
                         src={p.image}
                         alt={t(p.name_bn, p.name_en ?? p.name_bn)}
                         fill
+                        loading="lazy"
+                        fetchPriority="low"
                         sizes="(max-width: 640px) 45vw, 220px"
                         draggable={false}
                         className="object-cover"
