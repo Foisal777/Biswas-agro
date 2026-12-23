@@ -156,7 +156,7 @@ export function ProductCard({ product, priority = false }: { product: CardProduc
         <div className="mt-auto">
           {product.is_preorder ? (
             <Link
-              href={`/products/${product.slug}?preorder=1`}
+              href={`/products/${product.slug}#preorder`}
               className="btn-card-buy relative z-[2] mt-2.5 w-full"
             >
               <CalendarDays className="h-3.5 w-3.5 shrink-0" aria-hidden />

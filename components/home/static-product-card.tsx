@@ -126,7 +126,7 @@ export function StaticProductCard({ product }: { product: CardProduct }) {
         <div className="mt-auto">
           {product.is_preorder ? (
             <Link
-              href={`/products/${product.slug}?preorder=1`}
+              href={`/products/${product.slug}#preorder`}
               className="btn-card-buy relative z-[2] mt-2.5 w-full"
             >
               <svg className="pointer-events-none h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>

@@ -106,13 +106,15 @@ export default async function ProductPage({
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ rsort?: string | string[]; preorder?: string | string[] }>;
+  searchParams: Promise<{ rsort?: string | string[] }>;
 }) {
   const { slug: rawSlug } = await params;
   const slug = decodeRouteParam(rawSlug);
   const sp = await searchParams;
   const sort = normaliseSort(sp.rsort);
-  const openPreorder = (Array.isArray(sp.preorder) ? sp.preorder[0] : sp.preorder) === "1";
+  /* Pre-order deep links are `#preorder` fragments now — see
+     ProductDetail. A `?preorder=1` query variant is a crawlable
+     duplicate of this page, so middleware 308s it to the clean URL. */
 
   /* Only a genuine "no such row" may answer 404. A failed read used to look
      identical, so one bad minute at Supabase turned every product link into
@@ -268,7 +270,6 @@ export default async function ProductPage({
           product={product}
           categoryName={category?.name_bn ?? "পণ্য"}
           initialSaved={savedProductIds.includes(product.id)}
-          initialOpenPreorder={openPreorder}
           paymentMethods={paymentMethods}
           initialCustomer={
             session
