@@ -217,7 +217,7 @@ create policy "permission catalog is public read" on public.permission_catalog
 /* কে কী পাবে — এটা শুধু স্টাফই দেখতে পারে (অ্যাডমিন UI-তে দেখে)। */
 drop policy if exists "staff read role permissions" on public.role_permissions;
 create policy "staff read role permissions" on public.role_permissions
-  for select to authenticated using (public.is_staff());
+  for select to authenticated using (private.is_staff());
 
 /* INSERT/UPDATE/DELETE-এর কোনো পলিসি নেই — অর্থাৎ ক্লায়েন্ট সরাসরি লিখতে
    পারবে না, শুধু service role (রুট) পারবে। রুট আবার role_permissions_set()

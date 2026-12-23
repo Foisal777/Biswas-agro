@@ -66,7 +66,7 @@ create policy "owners and admins upload images" on storage.objects
   with check (
     bucket_id in ('avatars','product-images','category-images','farm-images','logos',
                   'slides','team','review-photos','complaint-photos','blog-images')
-    and public.is_staff()
+    and private.is_staff()
   );
 
 drop policy if exists "owners and admins update images" on storage.objects;
@@ -75,7 +75,7 @@ create policy "owners and admins update images" on storage.objects
   using (
     bucket_id in ('avatars','product-images','category-images','farm-images','logos',
                   'slides','team','review-photos','complaint-photos','blog-images')
-    and public.is_staff()
+    and private.is_staff()
   );
 
 -- ----------------------------------------------------------------------------

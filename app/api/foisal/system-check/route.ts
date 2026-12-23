@@ -14,7 +14,9 @@ export const runtime = "nodejs";
      • env      — names only, never a value or a prefix of a value
      • db       — every table is readable, the RPCs/views exist, write probe
                   (insert → read back → delete in `audit_log`, self-cleaning)
-     • auth     — an active admin profile exists and is_admin() resolves
+     • auth     — an active admin profile exists (is_admin() itself lives in the
+                  non-exposed `private` schema since migration 53, so it cannot
+                  be probed through PostgREST — see the db:functions section)
      • storage  — every bucket from 09 is present,
                   and a 1-byte upload/download/delete round-trip works
      • realtime — the public key is present so the browser socket can open
@@ -213,11 +215,17 @@ export async function GET() {
   }
 
   /* --------------------------------------------------------- db:functions */
-  for (const fn of ["is_admin", "gen_order_no"] as const) {
+  // Only public-schema functions are probed here. The role helpers
+  // (is_admin, is_staff, is_seller, has_role, is_my_seller) moved to the
+  // `private` schema in migration 53 precisely so PostgREST cannot expose
+  // them — calling db().schema('private').rpc(...) would return
+  // PGRST002 "Invalid schema" by design. They are exercised by every RLS
+  // policy instead; verify them in the SQL Editor, not over the Data API.
+  for (const fn of ["gen_order_no"] as const) {
     try {
       const { error } = await db().rpc(fn);
-      // `place_order` needs arguments and `is_admin()` returns a boolean; any
-      // non-"function does not exist" answer means the function is installed.
+      // Any non-"function does not exist" answer means the function is
+      // installed.
       if (error && /does not exist|Could not find the function/i.test(error.message)) throw error;
       checks.push({ id: `db:fn:${fn}`, label: `ফাংশন আছে — ${fn}()`, group: "db", status: "pass", detail: "RPC ok" });
     } catch (error) {
@@ -427,13 +435,16 @@ export async function GET() {
   }
 
   /* ----------------------------------------------------------- auth:admin */
+  // Existence of an active admin profile is the check now: private.is_admin()
+  // cannot be called through PostgREST (migration 53), and with the service
+  // key auth.uid() is null so it would only ever answer `false` anyway.
   try {
-    const [{ count, error: countError }, admin] = await Promise.all([
-      db().from("profiles").select("id", { count: "exact", head: true }).eq("role", "admin").eq("is_active", true),
-      db().rpc("is_admin"),
-    ]);
+    const { count, error: countError } = await db()
+      .from("profiles")
+      .select("id", { count: "exact", head: true })
+      .eq("role", "admin")
+      .eq("is_active", true);
     if (countError) throw countError;
-    if (admin.error) throw admin.error;
     checks.push({
       id: "auth:admin-profile",
       label: "অ্যাক্টিভ অ্যাডমিন আছেন",
@@ -441,7 +452,7 @@ export async function GET() {
       status: (count ?? 0) > 0 ? "pass" : "fail",
       detail:
         (count ?? 0) > 0
-          ? `${count} জন অ্যাডমিন — is_admin() → ${String(admin.data)}`
+          ? `${count} জন অ্যাডমিন`
           : "কেউ নেই — Authentication → Users এ ইউজার বানিয়ে 12_make_admin.sql চালান",
     });
   } catch (error) {

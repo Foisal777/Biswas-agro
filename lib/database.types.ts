@@ -3527,27 +3527,7 @@ export type Database = {
       Args: {  }
       Returns: Json
     }
-      has_role: {
-      Args: { p_roles: string[] }
-      Returns: boolean
-    }
-      is_admin: {
-      Args: {  }
-      Returns: boolean
-    }
-      is_my_seller: {
-      Args: { p_seller: string }
-      Returns: boolean
-    }
-      is_seller: {
-      Args: {  }
-      Returns: boolean
-    }
       is_service_request: {
-      Args: {  }
-      Returns: boolean
-    }
-      is_staff: {
       Args: {  }
       Returns: boolean
     }

@@ -64,6 +64,8 @@
 --   49  49_presence_broadcast_returns.sql
 --   50  50_category_banner.sql
 --   51  51_custom_roles.sql
+--   52  52_security_advisor_fixes.sql
+--   53  53_move_role_helpers_to_private_schema.sql
 --
 -- এরপর (আলাদা ফাইল, এই ফাইলে নেই — ইচ্ছা করেই):
 --   • MAKE_ADMINS.sql        → নিজেকে (ও ২–৩ জনকে) admin বানান
@@ -1528,8 +1530,19 @@ create table if not exists public.faq_items (
 -- ---------------------------------------------------------------------------
 -- Role helpers. SECURITY DEFINER so they can read profiles without recursively
 -- triggering the profiles RLS policy.
+--
+-- They live in the `private` schema, NOT `public`: PostgREST only exposes
+-- `public`, so a SECURITY DEFINER helper in public is callable by any
+-- signed-in user via /rest/v1/rpc (Supabase Security Advisor lint 0029).
+-- RLS policies and triggers call them as private.* — the schema is still
+-- reachable from SQL, just not from the Data API. USAGE + EXECUTE go to
+-- authenticated / service_role, the roles that evaluate policies. (Migration
+-- 53 performs the same move on databases built before this change.)
 -- ---------------------------------------------------------------------------
-create or replace function public.has_role(p_roles text[])
+create schema if not exists private;
+grant usage on schema private to authenticated, service_role;
+
+create or replace function private.has_role(p_roles text[])
 returns boolean
 language sql
 stable
@@ -1544,27 +1557,27 @@ as $$
   );
 $$;
 
-create or replace function public.is_admin()
+create or replace function private.is_admin()
 returns boolean
 language sql
 stable
 security definer
 set search_path = public, pg_temp
 as $$
-  select public.has_role(array['admin']);
+  select private.has_role(array['admin']);
 $$;
 
-create or replace function public.is_staff()
+create or replace function private.is_staff()
 returns boolean
 language sql
 stable
 security definer
 set search_path = public, pg_temp
 as $$
-  select public.has_role(array['admin', 'manager', 'staff']);
+  select private.has_role(array['admin', 'manager', 'staff']);
 $$;
 
-create or replace function public.is_seller()
+create or replace function private.is_seller()
 returns boolean
 language sql
 stable
@@ -1575,8 +1588,13 @@ as $$
     select 1 from public.sellers s
      where s.user_id = auth.uid()
        and s.status = 'approved'
-  ) or public.has_role(array['seller']);
+  ) or private.has_role(array['seller']);
 $$;
+
+grant execute on function private.has_role(text[]) to authenticated, service_role;
+grant execute on function private.is_admin() to authenticated, service_role;
+grant execute on function private.is_staff() to authenticated, service_role;
+grant execute on function private.is_seller() to authenticated, service_role;
 
 -- ---------------------------------------------------------------------------
 -- Signup: mirror auth.users into profiles. NEVER raises — a broken profile
@@ -1628,7 +1646,7 @@ security definer
 set search_path = public, pg_temp
 as $$
 begin
-  if auth.uid() is not null and not public.is_admin() then
+  if auth.uid() is not null and not private.is_admin() then
     if new.role is distinct from old.role
        or new.is_seller is distinct from old.is_seller
        or new.premium_until is distinct from old.premium_until
@@ -2253,8 +2271,9 @@ grant execute on function public.login_help(text) to service_role;
 -- ============================================================================
 
 -- Helper: avoids a recursive policy lookup when a products policy needs to know
--- whether the current user owns the seller row.
-create or replace function public.is_my_seller(p_seller uuid)
+-- whether the current user owns the seller row. Kept in `private` like the
+-- other role helpers (see 07) so it is not exposed via /rest/v1/rpc.
+create or replace function private.is_my_seller(p_seller uuid)
 returns boolean
 language sql
 stable
@@ -2266,6 +2285,8 @@ as $$
      where s.id = p_seller and s.user_id = auth.uid()
   );
 $$;
+
+grant execute on function private.is_my_seller(uuid) to authenticated, service_role;
 
 -- ---------------------------------------------------------------------------
 -- 1. Enable RLS everywhere (idempotent).
@@ -2524,13 +2545,13 @@ drop policy if exists "read own order items" on public.order_items;
 create policy "read own order items" on public.order_items
   for select to authenticated using (
     exists (select 1 from public.orders o where o.id = order_id and o.user_id = auth.uid())
-    or public.is_my_seller(seller_id)
+    or private.is_my_seller(seller_id)
   );
 
 drop policy if exists "read own sub orders" on public.sub_orders;
 create policy "read own sub orders" on public.sub_orders
   for select to authenticated using (
-    public.is_my_seller(seller_id)
+    private.is_my_seller(seller_id)
     or exists (select 1 from public.orders o where o.id = order_id and o.user_id = auth.uid())
   );
 
@@ -2577,35 +2598,35 @@ create policy "seller reads cameras of own farm" on public.cameras
 drop policy if exists "seller manages own products" on public.products;
 drop policy if exists "seller reads own products" on public.products;
 create policy "seller reads own products" on public.products
-  for select to authenticated using (public.is_my_seller(seller_id));
+  for select to authenticated using (private.is_my_seller(seller_id));
 
 drop policy if exists "seller inserts own products" on public.products;
 create policy "seller inserts own products" on public.products
-  for insert to authenticated with check (public.is_my_seller(seller_id));
+  for insert to authenticated with check (private.is_my_seller(seller_id));
 
 drop policy if exists "seller updates own products" on public.products;
 create policy "seller updates own products" on public.products
-  for update to authenticated using (public.is_my_seller(seller_id)) with check (public.is_my_seller(seller_id));
+  for update to authenticated using (private.is_my_seller(seller_id)) with check (private.is_my_seller(seller_id));
 
 drop policy if exists "seller deletes own products" on public.products;
 create policy "seller deletes own products" on public.products
-  for delete to authenticated using (public.is_my_seller(seller_id));
+  for delete to authenticated using (private.is_my_seller(seller_id));
 
 drop policy if exists "seller reads own payouts" on public.seller_payouts;
 create policy "seller reads own payouts" on public.seller_payouts
-  for select to authenticated using (public.is_my_seller(seller_id));
+  for select to authenticated using (private.is_my_seller(seller_id));
 
 drop policy if exists "seller reads own warnings" on public.seller_warnings;
 create policy "seller reads own warnings" on public.seller_warnings
-  for select to authenticated using (public.is_my_seller(seller_id));
+  for select to authenticated using (private.is_my_seller(seller_id));
 
 drop policy if exists "read own camera requests" on public.camera_requests;
 create policy "read own camera requests" on public.camera_requests
-  for select to authenticated using (user_id = auth.uid() or public.is_my_seller(seller_id));
+  for select to authenticated using (user_id = auth.uid() or private.is_my_seller(seller_id));
 
 drop policy if exists "create own camera requests" on public.camera_requests;
 create policy "create own camera requests" on public.camera_requests
-  for insert to authenticated with check (user_id = auth.uid() or public.is_my_seller(seller_id));
+  for insert to authenticated with check (user_id = auth.uid() or private.is_my_seller(seller_id));
 
 -- ---------------------------------------------------------------------------
 -- 7. Website contact forms (write-only for visitors, read for admins)
@@ -2642,7 +2663,7 @@ begin
     execute format('drop policy if exists "admin full access" on public.%I', t);
     execute format(
       'create policy "admin full access" on public.%I for all to authenticated
-         using (public.is_admin()) with check (public.is_admin())', t);
+         using (private.is_admin()) with check (private.is_admin())', t);
   end loop;
 end $$;
 
@@ -2747,7 +2768,7 @@ create policy "owners and admins upload images" on storage.objects
       'avatars', 'product-images', 'category-images', 'farm-images', 'logos',
       'slides', 'team', 'review-photos', 'complaint-photos', 'blog-images'
     )
-    and (owner = auth.uid() or public.is_staff())
+    and (owner = auth.uid() or private.is_staff())
   );
 
 drop policy if exists "owners and admins update images" on storage.objects;
@@ -2758,7 +2779,7 @@ create policy "owners and admins update images" on storage.objects
       'avatars', 'product-images', 'category-images', 'farm-images', 'logos',
       'slides', 'team', 'review-photos', 'complaint-photos', 'blog-images'
     )
-    and (owner = auth.uid() or public.is_admin())
+    and (owner = auth.uid() or private.is_admin())
   );
 
 drop policy if exists "owners and admins delete images" on storage.objects;
@@ -2769,7 +2790,7 @@ create policy "owners and admins delete images" on storage.objects
       'avatars', 'product-images', 'category-images', 'farm-images', 'logos',
       'slides', 'team', 'review-photos', 'complaint-photos', 'blog-images'
     )
-    and (owner = auth.uid() or public.is_admin())
+    and (owner = auth.uid() or private.is_admin())
   );
 
 -- ############################################################################
@@ -3879,7 +3900,7 @@ commit;
 --   Supabase Storage buckets exist with proper public flags, size limits, and
 --   MIME types, and sets up idempotent RLS policies on storage.objects:
 --     • Public read for public buckets (logos, product-images, farm-images, etc.)
---     • Admin full manage via public.is_admin()
+--     • Admin full manage via private.is_admin()
 --     • Sellers can upload/update/delete in product-images/{seller_id}/... and
 --       farm-images/{seller_id}/...
 --     • Users can upload/update/delete their own avatars, review-photos and
@@ -3928,8 +3949,8 @@ create policy "public image read" on storage.objects
 drop policy if exists "admin manage all storage" on storage.objects;
 create policy "admin manage all storage" on storage.objects
   for all to authenticated
-  using (public.is_admin())
-  with check (public.is_admin());
+  using (private.is_admin())
+  with check (private.is_admin());
 
 -- Users manage their own avatars, review-photos, complaint-photos
 drop policy if exists "users upload own public images" on storage.objects;
@@ -4042,7 +4063,7 @@ alter table public.seller_applications enable row level security;
 drop policy if exists "seller_applications_own_read" on public.seller_applications;
 create policy "seller_applications_own_read" on public.seller_applications
   for select to authenticated
-  using (user_id = auth.uid() or public.is_admin());
+  using (user_id = auth.uid() or private.is_admin());
 
 drop policy if exists "seller_applications_own_insert" on public.seller_applications;
 create policy "seller_applications_own_insert" on public.seller_applications
@@ -4052,8 +4073,8 @@ create policy "seller_applications_own_insert" on public.seller_applications
 drop policy if exists "seller_applications_admin_all" on public.seller_applications;
 create policy "seller_applications_admin_all" on public.seller_applications
   for all to authenticated
-  using (public.is_admin())
-  with check (public.is_admin());
+  using (private.is_admin())
+  with check (private.is_admin());
 
 -- 3. Enable Realtime on notifications (idempotent)
 do $$
@@ -4383,8 +4404,8 @@ create policy "payment_methods_public_read" on public.payment_methods
 drop policy if exists "payment_methods_admin_all" on public.payment_methods;
 create policy "payment_methods_admin_all" on public.payment_methods
   for all to authenticated
-  using (public.is_admin())
-  with check (public.is_admin());
+  using (private.is_admin())
+  with check (private.is_admin());
 
 -- Enable Realtime on payment_methods (admin UI subscribes to live changes).
 do $$
@@ -7507,7 +7528,7 @@ create policy "complaint photos read by owner or staff" on storage.objects
   using (
     bucket_id = 'complaint-photos'
     and (
-      public.is_staff()
+      private.is_staff()
       /* upload route names every object `<user-id>/<timestamp>-<rand>.<ext>`,
          so the first path segment is the owner. Checking BOTH the recorded
          owner and the path means a row uploaded before `owner` was populated
@@ -8569,7 +8590,7 @@ create policy "permission catalog is public read" on public.permission_catalog
 /* কে কী পাবে — এটা শুধু স্টাফই দেখতে পারে (অ্যাডমিন UI-তে দেখে)। */
 drop policy if exists "staff read role permissions" on public.role_permissions;
 create policy "staff read role permissions" on public.role_permissions
-  for select to authenticated using (public.is_staff());
+  for select to authenticated using (private.is_staff());
 
 /* INSERT/UPDATE/DELETE-এর কোনো পলিসি নেই — অর্থাৎ ক্লায়েন্ট সরাসরি লিখতে
    পারবে না, শুধু service role (রুট) পারবে। রুট আবার role_permissions_set()
@@ -9285,7 +9306,7 @@ create policy "owners and admins upload images" on storage.objects
   with check (
     bucket_id in ('avatars','product-images','category-images','farm-images','logos',
                   'slides','team','review-photos','complaint-photos','blog-images')
-    and public.is_staff()
+    and private.is_staff()
   );
 
 drop policy if exists "owners and admins update images" on storage.objects;
@@ -9294,7 +9315,7 @@ create policy "owners and admins update images" on storage.objects
   using (
     bucket_id in ('avatars','product-images','category-images','farm-images','logos',
                   'slides','team','review-photos','complaint-photos','blog-images')
-    and public.is_staff()
+    and private.is_staff()
   );
 
 -- ----------------------------------------------------------------------------
@@ -10383,7 +10404,7 @@ create policy pre_orders_select_staff
   on public.pre_orders
   for select
   to authenticated
-  using (public.is_staff());
+  using (private.is_staff());
 
 revoke all on table public.pre_orders from public, anon, authenticated;
 grant select on table public.pre_orders to authenticated;
@@ -11178,6 +11199,301 @@ comment on table public.custom_roles is 'Admin-defined custom role labels; permi
 comment on column public.profiles.custom_role is 'Optional custom role slug (public.custom_roles.slug) for non-admin team members.';
 
 -- ############################################################################
+-- ## SECTION 52 — 52_security_advisor_fixes.sql
+-- ############################################################################
+
+-- ==========================================================================
+-- 52_security_advisor_fixes.sql
+-- Supabase Security Advisor findings (2026-12-23, production
+-- qeutvdkivvjiffprmgiw): 2 errors + 19 warnings.
+--
+--   ERROR  SecurityDefiner View      public.public_sellers, public.public_cameras
+--   WARN   function_search_path_mutable (7 functions)
+--   WARN   anon_security_definer_function_executable (5 RLS helpers)
+--   WARN   authenticated_security_definer_function_executable (5 helpers +
+--          user_has_purchased_product)
+--   WARN   auth_leaked_password_protection — GoTrue config flag, dashboard-only
+--          (Authentication → Providers → Email → "Leaked password
+--          protection"). Not settable from SQL; enable it in the dashboard.
+--
+-- Every statement below was checked against the live definitions first.
+-- ==========================================================================
+
+
+-- ---------------------------------------------------------------------------
+-- 1. VIEWS → security_invoker
+--
+-- The views are sanitised projections (no NID / bank details / stream keys),
+-- but with security_invoker = false they run as the view owner and bypass RLS
+-- on the base tables for anyone who can SELECT the view.
+--
+-- The only runtime consumer is app/sitemap.ts, which queries through the
+-- service-role client — that bypasses RLS with or without the view option,
+-- so the app is unaffected. For anon / authenticated REST calls the view now
+-- honours base-table RLS: farms (public read of active rows), sellers
+-- (owner / admin only), cameras (owner / admin only). The SELECT grants on
+-- the views themselves are unchanged.
+-- ---------------------------------------------------------------------------
+ALTER VIEW public.public_sellers SET (security_invoker = true);
+ALTER VIEW public.public_cameras SET (security_invoker = true);
+
+
+-- ---------------------------------------------------------------------------
+-- 2. FUNCTION SEARCH PATHS
+--
+-- All seven bodies either qualify their tables as public.* or use only
+-- built-in functions, so pinning the search path cannot change resolution.
+-- ---------------------------------------------------------------------------
+ALTER FUNCTION public.set_updated_at() SET search_path = public;
+ALTER FUNCTION public.touch_updated_at() SET search_path = public;
+ALTER FUNCTION public.payment_ref_key(text) SET search_path = public;
+ALTER FUNCTION public.gen_order_no() SET search_path = public;
+ALTER FUNCTION public.set_complaint_ticket() SET search_path = public;
+ALTER FUNCTION public.is_service_request() SET search_path = public;
+ALTER FUNCTION public.role_permission_defaults() SET search_path = public;
+
+
+-- ---------------------------------------------------------------------------
+-- 3. RLS HELPER FUNCTIONS — close the anon RPC surface
+--
+-- has_role / is_admin / is_my_seller / is_seller / is_staff must stay
+-- SECURITY DEFINER: they read public.profiles and public.sellers to decide
+-- whether the *caller* is staff, and switching them to SECURITY INVOKER
+-- would recurse through the very policies that call them.
+--
+-- They are, however, only ever invoked from RLS policies, and all 74
+-- helper-using policies are role = {authenticated}. An anonymous caller gets
+-- auth.uid() = NULL and every helper returns false, so EXECUTE via PUBLIC
+-- buys an attacker nothing but an RPC endpoint. Revoke from PUBLIC and
+-- re-grant only to the roles that evaluate policies (authenticated) and the
+-- server (service_role).
+--
+-- The authenticated-role warnings for these five are inherent to the
+-- RLS-helper pattern and are expected to remain; Supabase's guidance for
+-- this exact case is to restrict EXECUTE, which is what this does.
+-- ---------------------------------------------------------------------------
+REVOKE EXECUTE ON FUNCTION private.has_role(text[]) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION private.has_role(text[]) TO authenticated, service_role;
+
+REVOKE EXECUTE ON FUNCTION private.is_admin() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION private.is_admin() TO authenticated, service_role;
+
+REVOKE EXECUTE ON FUNCTION private.is_my_seller(uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION private.is_my_seller(uuid) TO authenticated, service_role;
+
+REVOKE EXECUTE ON FUNCTION private.is_seller() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION private.is_seller() TO authenticated, service_role;
+
+REVOKE EXECUTE ON FUNCTION private.is_staff() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION private.is_staff() TO authenticated, service_role;
+
+
+-- ---------------------------------------------------------------------------
+-- 4. user_has_purchased_product — purchase-history probe
+--
+-- Takes an arbitrary p_user and answers whether that user has delivered
+-- orders. Any signed-in caller could enumerate other customers' purchases.
+-- Nothing in the app calls this RPC (checkVerifiedPurchase in
+-- lib/reviews.ts queries orders / pre_orders directly via the service
+-- role), so authenticated EXECUTE is pure exposure. Keep service_role.
+-- ---------------------------------------------------------------------------
+REVOKE EXECUTE ON FUNCTION public.user_has_purchased_product(uuid, uuid) FROM authenticated;
+
+-- ############################################################################
+-- ## SECTION 53 — 53_move_role_helpers_to_private_schema.sql
+-- ############################################################################
+
+-- ==========================================================================
+-- 53_move_role_helpers_to_private_schema.sql
+-- Supabase Security Advisor: "Signed-In Users Can Execute SECURITY DEFINER
+-- Function" (5 remaining warnings: has_role, is_admin, is_my_seller,
+-- is_seller, is_staff).
+--
+-- These helpers must stay SECURITY DEFINER: they read public.profiles /
+-- public.sellers to decide whether the *caller* is staff, and switching them
+-- to SECURITY INVOKER would recurse through the very policies that call
+-- them. The remaining fix is the one Supabase recommends for this pattern:
+-- move them out of the exposed API schema. PostgREST only exposes `public`
+-- (and `graphql_public`), so functions in a `private` schema are no longer
+-- callable via /rest/v1/rpc/ — while RLS policies, which run as the querying
+-- role, keep working through schema-qualified calls.
+--
+-- Steps:
+--   1. Create the private schema; grant USAGE to the roles that evaluate
+--      policies (authenticated, service_role).
+--   2. Create the five helpers in `private` (bodies identical, except the
+--      three that called public.has_role now call private.has_role).
+--   3. Rewrite every policy in every schema (public + storage) that calls a
+--      helper to use the private.* name. Expressions are taken from
+--      pg_get_expr and only the function name is qualified — nothing else
+--      in the policy changes.
+--   4. Recreate public.guard_profile_role() (the one trigger function that
+--      called public.is_admin()) against private.is_admin().
+-- Fresh builds do not need this file at all: 07/08 already define the
+-- helpers in `private` and qualify every policy call. This migration exists
+-- to convert a database built before that change; on a fresh build every
+-- step below is a no-op (CREATE OR REPLACE, already-qualified policies,
+-- DROP IF EXISTS).
+--
+--   5. Drop the public versions. No app code calls these helpers through
+--      PostgREST any more: the health check
+--      (app/api/foisal/system-check/route.ts) used to probe is_admin() and
+--      now only probes public functions. Do NOT add `private` to the
+--      PostgREST exposed schemas (pgrst.db_schemas) — that would re-publish
+--      exactly the surface this migration removes.
+-- ==========================================================================
+
+
+-- 1. Schema + access ---------------------------------------------------------
+CREATE SCHEMA IF NOT EXISTS private;
+GRANT USAGE ON SCHEMA private TO authenticated, service_role;
+
+
+-- 2. The helpers, in private --------------------------------------------------
+CREATE OR REPLACE FUNCTION private.has_role(p_roles text[])
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+  select exists (
+    select 1 from public.profiles p
+     where p.id = auth.uid()
+       and p.role::text = any (p_roles)
+       and p.is_active
+  );
+$$;
+
+CREATE OR REPLACE FUNCTION private.is_admin()
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+  select private.has_role(array['admin']);
+$$;
+
+CREATE OR REPLACE FUNCTION private.is_staff()
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+  select private.has_role(array['admin', 'manager', 'staff']);
+$$;
+
+CREATE OR REPLACE FUNCTION private.is_seller()
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+  select exists (
+    select 1 from public.sellers s
+     where s.user_id = auth.uid()
+       and s.status = 'approved'
+  ) or private.has_role(array['seller']);
+$$;
+
+CREATE OR REPLACE FUNCTION private.is_my_seller(p_seller uuid)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+  select exists (
+    select 1 from public.sellers s
+     where s.id = p_seller and s.user_id = auth.uid()
+  );
+$$;
+
+GRANT EXECUTE ON FUNCTION private.has_role(text[]) TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION private.is_admin() TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION private.is_staff() TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION private.is_seller() TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION private.is_my_seller(uuid) TO authenticated, service_role;
+
+
+-- 3. Qualify every policy that calls a helper ---------------------------------
+DO $$
+DECLARE
+  r record;
+  new_qual text;
+  new_check text;
+  stmt text;
+BEGIN
+  FOR r IN
+    SELECT n.nspname AS schemaname, c.relname AS tablename, p.polname AS policyname,
+           pg_get_expr(p.polqual, p.polrelid) AS qual,
+           pg_get_expr(p.polwithcheck, p.polrelid) AS with_check
+    FROM pg_policy p
+    JOIN pg_class c ON c.oid = p.polrelid
+    JOIN pg_namespace n ON n.oid = c.relnamespace
+    WHERE (pg_get_expr(p.polqual, p.polrelid) ~ '\m(is_admin|is_seller|is_staff|has_role|is_my_seller)\s*\('
+           OR pg_get_expr(p.polwithcheck, p.polrelid) ~ '\m(is_admin|is_seller|is_staff|has_role|is_my_seller)\s*\(')
+  LOOP
+    -- The `[^A-Za-z0-9_.]` guard matters: without it, a call already written
+    -- as private.is_admin() would match on the dot and be rewritten to
+    -- private.private.is_admin(). Policies already qualified are left alone.
+    new_qual := NULLIF(
+      regexp_replace(COALESCE(r.qual, ''), '(^|[^A-Za-z0-9_.])(public\.)?(is_admin|is_seller|is_staff|has_role|is_my_seller)(\s*\()', '\1private.\3\4', 'g'), '');
+    new_check := NULLIF(
+      regexp_replace(COALESCE(r.with_check, ''), '(^|[^A-Za-z0-9_.])(public\.)?(is_admin|is_seller|is_staff|has_role|is_my_seller)(\s*\()', '\1private.\3\4', 'g'), '');
+
+    -- Nothing to do when the policy already uses private.* throughout.
+    IF new_qual IS NOT DISTINCT FROM r.qual AND new_check IS NOT DISTINCT FROM r.with_check THEN
+      CONTINUE;
+    END IF;
+
+    stmt := format('ALTER POLICY %I ON %I.%I', r.policyname, r.schemaname, r.tablename);
+    IF new_qual IS NOT NULL THEN
+      stmt := stmt || format(' USING (%s)', new_qual);
+    END IF;
+    IF new_check IS NOT NULL THEN
+      stmt := stmt || format(' WITH CHECK (%s)', new_check);
+    END IF;
+    EXECUTE stmt;
+  END LOOP;
+END $$;
+
+
+-- 4. The one trigger function that called public.is_admin() ------------------
+CREATE OR REPLACE FUNCTION public.guard_profile_role()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+begin
+  if auth.uid() is not null and not private.is_admin() then
+    if new.role is distinct from old.role
+       or new.is_seller is distinct from old.is_seller
+       or new.premium_until is distinct from old.premium_until
+       or new.is_active is distinct from old.is_active
+       or new.mfa_enrolled is distinct from old.mfa_enrolled then
+      raise exception 'PROFILE_FIELDS_ADMIN_ONLY';
+    end if;
+  end if;
+  return new;
+end;
+$$;
+
+
+-- 5. Drop the public versions --------------------------------------------------
+-- IF EXISTS: on a fresh build 07/08 already define the helpers only in
+-- `private`, so there is nothing left to drop and this must not error.
+DROP FUNCTION IF EXISTS public.has_role(text[]);
+DROP FUNCTION IF EXISTS public.is_admin();
+DROP FUNCTION IF EXISTS public.is_staff();
+DROP FUNCTION IF EXISTS public.is_seller();
+DROP FUNCTION IF EXISTS public.is_my_seller(uuid);
+
+-- ############################################################################
 -- ## SECTION 13 — 13_verify_setup.sql  ·  read-only যাচাই — শেষ ফলাফল
 -- ############################################################################
 
@@ -11220,13 +11536,17 @@ with expected_tables(name) as (
     ('hero_slides'),('homepage_sections'),('banners'),('menus'),('menu_items'),
     ('blog_posts'),('faq_items')
 ),
-expected_functions(name) as (
+expected_functions(name, schema) as (
   values
-    ('is_admin'),('is_staff'),('is_seller'),('has_role'),('handle_new_user'),
-    ('guard_profile_role'),('set_updated_at'),('place_order'),
-    ('recalc_product_rating'),('log_audit'),('login_help'),('gen_order_no'),
-    ('set_complaint_ticket'),('sync_product_images'),
-    ('is_my_seller')
+    -- Role helpers live in `private` (migration 53 / 07) so PostgREST does
+    -- not expose them; everything else is public.
+    ('is_admin', 'private'),('is_staff', 'private'),('is_seller', 'private'),
+    ('has_role', 'private'),('is_my_seller', 'private'),
+    ('handle_new_user', 'public'),
+    ('guard_profile_role', 'public'),('set_updated_at', 'public'),('place_order', 'public'),
+    ('recalc_product_rating', 'public'),('log_audit', 'public'),('login_help', 'public'),
+    ('gen_order_no', 'public'),
+    ('set_complaint_ticket', 'public'),('sync_product_images', 'public')
 ),
 expected_views(name) as (
   values
@@ -11289,12 +11609,12 @@ select
   case when exists (
          select 1 from pg_proc pr
           join pg_namespace n on n.oid = pr.pronamespace
-         where n.nspname = 'public' and pr.proname = e.name
+         where n.nspname = e.schema and pr.proname = e.name
        ) then 'PASS' else 'FAIL' end,
   case when exists (
          select 1 from pg_proc pr
           join pg_namespace n on n.oid = pr.pronamespace
-         where n.nspname = 'public' and pr.proname = e.name
+         where n.nspname = e.schema and pr.proname = e.name
        ) then 'exists' else 'নেই — 07_functions_and_triggers.sql চালান' end
 from expected_functions e
 
