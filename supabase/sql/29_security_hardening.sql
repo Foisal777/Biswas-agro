@@ -101,7 +101,7 @@ as $$
 declare
   v_balance numeric;
   v_new     numeric;
-  v_actor   uuid := coalesce(p_by, auth.uid());
+  v_actor   uuid := coalesce(p_by, (select auth.uid()));
   v_service boolean := public.is_service_request();
   v_actor_is_admin boolean := false;
 begin
@@ -326,7 +326,7 @@ begin
     raise exception 'USER_NOT_FOUND';
   end if;
 
-  if not public.is_service_request() and p_user is distinct from auth.uid() then
+  if not public.is_service_request() and p_user is distinct from (select auth.uid()) then
     raise exception 'REFERRAL_FORBIDDEN';
   end if;
 
@@ -745,8 +745,8 @@ create policy "complaint photos read by owner or staff" on storage.objects
          so the first path segment is the owner. Checking BOTH the recorded
          owner and the path means a row uploaded before `owner` was populated
          is still readable by exactly one customer, not by everyone. */
-      or owner = auth.uid()
-      or (storage.foldername(name))[1] = auth.uid()::text
+      or owner = (select auth.uid())
+      or (storage.foldername(name))[1] = (select auth.uid())::text
     )
   );
 

@@ -55,7 +55,7 @@ create policy "seller adds own tv channels" on public.cameras
     and stream_url ~* '^https://'
     and exists (
       select 1 from public.sellers s
-       where s.user_id = auth.uid()
+       where s.user_id = (select auth.uid())
          and s.farm_id = cameras.farm_id
          and s.status = 'approved'
     )
@@ -70,7 +70,7 @@ create policy "seller deletes own tv channels" on public.cameras
     cloud_provider = 'tv'
     and exists (
       select 1 from public.sellers s
-       where s.user_id = auth.uid()
+       where s.user_id = (select auth.uid())
          and s.farm_id = cameras.farm_id
          and s.status = 'approved'
     )

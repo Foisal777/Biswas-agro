@@ -65,7 +65,7 @@ create policy "owners and admins upload images" on storage.objects
       'avatars', 'product-images', 'category-images', 'farm-images', 'logos',
       'slides', 'team', 'review-photos', 'complaint-photos', 'blog-images'
     )
-    and (owner = auth.uid() or private.is_staff())
+    and (owner = (select auth.uid()) or private.is_staff())
   );
 
 drop policy if exists "owners and admins update images" on storage.objects;
@@ -76,7 +76,7 @@ create policy "owners and admins update images" on storage.objects
       'avatars', 'product-images', 'category-images', 'farm-images', 'logos',
       'slides', 'team', 'review-photos', 'complaint-photos', 'blog-images'
     )
-    and (owner = auth.uid() or private.is_admin())
+    and (owner = (select auth.uid()) or private.is_admin())
   );
 
 drop policy if exists "owners and admins delete images" on storage.objects;
@@ -87,6 +87,6 @@ create policy "owners and admins delete images" on storage.objects
       'avatars', 'product-images', 'category-images', 'farm-images', 'logos',
       'slides', 'team', 'review-photos', 'complaint-photos', 'blog-images'
     )
-    and (owner = auth.uid() or private.is_admin())
+    and (owner = (select auth.uid()) or private.is_admin())
   );
 

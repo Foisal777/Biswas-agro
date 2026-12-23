@@ -59,12 +59,12 @@ alter table public.seller_applications enable row level security;
 drop policy if exists "seller_applications_own_read" on public.seller_applications;
 create policy "seller_applications_own_read" on public.seller_applications
   for select to authenticated
-  using (user_id = auth.uid() or private.is_admin());
+  using (user_id = (select auth.uid()) or private.is_admin());
 
 drop policy if exists "seller_applications_own_insert" on public.seller_applications;
 create policy "seller_applications_own_insert" on public.seller_applications
   for insert to authenticated
-  with check (user_id = auth.uid());
+  with check (user_id = (select auth.uid()));
 
 drop policy if exists "seller_applications_admin_all" on public.seller_applications;
 create policy "seller_applications_admin_all" on public.seller_applications

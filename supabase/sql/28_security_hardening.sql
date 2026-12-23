@@ -67,10 +67,10 @@ create policy "messages own chat read" on public.support_messages
       select 1 from public.support_chats c
        where c.id = support_messages.chat_id
          and (
-           c.user_id = auth.uid()
+           c.user_id = (select auth.uid())
            or exists (
              select 1 from public.profiles p
-              where p.id = auth.uid() and p.role in ('staff', 'manager', 'admin')
+              where p.id = (select auth.uid()) and p.role in ('staff', 'manager', 'admin')
            )
          )
     )
@@ -103,7 +103,7 @@ security definer
 set search_path = public
 as $$
 declare
-  v_uid    uuid := coalesce(p_actor, auth.uid());
+  v_uid    uuid := coalesce(p_actor, (select auth.uid()));
   v_role   text;
   v_name   text;
   v_chat   public.support_chats;
@@ -169,7 +169,7 @@ security definer
 set search_path = public
 as $$
 declare
-  v_uid  uuid := coalesce(p_actor, auth.uid());
+  v_uid  uuid := coalesce(p_actor, (select auth.uid()));
   v_role text;
   v_chat public.support_chats;
 begin

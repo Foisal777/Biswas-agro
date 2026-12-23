@@ -83,7 +83,7 @@ create policy pre_orders_select_own
   on public.pre_orders
   for select
   to authenticated
-  using (user_id = auth.uid());
+  using (user_id = (select auth.uid()));
 
 drop policy if exists pre_orders_select_staff on public.pre_orders;
 create policy pre_orders_select_staff

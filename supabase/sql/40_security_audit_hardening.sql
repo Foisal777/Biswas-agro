@@ -78,7 +78,7 @@ create policy "users upload own public images"
   on storage.objects for insert to authenticated
   with check (
     bucket_id = any (array['avatars'::text, 'review-photos'::text])
-    and (storage.foldername(name))[1] = (auth.uid())::text
+    and (storage.foldername(name))[1] = (select auth.uid())::text
   );
 
 drop policy if exists "users update own public images" on storage.objects;
@@ -86,7 +86,7 @@ create policy "users update own public images"
   on storage.objects for update to authenticated
   using (
     bucket_id = any (array['avatars'::text, 'review-photos'::text])
-    and (storage.foldername(name))[1] = (auth.uid())::text
+    and (storage.foldername(name))[1] = (select auth.uid())::text
   );
 
 drop policy if exists "users delete own public images" on storage.objects;
@@ -94,5 +94,5 @@ create policy "users delete own public images"
   on storage.objects for delete to authenticated
   using (
     bucket_id = any (array['avatars'::text, 'review-photos'::text])
-    and (storage.foldername(name))[1] = (auth.uid())::text
+    and (storage.foldername(name))[1] = (select auth.uid())::text
   );

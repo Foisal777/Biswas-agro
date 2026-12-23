@@ -64,7 +64,7 @@ create policy "users upload own public images" on storage.objects
   for insert to authenticated
   with check (
     bucket_id in ('avatars', 'review-photos', 'complaint-photos')
-    and (storage.foldername(name))[1] = auth.uid()::text
+    and (storage.foldername(name))[1] = (select auth.uid())::text
   );
 
 drop policy if exists "users update own public images" on storage.objects;
@@ -72,7 +72,7 @@ create policy "users update own public images" on storage.objects
   for update to authenticated
   using (
     bucket_id in ('avatars', 'review-photos', 'complaint-photos')
-    and (storage.foldername(name))[1] = auth.uid()::text
+    and (storage.foldername(name))[1] = (select auth.uid())::text
   );
 
 drop policy if exists "users delete own public images" on storage.objects;
@@ -80,7 +80,7 @@ create policy "users delete own public images" on storage.objects
   for delete to authenticated
   using (
     bucket_id in ('avatars', 'review-photos', 'complaint-photos')
-    and (storage.foldername(name))[1] = auth.uid()::text
+    and (storage.foldername(name))[1] = (select auth.uid())::text
   );
 
 -- Sellers manage their own product-images/{seller_id}/... and farm-images/{seller_id}/...
@@ -91,7 +91,7 @@ create policy "sellers manage own media" on storage.objects
     bucket_id in ('product-images', 'farm-images')
     and exists (
       select 1 from public.sellers s
-      where s.user_id = auth.uid()
+      where s.user_id = (select auth.uid())
         and (storage.foldername(name))[1] = s.id::text
     )
   )
@@ -99,7 +99,7 @@ create policy "sellers manage own media" on storage.objects
     bucket_id in ('product-images', 'farm-images')
     and exists (
       select 1 from public.sellers s
-      where s.user_id = auth.uid()
+      where s.user_id = (select auth.uid())
         and (storage.foldername(name))[1] = s.id::text
     )
   );

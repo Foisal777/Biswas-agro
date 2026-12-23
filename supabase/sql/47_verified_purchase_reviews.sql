@@ -61,18 +61,18 @@ drop policy if exists "customers write own reviews" on public.reviews;
 create policy "customers write own reviews" on public.reviews
   for insert to authenticated
   with check (
-    user_id = auth.uid()
+    user_id = (select auth.uid())
     and is_verified_purchase = true
-    and public.user_has_purchased_product(auth.uid(), product_id)
+    and public.user_has_purchased_product((select auth.uid()), product_id)
   );
 
 drop policy if exists "customers edit own reviews" on public.reviews;
 create policy "customers edit own reviews" on public.reviews
   for update to authenticated
-  using (user_id = auth.uid())
+  using (user_id = (select auth.uid()))
   with check (
-    user_id = auth.uid()
-    and public.user_has_purchased_product(auth.uid(), product_id)
+    user_id = (select auth.uid())
+    and public.user_has_purchased_product((select auth.uid()), product_id)
   );
 
 -- 3. Helpful index for fast buyer-verification lookups on pre-orders too
