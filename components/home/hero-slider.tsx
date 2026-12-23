@@ -315,6 +315,19 @@ export function HeroSlider({ slides, autoplayMs = 6000, showArrows = true, showD
                     {slide.secondary_label_bn}
                   </Link>
                 ) : null}
+                {/* A banner video has its own watch page (/watch/[id]) — the
+                    homepage carousel is not a watch page, so link out to it
+                    instead of letting Google only ever see the clip here. */}
+                {slide.video_url ? (
+                  <Link
+                    href={`/watch/${slide.id}`}
+                    className="btn min-h-[44px] border border-white/60 bg-black/45 px-5 text-[13.5px] text-white !shadow-none hover:bg-black/65"
+                    aria-label="ভিডিওটি বড় করে দেখুন"
+                  >
+                    <Play className="h-4 w-4" aria-hidden />
+                    ভিডিও বড় দেখুন
+                  </Link>
+                ) : null}
               </div>
             </div>
           </div>

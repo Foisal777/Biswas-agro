@@ -273,6 +273,65 @@ export function pageMetadata(seo: PageSeo): Metadata {
 
 /* ------------------------------------------------------------- JSON-LD ---- */
 
+/**
+ * Valid absolute http(s) URL for a media file (video `contentUrl`, etc.).
+ * Unlike `absoluteImageUrl` it never rewrites `/images/*` paths through the
+ * image map — a local video path must stay a video path. Drops malformed
+ * URLs and non-http(s) schemes (data:, javascript:, …).
+ */
+export function absoluteMediaUrl(src: string | null | undefined): string | undefined {
+  const trimmed = src?.trim();
+  if (!trimmed) return undefined;
+
+  let candidate: string;
+  if (/^https?:\/\//i.test(trimmed)) {
+    candidate = trimmed;
+  } else if (trimmed.startsWith("//")) {
+    candidate = `https:${trimmed}`;
+  } else if (/^[a-z][a-z0-9+.-]*:/i.test(trimmed)) {
+    return undefined;
+  } else {
+    candidate = absoluteUrl(trimmed);
+  }
+
+  try {
+    const parsed = new URL(candidate);
+    return parsed.protocol === "https:" || parsed.protocol === "http:" ? parsed.toString() : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * VideoObject for a dedicated watch page. Google only indexes videos on
+ * watch pages (a page whose main purpose is showing one video), and the
+ * VideoObject needs a name, thumbnailUrl and uploadDate at minimum — so
+ * only emit the fields that are actually known. Never invent a duration
+ * or a publish date for a video that does not have one.
+ */
+export function videoObjectLd(input: {
+  name: string;
+  description?: string | null;
+  thumbnailUrl?: string;
+  contentUrl?: string;
+  embedUrl: string;
+  uploadDate?: string | null;
+}) {
+  const date = input.uploadDate ? new Date(input.uploadDate) : null;
+  return {
+    "@context": "https://schema.org",
+    "@type": "VideoObject",
+    name: input.name,
+    ...(input.description?.trim() ? { description: input.description.trim() } : {}),
+    ...(input.thumbnailUrl ? { thumbnailUrl: input.thumbnailUrl } : {}),
+    ...(input.contentUrl ? { contentUrl: input.contentUrl } : {}),
+    embedUrl: input.embedUrl,
+    ...(date && !Number.isNaN(date.getTime()) ? { uploadDate: date.toISOString() } : {}),
+    inLanguage: "bn-BD",
+    publisher: { "@type": "Organization", name: site.nameBn, url: site.url },
+  };
+}
+
 /** Wrap a schema.org object as a <script> payload string. */
 export function jsonLdScript(data: unknown): string {
   return JSON.stringify(data).replace(/</g, "\\u003c");
