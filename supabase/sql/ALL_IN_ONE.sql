@@ -2064,7 +2064,7 @@ set search_path = public, pg_temp
 as $$
   select exists (
     select 1 from public.sellers s
-     where s.id = p_seller and s.user_id = auth.uid()
+     where s.id = p_seller and s.user_id = (select auth.uid())
   );
 $$;
 
@@ -2207,13 +2207,13 @@ create policy "public read published reviews" on public.reviews
 
 drop policy if exists "customers write own reviews" on public.reviews;
 create policy "customers write own reviews" on public.reviews
-  for insert to authenticated with check (user_id = auth.uid());
+  for insert to authenticated with check (user_id = (select auth.uid()));
 
 drop policy if exists "customers edit own reviews" on public.reviews;
 create policy "customers edit own reviews" on public.reviews
   for update to authenticated
-  using (user_id = auth.uid())
-  with check (user_id = auth.uid());
+  using (user_id = (select auth.uid()))
+  with check (user_id = (select auth.uid()));
 
 drop policy if exists "public read review photos" on public.review_photos;
 create policy "public read review photos" on public.review_photos
@@ -2224,30 +2224,30 @@ create policy "public read review photos" on public.review_photos
 drop policy if exists "customers add own review photos" on public.review_photos;
 create policy "customers add own review photos" on public.review_photos
   for insert to authenticated with check (
-    exists (select 1 from public.reviews r where r.id = review_id and r.user_id = auth.uid())
+    exists (select 1 from public.reviews r where r.id = review_id and r.user_id = (select auth.uid()))
   );
 
 drop policy if exists "customers read own complaints" on public.complaints;
 create policy "customers read own complaints" on public.complaints
-  for select to authenticated using (user_id = auth.uid());
+  for select to authenticated using (user_id = (select auth.uid()));
 
 drop policy if exists "customers file complaints" on public.complaints;
 create policy "customers file complaints" on public.complaints
-  for insert to authenticated with check (user_id = auth.uid());
+  for insert to authenticated with check (user_id = (select auth.uid()));
 
 drop policy if exists "customers read own complaint messages" on public.complaint_messages;
 create policy "customers read own complaint messages" on public.complaint_messages
   for select to authenticated using (
     not is_internal
-    and exists (select 1 from public.complaints c where c.id = complaint_id and c.user_id = auth.uid())
+    and exists (select 1 from public.complaints c where c.id = complaint_id and c.user_id = (select auth.uid()))
   );
 
 drop policy if exists "customers reply to own complaints" on public.complaint_messages;
 create policy "customers reply to own complaints" on public.complaint_messages
   for insert to authenticated with check (
-    author_id = auth.uid()
+    author_id = (select auth.uid())
     and not is_internal
-    and exists (select 1 from public.complaints c where c.id = complaint_id and c.user_id = auth.uid())
+    and exists (select 1 from public.complaints c where c.id = complaint_id and c.user_id = (select auth.uid()))
   );
 
 -- ---------------------------------------------------------------------------
@@ -2255,78 +2255,78 @@ create policy "customers reply to own complaints" on public.complaint_messages
 -- ---------------------------------------------------------------------------
 drop policy if exists "read own profile" on public.profiles;
 create policy "read own profile" on public.profiles
-  for select to authenticated using (id = auth.uid());
+  for select to authenticated using (id = (select auth.uid()));
 
 drop policy if exists "update own profile" on public.profiles;
 create policy "update own profile" on public.profiles
   for update to authenticated
-  using (id = auth.uid())
-  with check (id = auth.uid());
+  using (id = (select auth.uid()))
+  with check (id = (select auth.uid()));
 
 drop policy if exists "own addresses" on public.addresses;
 drop policy if exists "read own addresses" on public.addresses;
 create policy "read own addresses" on public.addresses
-  for select to authenticated using (user_id = auth.uid());
+  for select to authenticated using (user_id = (select auth.uid()));
 
 drop policy if exists "insert own addresses" on public.addresses;
 create policy "insert own addresses" on public.addresses
-  for insert to authenticated with check (user_id = auth.uid());
+  for insert to authenticated with check (user_id = (select auth.uid()));
 
 drop policy if exists "update own addresses" on public.addresses;
 create policy "update own addresses" on public.addresses
-  for update to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
+  for update to authenticated using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
 
 drop policy if exists "delete own addresses" on public.addresses;
 create policy "delete own addresses" on public.addresses
-  for delete to authenticated using (user_id = auth.uid());
+  for delete to authenticated using (user_id = (select auth.uid()));
 
 drop policy if exists "own cart" on public.cart_items;
 create policy "own cart" on public.cart_items
-  for all to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
+  for all to authenticated using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
 
 drop policy if exists "own wishlist" on public.wishlist;
 create policy "own wishlist" on public.wishlist
-  for all to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
+  for all to authenticated using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
 
 drop policy if exists "own recently viewed" on public.recently_viewed;
 create policy "own recently viewed" on public.recently_viewed
-  for all to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
+  for all to authenticated using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
 
 drop policy if exists "own custom combos" on public.custom_combos;
 create policy "own custom combos" on public.custom_combos
-  for all to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
+  for all to authenticated using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
 
 drop policy if exists "read own notifications" on public.notifications;
 create policy "read own notifications" on public.notifications
-  for select to authenticated using (user_id = auth.uid());
+  for select to authenticated using (user_id = (select auth.uid()));
 
 drop policy if exists "mark own notifications read" on public.notifications;
 create policy "mark own notifications read" on public.notifications
-  for update to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
+  for update to authenticated using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
 
 drop policy if exists "own push subscriptions" on public.push_subscriptions;
 create policy "own push subscriptions" on public.push_subscriptions
-  for all to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
+  for all to authenticated using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
 
 drop policy if exists "own fcm tokens" on public.fcm_tokens;
 create policy "own fcm tokens" on public.fcm_tokens
-  for all to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
+  for all to authenticated using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
 
 drop policy if exists "own media assets" on public.media_assets;
 create policy "own media assets" on public.media_assets
-  for select to authenticated using (uploaded_by = auth.uid());
+  for select to authenticated using (uploaded_by = (select auth.uid()));
 
 -- ---------------------------------------------------------------------------
 -- 5. Orders & payments (read-only for the owner; writes go through RPC/server)
 -- ---------------------------------------------------------------------------
 drop policy if exists "read own orders" on public.orders;
 create policy "read own orders" on public.orders
-  for select to authenticated using (user_id = auth.uid());
+  for select to authenticated using (user_id = (select auth.uid()));
 
 drop policy if exists "read own order items" on public.order_items;
 create policy "read own order items" on public.order_items
   for select to authenticated using (
-    exists (select 1 from public.orders o where o.id = order_id and o.user_id = auth.uid())
+    exists (select 1 from public.orders o where o.id = order_id and o.user_id = (select auth.uid()))
     or private.is_my_seller(seller_id)
   );
 
@@ -2334,37 +2334,37 @@ drop policy if exists "read own sub orders" on public.sub_orders;
 create policy "read own sub orders" on public.sub_orders
   for select to authenticated using (
     private.is_my_seller(seller_id)
-    or exists (select 1 from public.orders o where o.id = order_id and o.user_id = auth.uid())
+    or exists (select 1 from public.orders o where o.id = order_id and o.user_id = (select auth.uid()))
   );
 
 drop policy if exists "read own parcels" on public.parcels;
 create policy "read own parcels" on public.parcels
   for select to authenticated using (
-    exists (select 1 from public.orders o where o.id = order_id and o.user_id = auth.uid())
+    exists (select 1 from public.orders o where o.id = order_id and o.user_id = (select auth.uid()))
   );
 
 drop policy if exists "read own subscriptions" on public.subscriptions;
 create policy "read own subscriptions" on public.subscriptions
-  for select to authenticated using (user_id = auth.uid());
+  for select to authenticated using (user_id = (select auth.uid()));
 
 drop policy if exists "read own premium subscriptions" on public.user_subscriptions;
 create policy "read own premium subscriptions" on public.user_subscriptions
-  for select to authenticated using (user_id = auth.uid());
+  for select to authenticated using (user_id = (select auth.uid()));
 
 drop policy if exists "read own access codes" on public.access_codes;
 create policy "read own access codes" on public.access_codes
-  for select to authenticated using (user_id = auth.uid());
+  for select to authenticated using (user_id = (select auth.uid()));
 
 drop policy if exists "own premium devices" on public.premium_devices;
 create policy "own premium devices" on public.premium_devices
-  for all to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
+  for all to authenticated using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
 
 -- ---------------------------------------------------------------------------
 -- 6. Sellers (own rows only — visitors use the public_sellers view)
 -- ---------------------------------------------------------------------------
 drop policy if exists "read own seller row" on public.sellers;
 create policy "read own seller row" on public.sellers
-  for select to authenticated using (user_id = auth.uid());
+  for select to authenticated using (user_id = (select auth.uid()));
 
 -- Sellers only see cameras that belong to their own farm. Visitors never read
 -- this table at all (they use the public_cameras view in file 10).
@@ -2373,7 +2373,7 @@ create policy "seller reads cameras of own farm" on public.cameras
   for select to authenticated using (
     exists (
       select 1 from public.sellers s
-       where s.user_id = auth.uid() and s.farm_id = cameras.farm_id
+       where s.user_id = (select auth.uid()) and s.farm_id = cameras.farm_id
     )
   );
 
@@ -2404,11 +2404,11 @@ create policy "seller reads own warnings" on public.seller_warnings
 
 drop policy if exists "read own camera requests" on public.camera_requests;
 create policy "read own camera requests" on public.camera_requests
-  for select to authenticated using (user_id = auth.uid() or private.is_my_seller(seller_id));
+  for select to authenticated using (user_id = (select auth.uid()) or private.is_my_seller(seller_id));
 
 drop policy if exists "create own camera requests" on public.camera_requests;
 create policy "create own camera requests" on public.camera_requests
-  for insert to authenticated with check (user_id = auth.uid() or private.is_my_seller(seller_id));
+  for insert to authenticated with check (user_id = (select auth.uid()) or private.is_my_seller(seller_id));
 
 -- ---------------------------------------------------------------------------
 -- 7. Website contact forms (write-only for visitors, read for admins)
@@ -2550,7 +2550,7 @@ create policy "owners and admins upload images" on storage.objects
       'avatars', 'product-images', 'category-images', 'farm-images', 'logos',
       'slides', 'team', 'review-photos', 'complaint-photos', 'blog-images'
     )
-    and (owner = auth.uid() or private.is_staff())
+    and (owner = (select auth.uid()) or private.is_staff())
   );
 
 drop policy if exists "owners and admins update images" on storage.objects;
@@ -2561,7 +2561,7 @@ create policy "owners and admins update images" on storage.objects
       'avatars', 'product-images', 'category-images', 'farm-images', 'logos',
       'slides', 'team', 'review-photos', 'complaint-photos', 'blog-images'
     )
-    and (owner = auth.uid() or private.is_admin())
+    and (owner = (select auth.uid()) or private.is_admin())
   );
 
 drop policy if exists "owners and admins delete images" on storage.objects;
@@ -2572,7 +2572,7 @@ create policy "owners and admins delete images" on storage.objects
       'avatars', 'product-images', 'category-images', 'farm-images', 'logos',
       'slides', 'team', 'review-photos', 'complaint-photos', 'blog-images'
     )
-    and (owner = auth.uid() or private.is_admin())
+    and (owner = (select auth.uid()) or private.is_admin())
   );
 
 -- ############################################################################
@@ -3740,7 +3740,7 @@ create policy "users upload own public images" on storage.objects
   for insert to authenticated
   with check (
     bucket_id in ('avatars', 'review-photos', 'complaint-photos')
-    and (storage.foldername(name))[1] = auth.uid()::text
+    and (storage.foldername(name))[1] = (select auth.uid())::text
   );
 
 drop policy if exists "users update own public images" on storage.objects;
@@ -3748,7 +3748,7 @@ create policy "users update own public images" on storage.objects
   for update to authenticated
   using (
     bucket_id in ('avatars', 'review-photos', 'complaint-photos')
-    and (storage.foldername(name))[1] = auth.uid()::text
+    and (storage.foldername(name))[1] = (select auth.uid())::text
   );
 
 drop policy if exists "users delete own public images" on storage.objects;
@@ -3756,7 +3756,7 @@ create policy "users delete own public images" on storage.objects
   for delete to authenticated
   using (
     bucket_id in ('avatars', 'review-photos', 'complaint-photos')
-    and (storage.foldername(name))[1] = auth.uid()::text
+    and (storage.foldername(name))[1] = (select auth.uid())::text
   );
 
 -- Sellers manage their own product-images/{seller_id}/... and farm-images/{seller_id}/...
@@ -3767,7 +3767,7 @@ create policy "sellers manage own media" on storage.objects
     bucket_id in ('product-images', 'farm-images')
     and exists (
       select 1 from public.sellers s
-      where s.user_id = auth.uid()
+      where s.user_id = (select auth.uid())
         and (storage.foldername(name))[1] = s.id::text
     )
   )
@@ -3775,7 +3775,7 @@ create policy "sellers manage own media" on storage.objects
     bucket_id in ('product-images', 'farm-images')
     and exists (
       select 1 from public.sellers s
-      where s.user_id = auth.uid()
+      where s.user_id = (select auth.uid())
         and (storage.foldername(name))[1] = s.id::text
     )
   );
@@ -3845,12 +3845,12 @@ alter table public.seller_applications enable row level security;
 drop policy if exists "seller_applications_own_read" on public.seller_applications;
 create policy "seller_applications_own_read" on public.seller_applications
   for select to authenticated
-  using (user_id = auth.uid() or private.is_admin());
+  using (user_id = (select auth.uid()) or private.is_admin());
 
 drop policy if exists "seller_applications_own_insert" on public.seller_applications;
 create policy "seller_applications_own_insert" on public.seller_applications
   for insert to authenticated
-  with check (user_id = auth.uid());
+  with check (user_id = (select auth.uid()));
 
 drop policy if exists "seller_applications_admin_all" on public.seller_applications;
 create policy "seller_applications_admin_all" on public.seller_applications
@@ -5631,15 +5631,15 @@ alter table public.wallet_transactions enable row level security;
 -- A customer sees only their own rows; the service role (admin API) bypasses.
 drop policy if exists coupon_redemptions_own on public.coupon_redemptions;
 create policy coupon_redemptions_own on public.coupon_redemptions
-  for select using (auth.uid() = user_id);
+  for select using ((select auth.uid()) = user_id);
 
 drop policy if exists coupon_audiences_own on public.coupon_audiences;
 create policy coupon_audiences_own on public.coupon_audiences
-  for select using (auth.uid() = user_id);
+  for select using ((select auth.uid()) = user_id);
 
 drop policy if exists wallet_transactions_own on public.wallet_transactions;
 create policy wallet_transactions_own on public.wallet_transactions
-  for select using (auth.uid() = user_id);
+  for select using ((select auth.uid()) = user_id);
 
 -- ============================================================================
 -- VERIFY (run in the SQL editor afterwards; every line should answer true)
@@ -5957,7 +5957,7 @@ security definer
 set search_path = public
 as $$
 declare
-  v_uid    uuid := auth.uid();
+  v_uid    uuid := (select auth.uid());
   v_role   text;
   v_name   text;
   v_chat   public.support_chats;
@@ -6025,7 +6025,7 @@ security definer
 set search_path = public
 as $$
 declare
-  v_uid  uuid := auth.uid();
+  v_uid  uuid := (select auth.uid());
   v_role text;
   v_chat public.support_chats;
 begin
@@ -6146,10 +6146,10 @@ alter table public.support_messages enable row level security;
 drop policy if exists "support_chats owner or staff" on public.support_chats;
 create policy "support_chats owner or staff" on public.support_chats
   for select using (
-    user_id = auth.uid()
+    user_id = (select auth.uid())
     or exists (
       select 1 from public.profiles p
-       where p.id = auth.uid() and p.role in ('staff', 'manager', 'admin')
+       where p.id = (select auth.uid()) and p.role in ('staff', 'manager', 'admin')
     )
   );
 
@@ -6160,10 +6160,10 @@ create policy "support_messages owner or staff" on public.support_messages
       select 1 from public.support_chats c
        where c.id = support_messages.chat_id
          and (
-           c.user_id = auth.uid()
+           c.user_id = (select auth.uid())
            or exists (
              select 1 from public.profiles p
-              where p.id = auth.uid() and p.role in ('staff', 'manager', 'admin')
+              where p.id = (select auth.uid()) and p.role in ('staff', 'manager', 'admin')
            )
          )
     )
@@ -6256,10 +6256,10 @@ create policy "messages own chat read" on public.support_messages
       select 1 from public.support_chats c
        where c.id = support_messages.chat_id
          and (
-           c.user_id = auth.uid()
+           c.user_id = (select auth.uid())
            or exists (
              select 1 from public.profiles p
-              where p.id = auth.uid() and p.role in ('staff', 'manager', 'admin')
+              where p.id = (select auth.uid()) and p.role in ('staff', 'manager', 'admin')
            )
          )
     )
@@ -6292,7 +6292,7 @@ security definer
 set search_path = public
 as $$
 declare
-  v_uid    uuid := coalesce(p_actor, auth.uid());
+  v_uid    uuid := coalesce(p_actor, (select auth.uid()));
   v_role   text;
   v_name   text;
   v_chat   public.support_chats;
@@ -6358,7 +6358,7 @@ security definer
 set search_path = public
 as $$
 declare
-  v_uid  uuid := coalesce(p_actor, auth.uid());
+  v_uid  uuid := coalesce(p_actor, (select auth.uid()));
   v_role text;
   v_chat public.support_chats;
 begin
@@ -6671,7 +6671,7 @@ as $$
 declare
   v_balance numeric;
   v_new     numeric;
-  v_actor   uuid := coalesce(p_by, auth.uid());
+  v_actor   uuid := coalesce(p_by, (select auth.uid()));
   v_service boolean := public.is_service_request();
   v_actor_is_admin boolean := false;
 begin
@@ -6896,7 +6896,7 @@ begin
     raise exception 'USER_NOT_FOUND';
   end if;
 
-  if not public.is_service_request() and p_user is distinct from auth.uid() then
+  if not public.is_service_request() and p_user is distinct from (select auth.uid()) then
     raise exception 'REFERRAL_FORBIDDEN';
   end if;
 
@@ -7315,8 +7315,8 @@ create policy "complaint photos read by owner or staff" on storage.objects
          so the first path segment is the owner. Checking BOTH the recorded
          owner and the path means a row uploaded before `owner` was populated
          is still readable by exactly one customer, not by everyone. */
-      or owner = auth.uid()
-      or (storage.foldername(name))[1] = auth.uid()::text
+      or owner = (select auth.uid())
+      or (storage.foldername(name))[1] = (select auth.uid())::text
     )
   );
 
@@ -8975,7 +8975,7 @@ create policy "seller adds own tv channels" on public.cameras
     and stream_url ~* '^https://'
     and exists (
       select 1 from public.sellers s
-       where s.user_id = auth.uid()
+       where s.user_id = (select auth.uid())
          and s.farm_id = cameras.farm_id
          and s.status = 'approved'
     )
@@ -8990,7 +8990,7 @@ create policy "seller deletes own tv channels" on public.cameras
     cloud_provider = 'tv'
     and exists (
       select 1 from public.sellers s
-       where s.user_id = auth.uid()
+       where s.user_id = (select auth.uid())
          and s.farm_id = cameras.farm_id
          and s.status = 'approved'
     )
@@ -9456,7 +9456,7 @@ create policy "users upload own public images"
   on storage.objects for insert to authenticated
   with check (
     bucket_id = any (array['avatars'::text, 'review-photos'::text])
-    and (storage.foldername(name))[1] = (auth.uid())::text
+    and (storage.foldername(name))[1] = (select auth.uid())::text
   );
 
 drop policy if exists "users update own public images" on storage.objects;
@@ -9464,7 +9464,7 @@ create policy "users update own public images"
   on storage.objects for update to authenticated
   using (
     bucket_id = any (array['avatars'::text, 'review-photos'::text])
-    and (storage.foldername(name))[1] = (auth.uid())::text
+    and (storage.foldername(name))[1] = (select auth.uid())::text
   );
 
 drop policy if exists "users delete own public images" on storage.objects;
@@ -9472,7 +9472,7 @@ create policy "users delete own public images"
   on storage.objects for delete to authenticated
   using (
     bucket_id = any (array['avatars'::text, 'review-photos'::text])
-    and (storage.foldername(name))[1] = (auth.uid())::text
+    and (storage.foldername(name))[1] = (select auth.uid())::text
   );
 
 -- ############################################################################
@@ -10179,7 +10179,7 @@ create policy pre_orders_select_own
   on public.pre_orders
   for select
   to authenticated
-  using (user_id = auth.uid());
+  using (user_id = (select auth.uid()));
 
 drop policy if exists pre_orders_select_staff on public.pre_orders;
 create policy pre_orders_select_staff
@@ -10505,18 +10505,18 @@ drop policy if exists "customers write own reviews" on public.reviews;
 create policy "customers write own reviews" on public.reviews
   for insert to authenticated
   with check (
-    user_id = auth.uid()
+    user_id = (select auth.uid())
     and is_verified_purchase = true
-    and public.user_has_purchased_product(auth.uid(), product_id)
+    and public.user_has_purchased_product((select auth.uid()), product_id)
   );
 
 drop policy if exists "customers edit own reviews" on public.reviews;
 create policy "customers edit own reviews" on public.reviews
   for update to authenticated
-  using (user_id = auth.uid())
+  using (user_id = (select auth.uid()))
   with check (
-    user_id = auth.uid()
-    and public.user_has_purchased_product(auth.uid(), product_id)
+    user_id = (select auth.uid())
+    and public.user_has_purchased_product((select auth.uid()), product_id)
   );
 
 -- 3. Helpful index for fast buyer-verification lookups on pre-orders too
@@ -11274,6 +11274,352 @@ DROP FUNCTION IF EXISTS public.is_admin();
 DROP FUNCTION IF EXISTS public.is_staff();
 DROP FUNCTION IF EXISTS public.is_seller();
 DROP FUNCTION IF EXISTS public.is_my_seller(uuid);
+
+-- ############################################################################
+-- ## SECTION 54 — 54_wrap_auth_calls_in_policies.sql
+-- ############################################################################
+
+-- ==========================================================================
+-- 54_wrap_auth_calls_in_policies.sql
+-- Supabase Performance Advisor: "Auth RLS Initialization Plan" (lint 0003,
+-- 52 policies in production).
+--
+-- Policies calling auth.uid() directly re-evaluate the call for every row.
+-- Wrapping it as (select auth.uid()) lets Postgres evaluate it once, in the
+-- InitPlan. The deparsed expressions are rewritten in place: only the
+-- function call is wrapped, nothing else in the policy changes.
+--
+-- Idempotent: already-wrapped occurrences are protected with a placeholder
+-- before bare calls are wrapped, so re-running this file (or the full
+-- chain) changes nothing. The same wrap has been applied to the policy
+-- files in supabase/sql, so a fresh build already uses (select auth.uid())
+-- and this migration is then a no-op.
+--
+-- No current_setting() calls exist in any policy, so they are not handled.
+-- ==========================================================================
+
+DO $$
+DECLARE
+  r record;
+  new_qual text;
+  new_check text;
+  stmt text;
+  fn text;
+  tmp text;
+BEGIN
+  FOR r IN
+    SELECT n.nspname AS schemaname, c.relname AS tablename, p.polname AS policyname,
+           pg_get_expr(p.polqual, p.polrelid) AS qual,
+           pg_get_expr(p.polwithcheck, p.polrelid) AS with_check
+    FROM pg_policy p
+    JOIN pg_class c ON c.oid = p.polrelid
+    JOIN pg_namespace n ON n.oid = c.relnamespace
+    WHERE pg_get_expr(p.polqual, p.polrelid) ~* '\mauth\.(uid|role|jwt)\s*\(\s*\)'
+       OR pg_get_expr(p.polwithcheck, p.polrelid) ~* '\mauth\.(uid|role|jwt)\s*\(\s*\)'
+  LOOP
+    new_qual := r.qual;
+    new_check := r.with_check;
+
+    FOREACH fn IN ARRAY ARRAY['uid', 'role', 'jwt'] LOOP
+      -- 1. Protect occurrences already written as (select auth.<fn>()).
+      -- 2. Wrap every remaining bare auth.<fn>() call.
+      -- 3. Restore the protected ones.
+      IF new_qual IS NOT NULL THEN
+        tmp := regexp_replace(new_qual, '(?i)\(\s*select\s+auth\.' || fn || '\s*\(\s*\)(?:\s+AS\s+\w+)?\s*\)',
+                               '__AUTHWRAPPED_' || upper(fn) || '__', 'g');
+        tmp := regexp_replace(tmp, '\mauth\.' || fn || '\s*\(\s*\)',
+                               '(select auth.' || fn || '())', 'g');
+        new_qual := replace(tmp, '__AUTHWRAPPED_' || upper(fn) || '__',
+                             '(select auth.' || fn || '())');
+      END IF;
+      IF new_check IS NOT NULL THEN
+        tmp := regexp_replace(new_check, '(?i)\(\s*select\s+auth\.' || fn || '\s*\(\s*\)(?:\s+AS\s+\w+)?\s*\)',
+                               '__AUTHWRAPPED_' || upper(fn) || '__', 'g');
+        tmp := regexp_replace(tmp, '\mauth\.' || fn || '\s*\(\s*\)',
+                               '(select auth.' || fn || '())', 'g');
+        new_check := replace(tmp, '__AUTHWRAPPED_' || upper(fn) || '__',
+                              '(select auth.' || fn || '())');
+      END IF;
+    END LOOP;
+
+    IF new_qual IS NOT DISTINCT FROM r.qual AND new_check IS NOT DISTINCT FROM r.with_check THEN
+      CONTINUE;
+    END IF;
+
+    stmt := format('ALTER POLICY %I ON %I.%I', r.policyname, r.schemaname, r.tablename);
+    IF new_qual IS NOT NULL THEN
+      stmt := stmt || format(' USING (%s)', new_qual);
+    END IF;
+    IF new_check IS NOT NULL THEN
+      stmt := stmt || format(' WITH CHECK (%s)', new_check);
+    END IF;
+    EXECUTE stmt;
+  END LOOP;
+END $$;
+
+-- ############################################################################
+-- ## SECTION 55 — 55_consolidate_permissive_policies.sql
+-- ############################################################################
+
+-- ==========================================================================
+-- 55_consolidate_permissive_policies.sql
+-- Supabase Performance Advisor: "Multiple Permissive Policies" (lint 0006,
+-- ~75 duplicate groups in production).
+--
+-- Every table had a blanket `for all to authenticated` policy whose only
+-- condition is private.is_admin(), alongside owner/public policies for the
+-- same role and action. Permissive policies are OR-ed by Postgres, so each
+-- duplicate was pure overhead. This migration folds the admin check into
+-- the other policies and leaves exactly one permissive policy per
+-- (table, role, action):
+--
+--   * a single non-admin policy gets `OR private.is_admin()` in its
+--     USING / WITH CHECK;
+--   * several non-admin policies for one action are merged into one policy
+--     whose expression is the OR of all of them, plus private.is_admin();
+--   * actions with no non-admin policy keep an admin-only policy.
+--
+-- Nothing changes what any user can access: the merged expression is
+-- logically the OR of the originals. Policies for `anon` are never widened:
+-- when a policy applied to `anon, authenticated` is folded into the
+-- `authenticated` policy, it is recreated for `anon` only, with its
+-- original expression and command.
+--
+-- Tables that have only the admin policy (no duplicates) are untouched.
+-- All policies in this database are permissive, so OR-merging is exact.
+--
+-- Stage B handles the two duplicate groups that do not involve an admin
+-- policy: a redundant copy of the support_messages read policy and the two
+-- pre_orders SELECT policies.
+--
+-- The source files keep defining the pre-consolidation policies; this
+-- migration runs last in the chain and normalizes them, exactly like
+-- migration 53 normalized policy function names. Idempotent: after one
+-- run no table has an admin `for all` is_admin-only policy left to fold.
+-- ==========================================================================
+
+DO $$
+DECLARE
+  t record;
+  ai int;
+  action text;
+  admin_names text[];
+  skip_table boolean;
+  cand record;
+  c_names text[];
+  c_cmds text[];
+  c_roles text[];
+  c_quals text[];
+  c_checks text[];
+  has_auth_only boolean;
+  has_anon_auth boolean;
+  first_name text;
+  merged_qual text[5];
+  merged_check text[5];
+  merged_roles text[5];
+  new_names text[5];
+  narrow_names text[];
+  narrow_cmds text[];
+  narrow_quals text[];
+  narrow_checks text[];
+  all_cand_names text[];
+  stmt text;
+  drop_stmts text[];
+  actions text[] := ARRAY['SELECT', 'INSERT', 'UPDATE', 'DELETE'];
+  j int;
+BEGIN
+  -- Tables with a `for all to authenticated` policy whose only condition
+  -- is private.is_admin().
+  FOR t IN
+    SELECT DISTINCT n.nspname AS schemaname, c.relname AS tablename
+    FROM pg_policy p
+    JOIN pg_class c ON c.oid = p.polrelid
+    JOIN pg_namespace n ON n.oid = c.relnamespace
+    WHERE p.polcmd = '*'
+      AND p.polroles = ARRAY['authenticated'::regrole]::oid[]
+      AND pg_get_expr(p.polqual, p.polrelid) = 'private.is_admin()'
+      AND pg_get_expr(p.polwithcheck, p.polrelid) = 'private.is_admin()'
+    ORDER BY 1, 2
+  LOOP
+    SELECT array_agg(p.polname ORDER BY p.polname) INTO admin_names
+    FROM pg_policy p
+    JOIN pg_class c ON c.oid = p.polrelid
+    JOIN pg_namespace n ON n.oid = c.relnamespace
+    WHERE n.nspname = t.schemaname AND c.relname = t.tablename
+      AND p.polcmd = '*'
+      AND p.polroles = ARRAY['authenticated'::regrole]::oid[]
+      AND pg_get_expr(p.polqual, p.polrelid) = 'private.is_admin()'
+      AND pg_get_expr(p.polwithcheck, p.polrelid) = 'private.is_admin()';
+
+    -- Nothing but the admin policy: no duplicates, leave the table alone.
+    IF array_length(admin_names, 1) = 1 AND NOT EXISTS (
+      SELECT 1 FROM pg_policy p JOIN pg_class c ON c.oid = p.polrelid
+      JOIN pg_namespace n ON n.oid = c.relnamespace
+      WHERE n.nspname = t.schemaname AND c.relname = t.tablename
+        AND p.polname <> ALL(admin_names)
+        AND p.polroles @> ARRAY['authenticated'::regrole]::oid[]
+    ) THEN
+      CONTINUE;
+    END IF;
+
+    skip_table := false;
+    all_cand_names := '{}';
+    narrow_names := '{}';
+    narrow_cmds := '{}';
+    narrow_quals := '{}';
+    narrow_checks := '{}';
+
+    FOR ai IN 1..4 LOOP
+      action := actions[ai];
+      c_names := '{}';
+      c_cmds := '{}';
+      c_roles := '{}';
+      c_quals := '{}';
+      c_checks := '{}';
+      has_auth_only := false;
+      has_anon_auth := false;
+      first_name := NULL;
+
+      FOR cand IN
+        SELECT p.polname, p.polcmd, p.polroles,
+               pg_get_expr(p.polqual, p.polrelid) AS q,
+               pg_get_expr(p.polwithcheck, p.polrelid) AS ck
+        FROM pg_policy p
+        JOIN pg_class c ON c.oid = p.polrelid
+        JOIN pg_namespace n ON n.oid = c.relnamespace
+        WHERE n.nspname = t.schemaname AND c.relname = t.tablename
+          AND p.polname <> ALL(admin_names)
+          AND p.polroles @> ARRAY['authenticated'::regrole]::oid[]
+          AND (p.polcmd = '*' OR p.polcmd = CASE action
+              WHEN 'SELECT' THEN 'r' WHEN 'INSERT' THEN 'a'
+              WHEN 'UPDATE' THEN 'w' WHEN 'DELETE' THEN 'd' END)
+        ORDER BY p.polname
+      LOOP
+        IF cand.polroles = ARRAY['authenticated'::regrole]::oid[] THEN
+          has_auth_only := true;
+        ELSIF cand.polroles = ARRAY['anon'::regrole, 'authenticated'::regrole]::oid[]
+           OR cand.polroles = ARRAY['authenticated'::regrole, 'anon'::regrole]::oid[] THEN
+          has_anon_auth := true;
+        ELSE
+          skip_table := true;
+        END IF;
+        c_names := c_names || cand.polname;
+        c_cmds := c_cmds || cand.polcmd::text;
+        c_roles := c_roles || CASE WHEN cand.polroles = ARRAY['authenticated'::regrole]::oid[]
+          THEN 'authenticated' ELSE 'anon,authenticated' END;
+        c_quals := c_quals || cand.q;
+        c_checks := c_checks || cand.ck;
+      END LOOP;
+
+      IF skip_table THEN EXIT; END IF;
+
+      IF first_name IS NULL AND array_length(c_names, 1) IS NOT NULL THEN
+        first_name := c_names[1];
+      END IF;
+
+      IF array_length(c_names, 1) IS NULL THEN
+        -- No non-admin policy for this action: admin-only.
+        merged_roles[ai] := 'authenticated';
+        merged_qual[ai] := 'private.is_admin()';
+        merged_check[ai] := 'private.is_admin()';
+        new_names[ai] := 'admin full access (' || action || ')';
+      ELSIF has_auth_only THEN
+        -- Fold everything into one `authenticated` policy; any
+        -- anon,authenticated candidates are narrowed to anon only below.
+        merged_roles[ai] := 'authenticated';
+        merged_qual[ai] := array_to_string(
+          COALESCE((SELECT array_agg('(' || q || ')') FROM unnest(c_quals) AS q WHERE q IS NOT NULL), '{}'::text[])
+          || ARRAY['private.is_admin()'], ' OR ');
+        merged_check[ai] := array_to_string(
+          COALESCE((SELECT array_agg('(' || ck || ')') FROM unnest(c_checks) AS ck WHERE ck IS NOT NULL), '{}'::text[])
+          || ARRAY['private.is_admin()'], ' OR ');
+        new_names[ai] := CASE WHEN array_length(c_names, 1) = 1 AND c_cmds[1] <> '*'
+          THEN first_name ELSE first_name || ' (' || action || ')' END;
+        -- Record anon,authenticated candidates for narrowing (dedup by name).
+        FOR j IN 1..array_length(c_names, 1) LOOP
+          IF c_roles[j] = 'anon,authenticated' AND NOT (narrow_names @> ARRAY[c_names[j]]) THEN
+            narrow_names := narrow_names || c_names[j];
+            narrow_cmds := narrow_cmds || c_cmds[j];
+            narrow_quals := narrow_quals || c_quals[j];
+            narrow_checks := narrow_checks || c_checks[j];
+          END IF;
+        END LOOP;
+      ELSE
+        -- Every candidate applies to anon,authenticated: merge in place.
+        merged_roles[ai] := 'anon, authenticated';
+        merged_qual[ai] := array_to_string(
+          COALESCE((SELECT array_agg('(' || q || ')') FROM unnest(c_quals) AS q WHERE q IS NOT NULL), '{}'::text[])
+          || ARRAY['private.is_admin()'], ' OR ');
+        merged_check[ai] := array_to_string(
+          COALESCE((SELECT array_agg('(' || ck || ')') FROM unnest(c_checks) AS ck WHERE ck IS NOT NULL), '{}'::text[])
+          || ARRAY['private.is_admin()'], ' OR ');
+        new_names[ai] := CASE WHEN array_length(c_names, 1) = 1 AND c_cmds[1] <> '*'
+          THEN first_name ELSE first_name || ' (' || action || ')' END;
+      END IF;
+
+      all_cand_names := all_cand_names || c_names;
+    END LOOP;
+
+    IF skip_table THEN
+      RAISE NOTICE '55: skipped %.% (unexpected policy role set)', t.schemaname, t.tablename;
+      CONTINUE;
+    END IF;
+
+    -- Drop the admin policy(s) and every candidate, then rebuild.
+    SELECT array_agg(format('DROP POLICY IF EXISTS %I ON %I.%I', u.name, t.schemaname, t.tablename))
+      INTO drop_stmts
+    FROM unnest(admin_names || all_cand_names) AS u(name);
+    FOREACH stmt IN ARRAY drop_stmts LOOP
+      EXECUTE stmt;
+    END LOOP;
+
+    FOR ai IN 1..4 LOOP
+      action := actions[ai];
+      stmt := format('CREATE POLICY %I ON %I.%I FOR %s TO %s',
+        new_names[ai], t.schemaname, t.tablename, action, merged_roles[ai]);
+      IF action IN ('SELECT', 'UPDATE', 'DELETE') AND merged_qual[ai] IS NOT NULL THEN
+        stmt := stmt || format(' USING (%s)', merged_qual[ai]);
+      END IF;
+      IF action IN ('INSERT', 'UPDATE') AND merged_check[ai] IS NOT NULL THEN
+        stmt := stmt || format(' WITH CHECK (%s)', merged_check[ai]);
+      END IF;
+      EXECUTE stmt;
+    END LOOP;
+
+    -- Recreate folded anon,authenticated policies for anon only.
+    IF array_length(narrow_names, 1) IS NOT NULL THEN
+      FOR j IN 1..array_length(narrow_names, 1) LOOP
+        stmt := format('CREATE POLICY %I ON %I.%I FOR %s TO anon',
+          narrow_names[j], t.schemaname, t.tablename,
+          CASE narrow_cmds[j] WHEN '*' THEN 'ALL' WHEN 'r' THEN 'SELECT'
+            WHEN 'a' THEN 'INSERT' WHEN 'w' THEN 'UPDATE' WHEN 'd' THEN 'DELETE' END);
+        IF narrow_quals[j] IS NOT NULL THEN
+          stmt := stmt || format(' USING (%s)', narrow_quals[j]);
+        END IF;
+        IF narrow_checks[j] IS NOT NULL THEN
+          stmt := stmt || format(' WITH CHECK (%s)', narrow_checks[j]);
+        END IF;
+        EXECUTE stmt;
+      END LOOP;
+    END IF;
+  END LOOP;
+END $$;
+
+-- ---------------------------------------------------------------------------
+-- Stage B: duplicate groups without an admin policy.
+-- ---------------------------------------------------------------------------
+
+-- Exact duplicate of the PUBLIC "support_messages owner or staff" policy;
+-- the narrower authenticated copy adds nothing.
+DROP POLICY IF EXISTS "messages own chat read" ON public.support_messages;
+
+-- Two SELECT policies that are plain ORs of each other.
+DROP POLICY IF EXISTS pre_orders_select_own ON public.pre_orders;
+DROP POLICY IF EXISTS pre_orders_select_staff ON public.pre_orders;
+DROP POLICY IF EXISTS pre_orders_select_own_or_staff ON public.pre_orders;
+CREATE POLICY pre_orders_select_own_or_staff ON public.pre_orders
+  FOR SELECT TO authenticated
+  USING (user_id = (select auth.uid()) OR private.is_staff());
 
 -- ############################################################################
 -- ## DONE — পুরো ডেটাবেস তৈরি (ডেটা মোছা হয়নি) ✅

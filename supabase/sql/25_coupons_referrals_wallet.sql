@@ -1117,15 +1117,15 @@ alter table public.wallet_transactions enable row level security;
 -- A customer sees only their own rows; the service role (admin API) bypasses.
 drop policy if exists coupon_redemptions_own on public.coupon_redemptions;
 create policy coupon_redemptions_own on public.coupon_redemptions
-  for select using (auth.uid() = user_id);
+  for select using ((select auth.uid()) = user_id);
 
 drop policy if exists coupon_audiences_own on public.coupon_audiences;
 create policy coupon_audiences_own on public.coupon_audiences
-  for select using (auth.uid() = user_id);
+  for select using ((select auth.uid()) = user_id);
 
 drop policy if exists wallet_transactions_own on public.wallet_transactions;
 create policy wallet_transactions_own on public.wallet_transactions
-  for select using (auth.uid() = user_id);
+  for select using ((select auth.uid()) = user_id);
 
 -- ============================================================================
 -- VERIFY (run in the SQL editor afterwards; every line should answer true)

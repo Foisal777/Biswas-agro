@@ -168,7 +168,7 @@ security definer
 set search_path = public
 as $$
 declare
-  v_uid    uuid := auth.uid();
+  v_uid    uuid := (select auth.uid());
   v_role   text;
   v_name   text;
   v_chat   public.support_chats;
@@ -236,7 +236,7 @@ security definer
 set search_path = public
 as $$
 declare
-  v_uid  uuid := auth.uid();
+  v_uid  uuid := (select auth.uid());
   v_role text;
   v_chat public.support_chats;
 begin
@@ -357,10 +357,10 @@ alter table public.support_messages enable row level security;
 drop policy if exists "support_chats owner or staff" on public.support_chats;
 create policy "support_chats owner or staff" on public.support_chats
   for select using (
-    user_id = auth.uid()
+    user_id = (select auth.uid())
     or exists (
       select 1 from public.profiles p
-       where p.id = auth.uid() and p.role in ('staff', 'manager', 'admin')
+       where p.id = (select auth.uid()) and p.role in ('staff', 'manager', 'admin')
     )
   );
 
@@ -371,10 +371,10 @@ create policy "support_messages owner or staff" on public.support_messages
       select 1 from public.support_chats c
        where c.id = support_messages.chat_id
          and (
-           c.user_id = auth.uid()
+           c.user_id = (select auth.uid())
            or exists (
              select 1 from public.profiles p
-              where p.id = auth.uid() and p.role in ('staff', 'manager', 'admin')
+              where p.id = (select auth.uid()) and p.role in ('staff', 'manager', 'admin')
            )
          )
     )

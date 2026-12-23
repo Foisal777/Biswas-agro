@@ -143,6 +143,8 @@ const CHAIN_FILES = [
   "51_custom_roles.sql",
   "52_security_advisor_fixes.sql",
   "53_move_role_helpers_to_private_schema.sql",
+  "54_wrap_auth_calls_in_policies.sql",
+  "55_consolidate_permissive_policies.sql",
 ];
 
 export { CHAIN_FILES };

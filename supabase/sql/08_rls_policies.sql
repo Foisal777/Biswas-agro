@@ -33,7 +33,7 @@ set search_path = public, pg_temp
 as $$
   select exists (
     select 1 from public.sellers s
-     where s.id = p_seller and s.user_id = auth.uid()
+     where s.id = p_seller and s.user_id = (select auth.uid())
   );
 $$;
 
@@ -176,13 +176,13 @@ create policy "public read published reviews" on public.reviews
 
 drop policy if exists "customers write own reviews" on public.reviews;
 create policy "customers write own reviews" on public.reviews
-  for insert to authenticated with check (user_id = auth.uid());
+  for insert to authenticated with check (user_id = (select auth.uid()));
 
 drop policy if exists "customers edit own reviews" on public.reviews;
 create policy "customers edit own reviews" on public.reviews
   for update to authenticated
-  using (user_id = auth.uid())
-  with check (user_id = auth.uid());
+  using (user_id = (select auth.uid()))
+  with check (user_id = (select auth.uid()));
 
 drop policy if exists "public read review photos" on public.review_photos;
 create policy "public read review photos" on public.review_photos
@@ -193,30 +193,30 @@ create policy "public read review photos" on public.review_photos
 drop policy if exists "customers add own review photos" on public.review_photos;
 create policy "customers add own review photos" on public.review_photos
   for insert to authenticated with check (
-    exists (select 1 from public.reviews r where r.id = review_id and r.user_id = auth.uid())
+    exists (select 1 from public.reviews r where r.id = review_id and r.user_id = (select auth.uid()))
   );
 
 drop policy if exists "customers read own complaints" on public.complaints;
 create policy "customers read own complaints" on public.complaints
-  for select to authenticated using (user_id = auth.uid());
+  for select to authenticated using (user_id = (select auth.uid()));
 
 drop policy if exists "customers file complaints" on public.complaints;
 create policy "customers file complaints" on public.complaints
-  for insert to authenticated with check (user_id = auth.uid());
+  for insert to authenticated with check (user_id = (select auth.uid()));
 
 drop policy if exists "customers read own complaint messages" on public.complaint_messages;
 create policy "customers read own complaint messages" on public.complaint_messages
   for select to authenticated using (
     not is_internal
-    and exists (select 1 from public.complaints c where c.id = complaint_id and c.user_id = auth.uid())
+    and exists (select 1 from public.complaints c where c.id = complaint_id and c.user_id = (select auth.uid()))
   );
 
 drop policy if exists "customers reply to own complaints" on public.complaint_messages;
 create policy "customers reply to own complaints" on public.complaint_messages
   for insert to authenticated with check (
-    author_id = auth.uid()
+    author_id = (select auth.uid())
     and not is_internal
-    and exists (select 1 from public.complaints c where c.id = complaint_id and c.user_id = auth.uid())
+    and exists (select 1 from public.complaints c where c.id = complaint_id and c.user_id = (select auth.uid()))
   );
 
 -- ---------------------------------------------------------------------------
@@ -224,78 +224,78 @@ create policy "customers reply to own complaints" on public.complaint_messages
 -- ---------------------------------------------------------------------------
 drop policy if exists "read own profile" on public.profiles;
 create policy "read own profile" on public.profiles
-  for select to authenticated using (id = auth.uid());
+  for select to authenticated using (id = (select auth.uid()));
 
 drop policy if exists "update own profile" on public.profiles;
 create policy "update own profile" on public.profiles
   for update to authenticated
-  using (id = auth.uid())
-  with check (id = auth.uid());
+  using (id = (select auth.uid()))
+  with check (id = (select auth.uid()));
 
 drop policy if exists "own addresses" on public.addresses;
 drop policy if exists "read own addresses" on public.addresses;
 create policy "read own addresses" on public.addresses
-  for select to authenticated using (user_id = auth.uid());
+  for select to authenticated using (user_id = (select auth.uid()));
 
 drop policy if exists "insert own addresses" on public.addresses;
 create policy "insert own addresses" on public.addresses
-  for insert to authenticated with check (user_id = auth.uid());
+  for insert to authenticated with check (user_id = (select auth.uid()));
 
 drop policy if exists "update own addresses" on public.addresses;
 create policy "update own addresses" on public.addresses
-  for update to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
+  for update to authenticated using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
 
 drop policy if exists "delete own addresses" on public.addresses;
 create policy "delete own addresses" on public.addresses
-  for delete to authenticated using (user_id = auth.uid());
+  for delete to authenticated using (user_id = (select auth.uid()));
 
 drop policy if exists "own cart" on public.cart_items;
 create policy "own cart" on public.cart_items
-  for all to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
+  for all to authenticated using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
 
 drop policy if exists "own wishlist" on public.wishlist;
 create policy "own wishlist" on public.wishlist
-  for all to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
+  for all to authenticated using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
 
 drop policy if exists "own recently viewed" on public.recently_viewed;
 create policy "own recently viewed" on public.recently_viewed
-  for all to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
+  for all to authenticated using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
 
 drop policy if exists "own custom combos" on public.custom_combos;
 create policy "own custom combos" on public.custom_combos
-  for all to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
+  for all to authenticated using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
 
 drop policy if exists "read own notifications" on public.notifications;
 create policy "read own notifications" on public.notifications
-  for select to authenticated using (user_id = auth.uid());
+  for select to authenticated using (user_id = (select auth.uid()));
 
 drop policy if exists "mark own notifications read" on public.notifications;
 create policy "mark own notifications read" on public.notifications
-  for update to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
+  for update to authenticated using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
 
 drop policy if exists "own push subscriptions" on public.push_subscriptions;
 create policy "own push subscriptions" on public.push_subscriptions
-  for all to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
+  for all to authenticated using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
 
 drop policy if exists "own fcm tokens" on public.fcm_tokens;
 create policy "own fcm tokens" on public.fcm_tokens
-  for all to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
+  for all to authenticated using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
 
 drop policy if exists "own media assets" on public.media_assets;
 create policy "own media assets" on public.media_assets
-  for select to authenticated using (uploaded_by = auth.uid());
+  for select to authenticated using (uploaded_by = (select auth.uid()));
 
 -- ---------------------------------------------------------------------------
 -- 5. Orders & payments (read-only for the owner; writes go through RPC/server)
 -- ---------------------------------------------------------------------------
 drop policy if exists "read own orders" on public.orders;
 create policy "read own orders" on public.orders
-  for select to authenticated using (user_id = auth.uid());
+  for select to authenticated using (user_id = (select auth.uid()));
 
 drop policy if exists "read own order items" on public.order_items;
 create policy "read own order items" on public.order_items
   for select to authenticated using (
-    exists (select 1 from public.orders o where o.id = order_id and o.user_id = auth.uid())
+    exists (select 1 from public.orders o where o.id = order_id and o.user_id = (select auth.uid()))
     or private.is_my_seller(seller_id)
   );
 
@@ -303,37 +303,37 @@ drop policy if exists "read own sub orders" on public.sub_orders;
 create policy "read own sub orders" on public.sub_orders
   for select to authenticated using (
     private.is_my_seller(seller_id)
-    or exists (select 1 from public.orders o where o.id = order_id and o.user_id = auth.uid())
+    or exists (select 1 from public.orders o where o.id = order_id and o.user_id = (select auth.uid()))
   );
 
 drop policy if exists "read own parcels" on public.parcels;
 create policy "read own parcels" on public.parcels
   for select to authenticated using (
-    exists (select 1 from public.orders o where o.id = order_id and o.user_id = auth.uid())
+    exists (select 1 from public.orders o where o.id = order_id and o.user_id = (select auth.uid()))
   );
 
 drop policy if exists "read own subscriptions" on public.subscriptions;
 create policy "read own subscriptions" on public.subscriptions
-  for select to authenticated using (user_id = auth.uid());
+  for select to authenticated using (user_id = (select auth.uid()));
 
 drop policy if exists "read own premium subscriptions" on public.user_subscriptions;
 create policy "read own premium subscriptions" on public.user_subscriptions
-  for select to authenticated using (user_id = auth.uid());
+  for select to authenticated using (user_id = (select auth.uid()));
 
 drop policy if exists "read own access codes" on public.access_codes;
 create policy "read own access codes" on public.access_codes
-  for select to authenticated using (user_id = auth.uid());
+  for select to authenticated using (user_id = (select auth.uid()));
 
 drop policy if exists "own premium devices" on public.premium_devices;
 create policy "own premium devices" on public.premium_devices
-  for all to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
+  for all to authenticated using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
 
 -- ---------------------------------------------------------------------------
 -- 6. Sellers (own rows only — visitors use the public_sellers view)
 -- ---------------------------------------------------------------------------
 drop policy if exists "read own seller row" on public.sellers;
 create policy "read own seller row" on public.sellers
-  for select to authenticated using (user_id = auth.uid());
+  for select to authenticated using (user_id = (select auth.uid()));
 
 -- Sellers only see cameras that belong to their own farm. Visitors never read
 -- this table at all (they use the public_cameras view in file 10).
@@ -342,7 +342,7 @@ create policy "seller reads cameras of own farm" on public.cameras
   for select to authenticated using (
     exists (
       select 1 from public.sellers s
-       where s.user_id = auth.uid() and s.farm_id = cameras.farm_id
+       where s.user_id = (select auth.uid()) and s.farm_id = cameras.farm_id
     )
   );
 
@@ -373,11 +373,11 @@ create policy "seller reads own warnings" on public.seller_warnings
 
 drop policy if exists "read own camera requests" on public.camera_requests;
 create policy "read own camera requests" on public.camera_requests
-  for select to authenticated using (user_id = auth.uid() or private.is_my_seller(seller_id));
+  for select to authenticated using (user_id = (select auth.uid()) or private.is_my_seller(seller_id));
 
 drop policy if exists "create own camera requests" on public.camera_requests;
 create policy "create own camera requests" on public.camera_requests
-  for insert to authenticated with check (user_id = auth.uid() or private.is_my_seller(seller_id));
+  for insert to authenticated with check (user_id = (select auth.uid()) or private.is_my_seller(seller_id));
 
 -- ---------------------------------------------------------------------------
 -- 7. Website contact forms (write-only for visitors, read for admins)
