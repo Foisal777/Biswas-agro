@@ -487,3 +487,124 @@ export function faqLd(items: { q: string; a: string }[]) {
     })),
   };
 }
+
+/* ------------------------------------------------- Product rating/review ---- */
+
+/**
+ * Category value for Product JSON-LD (Merchant listings).
+ *
+ * Google reads `category` against its own product taxonomy and flags
+ * non-English free text — e.g. a Bengali category name such as
+ * "তাজা শাকসবজি" — as `Invalid value in field "category"`, even after a
+ * "validate fix" request. The English `name_en` is plain-text (custom
+ * product type) and is what Google accepts. Omit the field entirely when
+ * there is no English name; never fall back to the Bengali name and never
+ * invent a Google taxonomy code for a category we do not map.
+ */
+export function productCategoryLd(category: { name_en?: string | null } | null | undefined): string | undefined {
+  const en = category?.name_en?.trim();
+  return en ? en : undefined;
+}
+
+/**
+ * Description for Product JSON-LD. Google's Merchant listings requires a
+ * description; an admin product without one used to emit none at all.
+ * The fallback only names the product and the store (facts already shown
+ * in the page metadata) — it invents no claims about the product.
+ */
+export function productDescriptionLd(
+  description: string | null | undefined,
+  nameBn: string,
+  nameEn?: string | null
+): string {
+  const trimmed = description?.trim();
+  if (trimmed) return trimmed;
+  return `${nameBn}${nameEn ? ` (${nameEn})` : ""} — ${site.nameBn} (${site.nameEn}) থেকে সরাসরি তাজা পণ্য। সারা বাংলাদেশে ডেলিভারি।`;
+}
+
+export type ProductReviewLdInput = {
+  rating: number;
+  comment?: string | null;
+  authorName?: string | null;
+  datePublished?: string | null;
+  isVerifiedPurchase?: boolean;
+};
+
+function validRating(value: number): boolean {
+  return Number.isFinite(value) && value >= 1 && value <= 5;
+}
+
+function reviewLd(review: ProductReviewLdInput) {
+  const date = review.datePublished ? new Date(review.datePublished) : null;
+  return {
+    "@type": "Review",
+    reviewRating: {
+      "@type": "Rating",
+      ratingValue: review.rating,
+      bestRating: 5,
+      worstRating: 1,
+    },
+    author: {
+      "@type": "Person",
+      name: review.authorName?.trim() || "Verified customer",
+    },
+    ...(date && !Number.isNaN(date.getTime()) ? { datePublished: date.toISOString().slice(0, 10) } : {}),
+    ...(review.comment?.trim() ? { reviewBody: review.comment.trim() } : {}),
+    ...(review.isVerifiedPurchase
+      ? { publisher: { "@type": "Organization", name: site.nameBn } }
+      : {}),
+  };
+}
+
+/**
+ * `aggregateRating` + `review` for a Product, built ONLY from real
+ * published reviews.
+ *
+ * Search Console's Product snippets report flags both fields as missing
+ * (non-critical) on pages that emit neither. They must NOT be fabricated:
+ * Google's structured-data policy forbids invented ratings/review counts,
+ * and this catalogue still carries seeded demo rollups (rating 4.x,
+ * review_count 20–49) on products that have zero review rows behind them,
+ * while admin-added products start at 0/0. Emitting `aggregateRating` from
+ * the denormalised rollup alone therefore produced phantom star ratings
+ * with no `review` behind them.
+ *
+ * Rules:
+ *  • No valid published reviews → return {} — emit neither field. The
+ *    non-critical warning then remains until a real customer reviews the
+ *    product, which is the only honest way it clears.
+ *  • Reviews exist → emit BOTH, together. The rollup is used only when it
+ *    covers at least the fetched sample (a stale/low rollup falls back to
+ *    the average of the fetched reviews, so the two fields never disagree).
+ */
+export function productRatingLd(input: {
+  rating: number;
+  reviewCount: number;
+  reviews: ProductReviewLdInput[];
+}): { aggregateRating?: Record<string, unknown>; review?: ReturnType<typeof reviewLd>[] } {
+  const valid = input.reviews.filter((r) => validRating(Number(r.rating)));
+  if (!valid.length) return {};
+
+  const useRollup =
+    validRating(Number(input.rating)) &&
+    Number.isInteger(input.reviewCount) &&
+    input.reviewCount >= valid.length;
+
+  const aggregateRating = useRollup
+    ? {
+        "@type": "AggregateRating",
+        ratingValue: Number(input.rating),
+        reviewCount: input.reviewCount,
+        bestRating: 5,
+        worstRating: 1,
+      }
+    : {
+        "@type": "AggregateRating",
+        ratingValue: Math.round((valid.reduce((sum, r) => sum + Number(r.rating), 0) / valid.length) * 10) / 10,
+        reviewCount: valid.length,
+        bestRating: 5,
+        worstRating: 1,
+      };
+
+  return { aggregateRating, review: valid.slice(0, 5).map(reviewLd) };
+}
