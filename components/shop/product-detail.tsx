@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { lazy, Suspense, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import {
   CalendarDays,
   Check,
@@ -35,14 +35,12 @@ export function ProductDetail({
   product,
   categoryName,
   initialSaved = false,
-  initialOpenPreorder = false,
   initialCustomer,
   paymentMethods,
 }: {
   product: Product;
   categoryName: string;
   initialSaved?: boolean;
-  initialOpenPreorder?: boolean;
   initialCustomer?: PreOrderCustomerDefaults;
   paymentMethods?: PublicPaymentMethod[];
 }) {
@@ -55,7 +53,15 @@ export function ProductDetail({
   const [active, setActive] = useState(0);
   const [qty, setQty] = useState(1);
   const [tab, setTab] = useState<"desc" | "source" | "delivery">("desc");
-  const [preorderOpen, setPreorderOpen] = useState(initialOpenPreorder);
+  const [preorderOpen, setPreorderOpen] = useState(false);
+
+  /* Pre-order deep links use the `#preorder` fragment, not `?preorder=1`:
+     a query-param variant is a separate crawlable duplicate of this page
+     (Google evaluated `/products/<slug>?preorder=1` as its own Product
+     snippets item), while a fragment never reaches the server. */
+  useEffect(() => {
+    if (window.location.hash === "#preorder") setPreorderOpen(true);
+  }, []);
 
   const off = discountPercent(product.price, product.compare_price);
   const soldOut = product.stock <= 0;

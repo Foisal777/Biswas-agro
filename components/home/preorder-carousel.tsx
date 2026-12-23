@@ -197,7 +197,7 @@ export function PreOrderCarousel({
             </span>
           </div>
           <div className="mt-auto">
-            <Link href={`/products/${p.slug}?preorder=1`} className="btn-card-buy relative z-[2] mt-2.5 w-full">
+            <Link href={`/products/${p.slug}#preorder`} className="btn-card-buy relative z-[2] mt-2.5 w-full">
               <CalendarClock className="h-3.5 w-3.5 shrink-0" aria-hidden />
               <span>{t("প্রি-অর্ডার করুন", "Pre-Order")}</span>
             </Link>

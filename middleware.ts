@@ -228,6 +228,20 @@ export async function middleware(req: NextRequest) {
     return NextResponse.redirect(new URL(`https://bishwasagro.com${pathname}${search}`), 308);
   }
 
+  // ── 0a2. legacy `?preorder=1` product URLs → the clean canonical URL.
+  // Cards linked there to auto-open the pre-order modal; the query variant
+  // is a separate crawlable duplicate, and Google evaluated
+  // `/products/<slug>?preorder=1` as its own Product snippets page.
+  // New links use the `#preorder` fragment instead (never sent to the
+  // server); this 308 retires links already indexed or shared.
+  if (
+    (req.method === "GET" || req.method === "HEAD") &&
+    /^\/products\/[^/]+$/.test(pathname) &&
+    req.nextUrl.searchParams.get("preorder") === "1"
+  ) {
+    return NextResponse.redirect(new URL(pathname, req.url), 308);
+  }
+
   // ── 0b. safety net: if Supabase ever bounces an auth code/token to `/`,
   // forward it to `/auth/callback` instead of stranding it on the homepage.
   if (
