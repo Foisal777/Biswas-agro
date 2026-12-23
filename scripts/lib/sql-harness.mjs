@@ -141,6 +141,8 @@ const CHAIN_FILES = [
   "49_presence_broadcast_returns.sql",
   "50_category_banner.sql",
   "51_custom_roles.sql",
+  "52_security_advisor_fixes.sql",
+  "53_move_role_helpers_to_private_schema.sql",
 ];
 
 export { CHAIN_FILES };

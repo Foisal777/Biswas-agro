@@ -68,20 +68,20 @@ ALTER FUNCTION public.role_permission_defaults() SET search_path = public;
 -- RLS-helper pattern and are expected to remain; Supabase's guidance for
 -- this exact case is to restrict EXECUTE, which is what this does.
 -- ---------------------------------------------------------------------------
-REVOKE EXECUTE ON FUNCTION public.has_role(text[]) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.has_role(text[]) TO authenticated, service_role;
+REVOKE EXECUTE ON FUNCTION private.has_role(text[]) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION private.has_role(text[]) TO authenticated, service_role;
 
-REVOKE EXECUTE ON FUNCTION public.is_admin() FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.is_admin() TO authenticated, service_role;
+REVOKE EXECUTE ON FUNCTION private.is_admin() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION private.is_admin() TO authenticated, service_role;
 
-REVOKE EXECUTE ON FUNCTION public.is_my_seller(uuid) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.is_my_seller(uuid) TO authenticated, service_role;
+REVOKE EXECUTE ON FUNCTION private.is_my_seller(uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION private.is_my_seller(uuid) TO authenticated, service_role;
 
-REVOKE EXECUTE ON FUNCTION public.is_seller() FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.is_seller() TO authenticated, service_role;
+REVOKE EXECUTE ON FUNCTION private.is_seller() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION private.is_seller() TO authenticated, service_role;
 
-REVOKE EXECUTE ON FUNCTION public.is_staff() FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.is_staff() TO authenticated, service_role;
+REVOKE EXECUTE ON FUNCTION private.is_staff() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION private.is_staff() TO authenticated, service_role;
 
 
 -- ---------------------------------------------------------------------------

@@ -740,7 +740,7 @@ create policy "complaint photos read by owner or staff" on storage.objects
   using (
     bucket_id = 'complaint-photos'
     and (
-      public.is_staff()
+      private.is_staff()
       /* upload route names every object `<user-id>/<timestamp>-<rand>.<ext>`,
          so the first path segment is the owner. Checking BOTH the recorded
          owner and the path means a row uploaded before `owner` was populated

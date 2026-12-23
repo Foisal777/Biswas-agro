@@ -90,7 +90,7 @@ create policy pre_orders_select_staff
   on public.pre_orders
   for select
   to authenticated
-  using (public.is_staff());
+  using (private.is_staff());
 
 revoke all on table public.pre_orders from public, anon, authenticated;
 grant select on table public.pre_orders to authenticated;

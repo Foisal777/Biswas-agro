@@ -59,7 +59,7 @@ alter table public.seller_applications enable row level security;
 drop policy if exists "seller_applications_own_read" on public.seller_applications;
 create policy "seller_applications_own_read" on public.seller_applications
   for select to authenticated
-  using (user_id = auth.uid() or public.is_admin());
+  using (user_id = auth.uid() or private.is_admin());
 
 drop policy if exists "seller_applications_own_insert" on public.seller_applications;
 create policy "seller_applications_own_insert" on public.seller_applications
@@ -69,8 +69,8 @@ create policy "seller_applications_own_insert" on public.seller_applications
 drop policy if exists "seller_applications_admin_all" on public.seller_applications;
 create policy "seller_applications_admin_all" on public.seller_applications
   for all to authenticated
-  using (public.is_admin())
-  with check (public.is_admin());
+  using (private.is_admin())
+  with check (private.is_admin());
 
 -- 3. Enable Realtime on notifications (idempotent)
 do $$

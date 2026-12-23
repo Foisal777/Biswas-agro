@@ -6,7 +6,7 @@
 --   Supabase Storage buckets exist with proper public flags, size limits, and
 --   MIME types, and sets up idempotent RLS policies on storage.objects:
 --     • Public read for public buckets (logos, product-images, farm-images, etc.)
---     • Admin full manage via public.is_admin()
+--     • Admin full manage via private.is_admin()
 --     • Sellers can upload/update/delete in product-images/{seller_id}/... and
 --       farm-images/{seller_id}/...
 --     • Users can upload/update/delete their own avatars, review-photos and
@@ -55,8 +55,8 @@ create policy "public image read" on storage.objects
 drop policy if exists "admin manage all storage" on storage.objects;
 create policy "admin manage all storage" on storage.objects
   for all to authenticated
-  using (public.is_admin())
-  with check (public.is_admin());
+  using (private.is_admin())
+  with check (private.is_admin());
 
 -- Users manage their own avatars, review-photos, complaint-photos
 drop policy if exists "users upload own public images" on storage.objects;

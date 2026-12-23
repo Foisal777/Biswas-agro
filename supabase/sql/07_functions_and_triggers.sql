@@ -30,8 +30,19 @@
 -- ---------------------------------------------------------------------------
 -- Role helpers. SECURITY DEFINER so they can read profiles without recursively
 -- triggering the profiles RLS policy.
+--
+-- They live in the `private` schema, NOT `public`: PostgREST only exposes
+-- `public`, so a SECURITY DEFINER helper in public is callable by any
+-- signed-in user via /rest/v1/rpc (Supabase Security Advisor lint 0029).
+-- RLS policies and triggers call them as private.* — the schema is still
+-- reachable from SQL, just not from the Data API. USAGE + EXECUTE go to
+-- authenticated / service_role, the roles that evaluate policies. (Migration
+-- 53 performs the same move on databases built before this change.)
 -- ---------------------------------------------------------------------------
-create or replace function public.has_role(p_roles text[])
+create schema if not exists private;
+grant usage on schema private to authenticated, service_role;
+
+create or replace function private.has_role(p_roles text[])
 returns boolean
 language sql
 stable
@@ -46,27 +57,27 @@ as $$
   );
 $$;
 
-create or replace function public.is_admin()
+create or replace function private.is_admin()
 returns boolean
 language sql
 stable
 security definer
 set search_path = public, pg_temp
 as $$
-  select public.has_role(array['admin']);
+  select private.has_role(array['admin']);
 $$;
 
-create or replace function public.is_staff()
+create or replace function private.is_staff()
 returns boolean
 language sql
 stable
 security definer
 set search_path = public, pg_temp
 as $$
-  select public.has_role(array['admin', 'manager', 'staff']);
+  select private.has_role(array['admin', 'manager', 'staff']);
 $$;
 
-create or replace function public.is_seller()
+create or replace function private.is_seller()
 returns boolean
 language sql
 stable
@@ -77,8 +88,13 @@ as $$
     select 1 from public.sellers s
      where s.user_id = auth.uid()
        and s.status = 'approved'
-  ) or public.has_role(array['seller']);
+  ) or private.has_role(array['seller']);
 $$;
+
+grant execute on function private.has_role(text[]) to authenticated, service_role;
+grant execute on function private.is_admin() to authenticated, service_role;
+grant execute on function private.is_staff() to authenticated, service_role;
+grant execute on function private.is_seller() to authenticated, service_role;
 
 -- ---------------------------------------------------------------------------
 -- Signup: mirror auth.users into profiles. NEVER raises — a broken profile
@@ -130,7 +146,7 @@ security definer
 set search_path = public, pg_temp
 as $$
 begin
-  if auth.uid() is not null and not public.is_admin() then
+  if auth.uid() is not null and not private.is_admin() then
     if new.role is distinct from old.role
        or new.is_seller is distinct from old.is_seller
        or new.premium_until is distinct from old.premium_until

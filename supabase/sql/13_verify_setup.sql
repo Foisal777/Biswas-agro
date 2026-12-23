@@ -37,13 +37,17 @@ with expected_tables(name) as (
     ('hero_slides'),('homepage_sections'),('banners'),('menus'),('menu_items'),
     ('blog_posts'),('faq_items')
 ),
-expected_functions(name) as (
+expected_functions(name, schema) as (
   values
-    ('is_admin'),('is_staff'),('is_seller'),('has_role'),('handle_new_user'),
-    ('guard_profile_role'),('set_updated_at'),('place_order'),
-    ('recalc_product_rating'),('log_audit'),('login_help'),('gen_order_no'),
-    ('set_complaint_ticket'),('sync_product_images'),
-    ('is_my_seller')
+    -- Role helpers live in `private` (migration 53 / 07) so PostgREST does
+    -- not expose them; everything else is public.
+    ('is_admin', 'private'),('is_staff', 'private'),('is_seller', 'private'),
+    ('has_role', 'private'),('is_my_seller', 'private'),
+    ('handle_new_user', 'public'),
+    ('guard_profile_role', 'public'),('set_updated_at', 'public'),('place_order', 'public'),
+    ('recalc_product_rating', 'public'),('log_audit', 'public'),('login_help', 'public'),
+    ('gen_order_no', 'public'),
+    ('set_complaint_ticket', 'public'),('sync_product_images', 'public')
 ),
 expected_views(name) as (
   values
@@ -106,12 +110,12 @@ select
   case when exists (
          select 1 from pg_proc pr
           join pg_namespace n on n.oid = pr.pronamespace
-         where n.nspname = 'public' and pr.proname = e.name
+         where n.nspname = e.schema and pr.proname = e.name
        ) then 'PASS' else 'FAIL' end,
   case when exists (
          select 1 from pg_proc pr
           join pg_namespace n on n.oid = pr.pronamespace
-         where n.nspname = 'public' and pr.proname = e.name
+         where n.nspname = e.schema and pr.proname = e.name
        ) then 'exists' else 'নেই — 07_functions_and_triggers.sql চালান' end
 from expected_functions e
 

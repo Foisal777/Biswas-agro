@@ -22,8 +22,9 @@
 -- ============================================================================
 
 -- Helper: avoids a recursive policy lookup when a products policy needs to know
--- whether the current user owns the seller row.
-create or replace function public.is_my_seller(p_seller uuid)
+-- whether the current user owns the seller row. Kept in `private` like the
+-- other role helpers (see 07) so it is not exposed via /rest/v1/rpc.
+create or replace function private.is_my_seller(p_seller uuid)
 returns boolean
 language sql
 stable
@@ -35,6 +36,8 @@ as $$
      where s.id = p_seller and s.user_id = auth.uid()
   );
 $$;
+
+grant execute on function private.is_my_seller(uuid) to authenticated, service_role;
 
 -- ---------------------------------------------------------------------------
 -- 1. Enable RLS everywhere (idempotent).
@@ -293,13 +296,13 @@ drop policy if exists "read own order items" on public.order_items;
 create policy "read own order items" on public.order_items
   for select to authenticated using (
     exists (select 1 from public.orders o where o.id = order_id and o.user_id = auth.uid())
-    or public.is_my_seller(seller_id)
+    or private.is_my_seller(seller_id)
   );
 
 drop policy if exists "read own sub orders" on public.sub_orders;
 create policy "read own sub orders" on public.sub_orders
   for select to authenticated using (
-    public.is_my_seller(seller_id)
+    private.is_my_seller(seller_id)
     or exists (select 1 from public.orders o where o.id = order_id and o.user_id = auth.uid())
   );
 
@@ -346,35 +349,35 @@ create policy "seller reads cameras of own farm" on public.cameras
 drop policy if exists "seller manages own products" on public.products;
 drop policy if exists "seller reads own products" on public.products;
 create policy "seller reads own products" on public.products
-  for select to authenticated using (public.is_my_seller(seller_id));
+  for select to authenticated using (private.is_my_seller(seller_id));
 
 drop policy if exists "seller inserts own products" on public.products;
 create policy "seller inserts own products" on public.products
-  for insert to authenticated with check (public.is_my_seller(seller_id));
+  for insert to authenticated with check (private.is_my_seller(seller_id));
 
 drop policy if exists "seller updates own products" on public.products;
 create policy "seller updates own products" on public.products
-  for update to authenticated using (public.is_my_seller(seller_id)) with check (public.is_my_seller(seller_id));
+  for update to authenticated using (private.is_my_seller(seller_id)) with check (private.is_my_seller(seller_id));
 
 drop policy if exists "seller deletes own products" on public.products;
 create policy "seller deletes own products" on public.products
-  for delete to authenticated using (public.is_my_seller(seller_id));
+  for delete to authenticated using (private.is_my_seller(seller_id));
 
 drop policy if exists "seller reads own payouts" on public.seller_payouts;
 create policy "seller reads own payouts" on public.seller_payouts
-  for select to authenticated using (public.is_my_seller(seller_id));
+  for select to authenticated using (private.is_my_seller(seller_id));
 
 drop policy if exists "seller reads own warnings" on public.seller_warnings;
 create policy "seller reads own warnings" on public.seller_warnings
-  for select to authenticated using (public.is_my_seller(seller_id));
+  for select to authenticated using (private.is_my_seller(seller_id));
 
 drop policy if exists "read own camera requests" on public.camera_requests;
 create policy "read own camera requests" on public.camera_requests
-  for select to authenticated using (user_id = auth.uid() or public.is_my_seller(seller_id));
+  for select to authenticated using (user_id = auth.uid() or private.is_my_seller(seller_id));
 
 drop policy if exists "create own camera requests" on public.camera_requests;
 create policy "create own camera requests" on public.camera_requests
-  for insert to authenticated with check (user_id = auth.uid() or public.is_my_seller(seller_id));
+  for insert to authenticated with check (user_id = auth.uid() or private.is_my_seller(seller_id));
 
 -- ---------------------------------------------------------------------------
 -- 7. Website contact forms (write-only for visitors, read for admins)
@@ -411,7 +414,7 @@ begin
     execute format('drop policy if exists "admin full access" on public.%I', t);
     execute format(
       'create policy "admin full access" on public.%I for all to authenticated
-         using (public.is_admin()) with check (public.is_admin())', t);
+         using (private.is_admin()) with check (private.is_admin())', t);
   end loop;
 end $$;
 

@@ -32,8 +32,8 @@ create policy "payment_methods_public_read" on public.payment_methods
 drop policy if exists "payment_methods_admin_all" on public.payment_methods;
 create policy "payment_methods_admin_all" on public.payment_methods
   for all to authenticated
-  using (public.is_admin())
-  with check (public.is_admin());
+  using (private.is_admin())
+  with check (private.is_admin());
 
 -- Enable Realtime on payment_methods (admin UI subscribes to live changes).
 do $$
