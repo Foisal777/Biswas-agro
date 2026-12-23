@@ -37,6 +37,7 @@ export function StaticProductCard({ product }: { product: CardProduct }) {
             alt={product.name_bn}
             fill
             quality={70}
+            loading="lazy"
             fetchPriority="low"
             decoding="async"
             sizes="(max-width: 640px) 46vw, (max-width: 1024px) 31vw, 24vw"

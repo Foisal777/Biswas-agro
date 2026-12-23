@@ -170,8 +170,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       {/* Self-hosted webfonts (app/fonts.css -> @fontsource/hind-siliguri) —
           zero external font round-trips. */}
         <link rel="preconnect" href={HERO_CDN_ORIGIN} />
-        <link rel="icon" href="/icons/favicon-32.png" type="image/png" sizes="32x32" />
-        <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" sizes="180x180" />
+        {/* Favicon + apple-touch-icon come from the Metadata API `icons` above.
+            Manual copies here emitted duplicate links — the browser fetched
+            favicon-32.png three times on load. */}
         <meta name="mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-title" content={site.nameBn} />

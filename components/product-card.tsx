@@ -72,6 +72,7 @@ export function ProductCard({ product, priority = false }: { product: CardProduc
             quality={70}
             sizes="(max-width: 640px) 46vw, (max-width: 1024px) 31vw, 24vw"
             priority={priority}
+            loading={priority ? undefined : "lazy"}
             className="pc-img"
           />
         ) : (

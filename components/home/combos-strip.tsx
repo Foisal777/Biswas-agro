@@ -63,7 +63,9 @@ export function CombosStrip({ combos }: { combos: Combo[] }) {
                       src={combo.image}
                       alt={combo.name_bn}
                       fill
-                      sizes="(max-width: 1280px) 100vw, 240px"
+                      loading="lazy"
+                      fetchPriority="low"
+                      sizes="(max-width: 767px) 100vw, (max-width: 1279px) 50vw, 240px"
                       className="object-contain"
                     />
                   ) : null}

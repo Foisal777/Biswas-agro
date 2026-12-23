@@ -1,8 +1,26 @@
 "use client";
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import Image from "next/image";
 import { Banknote, Landmark, ShieldCheck, Wallet, X } from "lucide-react";
 import { useLocale } from "@/lib/locale";
+
+/**
+ * Supabase Storage URLs are proxied through `/_next/image` (see the branch in
+ * FooterPaymentTile) instead of loading straight from `*.supabase.co`:
+ * every direct hit there sets a Cloudflare `__cf_bm` cookie, which keeps
+ * the browser re-sending cookies on image requests and tanks Pingdom's
+ * "Use cookie-free domains" score. The optimiser already allows this host.
+ */
+function isSupabaseStorageUrl(url: string | null | undefined): boolean {
+  if (!url) return false;
+  try {
+    const u = new URL(url);
+    return u.hostname.endsWith(".supabase.co") && u.pathname.startsWith("/storage/v1/object/public/");
+  } catch {
+    return false;
+  }
+}
 
 /* ==========================================================================
    <FooterPayments /> — the payment row at the bottom of the footer
@@ -101,7 +119,23 @@ function MethodTile({
         <span className="line-clamp-2 break-words">{name}</span>
       </span>
 
-      {showLogo ? (
+      {showLogo && isSupabaseStorageUrl(method.logo_url) ? (
+        /* Supabase Storage: proxy through the image optimiser so the browser
+           never talks to *.supabase.co directly (no __cf_bm cookie). */
+        <Image
+          ref={img}
+          src={method.logo_url!}
+          alt=""
+          width={96}
+          height={48}
+          sizes="48px"
+          loading="lazy"
+          onError={() => setFailed(true)}
+          /* Covers the name once it arrives; absolute, so it can never change
+             the tile's size. Contained with the mock-up's 6/8px breathing room. */
+          className="absolute inset-0 h-full w-full bg-white object-contain p-1.5"
+        />
+      ) : showLogo ? (
         // eslint-disable-next-line @next/next/no-img-element -- any admin-pasted host; <img> never throws
         <img
           ref={img}

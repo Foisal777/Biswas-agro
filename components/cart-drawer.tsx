@@ -107,7 +107,7 @@ export function CartDrawer({ open, onClose }: { open: boolean; onClose: () => vo
                     className="relative h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-neu-sunken"
                   >
                     {line.image ? (
-                      <Image src={line.image} alt="" fill sizes="64px" className="object-cover" />
+                      <Image src={line.image} alt="" fill loading="lazy" sizes="64px" className="object-cover" />
                     ) : (
                       <span className="grid h-full place-items-center text-neu-accent/70">
                         <Leaf className="h-5 w-5" strokeWidth={1.75} aria-hidden />

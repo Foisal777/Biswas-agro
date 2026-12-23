@@ -130,6 +130,8 @@ export function PreOrderCarousel({
               alt={t(p.name_bn, p.name_en)}
               fill
               quality={70}
+              loading="lazy"
+              fetchPriority="low"
               decoding="async"
               sizes="(max-width: 1024px) 46vw, (max-width: 1280px) 31vw, 24vw"
               className="pc-img"

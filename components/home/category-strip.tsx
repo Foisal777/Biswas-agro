@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
 import { CategoryIcon } from "@/components/icons/category-icon";
@@ -49,10 +50,23 @@ function CategoryTile({
         className="group flex w-[92px] flex-col items-center gap-1.5 rounded-2xl border border-white/[0.07] bg-white/[0.04] px-2 py-2.5 text-center transition duration-200 hover:-translate-y-0.5 hover:border-leaf-500/40 hover:bg-white/[0.08] sm:w-[116px] sm:gap-2 sm:px-3 sm:py-3"
       >
         <span className="grid h-11 w-11 place-items-center overflow-hidden rounded-full bg-ink-800 text-lg ring-1 ring-white/10 transition duration-200 group-hover:ring-leaf-500/40 sm:h-12 sm:w-12">
-          {category.image ? (
-            // eslint-disable-next-line @next/next/no-img-element
+          {category.image && unsplashCropUrl(category.image, 96, 96, 60) ? (
+            /* Through the optimiser: same-origin, edge-cached AVIF/WebP instead
+               of a second direct images.unsplash.com connection per thumb. */
+            <Image
+              src={unsplashCropUrl(category.image, 96, 96, 60)!}
+              alt=""
+              width={96}
+              height={96}
+              sizes="48px"
+              loading="lazy"
+              fetchPriority="low"
+              className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+            />
+          ) : category.image ? (
+            // eslint-disable-next-line @next/next/no-img-element -- non-Unsplash admin upload; arbitrary host
             <img
-              src={unsplashCropUrl(category.image, 96, 96, 60) ?? category.image}
+              src={category.image}
               alt=""
               width={48}
               height={48}
