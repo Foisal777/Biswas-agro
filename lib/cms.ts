@@ -1,5 +1,5 @@
 import { db, dbUsable } from "./db";
-import { withReadDeadline } from "./read-deadline";
+import { readWithOutcome } from "./read-deadline";
 import { policies, type Policy } from "./policies";
 
 /* ==========================================================================
@@ -188,13 +188,24 @@ const FAQ_FALLBACK_GROUPS: { title: string; items: { q: string; a: string }[] }[
 export type FaqGroup = { title: string; items: { q: string; a: string }[] };
 
 /** FAQ grouped for the accordion, in the admin-defined order. */
+/* 60 s process-level cache for FAQ groups — only a real database answer is
+   stored. A fallback (deadline fired, breaker open, empty table) is returned
+   without caching, so the next request retries once Supabase is back. FAQ
+   edits go through the admin API, which does not invalidate this map, so an
+   edit can take up to one TTL to appear — the same safety window as the
+   other process caches. */
+const FAQ_TTL_MS = 60_000;
+let faqCache: { groups: FaqGroup[]; at: number } | null = null;
+
 export async function getFaqGroups(): Promise<FaqGroup[]> {
+  if (faqCache && Date.now() - faqCache.at < FAQ_TTL_MS) return faqCache.groups;
+
   /* Abortable, with a real deadline.
      This read used to have no bound at all: measured at 39 s on a stalling
      host, it was THE reason a page whose every other read gave up in 4 s still
      could not be sent. The signal is passed to PostgREST so the socket closes
      when the deadline fires, not eight seconds later. */
-  const rows = await withReadDeadline(
+  const { value: rows, ok } = await readWithOutcome(
     "cms",
     "faq_items",
     async (signal) => {
@@ -210,7 +221,7 @@ export async function getFaqGroups(): Promise<FaqGroup[]> {
     [] as FaqItem[]
   );
 
-  if (!rows.length) return FAQ_FALLBACK_GROUPS;
+  if (!ok || !rows.length) return FAQ_FALLBACK_GROUPS;
 
   const order: string[] = [];
   const grouped = new Map<string, { q: string; a: string }[]>();
@@ -221,7 +232,9 @@ export async function getFaqGroups(): Promise<FaqGroup[]> {
     }
     grouped.get(row.group_bn)!.push({ q: row.question_bn, a: row.answer_bn });
   }
-  return order.map((title) => ({ title, items: grouped.get(title)! }));
+  const groups = order.map((title) => ({ title, items: grouped.get(title)! }));
+  faqCache = { groups, at: Date.now() };
+  return groups;
 }
 
 /* ---------------------------------------------------------------- media --- */

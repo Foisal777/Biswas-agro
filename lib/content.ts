@@ -23,17 +23,20 @@ type CacheEntry<T> = { value: T; at: number };
 const cache = new Map<string, CacheEntry<unknown>>();
 
 /**
- * Memoise one read for 60 s.
+ * Memoise one read for 60 s, but only a real database answer.
  *
  * `cacheable` is what stops a bad minute from becoming a bad hour. Each reader
  * below falls back to built-in content when the database does not answer; if
  * that fallback were memoised like real data, the page would keep serving the
  * built-in hero and the default section order for a full minute AFTER Supabase
  * recovered — the "it is healthy again but the site still looks broken" report.
- * Passing `false` returns the value without caching it, so the next request
- * retries.
+ * A loader returns `cacheable: false` for a fallback, so the next request
+ * retries; a successful read is cached for the full TTL.
  */
-function memo<T>(key: string, loader: () => Promise<T>, cacheable = true): Promise<T> {
+function memo<T>(
+  key: string,
+  loader: () => Promise<{ value: T; cacheable: boolean }>
+): Promise<T> {
   const hit = cache.get(key) as CacheEntry<T> | undefined;
   if (hit && Date.now() - hit.at < TTL_MS) return Promise.resolve(hit.value);
 
@@ -46,7 +49,7 @@ function memo<T>(key: string, loader: () => Promise<T>, cacheable = true): Promi
   const running = inflight.get(key) as Promise<T> | undefined;
   if (running) return running;
 
-  const promise = loader().then((value) => {
+  const promise = loader().then(({ value, cacheable }) => {
     if (cacheable) cache.set(key, { value, at: Date.now() });
     else logCache("fallback not cached", { key });
     return value;
@@ -148,30 +151,25 @@ export type SocialPlacement = "header" | "footer" | "contact";
  */
 export function getSocialLinks(placement: SocialPlacement = "footer"): Promise<SocialLink[]> {
   const fallback = FALLBACK_SOCIALS.filter(byPlacement(placement));
-  return memo(
-    `social:${placement}`,
-    async () => {
-      const { value, ok } = await timed(
-        "social_links",
-        async (signal) => {
-          const { data, error } = await db()
-            .from("social_links")
-            .select("*")
-            .eq("is_active", true)
-            .order("sort_order", { ascending: true })
-            .abortSignal(signal);
-          if (error) throw error;
-          return (data ?? []) as SocialLink[];
-        },
-        [] as SocialLink[]
-      );
-      if (!ok) return fallback;
-      if (!value.length) return fallback;
-      return value.filter(byPlacement(placement));
-    },
+  return memo(`social:${placement}`, async () => {
+    const { value, ok } = await timed(
+      "social_links",
+      async (signal) => {
+        const { data, error } = await db()
+          .from("social_links")
+          .select("*")
+          .eq("is_active", true)
+          .order("sort_order", { ascending: true })
+          .abortSignal(signal);
+        if (error) throw error;
+        return (data ?? []) as SocialLink[];
+      },
+      [] as SocialLink[]
+    );
     /* A fallback is not the owner's content — never memoise it. */
-    false
-  );
+    if (!ok || !value.length) return { value: fallback, cacheable: false };
+    return { value: value.filter(byPlacement(placement)), cacheable: true };
+  });
 }
 
 function byPlacement(placement: SocialPlacement) {
@@ -228,7 +226,7 @@ export function getHeroSlides(): Promise<HeroSlide[]> {
       },
       [] as HeroSlide[]
     );
-    if (!ok || !value.length) return FALLBACK_SLIDES;
+    if (!ok || !value.length) return { value: FALLBACK_SLIDES, cacheable: false };
 
     /* Date windowing is also enforced in RLS; this is the belt to that brace
        because the service role bypasses RLS. */
@@ -236,8 +234,8 @@ export function getHeroSlides(): Promise<HeroSlide[]> {
       (slide) => (!slide.starts_at || slide.starts_at <= now) && (!slide.ends_at || slide.ends_at >= now)
     );
 
-    return live.length ? live : FALLBACK_SLIDES;
-  }, false);
+    return live.length ? { value: live, cacheable: true } : { value: FALLBACK_SLIDES, cacheable: false };
+  });
 }
 
 /* --------------------------------------------------------- homepage layout */
@@ -290,19 +288,15 @@ export function getHomeLayout(): Promise<HomepageSection[]> {
         },
         [] as HomepageSection[]
       );
-      if (!ok || !value.length) return defaultLayout();
+      if (!ok || !value.length) return { value: defaultLayout(), cacheable: false };
 
       /* Rows added later in the admin panel for an unknown key are ignored by
          the renderer, so merging in anything missing keeps the page whole. */
       const present = new Set(value.map((s) => s.key));
       const missing = DEFAULT_LAYOUT.filter((s) => !present.has(s.key)).map(fallbackRow);
 
-      return [...value, ...missing].sort((a, b) => a.sort_order - b.sort_order);
-    },
-    /* A default layout is not the owner's layout — never memoise it, or a
-       one-minute outage would keep the site on default section order after the
-       database came back. */
-    false
+      return { value: [...value, ...missing].sort((a, b) => a.sort_order - b.sort_order), cacheable: true };
+    }
   );
 }
 
