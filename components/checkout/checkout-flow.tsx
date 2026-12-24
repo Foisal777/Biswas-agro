@@ -10,6 +10,7 @@ import {
   Check,
   ChevronRight,
   Clock,
+  Copy,
   MessageCircle,
   Phone,
   Landmark,
@@ -30,7 +31,7 @@ import { useLocale } from "@/lib/locale";
 import { useStoreInfo } from "@/lib/store-info";
 import { useToast } from "@/lib/toast";
 import { money } from "@/lib/format";
-import { divisionNames, districtsOf, upazilasOf, dhakaMetroThanas } from "@/lib/bd-locations";
+import { dhakaMetroThanas, parseUpazilaKey, upazilaGroups, upazilaKey } from "@/lib/bd-locations";
 import type { Address, PublicPaymentMethod } from "@/lib/types";
 import { Logo } from "@/components/icon-logo";
 import { EmptyState, Spinner } from "@/components/ui";
@@ -55,10 +56,18 @@ type Step = 1 | 2;
 
 /** Local icons only — the CSP blocks external assets and a device without an
  *  emoji font would otherwise show tofu where the method's mark should be. */
-function MethodIcon({ code, className = "h-5 w-5" }: { code: string; className?: string }) {
-  if (code === "cod") return <Banknote className={className} />;
-  if (code === "bank" || code === "sslcommerz") return <Landmark className={className} />;
-  return <Wallet className={className} />;
+function MethodIcon({
+  code,
+  className = "h-5 w-5",
+  style,
+}: {
+  code: string;
+  className?: string;
+  style?: React.CSSProperties;
+}) {
+  if (code === "cod") return <Banknote className={className} style={style} />;
+  if (code === "bank" || code === "sslcommerz") return <Landmark className={className} style={style} />;
+  return <Wallet className={className} style={style} />;
 }
 
 /** Only same-origin or Supabase-hosted logos can go through the image
@@ -67,6 +76,19 @@ function MethodIcon({ code, className = "h-5 w-5" }: { code: string; className?:
 function canOptimize(src: string) {
   return src.startsWith("/") || /supabase\./i.test(src);
 }
+
+/** Brand identity per payment method — each card gets its own tint and
+ *  accent so bKash, Nagad, Rocket and COD never look interchangeable. */
+const PAYMENT_BRANDS: Record<string, { tint: string; strong: string }> = {
+  bkash: { tint: "#FCE7F1", strong: "#C40E5A" },
+  nagad: { tint: "#FDE8E3", strong: "#D93A1F" },
+  rocket: { tint: "#F1E6F5", strong: "#7C2D86" },
+  upay: { tint: "#E3EEF9", strong: "#0058A8" },
+  cod: { tint: "#E4F2E8", strong: "#1E7A3C" },
+  bank: { tint: "#EDEFF3", strong: "#374151" },
+  sslcommerz: { tint: "#FFF3DC", strong: "#B07D10" },
+};
+const NEUTRAL_BRAND = { tint: "#F3F4F1", strong: "#6B7866" };
 
 export function CheckoutFlow({
   methods: initialMethods,
@@ -189,11 +211,11 @@ export function CheckoutFlow({
     Array<{ id: string; name: string; reason: string; slug?: string }>
   >([]);
 
-  const districtList = useMemo(() => (form.division ? districtsOf(form.division) : []), [form.division]);
-  const upazilaList = useMemo(
-    () => (form.division && form.district ? upazilasOf(form.division, form.district) : []),
-    [form.division, form.district]
-  );
+  /* One upazila selector, grouped by division › district. The chosen group
+     carries division + district too, so delivery pricing (which is keyed on
+     both) keeps working exactly as before — only the three dropdowns
+     became one. */
+  const upazilaValue = upazilaKey(form.division, form.district, form.upazila);
 
   /* ── money: identical rules to computeDelivery() on the server ───────── */
   const isInsideDhaka = form.division === "ঢাকা" && dhakaMetroThanas.has(form.upazila);
@@ -374,8 +396,6 @@ export function CheckoutFlow({
     const e: Record<string, string> = {};
     if (form.customer_name.trim().length < 2) e.customer_name = "পুরো নাম দিন";
     if (!/^(\+?88)?01[3-9]\d{8}$/.test(form.phone.replace(/[\s-]/g, ""))) e.phone = "সঠিক মোবাইল নম্বর দিন";
-    if (!form.division) e.division = "বিভাগ নির্বাচন করুন";
-    if (!form.district) e.district = "জেলা নির্বাচন করুন";
     if (!form.upazila) e.upazila = "উপজেলা নির্বাচন করুন";
     if (form.address.trim().length < 8) e.address = "সম্পূর্ণ ঠিকানা লিখুন";
     setErrors(e);
@@ -738,55 +758,27 @@ export function CheckoutFlow({
                     <FieldError msg={errors.email} />
                   </label>
 
-                  <label>
-                    <span className="label">{t("বিভাগ", "Division")} *</span>
-                    <select
-                      value={form.division}
-                      onChange={(e) => {
-                        update("division", e.target.value);
-                        update("district", "");
-                        update("upazila", "");
-                      }}
-                      className="input"
-                    >
-                      <option value="">{t("নির্বাচন করুন", "Select")}</option>
-                      {divisionNames.map((d) => (
-                        <option key={d} value={d}>{d}</option>
-                      ))}
-                    </select>
-                    <FieldError msg={errors.division} />
-                  </label>
-
-                  <label>
-                    <span className="label">{t("জেলা", "District")} *</span>
-                    <select
-                      value={form.district}
-                      onChange={(e) => {
-                        update("district", e.target.value);
-                        update("upazila", "");
-                      }}
-                      className="input"
-                      disabled={!form.division}
-                    >
-                      <option value="">{t("নির্বাচন করুন", "Select")}</option>
-                      {districtList.map((d) => (
-                        <option key={d} value={d}>{d}</option>
-                      ))}
-                    </select>
-                    <FieldError msg={errors.district} />
-                  </label>
-
-                  <label>
+                  <label className="sm:col-span-2">
                     <span className="label">{t("উপজেলা", "Upazila")} *</span>
                     <select
-                      value={form.upazila}
-                      onChange={(e) => update("upazila", e.target.value)}
+                      value={upazilaValue}
+                      onChange={(e) => {
+                        const parsed = parseUpazilaKey(e.target.value);
+                        if (!parsed) return;
+                        setForm((f) => ({ ...f, ...parsed }));
+                        setErrors((err) => ({ ...err, division: "", district: "", upazila: "" }));
+                      }}
                       className="input"
-                      disabled={!form.district}
                     >
                       <option value="">{t("নির্বাচন করুন", "Select")}</option>
-                      {upazilaList.map((u) => (
-                        <option key={u} value={u}>{u}</option>
+                      {upazilaGroups.map((g) => (
+                        <optgroup key={`${g.division}-${g.district}`} label={`${g.division} › ${g.district}`}>
+                          {g.upazilas.map((u) => (
+                            <option key={upazilaKey(g.division, g.district, u)} value={upazilaKey(g.division, g.district, u)}>
+                              {u}
+                            </option>
+                          ))}
+                        </optgroup>
                       ))}
                     </select>
                     <FieldError msg={errors.upazila} />
@@ -965,48 +957,94 @@ export function CheckoutFlow({
               <div className="space-y-3 p-5 sm:p-6">
                 {methods.map((m) => {
                   const selected = m.code === payment;
+                  const brand = PAYMENT_BRANDS[m.code.toLowerCase()] ?? NEUTRAL_BRAND;
+                  const number = m.account_number ?? m.bank_name ?? "";
                   return (
-                    <button
+                    <div
                       key={m.code}
-                      type="button"
+                      role="radio"
+                      aria-checked={selected}
+                      tabIndex={0}
                       onClick={() => setPayment(m.code)}
-                      aria-pressed={selected}
-                      className={`flex w-full items-center gap-3.5 rounded-2xl border p-3.5 text-left transition-all ${
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          setPayment(m.code);
+                        }
+                      }}
+                      className="relative flex w-full cursor-pointer items-center gap-3.5 overflow-hidden rounded-2xl border border-neu-line/60 bg-neu-surface p-3.5 text-left transition-all hover:brightness-[1.02]"
+                      style={
                         selected
-                          ? "border-neu-accent/45 bg-neu-accent/[0.07] shadow-neu-accent-sm"
-                          : "border-neu-line/60 bg-neu-surface hover:border-neu-accent/25"
-                      }`}
+                          ? { borderColor: brand.strong, backgroundColor: brand.tint, boxShadow: `0 6px 20px -8px ${brand.strong}66` }
+                          : undefined
+                      }
                     >
+                      {/* brand accent edge */}
                       <span
-                        className={`relative grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-xl text-[20px] ${
-                          selected ? "bg-white" : "neu-raised-xs"
-                        }`}
+                        aria-hidden
+                        className="absolute inset-y-0 left-0 w-1.5"
+                        style={{ backgroundColor: brand.strong }}
+                      />
+                      <span
+                        className="relative grid h-[52px] w-[52px] shrink-0 place-items-center overflow-hidden rounded-xl border border-black/5 text-[20px]"
+                        style={{ backgroundColor: "#FFFFFF" }}
                       >
                         {m.logo_url && canOptimize(m.logo_url) ? (
-                          <Image src={m.logo_url} alt="" fill className="object-contain p-1.5" sizes="48px" />
+                          <Image src={m.logo_url} alt="" fill className="object-contain p-1.5" sizes="52px" />
                         ) : (
-                          <MethodIcon code={m.code} className="h-5 w-5 text-neu-accent-strong" />
+                          <MethodIcon code={m.code} className="h-6 w-6" style={{ color: brand.strong }} />
                         )}
                       </span>
 
                       <span className="min-w-0 flex-1">
-                        <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                          <span className="text-[14px] font-bold text-neu-ink">{isBn ? m.name_bn : m.name_en || m.name_bn}</span>
+                        <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                          <span className="text-[14.5px] font-bold text-neu-ink">{isBn ? m.name_bn : m.name_en || m.name_bn}</span>
                           {m.kind === "cod" ? (
-                            <span className="badge !bg-neu-accent/10 !text-neu-accent-strong">{t("ডেলিভারিতে বুঝবেন", "Pay on delivery")}</span>
+                            <span className="rounded-full px-2 py-0.5 text-[10.5px] font-bold" style={{ backgroundColor: brand.strong, color: "#fff" }}>
+                              {t("ডেলিভারিতে বুঝবেন", "Pay on delivery")}
+                            </span>
+                          ) : null}
+                          {m.requires_trx ? (
+                            <span className="rounded-full border border-neu-line/70 px-2 py-0.5 text-[10.5px] font-medium text-neu-muted">
+                              {t("ট্রান্সাকশন আইডি লাগবে", "TrxID needed")}
+                            </span>
+                          ) : null}
+                          {m.requires_sender ? (
+                            <span className="rounded-full border border-neu-line/70 px-2 py-0.5 text-[10.5px] font-medium text-neu-muted">
+                              {t("সেন্ডার নম্বর লাগবে", "Sender number needed")}
+                            </span>
                           ) : null}
                         </span>
                         {m.kind === "cod" ? (
-                          <span className="mt-0.5 block text-[12px] text-neu-muted">
+                          <span className="mt-1 block text-[12px] leading-relaxed text-neu-muted">
                             {m.instruction_bn ?? t("পণ্য হাতে পেয়ে টাকা দিন।", "Pay when you receive your order.")}
                           </span>
-                        ) : (
-                          <span className="mt-0.5 block truncate font-mono text-[12.5px] text-neu-accent-strong">
-                            {m.account_number ?? m.bank_name ?? "—"}
+                        ) : number ? (
+                          <span className="mt-1 flex items-center gap-1.5">
+                            <span className="min-w-0 truncate font-mono text-[13px] font-semibold" style={{ color: brand.strong }}>
+                              {number}
+                            </span>
+                            <button
+                              type="button"
+                              aria-label={t("নম্বর কপি করুন", "Copy number")}
+                              title={t("নম্বর কপি করুন", "Copy number")}
+                              onClick={async (e) => {
+                                e.stopPropagation();
+                                try {
+                                  await navigator.clipboard.writeText(number);
+                                  toast.success(t("নম্বর কপি হয়েছে", "Number copied"));
+                                } catch {
+                                  toast.error(t("কপি করা গেল না", "Could not copy"));
+                                }
+                              }}
+                              className="grid h-6 w-6 shrink-0 place-items-center rounded-md border border-neu-line/70 text-neu-muted transition hover:bg-white hover:text-neu-ink"
+                            >
+                              <Copy className="h-3.5 w-3.5" />
+                            </button>
                           </span>
-                        )}
+                        ) : null}
                         {m.min_amount > 0 || m.max_amount != null ? (
-                          <span className="mt-0.5 block text-[11px] text-neu-faint">
+                          <span className="mt-1 block text-[11px] text-neu-faint">
                             {m.min_amount > 0 ? t(`ন্যূনতম ${money(m.min_amount, isBn)}`, `Min ${money(m.min_amount, isBn)}`) : null}
                             {m.min_amount > 0 && m.max_amount != null ? " · " : ""}
                             {m.max_amount != null ? t(`সর্বোচ্চ ${money(m.max_amount, isBn)}`, `Max ${money(m.max_amount, isBn)}`) : null}
@@ -1015,13 +1053,16 @@ export function CheckoutFlow({
                       </span>
 
                       <span
-                        className={`grid h-6 w-6 shrink-0 place-items-center rounded-full border-2 transition ${
-                          selected ? "border-neu-accent bg-neu-accent text-white" : "border-neu-line text-transparent"
-                        }`}
+                        className="grid h-6 w-6 shrink-0 place-items-center rounded-full border-2 transition"
+                        style={
+                          selected
+                            ? { borderColor: brand.strong, backgroundColor: brand.strong, color: "#fff" }
+                            : { borderColor: "var(--neu-line, #d8ddd3)", color: "transparent" }
+                        }
                       >
                         <Check className="h-3.5 w-3.5" />
                       </span>
-                    </button>
+                    </div>
                   );
                 })}
 

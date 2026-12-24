@@ -107,6 +107,27 @@ export function divisionOfDistrict(district: string): string | null {
   return null;
 }
 
+/** One district's upazilas, flattened for a single grouped selector. */
+export type UpazilaGroup = { division: string; district: string; upazilas: string[] };
+
+/** Every district, in data order — the checkout shows one upazila dropdown
+ *  grouped by `division › district`, so the customer picks once. */
+export const upazilaGroups: UpazilaGroup[] = Object.entries(divisions).flatMap(
+  ([division, districtMap]) =>
+    Object.entries(districtMap).map(([district, upazilas]) => ({ division, district, upazilas }))
+);
+
+/* An upazila name alone is not unique (শিবগঞ্জ, মিরপুর… live in two
+   districts), so the selector carries all three parts in one value. */
+export const upazilaKey = (division: string, district: string, upazila: string) =>
+  `${division}::${district}::${upazila}`;
+
+export function parseUpazilaKey(key: string): { division: string; district: string; upazila: string } | null {
+  const [division, district, upazila] = key.split("::");
+  if (!division || !district || !upazila) return null;
+  return { division, district, upazila };
+}
+
 /** Dhaka metro thanas — used for inside-Dhaka delivery pricing. */
 export const dhakaMetroThanas = new Set([
   "মিরপুর",
