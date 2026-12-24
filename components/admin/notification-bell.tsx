@@ -12,6 +12,7 @@ import {
   ShoppingCart,
   Store,
   AlertCircle,
+  Trash2,
 } from "lucide-react";
 import { BiText } from "@/components/i18n/bi-text";
 import { useLocale } from "@/lib/locale";
@@ -72,6 +73,8 @@ export function AdminNotificationBell({
   const [items, setItems] = useState<AdminNotifItem[]>([]);
   const [unread, setUnread] = useState(0);
   const [markingAll, setMarkingAll] = useState(false);
+  const [confirmDeleteAll, setConfirmDeleteAll] = useState(false);
+  const [deletingAll, setDeletingAll] = useState(false);
   const wrapRef = useRef<HTMLDivElement | null>(null);
 
   const load = useCallback(async () => {
@@ -152,6 +155,48 @@ export function AdminNotificationBell({
     }
   }
 
+  async function deleteOne(item: AdminNotifItem) {
+    const wasUnread = !item.is_read;
+    setItems((prev) => prev.filter((r) => r.id !== item.id));
+    if (wasUnread) setUnread((n) => Math.max(0, n - 1));
+    try {
+      const res = await fetch("/api/foisal/notifications", {
+        method: "DELETE",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ id: item.id }),
+      });
+      if (!res.ok) void load();
+    } catch {
+      void load();
+    }
+  }
+
+  async function deleteAll() {
+    if (!confirmDeleteAll) {
+      setConfirmDeleteAll(true);
+      return;
+    }
+    setConfirmDeleteAll(false);
+    setDeletingAll(true);
+    try {
+      const res = await fetch("/api/foisal/notifications", {
+        method: "DELETE",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ all: true }),
+      });
+      if (res.ok) {
+        setItems([]);
+        setUnread(0);
+      } else {
+        void load();
+      }
+    } catch {
+      void load();
+    } finally {
+      setDeletingAll(false);
+    }
+  }
+
   const badgeText = unread > 99 ? "99+" : String(unread);
 
   return (
@@ -191,15 +236,37 @@ export function AdminNotificationBell({
                 </span>
               ) : null}
             </div>
-            <button
-              type="button"
-              onClick={() => void markAll()}
-              disabled={markingAll || items.every((i) => i.is_read)}
-              className="inline-flex items-center gap-1 rounded-full px-2 py-1 text-[11px] font-semibold text-leaf-700 transition hover:bg-leaf-600/10 disabled:opacity-40"
-            >
-              <CheckCheck className="h-3.5 w-3.5" />
-              <BiText bn="সব পড়া" en="Mark all read" />
-            </button>
+            <span className="flex shrink-0 items-center gap-1">
+              <button
+                type="button"
+                onClick={() => void markAll()}
+                disabled={markingAll || items.every((i) => i.is_read)}
+                className="inline-flex items-center gap-1 rounded-full px-2 py-1 text-[11px] font-semibold text-leaf-700 transition hover:bg-leaf-600/10 disabled:opacity-40"
+              >
+                <CheckCheck className="h-3.5 w-3.5" />
+                <BiText bn="সব পড়া" en="Mark all read" />
+              </button>
+              {items.length > 0 ? (
+                <button
+                  type="button"
+                  onClick={() => void deleteAll()}
+                  disabled={deletingAll}
+                  aria-label={en ? "Delete all notifications" : "সব নোটিফিকেশন মুছুন"}
+                  className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-[11px] font-semibold transition disabled:opacity-40 ${
+                    confirmDeleteAll
+                      ? "bg-red-600 text-white hover:bg-red-700"
+                      : "text-red-700 hover:bg-red-50"
+                  }`}
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  {confirmDeleteAll ? (
+                    <BiText bn="নিশ্চিত করুন?" en="Confirm?" />
+                  ) : (
+                    <BiText bn="সব মুছুন" en="Delete all" />
+                  )}
+                </button>
+              ) : null}
+            </span>
           </div>
 
           <div className="mob-scroll max-h-[65vh] divide-y divide-neu-line/35 overflow-y-auto">
@@ -212,36 +279,48 @@ export function AdminNotificationBell({
               </div>
             ) : (
               items.map((item) => (
-                <button
+                <div
                   key={item.id}
-                  type="button"
-                  onClick={() => void markOne(item)}
-                  className={`flex w-full items-start gap-2.5 px-3.5 py-3 text-left transition hover:bg-black/[0.03] ${
+                  className={`flex items-start gap-1 pr-1.5 transition hover:bg-black/[0.03] ${
                     item.is_read ? "opacity-70" : "bg-leaf-600/[0.06]"
                   }`}
                 >
-                  <span className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-white shadow-sm">
-                    <KindIcon kind={item.kind} />
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="flex items-start justify-between gap-2">
-                      <span className="text-[12.5px] font-semibold leading-snug text-neu-ink">
-                        {item.title_bn}
+                  <button
+                    type="button"
+                    onClick={() => void markOne(item)}
+                    className="flex min-w-0 flex-1 items-start gap-2.5 px-3.5 py-3 text-left"
+                  >
+                    <span className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-white shadow-sm">
+                      <KindIcon kind={item.kind} />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-start justify-between gap-2">
+                        <span className="text-[12.5px] font-semibold leading-snug text-neu-ink">
+                          {item.title_bn}
+                        </span>
+                        {!item.is_read ? (
+                          <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-leaf-600" aria-hidden />
+                        ) : null}
                       </span>
-                      {!item.is_read ? (
-                        <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-leaf-600" aria-hidden />
+                      {item.body_bn ? (
+                        <span className="mt-0.5 block line-clamp-2 text-[11px] leading-relaxed text-neu-muted">
+                          {item.body_bn}
+                        </span>
                       ) : null}
-                    </span>
-                    {item.body_bn ? (
-                      <span className="mt-0.5 block line-clamp-2 text-[11px] leading-relaxed text-neu-muted">
-                        {item.body_bn}
+                      <span className="mt-1 block text-[10px] text-neu-faint">
+                        {relativeTime(item.created_at, en)}
                       </span>
-                    ) : null}
-                    <span className="mt-1 block text-[10px] text-neu-faint">
-                      {relativeTime(item.created_at, en)}
                     </span>
-                  </span>
-                </button>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void deleteOne(item)}
+                    aria-label={en ? "Delete notification" : "নোটিফিকেশন মুছুন"}
+                    className="mt-2 shrink-0 rounded-full p-1.5 text-neu-muted transition hover:bg-red-50 hover:text-red-600"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
               ))
             )}
           </div>

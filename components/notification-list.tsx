@@ -10,6 +10,7 @@ import {
   Leaf,
   Package,
   Store,
+  Trash2,
   Truck,
   Video,
   type LucideIcon,
@@ -38,6 +39,8 @@ const KIND_ICON: Record<string, LucideIcon> = {
 export function NotificationList({ initial }: { initial: Item[] }) {
   const [items, setItems] = useState(initial);
   const [busy, setBusy] = useState(false);
+  const [confirmDeleteAll, setConfirmDeleteAll] = useState(false);
+  const [deletingAll, setDeletingAll] = useState(false);
 
   const unread = items.filter((i) => !i.is_read).length;
 
@@ -64,6 +67,44 @@ export function NotificationList({ initial }: { initial: Item[] }) {
     }).catch(() => undefined);
   };
 
+  const deleteOne = async (id: string) => {
+    const prev = items;
+    setItems(prev.filter((i) => i.id !== id));
+    try {
+      const res = await fetch("/api/notifications", {
+        method: "DELETE",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ id }),
+      });
+      if (!res.ok) setItems(prev);
+    } catch {
+      setItems(prev);
+    }
+  };
+
+  const deleteAll = async () => {
+    if (!confirmDeleteAll) {
+      setConfirmDeleteAll(true);
+      return;
+    }
+    setConfirmDeleteAll(false);
+    const prev = items;
+    setDeletingAll(true);
+    try {
+      const res = await fetch("/api/notifications", {
+        method: "DELETE",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ all: true }),
+      });
+      if (res.ok) setItems([]);
+      else setItems(prev);
+    } catch {
+      setItems(prev);
+    } finally {
+      setDeletingAll(false);
+    }
+  };
+
   if (items.length === 0) {
     return (
       <div className="card border-dashed p-10 text-center">
@@ -75,19 +116,34 @@ export function NotificationList({ initial }: { initial: Item[] }) {
 
   return (
     <div className="space-y-2">
-      {unread > 0 && (
-        <div className="flex items-center justify-between">
-          <p className="text-[11.5px] text-sand-100/60">{unread}টি অপঠিত</p>
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-[11.5px] text-sand-100/60">
+          {unread > 0 ? `${unread}টি অপঠিত` : `${items.length}টি নোটিফিকেশন`}
+        </p>
+        <span className="flex shrink-0 items-center gap-3">
+          {unread > 0 && (
+            <button
+              type="button"
+              onClick={markAll}
+              disabled={busy}
+              className="inline-flex items-center gap-1 text-[11px] text-mint hover:underline disabled:opacity-50"
+            >
+              <CheckCheck className="h-3 w-3" /> সব পড়া হয়েছে
+            </button>
+          )}
           <button
             type="button"
-            onClick={markAll}
-            disabled={busy}
-            className="inline-flex items-center gap-1 text-[11px] text-mint hover:underline disabled:opacity-50"
+            onClick={() => void deleteAll()}
+            disabled={deletingAll}
+            className={`inline-flex items-center gap-1 text-[11px] font-semibold transition disabled:opacity-50 ${
+              confirmDeleteAll ? "text-red-400" : "text-red-300/80 hover:text-red-300"
+            }`}
           >
-            <CheckCheck className="h-3 w-3" /> সব পড়া হয়েছে
+            <Trash2 className="h-3 w-3" />
+            {confirmDeleteAll ? "নিশ্চিত করুন?" : "সব মুছুন"}
           </button>
-        </div>
-      )}
+        </span>
+      </div>
 
       <ul className="space-y-1.5">
         {items.map((item) => {
@@ -128,28 +184,38 @@ export function NotificationList({ initial }: { initial: Item[] }) {
           );
 
           return (
-            <li key={item.id}>
-              {item.link ? (
-                <Link
-                  href={item.link}
-                  onClick={() => markOne(item.id)}
-                  className={`flex gap-2.5 rounded-xl border p-3 transition hover:border-mint/30 ${
-                    item.is_read ? "border-white/5 bg-white/[0.01]" : "border-mint/20 bg-mint/[0.05]"
-                  }`}
-                >
-                  {content}
-                </Link>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => markOne(item.id)}
-                  className={`flex w-full gap-2.5 rounded-xl border p-3 text-left transition ${
-                    item.is_read ? "border-white/5 bg-white/[0.01]" : "border-mint/20 bg-mint/[0.05]"
-                  }`}
-                >
-                  {content}
-                </button>
-              )}
+            <li key={item.id} className="flex items-start gap-1">
+              <div className="min-w-0 flex-1">
+                {item.link ? (
+                  <Link
+                    href={item.link}
+                    onClick={() => markOne(item.id)}
+                    className={`flex gap-2.5 rounded-xl border p-3 transition hover:border-mint/30 ${
+                      item.is_read ? "border-white/5 bg-white/[0.01]" : "border-mint/20 bg-mint/[0.05]"
+                    }`}
+                  >
+                    {content}
+                  </Link>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => markOne(item.id)}
+                    className={`flex w-full gap-2.5 rounded-xl border p-3 text-left transition ${
+                      item.is_read ? "border-white/5 bg-white/[0.01]" : "border-mint/20 bg-mint/[0.05]"
+                    }`}
+                  >
+                    {content}
+                  </button>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => void deleteOne(item.id)}
+                aria-label="নোটিফিকেশন মুছুন"
+                className="mt-3 shrink-0 rounded-full p-1.5 text-sand-100/40 transition hover:bg-red-500/10 hover:text-red-300"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+              </button>
             </li>
           );
         })}

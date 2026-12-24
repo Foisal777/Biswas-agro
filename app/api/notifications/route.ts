@@ -78,3 +78,41 @@ export async function PATCH(req: Request) {
     return handleError(error);
   }
 }
+
+/** DELETE /api/notifications { id } | { all: true } — delete one or all. */
+export async function DELETE(req: Request) {
+  try {
+    const limit = limitGuard(req, "api-notifications", 30, 60_000);
+    if (limit) return limit;
+    const user = await requireUser();
+    const body = z
+      .object({ id: z.string().uuid().optional(), all: z.boolean().optional() })
+      .parse(await req.json().catch(() => ({})));
+    const client = db();
+
+    if (body.all) {
+      const { error } = await client
+        .from("notifications")
+        .delete()
+        .eq("user_id", user.id)
+        .eq("audience", "user");
+      if (error) throw error;
+      return ok({ all: true });
+    }
+
+    if (!body.id) return fail("আইডি দিন", 422);
+
+    const { error } = await client
+      .from("notifications")
+      .delete()
+      .eq("id", body.id)
+      .eq("user_id", user.id)
+      .eq("audience", "user");
+    if (error) throw error;
+    return ok({ id: body.id });
+  } catch (error) {
+    const code = (error as { status?: number }).status;
+    if (code === 401) return fail("লগইন করুন", 401);
+    return handleError(error);
+  }
+}
