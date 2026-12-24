@@ -147,6 +147,7 @@ const CHAIN_FILES = [
   "55_consolidate_permissive_policies.sql",
   "56_wallet_cap_on_balance.sql",
   "57_revert_wallet_cap_to_order_total.sql",
+  "58_order_no_max_plus_one.sql",
 ];
 
 export { CHAIN_FILES };

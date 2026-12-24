@@ -70,6 +70,7 @@
 --   55  55_consolidate_permissive_policies.sql
 --   56  56_wallet_cap_on_balance.sql
 --   57  57_revert_wallet_cap_to_order_total.sql
+--   58  58_order_no_max_plus_one.sql
 --
 -- এরপর (আলাদা ফাইল, এই ফাইলে নেই — ইচ্ছা করেই):
 --   • MAKE_ADMINS.sql        → নিজেকে (ও ২–৩ জনকে) admin বানান
@@ -1695,29 +1696,44 @@ end $$;
 -- ---------------------------------------------------------------------------
 -- Human-readable numbers
 -- ---------------------------------------------------------------------------
+-- Next number after the HIGHEST used today — never `count(*) + 1`: a deleted
+-- row makes count fall behind max, and every later number collides with an
+-- existing one (23505) until the day rolls over. The advisory xact lock
+-- serialises concurrent placements so two orders in the same second cannot
+-- compute the same next number.
 create or replace function public.gen_order_no()
 returns text
 language plpgsql
 volatile
+set search_path = public
 as $$
 declare
   seq int;
 begin
-  select count(*) + 1 into seq from public.orders where created_at::date = current_date;
+  perform pg_advisory_xact_lock(hashtext('gen_order_no_' || current_date::text));
+  select coalesce(max(substring(order_no from '(\d+)$')::int), 0) + 1
+    into seq
+    from public.orders
+   where created_at::date = current_date;
   return 'BA-' || to_char(now(), 'YYMMDD') || '-' || lpad(seq::text, 4, '0');
 end;
 $$;
 
--- Complaint ticket numbers: CMP-YYMMDD-0001
+-- Complaint ticket numbers: CMP-YYMMDD-0001 (same max+1 rule as above)
 create or replace function public.set_complaint_ticket()
 returns trigger
 language plpgsql
+set search_path = public
 as $$
 declare
   seq int;
 begin
   if new.ticket_no is null or new.ticket_no = '' then
-    select count(*) + 1 into seq from public.complaints where created_at::date = current_date;
+    perform pg_advisory_xact_lock(hashtext('set_complaint_ticket_' || current_date::text));
+    select coalesce(max(substring(ticket_no from '(\d+)$')::int), 0) + 1
+      into seq
+      from public.complaints
+     where created_at::date = current_date;
     new.ticket_no := 'CMP-' || to_char(now(), 'YYMMDD') || '-' || lpad(seq::text, 4, '0');
   end if;
   return new;
@@ -11922,6 +11938,61 @@ BEGIN
     EXECUTE v_def;
   END IF;
 END $$;
+
+-- ############################################################################
+-- ## SECTION 58 — 58_order_no_max_plus_one.sql
+-- ############################################################################
+
+-- ==========================================================================
+-- 58_order_no_max_plus_one.sql
+-- gen_order_no() / set_complaint_ticket(): number after the HIGHEST used
+-- today, not `count(*) + 1`.
+--
+-- The count-based version breaks permanently once a row is deleted (admin
+-- order delete, migration 43): with orders 0001, 0002, 0004, 0005, 0006
+-- present, count(*) + 1 = 6 — so every new order generates BA-…-0006,
+-- hits 23505, and the customer sees the generic "অর্ডার সম্পন্ন করা
+-- যায়নি" until the day rolls over. Source file 07 is updated the same
+-- way; this migration rewrites the two live functions in place.
+-- ==========================================================================
+
+create or replace function public.gen_order_no()
+returns text
+language plpgsql
+volatile
+set search_path = public
+as $$
+declare
+  seq int;
+begin
+  perform pg_advisory_xact_lock(hashtext('gen_order_no_' || current_date::text));
+  select coalesce(max(substring(order_no from '(\d+)$')::int), 0) + 1
+    into seq
+    from public.orders
+   where created_at::date = current_date;
+  return 'BA-' || to_char(now(), 'YYMMDD') || '-' || lpad(seq::text, 4, '0');
+end;
+$$;
+
+create or replace function public.set_complaint_ticket()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+declare
+  seq int;
+begin
+  if new.ticket_no is null or new.ticket_no = '' then
+    perform pg_advisory_xact_lock(hashtext('set_complaint_ticket_' || current_date::text));
+    select coalesce(max(substring(ticket_no from '(\d+)$')::int), 0) + 1
+      into seq
+      from public.complaints
+     where created_at::date = current_date;
+    new.ticket_no := 'CMP-' || to_char(now(), 'YYMMDD') || '-' || lpad(seq::text, 4, '0');
+  end if;
+  return new;
+end;
+$$;
 
 -- ############################################################################
 -- ## SECTION 13 — 13_verify_setup.sql  ·  read-only যাচাই — শেষ ফলাফল

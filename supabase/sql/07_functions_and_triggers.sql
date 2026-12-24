@@ -191,29 +191,44 @@ end $$;
 -- ---------------------------------------------------------------------------
 -- Human-readable numbers
 -- ---------------------------------------------------------------------------
+-- Next number after the HIGHEST used today — never `count(*) + 1`: a deleted
+-- row makes count fall behind max, and every later number collides with an
+-- existing one (23505) until the day rolls over. The advisory xact lock
+-- serialises concurrent placements so two orders in the same second cannot
+-- compute the same next number.
 create or replace function public.gen_order_no()
 returns text
 language plpgsql
 volatile
+set search_path = public
 as $$
 declare
   seq int;
 begin
-  select count(*) + 1 into seq from public.orders where created_at::date = current_date;
+  perform pg_advisory_xact_lock(hashtext('gen_order_no_' || current_date::text));
+  select coalesce(max(substring(order_no from '(\d+)$')::int), 0) + 1
+    into seq
+    from public.orders
+   where created_at::date = current_date;
   return 'BA-' || to_char(now(), 'YYMMDD') || '-' || lpad(seq::text, 4, '0');
 end;
 $$;
 
--- Complaint ticket numbers: CMP-YYMMDD-0001
+-- Complaint ticket numbers: CMP-YYMMDD-0001 (same max+1 rule as above)
 create or replace function public.set_complaint_ticket()
 returns trigger
 language plpgsql
+set search_path = public
 as $$
 declare
   seq int;
 begin
   if new.ticket_no is null or new.ticket_no = '' then
-    select count(*) + 1 into seq from public.complaints where created_at::date = current_date;
+    perform pg_advisory_xact_lock(hashtext('set_complaint_ticket_' || current_date::text));
+    select coalesce(max(substring(ticket_no from '(\d+)$')::int), 0) + 1
+      into seq
+      from public.complaints
+     where created_at::date = current_date;
     new.ticket_no := 'CMP-' || to_char(now(), 'YYMMDD') || '-' || lpad(seq::text, 4, '0');
   end if;
   return new;

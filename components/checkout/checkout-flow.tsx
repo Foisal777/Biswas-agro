@@ -40,9 +40,9 @@ import { EmptyState, Spinner } from "@/components/ui";
    admin panel and on the same Supabase rows as /api/orders.
    --------------------------------------------------------------------------
    Step 1  delivery address (real BD division → district → upazila cascade)
-   Step 2  payment method — the owner's active list from
+           and payment method — the owner's active list from
            /foisal/payment-methods, with the receiving number + instructions
-   Step 3  review and place the order
+   Step 2  review the order and place it
 
    Everything the page shows is real data: the cart, the delivery rules from
    `settings.delivery`, the admin-managed methods and the coupon API. The
@@ -51,7 +51,7 @@ import { EmptyState, Spinner } from "@/components/ui";
    straight to /order-success.
    ========================================================================== */
 
-type Step = 1 | 2 | 3 | 4;
+type Step = 1 | 2;
 
 /** Local icons only — the CSP blocks external assets and a device without an
  *  emoji font would otherwise show tofu where the method's mark should be. */
@@ -127,8 +127,8 @@ export function CheckoutFlow({
   const [savingAddress, setSavingAddress] = useState(false);
   /** true once the row exists — the tick stays visible but short-circuits. */
   const [addressSaved, setAddressSaved] = useState(false);
-  /* Step 4's checkbox: without it the last tap is a button that looks like the
-     three before it, and the customer never had a moment where they explicitly
+  /* Step 2's checkbox: without it the last tap is a button that looks like the
+     one before it, and the customer never had a moment where they explicitly
      said "yes, this one". */
   const [agreed, setAgreed] = useState(false);
   const [form, setForm] = useState(() => ({
@@ -464,42 +464,34 @@ export function CheckoutFlow({
     setDiscount(0);
   }
 
-  /** The single CTA in the sticky summary walks the three steps. */
+  /** The single CTA in the sticky summary walks the two steps. */
   function advance() {
       // Scroll to top of the active step so mobile users immediately see it.
       window.scrollTo({ top: 0, behavior: "smooth" });
       if (step === 1) {
-        if (validateStep1()) {
-          /* Fire and forget: the address is saved while the customer is already
-             choosing a payment method. A failed save must not stop the order. */
-          void persistAddress();
-          setStep(2);
-        } else {
+        if (!validateStep1()) {
           toast.error(t("ঠিকানা পূরণ করুন", "Complete your address"), t("প্রয়োজনীয় ঘরগুলো দিন", "Fill in the required fields"));
+          return;
         }
+        if (!payment) {
+          toast.error(t("পেমেন্ট মাধ্যম বেছে নিন", "Pick a payment method"));
+          return;
+        }
+        if (belowMinimum || aboveMaximum) {
+          toast.error(
+            t("এই পেমেন্ট মাধ্যমে এই অর্ডারটি নেওয়া যাবে না", "This method can't take this order"),
+            belowMinimum
+              ? t(`ন্যূনতম ${money(selectedMethod.min_amount, isBn)}`, `Minimum ${money(selectedMethod.min_amount, isBn)}`)
+              : t(`সর্বোচ্চ ${money(selectedMethod.max_amount ?? 0, isBn)}`, `Maximum ${money(selectedMethod.max_amount ?? 0, isBn)}`)
+          );
+          return;
+        }
+        /* Fire and forget: the address is saved while the customer is already
+           reviewing the order. A failed save must not stop the order. */
+        void persistAddress();
+        setStep(2);
         return;
       }
-    if (step === 2) {
-      if (!payment) {
-        toast.error(t("পেমেন্ট মাধ্যম বেছে নিন", "Pick a payment method"));
-        return;
-      }
-      if (belowMinimum || aboveMaximum) {
-        toast.error(
-          t("এই পেমেন্ট মাধ্যমে এই অর্ডারটি নেওয়া যাবে না", "This method can't take this order"),
-          belowMinimum
-            ? t(`ন্যূনতম ${money(selectedMethod.min_amount, isBn)}`, `Minimum ${money(selectedMethod.min_amount, isBn)}`)
-            : t(`সর্বোচ্চ ${money(selectedMethod.max_amount ?? 0, isBn)}`, `Maximum ${money(selectedMethod.max_amount ?? 0, isBn)}`)
-        );
-        return;
-      }
-      setStep(3);
-      return;
-    }
-    if (step === 3) {
-      setStep(4);
-      return;
-    }
     if (!agreed) {
       toast.error(t("শর্তে টিক দিন", "Tick the confirmation"), t("তারপর অর্ডার দিন", "Then place the order"));
       return;
@@ -577,20 +569,14 @@ export function CheckoutFlow({
   }
 
   const steps = [
-    { n: 1 as const, label: t("ঠিকানা", "Address") },
-    { n: 2 as const, label: t("পেমেন্ট", "Payment") },
-    { n: 3 as const, label: t("রিভিউ", "Review") },
-    { n: 4 as const, label: t("নিশ্চিত", "Confirm") },
+    { n: 1 as const, label: t("ঠিকানা ও পেমেন্ট", "Address & payment") },
+    { n: 2 as const, label: t("নিশ্চিত করুন", "Confirm") },
   ];
 
   const cta =
     step === 1
-      ? t("পেমেন্ট স্টেপে যান", "Continue to payment")
-      : step === 2
-        ? t("অর্ডার রিভিউ করুন", "Review order")
-        : step === 3
-          ? t("নিশ্চিতকরণে যান", "Continue to confirm")
-          : t(`অর্ডার দিন — ${money(total, isBn)}`, `Place order — ${money(total, isBn)}`);
+      ? t("রিভিউ করুন", "Review order")
+      : t(`অর্ডার দিন — ${money(total, isBn)}`, `Place order — ${money(total, isBn)}`);
 
   return (
     <CheckoutShell>
@@ -606,8 +592,8 @@ export function CheckoutFlow({
           </h1>
           <p className="mt-2 max-w-2xl text-[13px] leading-relaxed text-neu-muted">
             {t(
-              "৪টি সহজ ধাপে শেষ — ঠিকানা, পেমেন্ট মাধ্যম, অর্ডার রিভিউ এবং নিশ্চিতকরণ। পেমেন্টের তথ্য আমরা কখনো সংরক্ষণ করি না।",
-              "Four simple steps — address, payment method, review, then confirm. We never store your payment details."
+              "২টি সহজ ধাপে শেষ — প্রথমে ঠিকানা ও পেমেন্ট মাধ্যম, তারপর রিভিউ করে নিশ্চিতকরণ। পেমেন্টের তথ্য আমরা কখনো সংরক্ষণ করি না।",
+              "Two simple steps — address and payment method first, then review and confirm. We never store your payment details."
             )}
           </p>
         </div>
@@ -617,9 +603,8 @@ export function CheckoutFlow({
       <ol className="mx-auto mt-5 flex max-w-[1180px] items-center gap-1.5 px-3 sm:px-6">
         {steps.map((s, i) => (
           <li key={s.n} className="flex min-w-0 flex-1 items-center gap-1 sm:gap-1.5">
-            {/* Four labels at ~100 px each do not fit a 390 px phone with the
-                old padding — the fourth wrapped onto its own row and read as a
-                stray chip. Tighter padding keeps all four on one line. */}
+            {/* Two labels fit a 390 px phone easily, but keep the tight
+                padding so the chips never wrap onto their own row. */}
             <button
               type="button"
               onClick={() => s.n < step && setStep(s.n)}
@@ -879,11 +864,11 @@ export function CheckoutFlow({
           </section>
           ) : null}
 
-          {/* ── 2. payment method (ONLY shown on Step 2) ───────────────── */}
-          {step === 2 ? (
+          {/* ── payment method (part of Step 1, with the address) ──────── */}
+          {step === 1 ? (
           <section className="card overflow-hidden">
             <CardHeader
-              n="2"
+              n="1"
               title={t("পেমেন্ট মাধ্যম", "Payment method")}
               sub={t("অ্যাডমিন প্যানেল থেকে চালু করা মাধ্যমগুলো", "The methods enabled in the admin panel")}
             />
@@ -1162,11 +1147,11 @@ export function CheckoutFlow({
           </section>
           ) : null}
 
-          {/* ── 3. review (ONLY Review Your Order — no Address/Payment cards) ── */}
-          {step === 3 ? (
+          {/* ── 2. review (part of Step 2, above the confirm card) ─────── */}
+          {step === 2 ? (
             <section className="card overflow-hidden">
               <CardHeader
-                n="3"
+                n="2"
                 title={t("অর্ডার রিভিউ", "Review your order")}
                 sub={t("আপনার অর্ডার করা পণ্য ও মূল্য দেখে নিন", "Verify the items and totals in your order")}
                 action={
@@ -1225,23 +1210,21 @@ export function CheckoutFlow({
                 <p className="flex items-center gap-1.5 text-[11px] text-neu-muted">
                   <ShieldCheck className="h-3.5 w-3.5 text-neu-accent" />
                   {t(
-                    "পরবর্তী ধাপে ঠিকানা ও পেমেন্ট তথ্য দেখে অর্ডার নিশ্চিত করতে পারবেন।",
-                    "Next you'll confirm delivery address, payment method, and place your order."
+                    "নিচে ঠিকানা ও পেমেন্ট তথ্য দেখে টিক দিয়ে অর্ডার নিশ্চিত করুন।",
+                    "Check the address and payment details below, tick to confirm, and place your order."
                   )}
                 </p>
               </div>
             </section>
           ) : null}
 
-          {/* ── 4. confirm ───────────────────────────────────────────────
-              Splitting review from confirm is deliberate: step 3 is where the
-              customer *checks* (nothing is clickable there), step 4 is the one
-              screen that actually spends money. Placing the order from the same
-              screen that asked them to verify made both feel like a form. */}
-          {step === 4 ? (
+          {/* ── confirm (part of Step 2, below the review card) ──────────
+              Review above is read-only; this card is the one that spends
+              money, so it still carries its own tick before the CTA fires. */}
+          {step === 2 ? (
             <section className="card overflow-hidden">
               <CardHeader
-                n="4"
+                n="2"
                 title={t("নিশ্চিত করুন", "Confirm")}
                 sub={t("শেষ ধাপ — এরপর অর্ডার চলে যাবে", "Last step — the order goes in after this")}
               />
@@ -1265,7 +1248,7 @@ export function CheckoutFlow({
                         selectedMethod?.kind !== "cod" && selectedMethod?.account_number
                           ? selectedMethod.account_number
                           : t("ডেলিভারির সময় পরিশোধ", "Pay when it arrives"),
-                      changeTo: 2 as Step,
+                      changeTo: 1 as Step,
                     },
                     {
                       label: t("মোট", "Total"),
@@ -1398,7 +1381,7 @@ export function CheckoutFlow({
               <button
                 type="button"
                 onClick={advance}
-                disabled={submitting || (step === 4 && !agreed)}
+                disabled={submitting || (step === 2 && !agreed)}
                 className="btn-primary w-full !py-3.5 !text-[15px]"
               >
                 {submitting ? (
@@ -1408,9 +1391,9 @@ export function CheckoutFlow({
                   </>
                 ) : (
                   <>
-                    {step < 4 ? <Lock className="h-4 w-4" /> : <Check className="h-4 w-4" />}
+                    {step < 2 ? <Lock className="h-4 w-4" /> : <Check className="h-4 w-4" />}
                     {cta}
-                    {step < 4 ? <ChevronRight className="h-4 w-4" /> : null}
+                    {step < 2 ? <ChevronRight className="h-4 w-4" /> : null}
                   </>
                 )}
               </button>
