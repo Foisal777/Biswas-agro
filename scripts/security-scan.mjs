@@ -352,7 +352,7 @@ for (const file of source.filter((f) => /^(app|components|lib)\//.test(f) && /\.
     wallet_apply() was PUBLIC-executable with a caller-supplied user id and
     kind, i.e. anyone could credit any balance. */
 {
-  const sql = "supabase/sql/29_security_hardening.sql";
+  const sql = "supabase/sql/ALL_IN_ONE.sql";
   if (existsSync(sql)) {
     const body = readFileSync(sql, "utf8");
     if (!/revoke all on function public\.wallet_apply[\s\S]{0,200}from public, anon, authenticated/.test(body)) {

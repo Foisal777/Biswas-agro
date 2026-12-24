@@ -118,7 +118,7 @@ Supabase Dashboard → **Authentication → Users → Add user → Create new us
 
 **একই project-এ** (যে `ref` লগইন পেজে দেখাচ্ছে) → SQL Editor:
 
-1. পুরো সেটআপ না থাকলে আগে `supabase/sql/FULL_SETUP_ONE_FILE.sql` চালান (একবার)।
+1. পুরো সেটআপ না থাকলে আগে `supabase/sql/ALL_IN_ONE.sql` চালান (একবার)।
 2. তারপর `supabase/sql/MAKE_ADMINS.sql` — ফাইলের **EDIT HERE** অংশে আপনার ইমেইল বসিয়ে Run।
 
 ```sql
@@ -133,9 +133,6 @@ Supabase Dashboard → **Authentication → Users → Add user → Create new us
 - `NOT FOUND — create user first`: ০.৪ ধাপ করা হয়নি (বা ইমেইল ভুল টাইপ)।
 - `SKIPPED placeholder`: `admin2@example.com` জাতীয় নমুনা লাইন — আসল ইমেইল বসান।
 - যেকোনো সময় আবার চালানো নিরাপদ (duplicate হয় না)।
-
-একজনের জন্য `supabase/sql/12_make_admin.sql`-ও আছে (এতে ইমেইলটা ফাইলের ভেতরে হার্ডকোড করা —
-নিজের ইমেইল না হলে বদলে নিন)।
 
 তারপর `/foisal` → লগইন। রোল মিললে সরাসরি ড্যাশবোর্ড।
 
@@ -178,7 +175,7 @@ npm run doctor -- you@mail.com  # + আপনার auth user, ইমেইল �
 ```
 
 সাথে `/foisal/system-check` (অ্যাডমিন হিসেবে ঢোকার পর) ডেটাবেস, স্টোরেজ বাকেট, env নাম —
-সব এক পাতায় যাচাই করে; `supabase/sql/13_verify_setup.sql` ১৭৮টি চেক চালায়।
+সব এক পাতায় যাচাই করে; `ALL_IN_ONE.sql`-এর শেষে বসানো যাচাই section-টিও ১৭৮টি চেক চালায়।
 
 ### ০.৮ — লোকাল ডেভেলপমেন্ট: Supabase ছাড়াই প্যানেল খুলুন
 
@@ -209,7 +206,7 @@ SUPABASE_DEV_USER_NAME=ডেভ অ্যাডমিন
 | পাবলিক `/login` বান্ডলে অ্যাডমিন URL | `LoginForm` নিজেই `ADMIN_BASE` import করত | বেসটা এখন প্রপ হিসেবে আসে (`adminBase`), পাবলিক বান্ডলে প্যানেলের পথ যায় না — `npm run security` আবার ০ error |
 | লগআউট/আইডল-লগআউট কাস্টমার `/login`-এ পাঠাত | হার্ডকোড `/login` | `ADMIN_LOGIN_PATH` |
 | custom `ADMIN_PATH`-এ panel noindex হারিয়ে যেত | `next.config.ts`-এ `/foisal` হার্ডকোড | দুটো base-ই `X-Robots-Tag: noindex` পায় |
-| `.env.example` ভুল ফাইল বলত (`supabase/admin.sql`) | ফাইলটাই নেই | `supabase/sql/MAKE_ADMINS.sql` (ও `12_make_admin.sql`) |
+| `.env.example` ভুল ফাইল বলত (`supabase/admin.sql`) | ফাইলটাই নেই | `supabase/sql/MAKE_ADMINS.sql` |
 | `npm run budget` dev server চলাকালীন ১৩/১৩ over দেখাত | `.next/` ছিল `next dev`-এর | dev build শনাক্ত করে স্পষ্ট বার্তা দেয় |
 
 নতুন রিগ্রেশন টেস্ট: `npm run test:admin-login` (cookie-preserving redirect, dev role,
@@ -247,7 +244,7 @@ npm run verify
   ওভাররাইট হয় না।
 - **কোনো ডেটা মুছবে না।**
 - API: `POST /api/foisal/products/import-demo` (পারমিশন `products.write`, অডিট লগে লেখা হয়)।
-- SQL পছন্দ হলে বিকল্প একই: Supabase SQL Editor-এ `supabase/sql/11_seed_sample_data.sql`।
+- SQL পছন্দ হলে বিকল্প একই: `supabase/sql/ALL_IN_ONE.sql` (সিড section-সহ পুরো ফাইলটি)।
 
 > ব্যানার দেখা যায় না? তার মানে ডেটাবেসে ইতিমধ্যেই সারি আছে — তখন সবকিছু স্বাভাবিকভাবেই এডিটযোগ্য।
 
@@ -359,8 +356,8 @@ components/         UI: home, shop, cart, checkout, admin, seller, live,
 lib/                Data layer: queries, orders, payments, premium, wallet,
                     referral, coupons, delivery, SEO, Supabase clients,
                     remote-images, bd-locations, validation, permissions…
-supabase/sql/       RESET_AND_FULL_SETUP.sql (§7, সব মুছে নতুন) + FULL_SETUP_ONE_FILE.sql
-                    (01–37 এক ফাইলে) + MAKE_ADMINS.sql (admin, আলাদা) + 00–37 নাম্বার করা ফাইল
+supabase/sql/       মাত্র ৩টি ফাইল: ALL_IN_ONE.sql (পুরো সেটআপ + যাচাই) +
+                    MAKE_ADMINS.sql (admin) + WIPE_DATA_ONLY.sql (শুধু ডেটা মুছে)
 scripts/            Type generator, SQL/column/permission checkers, security
                     scan, bundle budget, payment/order/tracking tests
 docs/               Live-camera guides, security/audit/deploy notes
@@ -485,67 +482,26 @@ Not used by this app — do **not** add: `JWT_SECRET`, `ADMIN_EMAIL`,
 
 ## 7. Supabase setup & SQL order
 
-**⭐ সবচেয়ে সহজ পথ / Easiest path — এক ফাইলেই সব:**
-`supabase/sql/FULL_SETUP_ONE_FILE.sql` — 01 থেকে 37 পর্যন্ত সব SQL এক
-ফাইলে, ঠিক order-এ (seed, admin, payment, security lock 36+37 সহ)।
-শুধু `00_RESET_ALL_DANGEROUS.sql` নেই (ওটা ডেটাবেস মুছে ফেলে)।
-1. আগে admin user বানান: Authentication → Users → Add user,
-   email `foysaliqbal09@gmail.com` (বা ফাইলের 12 নম্বর section-এ
-   `v_email` বদলে নিন), শক্ত password, ☑ **Auto Confirm User**।
-2. SQL Editor-এ পুরো `FULL_SETUP_ONE_FILE.sql` paste করে **Run** চাপুন — একবারই।
-3. শেষে **"FULL SETUP DONE"** দেখলেই হয়ে গেছে। তারপর site redeploy করুন।
-আগে শুধু `ALL_IN_ONE.sql` (পুরোনো, 01–10) চালিয়ে থাকলেও এই ফাইল পুরোটা চালানো
-নিরাপদ — guarded/idempotent, duplicate হবে না।
+**⭐ সবচেয়ে সহজ পথ / Easiest path — মাত্র ৩টি ফাইল (`supabase/sql/`-এ):**
 
-**সব মুছে একেবারে নতুন করে শুরু করতে চান?** → `RESET_AND_FULL_SETUP.sql`
-(ওই একটাই ফাইল: প্রথমে 00 রিসেট, তারপর 01–37)। ⚠️ এতে সব অর্ডার/পেমেন্ট/পণ্য মুছে যাবে,
-আগে Backup নিন। admin আলাদাই: `MAKE_ADMINS.sql`।
+1. **`ALL_IN_ONE.sql`** — পুরো ডেটাবেস এক ফাইলে: স্কিমা, সিড, সিকিউরিটি
+   লক, সবকিছু ঠিক order-এ, আর শেষে ১৭৮টি যাচাইয়ের PASS/FAIL টেবিল।
+   SQL Editor-এ পুরোটা paste করে **Run** চাপুন — একবারই (দুইবার চালানো
+   নিরাপদ, ডেটা মুছবে না)।
+2. **`MAKE_ADMINS.sql`** — admin বানান (ফাইলের **EDIT HERE** অংশে আপনার
+   e-mail বসিয়ে Run; `ADMIN DONE` দেখলেই হয়ে গেছে)।
+3. **ডেটা মুছে ফ্রেশ শুরু করতে** শুধু **`WIPE_DATA_ONLY.sql`** (স্কিমা থাকে,
+   `auth.users` অক্ষত) চালিয়ে আবার `ALL_IN_ONE.sql` + `MAKE_ADMINS.sql`।
 
-**Alternative — numbered path:**
-1. Create a project at https://supabase.com/dashboard (region:
-   Southeast Asia / Singapore is closest to Bangladesh).
-2. SQL Editor → run the files in `supabase/sql/` **in number order**.
-   `FULL_SETUP_ONE_FILE.sql` (and its identical copy `ALL_IN_ONE.sql`) does
-   everything at once; `RESET_AND_FULL_SETUP.sql` wipes first and then rebuilds.
-3. Create the admin user, then run `12_make_admin.sql` (§8).
-4. Authentication → URL Configuration: Site URL
-   `https://bishwasagro.vercel.app`, Redirect URLs
-   `https://bishwasagro.vercel.app/**` and `http://localhost:3000/**`.
-5. Verify with `13_verify_setup.sql` and `/foisal` → System Check.
+বিস্তারিত: `supabase/sql/README.md`।
 
-| Order | File | What it does |
+**Setup order / ক্রম:**
+
+| # | File | What it does |
 |---|---|---|
-| 00 | `00_RESET_ALL_DANGEROUS.sql` | ⚠️ Wipes the schema. Fresh/reset only, after backup |
-| 01 | `01_extensions_and_enums.sql` | Extensions + enum types |
-| 02 | `02_core_tables.sql` | Profiles, settings, core tables |
-| 03 | `03_catalog_tables.sql` | Categories, farms, cameras, sellers, products, coupons, delivery, combos, packages |
-| 04 | `04_orders_payments_tables.sql` | Orders, items, payments, parcels |
-| 05 | `05_premium_reviews_tables.sql` | Premium, reviews |
-| 06 | `06_homepage_cms_tables.sql` | Homepage sections, banners, blog, FAQ |
-| 07 | `07_functions_and_triggers.sql` | RPCs (`place_order`, …) + triggers |
-| 08 | `08_rls_policies.sql` | Row Level Security policies |
-| 09 | `09_storage_buckets_and_policies.sql` | 11 storage buckets + policies |
-| 10 | `10_indexes_and_views.sql` | Indexes + 11 views |
-| 11 | `11_seed_sample_data.sql` | Optional demo data: 9 categories, 5 farms, 10 cameras, 47 products, 4 combos, 3 packages, 3 coupons, 4 payment methods, 3 plans, 12 home sections, 6 blog, 6 FAQ (idempotent) |
-| 12 | `12_make_admin.sql` | Promotes the admin email to admin role (after §8 step 1) |
-| 13 | `13_verify_setup.sql` | Setup verification queries |
-| 14 | `14_storage_fix.sql` | Storage bucket fixes |
-| 15 | `15_seller_applications_and_panel_path.sql` | Seller applications + panel path |
-| 16 | `16_verify_seller_rls_and_storage.sql` | Seller RLS/storage verification |
-| 17–21 | `17_payments_reset.sql` … `21_payments_seed.sql` | Payment system schema, functions, RLS, seed |
-| 22 | `22_seller_logo_banner.sql` | Seller logo/banner |
-| 23 | `23_premium_payment_approval.sql` | Premium payment approval |
-| 24 | `24_camera_cloud_bridge.sql` | Imou/EZVIZ camera bridge |
-| 25 | `25_coupons_referrals_wallet.sql` | Coupons, referrals, wallet |
-| 26 | `26_footer_payments.sql` | Footer payment methods |
-| 27 | `27_live_chat.sql` | Live support chat |
-| 28–29 | `28_security_hardening.sql`, `29_security_hardening.sql` | Security hardening |
-| 30–31 | `30_critical_fixes.sql`, `31_security_reliability_fixes.sql` | Critical + reliability fixes |
-| 32 | `32_team_permission_console.sql` | Team permissions |
-| 33 | `33_seller_farm_profile_sync.sql` | Seller ↔ farm profile sync |
-| 34–35 | `34_live_tv_channels.sql`, `35_seller_tv_channels.sql` | Live TV channels |
-| 36 | `36_lock_client_writes.sql` | 🔴 **Must run** (after 35): stops logged-in customers changing wallet balance via direct REST calls. Re-run if 08/14 are re-run |
-| 37 | `37_lock_cameras_and_leftovers.sql` | 🔴 **Must run** (after 36): locks camera stream links/keys and channel writes |
+| ১ | `ALL_IN_ONE.sql` | Schema + seed + verification (idempotent, data kept) |
+| ২ | `MAKE_ADMINS.sql` | Promotes 2–3 e-mails to admin role |
+| ৩ | `WIPE_DATA_ONLY.sql` | Truncates all data only — schema, functions, RLS, buckets stay |
 
 Full click-by-click Bangla instructions, checklist, troubleshooting and the
 launch checklist are in the Bangla guide below (§২).
@@ -558,10 +514,9 @@ launch checklist are in the Bangla guide below (§২).
 There is no bootstrap endpoint and no default password:
 
 1. Supabase → Authentication → Users → **Add user** (admin email + strong
-   password, tick **Auto Confirm**). The seeded admin email in
-   `12_make_admin.sql` is `foysaliqbal09@gmail.com` — edit that file first if
-   your admin email is different.
-2. SQL Editor → run `supabase/sql/12_make_admin.sql`.
+   password, tick **Auto Confirm**). The default admin emails are in
+   `supabase/sql/MAKE_ADMINS.sql` — edit that file first if yours differ.
+2. SQL Editor → run `supabase/sql/MAKE_ADMINS.sql`.
 3. Sign in at `/foisal` (or your `ADMIN_PATH`) and open **System Check**.
 
 **একসাথে ২-৩ জন admin / Multiple admins at once:** run
@@ -600,7 +555,7 @@ Incognito window to rule out stale cookies/service worker.
 ## 10. Coupons & delivery rules
 
 Live store coupons: **NEW200**, **FRESH100**, **BISWAS15** (manage in
-Admin → Coupons). Seed coupons from `11_seed_sample_data.sql`:
+Admin → Coupons). Seed coupons from `ALL_IN_ONE.sql` (seed section):
 `BISWAS10` (10%, min ৳500, max discount ৳200), `FRESH100` (৳100 off,
 min ৳900), `NEW200` (৳200 off, min ৳1500).
 
@@ -693,16 +648,16 @@ no products. The shop is never blank, but real products need these steps:
    - `SUPABASE_SECRET_KEY` (or legacy `SUPABASE_SERVICE_ROLE_KEY`) —
      server-only, never prefix it with `NEXT_PUBLIC_`
    - `NEXT_PUBLIC_SITE_URL` — the deployed site URL
-2. **Run the SQL files** in Supabase → SQL Editor, in order
-   `supabase/sql/FULL_SETUP_ONE_FILE.sql` (01–37 এক ফাইলে) — অথবা numbered `01` → `37`. 🔴 **36 and 37 must run** (FULL_SETUP ফাইলে ভেতরেই আছে)
+2. **Run the SQL** in Supabase → SQL Editor: `supabase/sql/ALL_IN_ONE.sql`
+   (whole file, one paste — it already includes the wallet/camera locks).
    (§7). Without the schema, every product query errors and the fallback
    catalogue is served.
-3. **Seed the catalogue**: run `11_seed_sample_data.sql` for the demo
-   catalogue (9 categories, 47 products, combos, plans), or add your own
-   products in `/foisal` → পণ্য. An empty `products` table also triggers the
-   fallback catalogue.
+3. **Seed the catalogue**: `ALL_IN_ONE.sql` includes the demo catalogue
+   (9 categories, 47 products, combos, plans), or add your own products in
+   `/foisal` → পণ্য. An empty `products` table also triggers the fallback
+   catalogue.
 4. **Check RLS**: if products exist in the table but the site still shows the
-   demo notice, the read policies from `08_rls_policies.sql` (and later
+   demo notice, the read policies from `ALL_IN_ONE.sql` (and later
    hardening files) were not applied, or the secret key above is wrong.
    `/foisal/system-check` reports product counts and missing setup.
 5. **Redeploy after any env change** and hard-refresh (Ctrl/Cmd+Shift+R).
@@ -727,7 +682,7 @@ targets, and admin tables that scroll inside their card.
 | **স্ট্যাক** | Next.js 15.5 (App Router) · React 19 · TypeScript · Tailwind 3 · Supabase (Postgres + Auth + Storage) |
 | **ভাষা** | পুরো ইন্টারফেস বাংলা, মুদ্রা ৳, তারিখ বাংলায় |
 | **অ্যাডমিন প্যানেল** | `/foisal` (`NEXT_PUBLIC_ADMIN_PATH` দিয়ে বদলানো যায়) |
-| **ডেটাবেস** | `supabase/sql/FULL_SETUP_ONE_FILE.sql` — 01–37 সব এক ফাইলে, SQL Editor-এ একবার paste করে Run (আলাদা নম্বরযুক্ত ফাইলও আছে) |
+| **ডেটাবেস** | `supabase/sql/ALL_IN_ONE.sql` — পুরো সেটআপ এক ফাইলে, SQL Editor-এ একবার paste করে Run (আরও ২টি ফাইল: `MAKE_ADMINS.sql`, `WIPE_DATA_ONLY.sql`) |
 | **টাইপ** | `lib/database.types.ts` — SQL থেকে জেনারেট করা (`npm run db:types`) |
 | **ডিপ্লয়** | Vercel (প্রধান) অথবা Railway (Node 22) |
 
@@ -737,25 +692,19 @@ targets, and admin tables that scroll inside their card.
 
 ---
 
-## 🔴 জরুরি: `36_lock_client_writes.sql` চালান
+## 🔴 ওয়ালেট/ক্যামেরা লক — `ALL_IN_ONE.sql`-এর ভেতরেই আছে
 
-Supabase → SQL Editor → `supabase/sql/36_lock_client_writes.sql` → Run
-(35-এর পরে)। এটি না চালালে লগইন করা যেকোনো গ্রাহক সরাসরি REST কল দিয়ে নিজের
-ওয়ালেট ব্যালেন্স বদলাতে পারে। `08` বা `14` পরে আবার চালালে এটিও আবার চালান।
-ফাইলের নিচের query দিয়ে দেখে নিন আগে কেউ ব্যালেন্স বদলেছে কি না।
-
-## 🔴 এরপর `37_lock_cameras_and_leftovers.sql` চালান
-
-36-এর পরে একই ভাবে Run করুন। ক্যামেরার stream link/key সরাসরি REST দিয়ে পড়া বা
-চ্যানেল যোগ করা বন্ধ করে। ফাইলের নিচের query দুটি দিয়ে দেখে নিন কোনো বিক্রেতা
-অন্যের খামারের সাথে যুক্ত হয়ে আছে কি না।
+ওয়ালেট ব্যালেন্স বদলানো বন্ধ করা (লগইন করা গ্রাহক সরাসরি REST কল দিয়ে নিজের
+ব্যালেন্স বদলাতে পারবে না) এবং ক্যামেরার stream link/key + চ্যানেল লক — দুটোই
+এখন `supabase/sql/ALL_IN_ONE.sql`-এর section হিসেবে বসানো আছে। তাই আলাদা করে
+কিছু চালাতে হবে না; শুধু পুরো `ALL_IN_ONE.sql` চালিয়ে দিন।
 
 ---
 
 ## ১. দ্রুত চেহারা (৩০ সেকেন্ডে)
 
 ```
-supabase/sql/        ৩৮টি SQL ফাইল (00–37) — এটাই ডেটাবেসের একমাত্র সত্য
+supabase/sql/        মাত্র ৩টি SQL ফাইল — এটাই ডেটাবেসের একমাত্র সত্য
 scripts/             টাইপ জেনারেটর, SQL ভ্যালিডেটর, কলাম-চেক, সিকিউরিটি ও বাজেট স্ক্যান
 lib/                 ডেটা লেয়ার (queries, data, orders, manual-payments, premium, …)
 app/(storefront)/    পাবলিক সাইট
@@ -778,13 +727,13 @@ components/          UI (admin/, shop/, live/, payments/, home/, account/)
 ### চেকলিস্ট (প্রিন্ট করে টিক দিন)
 
 - [ ] **১.** Supabase-এ নতুন প্রজেক্ট
-- [ ] **২.** SQL Editor-এ `00` → `37` ফাইলগুলো ক্রমে চালানো (৩৬ ও ৩৭ অবশ্যই)
-- [ ] **৩.** Authentication → Users-এ অ্যাডমিন ইউজার, তারপর `12_make_admin.sql`
+- [ ] **২.** SQL Editor-এ `ALL_IN_ONE.sql` চালানো (পুরো ফাইল, একবার)
+- [ ] **৩.** Authentication → Users-এ অ্যাডমিন ইউজার, তারপর `MAKE_ADMINS.sql`
 - [ ] **৪.** Auth → URL Configuration (Site URL + Redirect URLs)
 - [ ] **৫.** (ঐচ্ছিক) Google লগইন
 - [ ] **৬.** Storage-এ ১১টি বাকেট আছে কি না দেখা
 - [ ] **৭.** Vercel-এ Environment Variables
-- [ ] **৮.** `13_verify_setup.sql` + `/foisal` → System Check
+- [ ] **৮.** `ALL_IN_ONE.sql`-এর যাচাই টেবিল (০ FAIL) + `/foisal` → System Check
 - [ ] **৯.** রিসেটের আগে ব্যাকআপ
 - [ ] **১০.** লঞ্চ-পূর্ব চেকলিস্ট
 - [ ] **১১.** সমস্যা হলে Troubleshooting
@@ -805,53 +754,38 @@ components/          UI (admin/, shop/, live/, payments/, home/, account/)
 
 ### ধাপ ২ — SQL ফাইল চালানো (সবচেয়ে গুরুত্বপূর্ণ ধাপ)
 
-বাম মেনু → **SQL Editor** → **New query** → ফাইল খুলে পুরোটা পেস্ট → **Run**
-(`Ctrl/⌘ + Enter`)। **একবারে একটি ফাইল**, নিচের ক্রমে।
+`supabase/sql/`-এ মাত্র **৩টি ফাইল** আছে। বাম মেনু → **SQL Editor** → **New query**
+→ ফাইল খুলে পুরোটা পেস্ট → **Run** (`Ctrl/⌘ + Enter`)।
 
-| ফাইল | কী করে | কখন চালাবেন | সফল হলে দেখবেন | এরর হলে |
-|---|---|---|---|---|
-| `00_RESET_ALL_DANGEROUS.sql` | **সব** অ্যাপ টেবিল/ভিউ/ফাংশন/ট্রিগার/পলিসি/এনাম/স্টোরেজ পলিসি/বাকেট মুছে ফেলে। `auth.users`-কে **স্পর্শ করে না** | শুধু তখন, যখন পুরোনো/নোংরা ডেটাবেস পরিষ্কার করতে চান (নতুন প্রজেক্টে দরকার নেই) | `Success. No rows returned` | `permission denied` → প্রজেক্টের owner হিসেবে লগইন করুন |
-| `01_extensions_and_enums.sql` | `pgcrypto`, `pg_trgm` এক্সটেনশন + ৩০টি enum + `set_updated_at()` | ০০-এর পরে (বা নতুন প্রজেক্টে সবার আগে) | `Success. No rows returned` | `extension already exists` → উপেক্ষা করুন, ইডেমপোটেন্ট |
-| `02_core_tables.sql` | `profiles`, `addresses`, `site_settings`, `social_links`, `team_members`, `static_pages`, `audit_log`, `media_assets`, `seo_meta`, `contact_messages`, `newsletter_subscribers`, `login_attempts` | ০১-এর পরে | `Success. No rows returned` | `relation already exists` → ঠিক আছে, `if not exists` ব্যবহার করা হয়েছে |
-| `03_catalog_tables.sql` | ক্যাটাগরি, খামার, ক্যামেরা, সেলার, পেআউট, পণ্য, কুপন, ডেলিভারি চার্জ, কম্বো, প্যাকেজ | ০২-এর পরে | `Success` | `type … does not exist` → ০১ চালাননি |
-| `04_orders_payments_tables.sql` | কার্ট, অর্ডার, `order_items`, `sub_orders`, পেমেন্ট মাধ্যম/পেমেন্ট/লগ, পার্সেল, কাস্টম কম্বো | ০৩-এর পরে | `Success` | একই — আগের ফাইল বাদ পড়েছে |
-| `05_premium_reviews_tables.sql` | `user_subscriptions`, `access_codes`, `trials`, `stream_tokens`, `premium_devices`, রিভিউ+ছবি+ট্যাগ, অভিযোগ, নোটিফিকেশন, পুশ/FCM, উইশলিস্ট | ০৪-এর পরে | `Success` | আগের ফাইল বাদ পড়েছে |
-| `06_homepage_cms_tables.sql` | হিরো স্লাইড, হোমপেজ সেকশন, ব্যানার, মেনু, ব্লগ, FAQ | ০৫-এর পরে | `Success` | — |
-| `07_functions_and_triggers.sql` | `is_admin()`/`is_seller()` ইত্যাদি, `handle_new_user()` (signup কখনো ফেল করবে না), `place_order()` (এক ট্রানজ্যাকশনে অর্ডার), `approve_payment()`, রেটিং/কমপ্লেইন/অডিট হেল্পার, সব ট্রিগার | ০৬-এর পরে | `Success` | `function … already exists` → ঠিক আছে |
-| `08_rls_policies.sql` | **প্রতিটি** টেবিলে RLS: পাবলিক শুধু প্রকাশিত, নিজের ডেটা নিজের, সেলার নিজের, অ্যাডমিন `is_admin()` | ০৭-এর পরে | `Success` | `policy … already exists` → ঠিক আছে |
-| `09_storage_buckets_and_policies.sql` | ১১টি বাকেট + সাইজ/টাইপ গার্ড + পলিসি (`payment-proofs` প্রাইভেট) | ০৮-এর পরে | `Success` | `bucket already exists` → ঠিক আছে |
-| `10_indexes_and_views.sql` | ইনডেক্স + ১১টি ভিউ (`public_sellers`, `public_cameras`, `v_payment_queue`, …) | ০৯-এর পরে | `Success` | — |
-| `11_seed_sample_data.sql` | **ঐচ্ছিক** ডেমো ডেটা: ৯ ক্যাটাগরি, ৫ খামার, ১০ ক্যামেরা, ৪৭ পণ্য, ৪ কম্বো, ৩ প্যাকেজ, ৩ কুপন, ৪ পেমেন্ট মাধ্যম, ৩ প্ল্যান, ১২ হোম সেকশন, ৬ ব্লগ, ৬ FAQ | ১০-এর পরে (খালি দোকানে দরকার নেই) | `Success` | ডেটা দুবার যোগ হবে না — ইডেমপোটেন্ট |
-| `12_make_admin.sql` | `foysaliqbal09@gmail.com`-কে অ্যাডমিন বানায় (profiles.role + auth app_metadata) | ধাপ ৩-এ ইউজার বানানোর **পরে** | `Success` | `no user with that email` → আগে Authentication → Users-এ ইউজার বানান |
-| `13_verify_setup.sql` | **রিড-অনলি** চেকলিস্ট: প্রতিটি টেবিল/ফাংশন/ভিউ/ট্রিগার/বাকেট/এনাম/অ্যাডমিন | সবশেষে, আর যেকোনো সময় সন্দেহ হলে | `PASS` সারি (FAIL ০ হওয়া উচিত) | `FAIL` থাকলে `detail` কলামে বলা ফাইলটি আবার চালান |
+| ফাইল | কী করে | কখন চালাবেন | সফল হলে দেখবেন |
+|---|---|---|---|
+| `ALL_IN_ONE.sql` | পুরো ডেটাবেস: এক্সটেনশন, enum, সব টেবিল, ফাংশন/ট্রিগার, RLS, ১১টি বাকেট, ইনডেক্স/ভিউ, ডেমো সিড, সিকিউরিটি লক — সব এক ফাইলে, শেষে ১৭৮টি যাচাই | **সবার আগে, একবারই** (দুইবার চালানো নিরাপদ, ডেটা মোছে না) | শেষে যাচাই টেবিল: `PASS` সারি, **০টি FAIL** |
+| `MAKE_ADMINS.sql` | `foysaliqbal09@gmail.com` (ও আরও ২টি) কে অ্যাডমিন বানায় | ধাপ ৩-এ ইউজার বানানোর **পরে** | `ADMIN DONE` টেবিল |
+| `WIPE_DATA_ONLY.sql` | সব টেবিলের **শুধু ডেটা** মুছে ফেলে — স্কিমা, ফাংশন, RLS, বাকেট আর `auth.users` অক্ষত | শুধু ডেটা ফ্রেশ শুরু করতে চাইলে (আগে ব্যাকআপ) | কয়টা টেবিল খালি হলো — সারাংশ টেবিল |
 
-**`13`-এর পরে — বাড়তি ফাইল (শুধু একবার, পুরোনো ডেটাবেসে):** `14` → `28` পরপর চালান।
-এগুলো নতুন ফিচার/ফিক্স যোগ করে; ২৮-টা **সিকিউরিটি হার্ডেনিং** (চ্যাট/ট্রায়াল/স্টাফ ভিউ
-ক্লায়েন্ট থেকে বন্ধ, `chat_claim` শুধু সার্ভার থেকে)। **২৮ চালানো বাধ্যতামূলক** —
-নাহলে যেকোনো লগইন করা গ্রাহক ব্রাউজারের key দিয়ে সব চ্যাট, স্টাফদের ফোন/ইমেইল আর
-নিজের ট্রায়ালের মেয়াদ পর্যন্ত পড়তে/লিখতে পারবে। বিস্তারিত ওই ফাইলের মাথায়।
+`ALL_IN_ONE.sql`-এর ভেতরে প্রতিটি অংশ section হিসেবে সাজানো (মাথায় অংশের নাম
+লেখা), তাই "কোন অংশটা কোন ফিচারের" — সব এক ফাইলেই খুঁজে পাওয়া যায়।
 
 **⭐ সবচেয়ে সহজ (৩টি ফাইল, সবই `supabase/sql/`-এ):**
-`RESET_AND_FULL_SETUP.sql` = প্রথমে সব মুছে ফেলে, তারপর `01`–`37` পুরোটা বানায় (এক ফাইল, এক paste);
-`FULL_SETUP_ONE_FILE.sql` = একই জিনিস কিন্তু **ডেটা মোছে না** (`ALL_IN_ONE.sql` এখন এটারই হুবহু কপি);
-`MAKE_ADMINS.sql` = শুধু admin বানানোর আলাদা ফাইল (আপনার e-mail বসিয়ে যতবার খুশি চালান)।
+`ALL_IN_ONE.sql` = পুরো ডেটাবেস এক ফাইলে (স্কিমা + সিড + যাচাই) — **ডেটা মোছে না**, এক paste;
+`MAKE_ADMINS.sql` = শুধু admin বানানোর আলাদা ফাইল (আপনার e-mail বসিয়ে যতবার খুশি চালান);
+`WIPE_DATA_ONLY.sql` = শুধু ডেটা মুছে ফ্রেশ শুরু (স্কিমা আর `auth.users` অক্ষত)।
 বিস্তারিত: `supabase/sql/README.md`।
-SQL Editor-এ একবারে পেস্ট করা যায়; কিন্তু কোনো ফাইলে এরর হলে খুঁজে পাওয়া কঠিন —
-তাই প্রথমবার আলাদা আলাদা চালানোই ভালো।
 
 **একই ফাইল দুবার চালালে?** সমস্যা নেই — সব ফাইল ইডেমপোটেন্ট (`if not exists`,
 `create or replace`, `on conflict`)। `npm run db:check` এই আচরণটাই যাচাই করে।
 
-### ধাপ ৩ — অ্যাডমিন ইউজার তৈরি + `12_make_admin.sql`
+### ধাপ ৩ — অ্যাডমিন ইউজার তৈরি + `MAKE_ADMINS.sql`
 
 1. **Authentication → Users → Add user → Create new user**
 2. Email: `foysaliqbal09@gmail.com`, Password: শক্ত পাসওয়ার্ড
 3. **Auto Confirm User** টিক দিন (নাহলে লগইনে “invalid login” আসবে)
 4. **Save** → তালিকায় ইউজারটি দেখা যাবে
-5. **SQL Editor** → `12_make_admin.sql` খুলে ইমেইলটা নিজের ইমেইলে বদলান (দরকার হলে) → **Run**
+5. **SQL Editor** → `MAKE_ADMINS.sql` খুলে ফাইলের **EDIT HERE** অংশে ইমেইলটা
+   নিজের ইমেইলে বদলান (দরকার হলে) → **Run** (`ADMIN DONE` দেখলেই শেষ)
 6. যাচাই: `select email, role from public.profiles where role = 'admin';`
 
-`12` যা করে: `profiles.role = 'admin'`, `is_active = true`, আর
+`MAKE_ADMINS` যা করে: `profiles.role = 'admin'`, `is_active = true`, আর
 `auth.users.raw_app_meta_data.role = 'admin'` (middleware ও RLS দুটোই একমত থাকে)।
 
 ### ধাপ ৪ — Auth → URL Configuration
@@ -888,8 +822,8 @@ Google লগইন বন্ধ থাকলেও ইমেইল+পাসও
 `slides` · `team` · `review-photos` · `complaint-photos` · `blog-images` ·
 **`payment-proofs` (private)**
 
-`09_storage_buckets_and_policies.sql` এগুলো নিজেই বানায়। কোনোটি না থাকলে ওই ফাইলটি
-আবার চালান, অথবা Storage → **New bucket** দিয়ে নাম হুবহু মিলিয়ে বানান।
+`ALL_IN_ONE.sql`-এর storage section নিজেই বানায়। কোনোটি না থাকলে
+`ALL_IN_ONE.sql` আবার চালান, অথবা Storage → **New bucket** দিয়ে নাম হুবহু মিলিয়ে বানান।
 
 ### ধাপ ৭ — Vercel-এ Environment Variables
 
@@ -917,9 +851,9 @@ Vercel: **Settings → Environment Variables → Add** → প্রতিটি
 **Production + Preview + Development** তিনটেতেই টিক → **Save** → **Deployments →
 Redeploy** (এনভায়রনমেন্ট শুধু নতুন ডিপ্লয়ে লোড হয়)।
 
-### ধাপ ৮ — যাচাই: `13_verify_setup.sql` + `/foisal` System Check
+### ধাপ ৮ — যাচাই: `ALL_IN_ONE.sql`-এর যাচাই টেবিল + `/foisal` System Check
 
-1. SQL Editor → `13_verify_setup.sql` → **Run**
+1. `ALL_IN_ONE.sql` চালানোর শেষে আসা যাচাই টেবিলটি দেখুন
    - `section / item / status / detail` কলামে তালিকা আসবে
    - লক্ষ্য: **০টি FAIL** (WARN থাকতে পারে — সাধারণত সিড ডেটা বা প্লেসহোল্ডার নম্বর)
 2. সাইটে লগইন করুন → `https://bishwasagro.vercel.app/foisal` → **সিস্টেম চেক**
@@ -927,12 +861,13 @@ Redeploy** (এনভায়রনমেন্ট শুধু নতুন �
      ১১টি বাকেট, `payment-proofs` প্রাইভেট কি না, আপলোড-ডাউনলোড-ডিলিট, অ্যাডমিন।
    - কিছু লাল হলে নিচে আসল Postgres বাক্যটি দেখা যাবে — সেটি হুবহু কপি করে খুঁজুন।
 
-### ধাপ ৯ — রিসেটের আগে ব্যাকআপ (যদি `00` চালাতে হয়)
+### ধাপ ৯ — ডেটা মুছার আগে ব্যাকআপ (যদি `WIPE_DATA_ONLY.sql` চালাতে হয়)
 
-`00_RESET_ALL_DANGEROUS.sql` **সব ডেটা মুছে দেয়**। আগে:
+`WIPE_DATA_ONLY.sql` **সব ডেটা মুছে ফেলে** (স্কিমা ও লগইন অ্যাকাউন্ট থাকে)।
+আগে:
 
 1. **Database → Backups** → *Scheduled* আছে কি না দেখুন (Free প্ল্যানে নেই → ম্যানুয়াল)
-2. **SQL Editor**-এ `pg_dump` শেল নেই, তাই টেবিল ধরে ধরে CSV:
+2. **SQL Editor**-এ টেবিল ধরে ধরে CSV:
    ```sql
    copy (select * from public.orders) to stdout with (format csv, header true);
    ```
@@ -944,15 +879,17 @@ Redeploy** (এনভায়রনমেন্ট শুধু নতুন �
    ```
 4. Storage-এর ফাইল আলাদা করে নামিয়ে রাখুন (Storage → bucket → Download)
 
+Wipe-এর পর `ALL_IN_ONE.sql` আবার চালিয়ে সিড ফিরিয়ে নিন, তারপর `MAKE_ADMINS.sql`।
+
 ### ধাপ ১০ — লঞ্চ-পূর্ব চেকলিস্ট
 
-- [ ] `13_verify_setup.sql` → ০ FAIL, `/foisal` → System Check সব সবুজ
+- [ ] `ALL_IN_ONE.sql`-এর যাচাই টেবিল → ০ FAIL, `/foisal` → System Check সব সবুজ
 - [ ] `npm run verify` লোকালি পাস (typecheck + lint + SQL + কলাম + সিকিউরিটি + বাজেট)
 - [ ] `/foisal` → পেমেন্ট মাধ্যম: আসল bKash/Nagad/ব্যাংক নম্বর বসানো (প্লেসহোল্ডার `01XXX…` বদলানো)
 - [ ] `/foisal` → সেটিংস: ডেলিভারি চার্জ, ফ্রি ডেলিভারি সীমা, কমিশন, অ্যানাউন্সমেন্ট
 - [ ] `/foisal` → ক্যামেরা/খামার: অন্তত ১টি খামার, ১টি অনলাইন ক্যামেরা
 - [ ] `/foisal` → হোমপেজ সেকশন: যেসব সেকশন দেখাতে চান সেগুলো দৃশ্যমান, ক্রম ঠিক
-- [ ] ডেমো পণ্য/কুপন মুছে আসল ক্যাটালগ বসানো (অথবা `00` চালিয়ে ০১–১০, তারপর নিজের ডেটা)
+- [ ] ডেমো পণ্য/কুপন মুছে আসল ক্যাটালগ বসানো (অথবা `WIPE_DATA_ONLY.sql` চালিয়ে `ALL_IN_ONE.sql` আবার, তারপর নিজের ডেটা)
 - [ ] Auth → URL Configuration-এ প্রোডাকশন ডোমেইন
 - [ ] অর্ডার প্লেস করে দেখুন (ক্যাশ অন ডেলিভারি), ট্র্যাকিং কাজ করছে কি না
 - [ ] ম্যানুয়াল পেমেন্ট: TrxID জমা → অ্যাডমিন approve → অর্ডার `paid`
@@ -969,9 +906,9 @@ Redeploy** (এনভায়রনমেন্ট শুধু নতুন �
 |---|---|---|
 | `relation "public.xxx" already exists` | ফাইল আগে চালানো হয়েছে | উপেক্ষা করুন — সব `create table if not exists` |
 | `permission denied for schema public` | প্রজেক্টের owner নন / key ভুল | Supabase-এ owner অ্যাকাউন্টে লগইন; `SUPABASE_SECRET_KEY` ঠিক আছে কি না দেখুন |
-| `new row violates row-level security policy` | লগইন ছাড়া write, বা রোল ভুল | অ্যাডমিন হলে `12` চালান; কাস্টমার রুটে `auth.uid()` আছে কি না দেখুন |
-| `function public.place_order(...) does not exist` | `07` চালানো হয়নি | `07_functions_and_triggers.sql` চালান, তারপর `13` দিয়ে যাচাই |
-| `bucket not found` | `09` চালানো হয়নি / নাম বদলেছে | `09_storage_buckets_and_policies.sql` চালান |
+| `new row violates row-level security policy` | লগইন ছাড়া write, বা রোল ভুল | অ্যাডমিন হলে `MAKE_ADMINS.sql` চালান; কাস্টমার রুটে `auth.uid()` আছে কি না দেখুন |
+| `function public.place_order(...) does not exist` | `ALL_IN_ONE.sql` চালানো হয়নি | `ALL_IN_ONE.sql` চালান, তারপর যাচাই টেবিল দেখুন |
+| `bucket not found` | `ALL_IN_ONE.sql` চালানো হয়নি / নাম বদলেছে | `ALL_IN_ONE.sql` চালান |
 | `redirect_uri_mismatch` (Google) | Google Console-এ URI নেই | `https://<ref>.supabase.co/auth/v1/callback` যোগ করুন |
 | `Invalid login credentials` | পাসওয়ার্ড ভুল, বা ইউজার কনফার্ম হয়নি | Users → user → **Confirm email**; পাসওয়ার্ড রিসেট |
 | `Email not confirmed` | Confirm email চালু | Auth → Providers → Email → Confirm email বন্ধ, বা মেইল কনফার্ম |
@@ -1125,12 +1062,12 @@ npm run dev                     # http://localhost:3000
 
 ## ৯. স্কিমা বদলাতে চাইলে (ভবিষ্যতের জন্য)
 
-1. `supabase/sql/`-এ নতুন ফাইল বা বিদ্যমান ফাইলে কলাম যোগ করুন (ইডেমপোটেন্ট রাখুন)
+1. `supabase/sql/ALL_IN_ONE.sql`-এর সংশ্লিষ্ট section-এ কলাম যোগ করুন (ইডেমপোটেন্ট রাখুন)
 2. `npm run db:check` — সব ফাইল এখনো পরিষ্কার?
 3. `npm run db:types` — টাইপ রিজেনারেট
 4. `npm run db:columns` — কোডে পুরোনো নাম রয়ে গেলে ধরা পড়বে
 5. SQL Editor-এ শুধু বদলানো অংশটি (বা পুরো ফাইল) চালান
-6. `13_verify_setup.sql` → ০ FAIL, `/foisal` → System Check
+6. `ALL_IN_ONE.sql`-এর যাচাই টেবিল → ০ FAIL, `/foisal` → System Check
 
 ---
 
@@ -1156,6 +1093,9 @@ npm run dev                     # http://localhost:3000
 ---
 
 ## নতুন আপডেট: স্টোরেজ ফিক্স, সেলার অ্যাক্সেস, পেমেন্ট মেথড ও রিয়েলটাইম নোটিফিকেশন
+
+> নিচের নোটগুলো পুরনো নাম্বার করা ফাইলের যুগের। এখন সবকিছুর SQL
+> `supabase/sql/ALL_IN_ONE.sql`-এর ভেতরে আছে — আলাদা ফাইল চালানোর দরকার নেই।
 
 ### নতুন SQL ফাইল চালানোর নিয়ম (Supabase SQL Editor)
 আগের `01` থেকে `13` চালানো থাকলে শুধু নিচের নতুন ৩টি ফাইল একের পর এক চালান:

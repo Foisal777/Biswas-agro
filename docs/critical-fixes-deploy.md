@@ -56,7 +56,7 @@ select count(*) as wallet_rows from public._backup_wallet_tx_2026;
 31_security_reliability_fixes.sql    ← পেমেন্ট atomicity
 32_team_permission_console.sql       (আগে 30 নামে ছিল — দ্বিতীয়বার নাম বদল)
 33_seller_farm_profile_sync.sql      ← সেলার ও খামারের তথ্য একসাথে রাখা (নতুন)
-13_verify_setup.sql                  (যাচাই)
+ALL_IN_ONE.sql-এর যাচাই section (যাচাই)
 ```
 
 > ### ⚠️ নাম দুবার বদলেছে — টেবিল/ফাংশন একই

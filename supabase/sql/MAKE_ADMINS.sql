@@ -1,12 +1,12 @@
 -- ============================================================================
 -- MAKE_ADMINS.sql — আলাদা অ্যাডমিন SQL / Standalone multi-admin maker
 -- ============================================================================
--- এই ফাইলটা আলাদাভাবে, যেকোনো সময় চালানো যায়। FULL_SETUP_ONE_FILE.sql
+-- এই ফাইলটা আলাদাভাবে, যেকোনো সময় চালানো যায়। ALL_IN_ONE.sql
 -- আবার চালানোর দরকার নেই। একসাথে ২-৩ জন (বা তার বেশি) কে admin বানানো যায়।
 --
 -- This file runs on its own, anytime, in the Supabase SQL Editor. It makes
 -- 2-3 people (or more) admin at the same time. You do NOT need to re-run
--- FULL_SETUP_ONE_FILE.sql.
+-- ALL_IN_ONE.sql.
 --
 -- ============================================================================
 -- ধাপে ধাপে / STEP BY STEP
@@ -113,7 +113,7 @@ begin
         continue;
       end if;
 
-      -- 12_make_admin.sql-এর হুবহু একই পদ্ধতি
+      -- profile upsert + app fallback-এ role বসানো
       insert into public.profiles (id, email, role, is_active)
       values (v_id, v_email, 'admin', true)
       on conflict (id) do update
