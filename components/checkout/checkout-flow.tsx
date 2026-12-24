@@ -146,8 +146,12 @@ export function CheckoutFlow({
       updates it instead of piling up duplicates. */
   const [savedAddressId, setSavedAddressId] = useState<string | null>(defaultAddress?.id ?? null);
   const [savingAddress, setSavingAddress] = useState(false);
-  /** true once the row exists — the tick stays visible but short-circuits. */
+  /** true once the row exists this session — the save option then hides. */
   const [addressSaved, setAddressSaved] = useState(false);
+  /* Only offer the save tick when there is nothing saved yet: a customer
+     with a saved address (or one saved during this checkout) must not be
+     asked to save it again. */
+  const showSaveOption = addresses.length === 0 && !addressSaved;
   /* Step 2's checkbox: without it the last tap is a button that looks like the
      one before it, and the customer never had a moment where they explicitly
      said "yes, this one". */
@@ -818,10 +822,11 @@ export function CheckoutFlow({
                   />
                 </label>
 
-                {/* Save for next time. The tick is on by default when the
-                    account has no address yet, and the number/save happen the
-                    moment this step is completed — not at the end of the
-                    checkout, where a failure would be invisible. */}
+                {/* Save for next time — only when the account has no saved
+                    address yet and this one has not been saved during this
+                    checkout. The save happens the moment this step is
+                    completed, not at the end of the checkout. */}
+                {showSaveOption ? (
                 <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-neu-accent/25 bg-neu-accent/[0.06] p-3">
                   <input
                     type="checkbox"
@@ -837,11 +842,6 @@ export function CheckoutFlow({
                       <BookmarkPlus className="h-3.5 w-3.5 text-neu-accent" />
                       {t("এই ঠিকানাটি পরের অর্ডারের জন্য সেভ করুন", "Save this address for next time")}
                       {savingAddress ? <Spinner className="h-3 w-3 text-neu-accent" /> : null}
-                      {addressSaved && !savingAddress ? (
-                        <span className="flex items-center gap-1 rounded-full bg-neu-accent/15 px-1.5 py-0.5 text-[10px] font-bold text-neu-accent-strong">
-                          <Check className="h-2.5 w-2.5" /> {t("সেভ হয়েছে", "Saved")}
-                        </span>
-                      ) : null}
                     </span>
                     <span className="mt-0.5 block text-[11px] leading-relaxed text-neu-muted">
                       {t(
@@ -851,6 +851,7 @@ export function CheckoutFlow({
                     </span>
                   </span>
                 </label>
+                ) : null}
               </div>
           </section>
           ) : null}
