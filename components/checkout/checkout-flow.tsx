@@ -370,7 +370,6 @@ export function CheckoutFlow({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [suggestedCoupon, cart.subtotal]);
 
-  const quantity = cart.items.reduce((sum, l) => sum + l.quantity, 0);
 
   function update<K extends keyof typeof form>(key: K, value: string) {
     setForm((f) => ({ ...f, [key]: value }));
@@ -680,8 +679,10 @@ export function CheckoutFlow({
         </div>
       ) : null}
 
-      {/* ── main grid ──────────────────────────────────────────────────── */}
-      <div className="mx-auto grid max-w-[1180px] grid-cols-1 gap-6 px-3 py-6 sm:px-6 lg:grid-cols-[1fr_390px]">
+      {/* ── main grid ────────────────────────────────────────────────────
+          Step 2 is a single short card, so it stays centred and narrow;
+          only step 1 uses the two-column layout (help card on the right). */}
+      <div className={`mx-auto grid grid-cols-1 gap-6 px-3 py-6 sm:px-6 ${step === 2 ? "max-w-[720px]" : "max-w-[1180px] lg:grid-cols-[1fr_390px]"}`}>
         {/* LEFT: true single-step focused wizard (only active step renders) */}
         <div className="flex flex-col gap-5">
           {step > 1 ? (
@@ -1141,95 +1142,81 @@ export function CheckoutFlow({
           </section>
           ) : null}
 
-          {/* ── 2. review (part of Step 2, above the confirm card) ─────── */}
+          {/* ── 2. confirm — ONE short card: items, totals, delivery and
+              payment, agreement, CTA. Review and Confirm used to be two
+              cards (plus a third summary in the aside) all repeating the
+              same items and totals; the last step shows each thing once. */}
           {step === 2 ? (
             <section className="card overflow-hidden">
               <CardHeader
                 n="2"
-                title={t("অর্ডার রিভিউ", "Review your order")}
-                sub={t("আপনার অর্ডার করা পণ্য ও মূল্য দেখে নিন", "Verify the items and totals in your order")}
+                title={t("নিশ্চিত করুন", "Confirm")}
+                sub={t("পণ্য, ঠিকানা ও পেমেন্ট দেখে নিশ্চিত করুন", "Check the items, address and payment, then confirm")}
                 action={
                   <span className="chip !py-1 !text-[11px] text-neu-muted">
                     {t("পড়ে নিন", "Read-only")}
                   </span>
                 }
               />
-              <div className="space-y-3.5 p-5 sm:p-6">
-                <Recap
-                  label={`${t("পণ্য", "Items")} (${cart.items.length})`}
-                  icon={<ShoppingBag className="h-4 w-4 text-neu-accent" />}
-                >
-                  <ul className="space-y-2">
-                    {cart.items.map((l) => (
-                      <li key={l.id} className="flex items-center justify-between gap-3 text-[13px]">
-                        <span className="min-w-0 truncate text-neu-ink/85">
-                          {isBn ? l.nameBn : l.nameEn}
-                          <span className="text-neu-faint"> × {l.quantity}</span>
-                        </span>
-                        <span className="shrink-0 font-semibold text-neu-ink">{money(l.price * l.quantity, isBn)}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </Recap>
+              <div className="p-4 sm:p-5">
+                {/* items — compact, all of them */}
+                <ul className="space-y-2">
+                  {cart.items.map((l) => (
+                    <li key={l.id} className="flex items-center gap-2.5">
+                      <span className="relative grid h-9 w-9 shrink-0 place-items-center overflow-hidden rounded-lg neu-raised-xs text-[12px] font-bold text-neu-accent-strong">
+                        {l.image && canOptimize(l.image) ? (
+                          <Image src={l.image} alt="" fill className="object-cover" sizes="36px" />
+                        ) : (
+                          (isBn ? l.nameBn : l.nameEn).charAt(0)
+                        )}
+                      </span>
+                      <span className="min-w-0 flex-1 truncate text-[13px] text-neu-ink/85">
+                        {isBn ? l.nameBn : l.nameEn}
+                        <span className="text-neu-faint"> × {l.quantity}</span>
+                      </span>
+                      <span className="shrink-0 text-[13px] font-semibold text-neu-ink">
+                        {money(l.price * l.quantity, isBn)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
 
-                <div className="space-y-1.5 rounded-xl border border-neu-line/60 bg-neu-sunken/35 px-4 py-3 text-[12.5px]">
-                  <div className="flex justify-between text-neu-muted">
-                    <span>{t("উপমোট", "Subtotal")}</span>
-                    <span className="font-semibold text-neu-ink">{money(cart.subtotal, isBn)}</span>
-                  </div>
-                  <div className="flex justify-between text-neu-muted">
-                    <span>{t("ডেলিভারি চার্জ", "Delivery")}</span>
-                    <span className="font-semibold text-neu-ink">
-                      {delivery === 0 ? t("ফ্রি", "Free") : money(delivery, isBn)}
-                    </span>
-                  </div>
-                  {discount > 0 ? (
-                    <div className="flex justify-between text-neu-accent-strong">
-                      <span>{t("কুপন ছাড়", "Discount")}</span>
-                      <span className="font-semibold">− {money(discount, isBn)}</span>
-                    </div>
+                {/* totals */}
+                <dl className="mt-3 space-y-1.5 border-t border-neu-line/60 pt-3 text-[12.5px]">
+                  <Row label={t("সাবটোটাল", "Subtotal")} value={money(cart.subtotal, isBn)} />
+                  <Row
+                    label={t("ডেলিভারি", "Delivery")}
+                    value={delivery === 0 ? t("ফ্রি", "Free") : money(delivery, isBn)}
+                    accent={delivery === 0}
+                  />
+                  {discount > 0 ? <Row label={t("ছাড়", "Discount")} value={`− ${money(discount, isBn)}`} accent /> : null}
+                  {appliedCoupon ? (
+                    <p className="flex items-center gap-1.5 text-[11px] text-neu-accent-strong">
+                      <Tag className="h-3 w-3" />
+                      {t(`${appliedCoupon} প্রয়োগ করা আছে`, `${appliedCoupon} applied`)}
+                    </p>
                   ) : null}
-                  {walletUsed > 0 ? (
-                    <div className="flex justify-between text-neu-accent-strong">
-                      <span>{t("ওয়ালেট থেকে", "From wallet")}</span>
-                      <span className="font-semibold">− {money(walletUsed, isBn)}</span>
-                    </div>
+                  {walletUsed > 0 ? <Row label={t("ওয়ালেট থেকে", "From wallet")} value={`− ${money(walletUsed, isBn)}`} accent /> : null}
+                  {freeDelivery ? (
+                    <p className="rounded-lg bg-neu-accent/10 px-2.5 py-1.5 text-[11px] font-semibold text-neu-accent-strong">
+                      {t("ফ্রি ডেলিভারি পেয়েছেন", "You got free delivery")}
+                    </p>
                   ) : null}
-                  <div className="flex justify-between border-t border-neu-line/60 pt-2 text-[14px] font-bold text-neu-ink">
-                    <span>{t("মোট পরিশোধযোগ্য", "Total payable")}</span>
-                    <span className="text-neu-accent-strong">{money(payable, isBn)}</span>
+                  <div className="mt-1 flex items-center justify-between border-t border-neu-line/60 pt-2">
+                    <dt className="text-[14px] font-bold text-neu-ink">
+                      {walletUsed > 0 ? t("পরিশোধ করতে হবে", "To pay") : t("মোট", "Total")}
+                    </dt>
+                    <dd className="text-[19px] font-extrabold text-neu-accent-strong">{money(payable, isBn)}</dd>
                   </div>
-                </div>
+                </dl>
 
-                <p className="flex items-center gap-1.5 text-[11px] text-neu-muted">
-                  <ShieldCheck className="h-3.5 w-3.5 text-neu-accent" />
-                  {t(
-                    "নিচে ঠিকানা ও পেমেন্ট তথ্য দেখে টিক দিয়ে অর্ডার নিশ্চিত করুন।",
-                    "Check the address and payment details below, tick to confirm, and place your order."
-                  )}
-                </p>
-              </div>
-            </section>
-          ) : null}
-
-          {/* ── confirm (part of Step 2, below the review card) ──────────
-              Review above is read-only; this card is the one that spends
-              money, so it still carries its own tick before the CTA fires. */}
-          {step === 2 ? (
-            <section className="card overflow-hidden">
-              <CardHeader
-                n="2"
-                title={t("নিশ্চিত করুন", "Confirm")}
-                sub={t("শেষ ধাপ — এরপর অর্ডার চলে যাবে", "Last step — the order goes in after this")}
-              />
-              <div className="space-y-3 p-5 sm:p-6">
-                <ul className="space-y-2.5">
+                {/* delivery + payment — one compact line each, with Change */}
+                <div className="mt-4 space-y-3 border-t border-neu-line/60 pt-4">
                   {[
                     {
                       label: t("ডেলিভারি হবে", "Delivering to"),
                       value: `${form.customer_name} · ${form.phone}`,
                       sub: `${form.division} · ${form.district} · ${form.upazila} — ${form.address}${form.delivery_note ? ` (${form.delivery_note})` : ""}`,
-                      changeTo: 1 as Step,
                     },
                     {
                       label: t("পেমেন্ট", "Paying with"),
@@ -1242,39 +1229,63 @@ export function CheckoutFlow({
                         selectedMethod?.kind !== "cod" && selectedMethod?.account_number
                           ? selectedMethod.account_number
                           : t("ডেলিভারির সময় পরিশোধ", "Pay when it arrives"),
-                      changeTo: 1 as Step,
-                    },
-                    {
-                      label: t("মোট", "Total"),
-                      value: money(payable, isBn),
-                      sub: t(`${cart.items.length} টি পণ্য`, `${cart.items.length} items`),
-                      changeTo: null,
                     },
                   ].map((row) => (
-                    <li
-                      key={row.label}
-                      className="flex items-start justify-between gap-4 rounded-xl border border-neu-line/60 px-3.5 py-3"
-                    >
+                    <div key={row.label} className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
-                        <p className="text-[10.5px] font-bold uppercase tracking-[0.14em] text-neu-faint">
-                          {row.label}
-                        </p>
+                        <p className="text-[10.5px] font-bold uppercase tracking-[0.14em] text-neu-faint">{row.label}</p>
                         <p className="mt-0.5 truncate text-[13px] font-semibold text-neu-ink">{row.value}</p>
-                        <p className="mt-0.5 truncate text-[11.5px] text-neu-muted">{row.sub}</p>
+                        <p className="mt-0.5 text-[11.5px] leading-relaxed text-neu-muted">{row.sub}</p>
                       </div>
-                      {row.changeTo ? (
-                        <button
-                          type="button"
-                          onClick={() => setStep(row.changeTo as Step)}
-                          className="shrink-0 text-[11.5px] font-semibold text-neu-accent-strong hover:underline"
-                        >
-                          {t("বদলান", "Change")}
-                        </button>
-                      ) : null}
-                    </li>
+                      <button
+                        type="button"
+                        onClick={() => setStep(1)}
+                        className="shrink-0 text-[11.5px] font-semibold text-neu-accent-strong hover:underline"
+                      >
+                        {t("বদলান", "Change")}
+                      </button>
+                    </div>
                   ))}
-                </ul>
+                </div>
 
+                {/* agreement — under the details, directly above the CTA */}
+                <label className="mt-4 flex cursor-pointer items-start gap-2.5 rounded-xl bg-neu-sunken/50 p-3">
+                  <input
+                    type="checkbox"
+                    checked={agreed}
+                    onChange={(e) => setAgreed(e.target.checked)}
+                    className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--neu-accent)]"
+                  />
+                  <span className="text-[12px] leading-relaxed text-neu-muted">
+                    {t(
+                      "আমি অর্ডারের তথ্য যাচাই করেছি এবং শর্তাবলী মেনে নিচ্ছি।",
+                      "I have checked the details and accept the terms."
+                    )}
+                  </span>
+                </label>
+
+                <button
+                  type="button"
+                  onClick={advance}
+                  disabled={submitting || !agreed}
+                  className="btn-primary mt-4 w-full !py-3.5 !text-[15px]"
+                >
+                  {submitting ? (
+                    <>
+                      <Spinner className="h-4 w-4" />
+                      {t("অর্ডার দেওয়া হচ্ছে…", "Placing order…")}
+                    </>
+                  ) : (
+                    <>
+                      <Check className="h-4 w-4" />
+                      {cta}
+                    </>
+                  )}
+                </button>
+                <p className="mt-3 flex items-center justify-center gap-1.5 text-[11px] text-neu-muted">
+                  <Wallet className="h-3.5 w-3.5 text-neu-accent" />
+                  {t("ক্যাশ অন ডেলিভারি ও মোবাইল ব্যাংকিং দুটোই আছে", "Cash on delivery and mobile banking both available")}
+                </p>
               </div>
             </section>
           ) : null}
@@ -1301,138 +1312,14 @@ export function CheckoutFlow({
           ) : null}
         </div>
 
-        {/* RIGHT: sticky order summary — review (last) step only. Step 1
-            gets its own "Review" button below the payment section. */}
+        {/* RIGHT: help card — step 1 only; step 2 is a single card. */}
+        {step === 1 ? (
         <aside className="lg:sticky lg:top-24 lg:self-start">
-          {step === 2 ? (
-          <div className="card overflow-hidden">
-            <div className="flex items-center justify-between border-b border-neu-line/60 px-5 py-4 sm:px-6">
-              <div>
-                <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-neu-accent-strong">
-                  {t("অর্ডার সারসংক্ষেপ", "Order summary")}
-                </p>
-                <p className="mt-0.5 text-[12px] text-neu-muted">{t("যা যা অর্ডার করছেন", "What you're ordering")}</p>
-              </div>
-              <span className="neu-pill px-3 py-1 text-[12px] font-semibold !text-neu-ink">
-                {t(`${quantity} টি পণ্য`, `${quantity} items`)}
-              </span>
-            </div>
-
-            {/* items */}
-            <ul className="divide-y divide-neu-line/50">
-              {cart.items.slice(0, 4).map((l) => (
-                <li key={l.id} className="flex items-center gap-3 px-5 py-3.5 sm:px-6">
-                  <span className="relative grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-xl neu-raised-xs text-[13px] font-bold text-neu-accent-strong">
-                    {l.image && canOptimize(l.image) ? (
-                      <Image src={l.image} alt="" fill className="object-cover" sizes="44px" />
-                    ) : (
-                      (isBn ? l.nameBn : l.nameEn).charAt(0)
-                    )}
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-[13px] font-semibold text-neu-ink">{isBn ? l.nameBn : l.nameEn}</p>
-                    <p className="text-[11px] text-neu-muted">{money(l.price, isBn)} · {l.unit}</p>
-                  </div>
-                  <span className="neu-pill grid h-6 min-w-6 place-items-center px-2 text-[11px] font-bold !text-neu-ink">
-                    {l.quantity}
-                  </span>
-                </li>
-              ))}
-              {cart.items.length > 4 ? (
-                <li className="px-5 py-3 text-[12px] text-neu-muted sm:px-6">
-                  +{cart.items.length - 4} {t("টি আরও", "more")}
-                </li>
-              ) : null}
-            </ul>
-
-            {/* totalled from here down; the coupon ENTRY lives in the payment
-                step above, which is the only step where applying one is legal */}
-            <dl className="space-y-2 border-t border-neu-line/60 px-5 py-4 text-[13px] sm:px-6">
-              <Row label={t("সাবটোটাল", "Subtotal")} value={money(cart.subtotal, isBn)} />
-              <Row
-                label={t("ডেলিভারি", "Delivery")}
-                value={delivery === 0 ? t("ফ্রি", "Free") : money(delivery, isBn)}
-                accent={delivery === 0}
-              />
-              {discount > 0 ? <Row label={t("ছাড়", "Discount")} value={`− ${money(discount, isBn)}`} accent /> : null}
-              {appliedCoupon ? (
-                <p className="flex items-center gap-1.5 text-[11px] text-neu-accent-strong">
-                  <Tag className="h-3 w-3" />
-                  {t(`${appliedCoupon} প্রয়োগ করা আছে`, `${appliedCoupon} applied`)}
-                </p>
-              ) : null}
-              {walletUsed > 0 ? (
-                <Row label={t("ওয়ালেট থেকে", "From wallet")} value={`− ${money(walletUsed, isBn)}`} accent />
-              ) : null}
-              {freeDelivery ? (
-                <p className="rounded-lg bg-neu-accent/10 px-2.5 py-1.5 text-[11px] font-semibold text-neu-accent-strong">
-                  {t("ফ্রি ডেলিভারি পেয়েছেন", "You got free delivery")}
-                </p>
-              ) : null}
-              <div className="mt-1 flex items-center justify-between border-t border-neu-line/60 pt-3">
-                <dt className="text-[14px] font-bold text-neu-ink">
-                  {walletUsed > 0 ? t("পরিশোধ করতে হবে", "To pay") : t("মোট", "Total")}
-                </dt>
-                <dd className="text-[19px] font-extrabold text-neu-accent-strong">
-                  {money(payable, isBn)}
-                </dd>
-              </div>
-            </dl>
-
-            {/* Agreement under the summary, directly above the confirm
-                button — read at the moment of deciding, not buried in the
-                review recap. */}
-            <div className="px-5 sm:px-6">
-              <label className="flex cursor-pointer items-start gap-2.5 rounded-xl bg-neu-sunken/50 p-3">
-                <input
-                  type="checkbox"
-                  checked={agreed}
-                  onChange={(e) => setAgreed(e.target.checked)}
-                  className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--neu-accent)]"
-                />
-                <span className="text-[12px] leading-relaxed text-neu-muted">
-                  {t(
-                    "আমি অর্ডারের তথ্য যাচাই করেছি এবং শর্তাবলী মেনে নিচ্ছি।",
-                    "I have checked the details and accept the terms."
-                  )}
-                </span>
-              </label>
-            </div>
-
-            {/* the single CTA */}
-            <div className="px-5 pt-3 pb-5 sm:px-6">
-              <button
-                type="button"
-                onClick={advance}
-                disabled={submitting || !agreed}
-                className="btn-primary w-full !py-3.5 !text-[15px]"
-              >
-                {submitting ? (
-                  <>
-                    <Spinner className="h-4 w-4" />
-                    {t("অর্ডার দেওয়া হচ্ছে…", "Placing order…")}
-                  </>
-                ) : (
-                  <>
-                    {step < 2 ? <Lock className="h-4 w-4" /> : <Check className="h-4 w-4" />}
-                    {cta}
-                    {step < 2 ? <ChevronRight className="h-4 w-4" /> : null}
-                  </>
-                )}
-              </button>
-              <p className="mt-3 flex items-center justify-center gap-1.5 text-[11px] text-neu-muted">
-                <Wallet className="h-3.5 w-3.5 text-neu-accent" />
-                {t("ক্যাশ অন ডেলিভারি ও মোবাইল ব্যাংকিং দুটোই আছে", "Cash on delivery and mobile banking both available")}
-              </p>
-            </div>
-          </div>
-          ) : null}
-
           {/* The number here is the one the owner sets in /foisal/settings.
               It used to be typed into this file as ০১৭০০-০০০০০০, so editing
               the panel changed the header and footer but not checkout — and
               the checkout page is where a customer panics. */}
-          <div className="card mt-4 p-4">
+          <div className="card p-4">
             <p className="flex items-start gap-2 text-[11.5px] leading-relaxed text-neu-muted">
               <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-neu-accent" />
               {t(
@@ -1466,6 +1353,7 @@ export function CheckoutFlow({
             </div>
           </div>
         </aside>
+        ) : null}
       </div>
 
       {/* ── সব কুপন ─────────────────────────────────────────────────────
@@ -1698,25 +1586,6 @@ function Row({ label, value, accent }: { label: string; value: string; accent?: 
   );
 }
 
-function Recap({
-  label,
-  icon,
-  children,
-}: {
-  label: string;
-  icon: React.ReactNode;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="rounded-xl border border-neu-line/60 bg-neu-surface p-3.5">
-      <p className="flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-wider text-neu-faint">
-        {icon}
-        {label}
-      </p>
-      <div className="mt-1.5">{children}</div>
-    </div>
-  );
-}
 
 function CheckoutSkeleton() {
   return (
