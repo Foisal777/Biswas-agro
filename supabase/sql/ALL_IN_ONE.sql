@@ -11622,6 +11622,86 @@ CREATE POLICY pre_orders_select_own_or_staff ON public.pre_orders
   USING (user_id = (select auth.uid()) OR private.is_staff());
 
 -- ############################################################################
+-- ## SECTION 56 — 56_wallet_cap_on_balance.sql
+-- ############################################################################
+
+-- ==========================================================================
+-- 56_wallet_cap_on_balance.sql
+-- Wallet cap: percent of the BALANCE, not of the order total.
+--
+-- `wallet_max_percent` used to cap a wallet payment at that % of the ORDER
+-- TOTAL (and at most the balance). With a ৳600 balance and 50% set, a ৳840
+-- order showed ৳420 usable — 50% of the order, not of the balance.
+--
+-- The owner set the number meaning "the customer may use this % of their
+-- balance in one order": ৳600 at 50% must be ৳300. This migration changes
+-- the cap in place_order() to `round(wallet_balance * pct / 100)`, still
+-- never more than the order total itself (so the payment-method floor
+-- logic above it keeps working).
+--
+-- Source file 25 is updated with the same change, so a fresh build already
+-- has the balance-based cap and this migration is a no-op there. The
+-- guard below makes re-running it safe in every case: it only rewrites the
+-- function when the old order-total expression is still present.
+-- ==========================================================================
+
+DO $$
+DECLARE
+  v_def text;
+BEGIN
+  v_def := pg_get_functiondef(
+    'public.place_order(uuid, jsonb, jsonb, text, text, numeric)'::regprocedure
+  );
+
+  IF position('round(v_total * v_wallet_pct / 100.0, 2)' IN v_def) > 0 THEN
+    v_def := replace(
+      v_def,
+      'round(v_total * v_wallet_pct / 100.0, 2)',
+      'round(v_wallet_balance * v_wallet_pct / 100.0, 2), v_total'
+    );
+    EXECUTE v_def;
+  END IF;
+END $$;
+
+-- ############################################################################
+-- ## SECTION 57 — 57_revert_wallet_cap_to_order_total.sql
+-- ############################################################################
+
+-- ==========================================================================
+-- 57_revert_wallet_cap_to_order_total.sql
+-- Revert of migration 56: the wallet cap goes back to % of the ORDER TOTAL.
+--
+-- Migration 56 made `wallet_max_percent` a share of the customer's BALANCE
+-- (৳600 at 50% → ৳300). The owner confirmed the previous rule was the
+-- intended one: the cap is a share of the order total (and at most the
+-- balance), so a ৳840 order at 50% allows ৳420 — the balance only limits
+-- when it is smaller than that share.
+--
+-- Source file 25 already defines the order-total cap again, so a fresh
+-- build never needs this migration; the guard below makes it a no-op there
+-- and safe to re-run. It only rewrites place_order() when the balance-based
+-- expression from migration 56 is still present.
+-- ==========================================================================
+
+DO $$
+DECLARE
+  v_def text;
+BEGIN
+  v_def := pg_get_functiondef(
+    'public.place_order(uuid, jsonb, jsonb, text, text, numeric)'::regprocedure
+  );
+
+  IF position('round(v_wallet_balance * v_wallet_pct / 100.0, 2), v_total' IN v_def) > 0 THEN
+    v_def := replace(
+      v_def,
+      'round(v_wallet_balance * v_wallet_pct / 100.0, 2), v_total',
+      'round(v_total * v_wallet_pct / 100.0, 2)'
+    );
+    EXECUTE v_def;
+  END IF;
+END $$;
+
+-- ############################################################################
 -- ## DONE — পুরো ডেটাবেস তৈরি (ডেটা মোছা হয়নি) ✅
 -- ############################################################################
 -- এরপর: MAKE_ADMINS.sql (admin) → 13_verify_setup.sql (যাচাই) → /foisal/login
