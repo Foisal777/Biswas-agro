@@ -14,11 +14,10 @@
 -- কখন চালাবেন / WHEN TO USE IT
 --   • পুরো ডেটাবেস ড্রপ করে নতুন করে বানাতে চান না, শুধু "ফ্রেশ শুরু" চান
 --   • live প্রজেক্টে ডেটা এলোমেলো হয়ে গেছে, কিন্তু স্কিমা ঠিক আছে
---   • `RESET_AND_FULL_SETUP.sql` চালানোর দরকার নেই — শুধু ভেতরের জিনিসগুলো
---     নতুন করে বসাতে চান
+--   • শুধু ভেতরের জিনিসগুলো নতুন করে বসাতে চান
 --
 --   Use it when the schema is fine and only the data needs to start over.
---   If you want the tables re-created too, run RESET_AND_FULL_SETUP.sql instead.
+--   Re-run ALL_IN_ONE.sql afterwards (it is idempotent) to re-seed it.
 --
 -- যা যা **মুছবে না** / WHAT SURVIVES
 --   • `auth.users` — লগইন অ্যাকাউন্ট, পাসওয়ার্ড, e-mail confirmation অক্ষত
@@ -30,10 +29,10 @@
 --   ছাড়া অর্ডার, রিভিউ, পেমেন্ট — সব হারাবেন।
 --
 -- চালানোর পর / AFTER RUNNING (এই ক্রমে)
---   1. FULL_SETUP_ONE_FILE.sql   → ডেমো ডেটা + সেটিংস আবার বসবে
+--   1. ALL_IN_ONE.sql            → ডেমো ডেটা + সেটিংস আবার বসবে,
+--                                  শেষে ১৭৮টি যাচাইয়ের PASS/FAIL টেবিল
 --   2. MAKE_ADMINS.sql           → profile-এ admin ফিরবে (এটা না করলে
 --                                  অ্যাডমিন প্যানেল খুলবে না!)
---   3. 13_verify_setup.sql       → ১৭৮টি চেক, FAIL শূন্য কি না দেখুন
 --
 -- ফলাফল / WHAT YOU SEE
 --   সব শেষে একটা ছোট table: কয়টা টেবিল খালি হলো, কত ডেটা ছিল তার হিসাব।

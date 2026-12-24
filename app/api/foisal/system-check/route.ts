@@ -8,7 +8,8 @@ export const runtime = "nodejs";
 /* ==========================================================================
    /api/foisal/system-check — "সব ঠিক আছে?" in one click
    --------------------------------------------------------------------------
-   The in-app twin of `supabase/sql/13_verify_setup.sql`. Same sections, same
+   The in-app twin of the verification section embedded in
+   `supabase/sql/ALL_IN_ONE.sql`. Same sections, same
    expectations, so the panel and the SQL Editor never disagree.
 
      • env      — names only, never a value or a prefix of a value
@@ -453,7 +454,7 @@ export async function GET() {
       detail:
         (count ?? 0) > 0
           ? `${count} জন অ্যাডমিন`
-          : "কেউ নেই — Authentication → Users এ ইউজার বানিয়ে 12_make_admin.sql চালান",
+          : "কেউ নেই — Authentication → Users এ ইউজার বানিয়ে MAKE_ADMINS.sql চালান",
     });
   } catch (error) {
     checks.push({ id: "auth:admin-profile", label: "অ্যাক্টিভ অ্যাডমিন আছেন", group: "auth", status: "fail", detail: (error as Error).message });

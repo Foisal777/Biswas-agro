@@ -59,7 +59,7 @@ select public from storage.buckets where id = 'complaint-photos';           -- f
 select public.payment_ref_key('bkash123 | 01700000000');                    -- BKASH123
 ```
 
-তারপর **`13_verify_setup.sql`** চালান — ৫টি নতুন `SECURITY` সারি যোগ হয়েছে,
+তারপর `ALL_IN_ONE.sql`-এর শেষে আসা যাচাই টেবিলটি দেখুন — ৫টি নতুন `SECURITY` সারি যোগ হয়েছে,
 সবগুলো `PASS` দেখাবে।
 
 ### ৩০ চালানোর পর
@@ -149,6 +149,6 @@ drop index if exists public.wallet_transactions_one_per_order_kind;
 
 ## ৫. সংক্ষেপে
 
-> **চালাতে হবে: `29_security_hardening.sql` তারপর `30_team_permission_console.sql`।**
-> তারপর `13_verify_setup.sql` দিয়ে যাচাই, তারপর PR merge → deploy।
+> **চালাতে হবে: `supabase/sql/ALL_IN_ONE.sql` (পুরো ফাইল)।**
+> শেষে যাচাই টেবিল দিয়ে দেখুন, তারপর PR merge → deploy।
 > নতুন env variable লাগবে না। কিছু ভাঙলে §3-এর rollback।

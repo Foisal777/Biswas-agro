@@ -1,10 +1,18 @@
 /**
  * In-process Postgres (PGlite) harness for supabase/sql.
  *
+ * There is exactly ONE setup file now: supabase/sql/ALL_IN_ONE.sql (full
+ * schema + seed, ending with a read-only verification section). The other
+ * two files — MAKE_ADMINS.sql and WIPE_DATA_ONLY.sql — are standalone tools
+ * exercised by check-sql.mjs.
+ *
  * Used by:
- *   node scripts/check-sql.mjs        → runs 00 → 13 twice, asserts no error
+ *   node scripts/check-sql.mjs        → runs ALL_IN_ONE twice, then the
+ *                                       embedded verify section, WIPE_DATA_ONLY
+ *                                       and MAKE_ADMINS; asserts zero errors
  *   node scripts/generate-db-types.mjs → introspects the result into
  *                                       lib/database.types.ts
+ *   the db:* / test:* scripts         → loadSchema() for an in-memory DB
  *
  * Supabase-only objects (auth.users, storage.buckets/objects, the anon /
  * authenticated / service_role roles, auth.uid()) are stubbed so the SQL can be
@@ -18,19 +26,8 @@ import { pg_trgm } from "@electric-sql/pglite/contrib/pg_trgm";
 
 export const SQL_DIR = path.resolve(process.cwd(), "supabase/sql");
 
-export const ORDERED_FILES = [
-  "01_extensions_and_enums.sql",
-  "02_core_tables.sql",
-  "03_catalog_tables.sql",
-  "04_orders_payments_tables.sql",
-  "05_premium_reviews_tables.sql",
-  "06_homepage_cms_tables.sql",
-  "07_functions_and_triggers.sql",
-  "08_rls_policies.sql",
-  "09_storage_buckets_and_policies.sql",
-  "10_indexes_and_views.sql",
-  "11_seed_sample_data.sql",
-];
+/** The one and only setup file. */
+export const SETUP_FILE = "ALL_IN_ONE.sql";
 
 const BOOTSTRAP = `
 create schema if not exists auth;
@@ -89,79 +86,39 @@ export async function createHarness() {
   return db;
 }
 
-/** Execute one SQL file from supabase/sql. */
-export async function runFile(db, file) {
-  const sql = fs.readFileSync(path.join(SQL_DIR, file), "utf8");
-  await db.exec(sql);
+/** Read one SQL file from supabase/sql. */
+export function readSql(file) {
+  return fs.readFileSync(path.join(SQL_DIR, file), "utf8");
 }
 
-/** Boot + run the whole chain (optionally with 00 reset first). */
+/** Execute one SQL file from supabase/sql. */
+export async function runFile(db, file) {
+  await db.exec(readSql(file));
+}
+
 /**
- * Files that build on the base chain (14 → 27). They are optional for a given
- * introspection run but mandatory for `npm run db:types`: skipping them silently
- * produced a database.types.ts without the columns and tables those migrations
- * add, and the typecheck then failed on code that was perfectly correct.
+ * Drop the seed section (SECTION 11) from ALL_IN_ONE's text, keeping every
+ * other section. Used by tests that insert their own data and want an empty
+ * catalog.
  */
-const CHAIN_FILES = [
-  "14_storage_fix.sql",
-  "15_seller_applications_and_panel_path.sql",
-  "16_verify_seller_rls_and_storage.sql",
-  "17_payments_reset.sql",
-  "18_payments_schema.sql",
-  "19_payments_functions.sql",
-  "20_payments_rls_storage.sql",
-  "21_payments_seed.sql",
-  "22_seller_logo_banner.sql",
-  "23_premium_payment_approval.sql",
-  "24_camera_cloud_bridge.sql",
-  "25_coupons_referrals_wallet.sql",
-  "26_footer_payments.sql",
-  "27_live_chat.sql",
-  "28_security_hardening.sql",
-  "29_security_hardening.sql",
-  "30_critical_fixes.sql",
-  "31_security_reliability_fixes.sql",
-  "32_team_permission_console.sql",
-  "33_seller_farm_profile_sync.sql",
-  "34_live_tv_channels.sql",
-  "35_seller_tv_channels.sql",
-  "36_lock_client_writes.sql",
-  "37_lock_cameras_and_leftovers.sql",
-  "38_bd_districts_and_cms_fixes.sql",
-  "39_blog_english.sql",
-  "40_security_audit_hardening.sql",
-  "41_chat_ratings_reopen_and_lookup.sql",
-  "42_strict_delete_and_change_requests.sql",
-  "43_delete_permission_and_admin_order_delete.sql",
-  "44_premium_retry_and_delete.sql",
-  "45_pre_orders.sql",
-  "46_preorder_payments.sql",
-  "47_verified_purchase_reviews.sql",
-  "48_live_presence.sql",
-  "49_presence_broadcast_returns.sql",
-  "50_category_banner.sql",
-  "51_custom_roles.sql",
-  "52_security_advisor_fixes.sql",
-  "53_move_role_helpers_to_private_schema.sql",
-  "54_wrap_auth_calls_in_policies.sql",
-  "55_consolidate_permissive_policies.sql",
-  "56_wallet_cap_on_balance.sql",
-  "57_revert_wallet_cap_to_order_total.sql",
-  "58_order_no_max_plus_one.sql",
-  "59_seo_product_descriptions.sql",
-  "60_supplier_quality_score_max_100.sql",
-  "61_subscription_pending_status.sql",
-];
+export function withoutSeed(sql) {
+  const start = sql.indexOf("-- ## SECTION 11 ");
+  if (start < 0) return sql;
+  const rest = sql.indexOf("-- ## SECTION ", start + 1);
+  if (rest < 0) return sql.slice(0, start);
+  return sql.slice(0, start) + sql.slice(rest);
+}
 
-export { CHAIN_FILES };
-
-export async function loadSchema({ withReset = false, withSeed = true, chain = true } = {}) {
+/**
+ * Boot + run ALL_IN_ONE.sql.
+ *
+ * `withSeed: false` strips the seed section (SECTION 11). The legacy `chain`
+ * option is accepted for compatibility and ignored — ALL_IN_ONE is always
+ * the complete chain.
+ */
+export async function loadSchema({ withSeed = true } = {}) {
   const db = await createHarness();
-  if (withReset) await runFile(db, "00_RESET_ALL_DANGEROUS.sql");
-  for (const file of ORDERED_FILES) {
-    if (!withSeed && file.startsWith("11_")) continue;
-    await runFile(db, file);
-  }
-  if (chain) for (const file of CHAIN_FILES) await runFile(db, file);
+  const sql = readSql(SETUP_FILE);
+  await db.exec(withSeed ? sql : withoutSeed(sql));
   return db;
 }

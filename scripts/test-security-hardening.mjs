@@ -727,11 +727,16 @@ async function balanceOf(id) {
 }
 
 /* ---------------------------------------------------------------------------
-   Sanity: 30 is part of the chain too.
+   Sanity: the security-hardening section is part of ALL_IN_ONE.sql.
    --------------------------------------------------------------------------- */
 check(
-  "29_security_hardening.sql is registered in the SQL chain",
-  fs.existsSync(path.join(SQL_DIR, "29_security_hardening.sql"))
+  "security hardening (wallet_apply revoke) is in ALL_IN_ONE.sql",
+  fs.existsSync(path.join(SQL_DIR, "ALL_IN_ONE.sql")) &&
+    fs
+      .readFileSync(path.join(SQL_DIR, "ALL_IN_ONE.sql"), "utf8")
+      .includes(
+        "revoke all on function public.wallet_apply(uuid, text, numeric, uuid, text, text, uuid)"
+      )
 );
 
 console.log(`\n${failed === 0 ? "All security-hardening checks hold. ✅" : `${failed} check(s) FAILED`}`);

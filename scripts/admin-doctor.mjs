@@ -142,7 +142,7 @@ if (url) {
       if (res.status === 401 || res.status === 403) {
         note(false, "secret key", `গৃহীত হচ্ছে না (HTTP ${res.status}) — ভুল/rotate হওয়া key`);
       } else if (res.status === 404) {
-        note(false, "profiles টেবিল", "নেই — পুরো সেটআপ SQL চালানো হয়নি (FULL_SETUP_ONE_FILE.sql)");
+        note(false, "profiles টেবিল", "নেই — পুরো সেটআপ SQL চালানো হয়নি (ALL_IN_ONE.sql)");
       } else if (res.status >= 400) {
         note(false, "profiles টেবিল", `HTTP ${res.status} — ${res.text.slice(0, 120)}`);
       } else {
