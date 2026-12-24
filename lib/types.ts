@@ -384,7 +384,7 @@ export type Subscription = {
   start_date: string;
   frequency: "weekly" | "biweekly" | "monthly";
   price_monthly: number;
-  status: "active" | "paused" | "cancelled";
+  status: "pending" | "active" | "paused" | "cancelled";
   paused_until: string | null;
   /** set when the subscription is cancelled from the panel or by the customer */
   cancelled_at?: string | null;

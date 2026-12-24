@@ -3719,7 +3719,7 @@ export type Database = {
       review_status: "published" | "hidden"
       seller_status: "pending" | "approved" | "rejected" | "suspended"
       subscription_frequency: "weekly" | "biweekly" | "monthly"
-      subscription_status: "active" | "paused" | "cancelled"
+      subscription_status: "pending" | "active" | "paused" | "cancelled"
       user_role: "customer" | "premium" | "seller" | "staff" | "manager" | "admin"
     }
     CompositeTypes: {}

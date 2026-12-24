@@ -28,7 +28,7 @@ import type { SupplierInfo } from "@/lib/supplier";
 const MAP_ZOOM = 13;
 
 export function SupplierCard({ supplier }: { supplier: SupplierInfo }) {
-  const { t } = useLocale();
+  const { t, isBn } = useLocale();
   const [mapOpen, setMapOpen] = useState(false);
 
   const name = supplier.sellerNameBn ?? supplier.farmNameBn ?? "খামার";
@@ -162,7 +162,7 @@ export function SupplierCard({ supplier }: { supplier: SupplierInfo }) {
                 <dt className="text-[9.5px] text-sand-100/60">{t("স্কোর", "Score")}</dt>
                 <dd className="text-[12px] font-semibold text-sand-100/80">
                   {toBn(Number(supplier.quality.quality_score).toFixed(0))}
-                  <span className="text-[9px] text-sand-100/30">/100</span>
+                  <span className="text-[9px] text-sand-100/30">{isBn ? "/১০০" : "/100"}</span>
                 </dd>
               </div>
             </dl>

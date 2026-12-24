@@ -285,11 +285,14 @@ select
        else round(coalesce(c.complaint_count, 0)::numeric / o.sub_order_count, 4) end as complaint_rate,
   case when coalesce(o.sub_order_count, 0) = 0 then 1
        else round(coalesce(o.delivered_count, 0)::numeric / o.sub_order_count, 4) end as on_time_rate,
+  /* Weights sum to exactly 100 (rating 60 + complaints 30 + delivery
+     volume 10). The old 60/40/20 weights capped at 120, so a perfect
+     seller displayed 107/100 — see migration 60. */
   round(
     coalesce(r.avg_rating, 0) * 12
     + (100 * (1 - least(1, case when coalesce(o.sub_order_count, 0) = 0 then 0
-                                else coalesce(c.complaint_count, 0)::numeric / o.sub_order_count end))) * 0.4
-    + least(20, coalesce(o.delivered_count, 0))
+                                else coalesce(c.complaint_count, 0)::numeric / o.sub_order_count end))) * 0.3
+    + least(10, coalesce(o.delivered_count, 0))
   , 2)                                                          as quality_score
 from public.sellers s
 left join review_stats r    on r.seller_id = s.id
