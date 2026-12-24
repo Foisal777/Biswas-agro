@@ -55,6 +55,8 @@ type RpcResult = {
  *  message; the real sentence is always logged server-side. */
 function translate(code: string, detail: string): { message: string; status: number } {
   switch (code) {
+    case "ORDER_FORBIDDEN":
+      return { message: "অর্ডারটি আপনার অ্যাকাউন্টের জন্য নয় — আবার লগইন করে চেষ্টা করুন।", status: 403 };
     case "CART_EMPTY":
       return { message: "আপনার কার্টে কোনো পণ্য নেই — প্রথমে পণ্য যোগ করুন।", status: 422 };
     case "CUSTOMER_INCOMPLETE":
@@ -172,7 +174,22 @@ export async function createOrder(params: {
 
     const [code, ...rest] = raw.split(":");
     const detail = rest.join(":").trim();
-    const { message, status } = translate(code.trim(), detail);
+    /* A raw Postgres error has no `CODE:` prefix — PostgREST forwards the
+       constraint message itself ("duplicate key value violates unique
+       constraint ..."). Those are deployment bugs, not customer mistakes, so
+       answer with the same technical-problem text the DB_* codes use
+       instead of the opaque "try again" default. */
+    const rawDbError =
+      /duplicate key value violates unique constraint|violates not-null constraint|violates foreign key constraint|violates check constraint|invalid input syntax for type|permission denied|value too long for type/i.test(
+        raw
+      );
+    const { message, status } = rawDbError
+      ? {
+          message:
+            "অর্ডারটি সংরক্ষণ করা গেল না — সাইটে একটি কারিগরি সমস্যা আছে। একটু পরে আবার চেষ্টা করুন, অথবা হোয়াটসঅ্যাপে সরাসরি অর্ডার করুন।",
+          status: 503,
+        }
+      : translate(code.trim(), detail);
 
     console.error("[orders] place_order failed:", raw, error.details ?? "", error.hint ?? "");
 

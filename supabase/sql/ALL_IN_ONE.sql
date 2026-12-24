@@ -1473,29 +1473,44 @@ end $$;
 -- ---------------------------------------------------------------------------
 -- Human-readable numbers
 -- ---------------------------------------------------------------------------
+-- Next number after the HIGHEST used today — never `count(*) + 1`: a deleted
+-- row makes count fall behind max, and every later number collides with an
+-- existing one (23505) until the day rolls over. The advisory xact lock
+-- serialises concurrent placements so two orders in the same second cannot
+-- compute the same next number.
 create or replace function public.gen_order_no()
 returns text
 language plpgsql
 volatile
+set search_path = public
 as $$
 declare
   seq int;
 begin
-  select count(*) + 1 into seq from public.orders where created_at::date = current_date;
+  perform pg_advisory_xact_lock(hashtext('gen_order_no_' || current_date::text));
+  select coalesce(max(substring(order_no from '(\d+)$')::int), 0) + 1
+    into seq
+    from public.orders
+   where created_at::date = current_date;
   return 'BA-' || to_char(now(), 'YYMMDD') || '-' || lpad(seq::text, 4, '0');
 end;
 $$;
 
--- Complaint ticket numbers: CMP-YYMMDD-0001
+-- Complaint ticket numbers: CMP-YYMMDD-0001 (same max+1 rule as above)
 create or replace function public.set_complaint_ticket()
 returns trigger
 language plpgsql
+set search_path = public
 as $$
 declare
   seq int;
 begin
   if new.ticket_no is null or new.ticket_no = '' then
-    select count(*) + 1 into seq from public.complaints where created_at::date = current_date;
+    perform pg_advisory_xact_lock(hashtext('set_complaint_ticket_' || current_date::text));
+    select coalesce(max(substring(ticket_no from '(\d+)$')::int), 0) + 1
+      into seq
+      from public.complaints
+     where created_at::date = current_date;
     new.ticket_no := 'CMP-' || to_char(now(), 'YYMMDD') || '-' || lpad(seq::text, 4, '0');
   end if;
   return new;
@@ -11620,6 +11635,141 @@ DROP POLICY IF EXISTS pre_orders_select_own_or_staff ON public.pre_orders;
 CREATE POLICY pre_orders_select_own_or_staff ON public.pre_orders
   FOR SELECT TO authenticated
   USING (user_id = (select auth.uid()) OR private.is_staff());
+
+-- ############################################################################
+-- ## SECTION 56 — 56_wallet_cap_on_balance.sql
+-- ############################################################################
+
+-- ==========================================================================
+-- 56_wallet_cap_on_balance.sql
+-- Wallet cap: percent of the BALANCE, not of the order total.
+--
+-- `wallet_max_percent` used to cap a wallet payment at that % of the ORDER
+-- TOTAL (and at most the balance). With a ৳600 balance and 50% set, a ৳840
+-- order showed ৳420 usable — 50% of the order, not of the balance.
+--
+-- The owner set the number meaning "the customer may use this % of their
+-- balance in one order": ৳600 at 50% must be ৳300. This migration changes
+-- the cap in place_order() to `round(wallet_balance * pct / 100)`, still
+-- never more than the order total itself (so the payment-method floor
+-- logic above it keeps working).
+--
+-- Source file 25 is updated with the same change, so a fresh build already
+-- has the balance-based cap and this migration is a no-op there. The
+-- guard below makes re-running it safe in every case: it only rewrites the
+-- function when the old order-total expression is still present.
+-- ==========================================================================
+
+DO $$
+DECLARE
+  v_def text;
+BEGIN
+  v_def := pg_get_functiondef(
+    'public.place_order(uuid, jsonb, jsonb, text, text, numeric)'::regprocedure
+  );
+
+  IF position('round(v_total * v_wallet_pct / 100.0, 2)' IN v_def) > 0 THEN
+    v_def := replace(
+      v_def,
+      'round(v_total * v_wallet_pct / 100.0, 2)',
+      'round(v_wallet_balance * v_wallet_pct / 100.0, 2), v_total'
+    );
+    EXECUTE v_def;
+  END IF;
+END $$;
+
+-- ############################################################################
+-- ## SECTION 57 — 57_revert_wallet_cap_to_order_total.sql
+-- ############################################################################
+
+-- ==========================================================================
+-- 57_revert_wallet_cap_to_order_total.sql
+-- Revert of migration 56: the wallet cap goes back to % of the ORDER TOTAL.
+--
+-- Migration 56 made `wallet_max_percent` a share of the customer's BALANCE
+-- (৳600 at 50% → ৳300). The owner confirmed the previous rule was the
+-- intended one: the cap is a share of the order total (and at most the
+-- balance), so a ৳840 order at 50% allows ৳420 — the balance only limits
+-- when it is smaller than that share.
+--
+-- Source file 25 already defines the order-total cap again, so a fresh
+-- build never needs this migration; the guard below makes it a no-op there
+-- and safe to re-run. It only rewrites place_order() when the balance-based
+-- expression from migration 56 is still present.
+-- ==========================================================================
+
+DO $$
+DECLARE
+  v_def text;
+BEGIN
+  v_def := pg_get_functiondef(
+    'public.place_order(uuid, jsonb, jsonb, text, text, numeric)'::regprocedure
+  );
+
+  IF position('round(v_wallet_balance * v_wallet_pct / 100.0, 2), v_total' IN v_def) > 0 THEN
+    v_def := replace(
+      v_def,
+      'round(v_wallet_balance * v_wallet_pct / 100.0, 2), v_total',
+      'round(v_total * v_wallet_pct / 100.0, 2)'
+    );
+    EXECUTE v_def;
+  END IF;
+END $$;
+
+-- ############################################################################
+-- ## SECTION 58 — 58_order_no_max_plus_one.sql
+-- ############################################################################
+
+-- ==========================================================================
+-- 58_order_no_max_plus_one.sql
+-- gen_order_no() / set_complaint_ticket(): number after the HIGHEST used
+-- today, not `count(*) + 1`.
+--
+-- The count-based version breaks permanently once a row is deleted (admin
+-- order delete, migration 43): with orders 0001, 0002, 0004, 0005, 0006
+-- present, count(*) + 1 = 6 — so every new order generates BA-…-0006,
+-- hits 23505, and the customer sees the generic "অর্ডার সম্পন্ন করা
+-- যায়নি" until the day rolls over. Source file 07 is updated the same
+-- way; this migration rewrites the two live functions in place.
+-- ==========================================================================
+
+create or replace function public.gen_order_no()
+returns text
+language plpgsql
+volatile
+set search_path = public
+as $$
+declare
+  seq int;
+begin
+  perform pg_advisory_xact_lock(hashtext('gen_order_no_' || current_date::text));
+  select coalesce(max(substring(order_no from '(\d+)$')::int), 0) + 1
+    into seq
+    from public.orders
+   where created_at::date = current_date;
+  return 'BA-' || to_char(now(), 'YYMMDD') || '-' || lpad(seq::text, 4, '0');
+end;
+$$;
+
+create or replace function public.set_complaint_ticket()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+declare
+  seq int;
+begin
+  if new.ticket_no is null or new.ticket_no = '' then
+    perform pg_advisory_xact_lock(hashtext('set_complaint_ticket_' || current_date::text));
+    select coalesce(max(substring(ticket_no from '(\d+)$')::int), 0) + 1
+      into seq
+      from public.complaints
+     where created_at::date = current_date;
+    new.ticket_no := 'CMP-' || to_char(now(), 'YYMMDD') || '-' || lpad(seq::text, 4, '0');
+  end if;
+  return new;
+end;
+$$;
 
 -- ############################################################################
 -- ## DONE — পুরো ডেটাবেস তৈরি (ডেটা মোছা হয়নি) ✅

@@ -145,6 +145,9 @@ const CHAIN_FILES = [
   "53_move_role_helpers_to_private_schema.sql",
   "54_wrap_auth_calls_in_policies.sql",
   "55_consolidate_permissive_policies.sql",
+  "56_wallet_cap_on_balance.sql",
+  "57_revert_wallet_cap_to_order_total.sql",
+  "58_order_no_max_plus_one.sql",
 ];
 
 export { CHAIN_FILES };
