@@ -278,6 +278,11 @@ const nextConfig: NextConfig = {
       { source: "/privacy", destination: "/policies/privacy", permanent: true },
       { source: "/terms", destination: "/policies/terms", permanent: true },
       { source: "/refund", destination: "/policies/refund", permanent: true },
+      // Legacy English slugs → the Bengali catalogue slugs. `/products/milk`
+      // lands on khanti-gorur-dudh because no product uses the bare `dudh`
+      // slug; redirecting to a URL that 404s would hurt more than help.
+      { source: "/products/sundarban-honey", destination: "/products/sundarban-modhu", permanent: true },
+      { source: "/products/milk", destination: "/products/khanti-gorur-dudh", permanent: true },
     ];
   },
 };

@@ -67,7 +67,11 @@ export function ProductCard({ product, priority = false }: { product: CardProduc
             onError={() => {
               if (imgSrc !== DEFAULT_IMAGE) setImgSrc(DEFAULT_IMAGE);
             }}
-            alt={t(product.name_bn, product.name_en)}
+            alt={
+              isBn
+                ? `${product.name_bn} ${product.unit} — বিশ্বাস এগ্রো`
+                : `${product.name_en} ${product.unit_en} — Bishwas Agro`
+            }
             fill
             quality={70}
             sizes="(max-width: 640px) 46vw, (max-width: 1024px) 31vw, 24vw"
@@ -76,7 +80,15 @@ export function ProductCard({ product, priority = false }: { product: CardProduc
             className="pc-img"
           />
         ) : (
-          <span className="pc-empty-img" role="img" aria-label={t(product.name_bn, product.name_en)}>
+          <span
+            className="pc-empty-img"
+            role="img"
+            aria-label={
+              isBn
+                ? `${product.name_bn} ${product.unit} — বিশ্বাস এগ্রো`
+                : `${product.name_en} ${product.unit_en} — Bishwas Agro`
+            }
+          >
             <Leaf className="h-6 w-6" strokeWidth={1.75} aria-hidden />
           </span>
         )}

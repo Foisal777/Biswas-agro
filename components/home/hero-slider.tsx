@@ -284,15 +284,18 @@ export function HeroSlider({ slides, autoplayMs = 6000, showArrows = true, showD
         {/* ---- copy ---- */}
         <div className="absolute inset-0 z-[3] flex">
           <div className={`container-x flex flex-col justify-center pb-10 pt-4 sm:py-6 ${position} ${tone}`}>
-            {/* Skip fade-up animation on the initial slide so the <h1> and CTAs
-                paint at opacity: 1 immediately (no LCP/FCP/Speed Index delay). */}
+            {/* Skip fade-up animation on the initial slide so the heading and
+                CTAs paint at opacity: 1 immediately (no LCP/FCP/Speed Index
+                delay). Slide headings are <h2>: the homepage owns ONE fixed
+                <h1> (in app/(storefront)/page.tsx), so a rotating banner
+                never changes the page's primary heading. */}
             <div
               key={slide.id}
               className={`max-w-xl ${hydratedAll || index !== 0 ? "animate-[fade-up_.45s_cubic-bezier(.22,1,.36,1)_both]" : ""}`}
             >
-              <h1 className="text-[clamp(1.3rem,3.6vw,2.65rem)] font-extrabold leading-[1.15] tracking-tight drop-shadow-[0_2px_14px_rgba(0,0,0,.45)]">
+              <h2 className="text-[clamp(1.3rem,3.6vw,2.65rem)] font-extrabold leading-[1.15] tracking-tight drop-shadow-[0_2px_14px_rgba(0,0,0,.45)]">
                 {slide.title_bn}
-              </h1>
+              </h2>
 
               {slide.subtitle_bn ? (
                 <p className="mt-1.5 line-clamp-2 max-w-md text-[clamp(.78rem,1.6vw,.98rem)] leading-relaxed text-white/95 sm:mt-2">

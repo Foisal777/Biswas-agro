@@ -182,6 +182,11 @@ export default async function HomePage() {
           />
         </>
       ) : null}
+      {/* The page's single, fixed H1. The hero banner rotates, so its
+          headings are H2s — the primary heading must not change with the
+          slide. Visually hidden: the banner artwork carries the visible
+          headline, crawlers and screen readers get this one. */}
+      <h1 className="sr-only">খামার থেকে সরাসরি তাজা ও অর্গানিক বাজার — বিশ্বাস এগ্রো</h1>
       <HeroSlider
         slides={activeSlides}
         autoplayMs={6000}

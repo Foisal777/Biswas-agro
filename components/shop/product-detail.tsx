@@ -101,7 +101,11 @@ export function ProductDetail({
           {images[active] ? (
             <Image
               src={images[active]}
-              alt={product.name_bn}
+              alt={
+                isBn
+                  ? `${product.name_bn} ${product.unit} — বিশ্বাস এগ্রো`
+                  : `${product.name_en} ${product.unit_en} — Bishwas Agro`
+              }
               fill
               priority
               sizes="(max-width: 1024px) 100vw, 50vw"
