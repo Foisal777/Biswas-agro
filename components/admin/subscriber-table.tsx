@@ -29,8 +29,14 @@ import { useAdminAccess } from "./admin-access-context";
      cancel + new subscription for that.
    ========================================================================== */
 
-const statusLabel: Record<string, string> = { active: "সক্রিয়", paused: "বিরতিতে", cancelled: "বাতিল" };
+const statusLabel: Record<string, string> = {
+  pending: "পেমেন্টের অপেক্ষায়",
+  active: "সক্রিয়",
+  paused: "বিরতিতে",
+  cancelled: "বাতিল",
+};
 const statusTone: Record<string, string> = {
+  pending: "bg-sky-500/15 text-sky-300",
   active: "bg-leaf-600/20 text-leaf-700",
   paused: "bg-amber-500/15 text-amber-300",
   cancelled: "bg-red-500/15 text-red-300",
@@ -81,7 +87,7 @@ export function SubscriberTable({ initial, dbReady }: { initial: Subscription[];
 
   const mrr = rows.filter((r) => r.status === "active").reduce((s, r) => s + Number(r.price_monthly), 0);
 
-  async function setStatus(id: string, status: "active" | "paused" | "cancelled") {
+  async function setStatus(id: string, status: "pending" | "active" | "paused" | "cancelled") {
     setBusy(id);
     try {
       const res = await fetch("/api/foisal/subscriptions", {
@@ -182,7 +188,7 @@ export function SubscriberTable({ initial, dbReady }: { initial: Subscription[];
 
       <div className="flex flex-wrap gap-1.5">
         <button onClick={() => setFilter("")} className={`chip ${!filter ? "chip-active" : ""}`}>সব ({toBn(rows.length)})</button>
-        {(["active", "paused", "cancelled"] as const).map((s) => (
+        {(["pending", "active", "paused", "cancelled"] as const).map((s) => (
           <button key={s} onClick={() => setFilter(s)} className={`chip ${filter === s ? "chip-active" : ""}`}>
             {statusLabel[s]} ({toBn(rows.filter((r) => r.status === s).length)})
           </button>
@@ -221,7 +227,7 @@ export function SubscriberTable({ initial, dbReady }: { initial: Subscription[];
                   <td className="px-2 py-2.5">
                     <select
                       value={r.status}
-                      onChange={(e) => setStatus(r.id, e.target.value as "active" | "paused" | "cancelled")}
+                      onChange={(e) => setStatus(r.id, e.target.value as "pending" | "active" | "paused" | "cancelled")}
                       disabled={busy === r.id}
                       className={`input !w-auto !rounded-lg !border-0 !px-2 !py-1 !text-[10px] ${statusTone[r.status]}`}
                       aria-label={`${r.customer_name} — স্টেটাস`}

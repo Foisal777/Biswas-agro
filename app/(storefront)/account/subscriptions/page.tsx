@@ -60,14 +60,22 @@ export default async function SubscriptionsPage() {
             </div>
             <span
               className={`badge ${
-                sub.status === "active"
+                sub.status === "pending"
+                  ? "bg-sky-500/15 text-sky-300"
+                  : sub.status === "active"
                   ? "bg-leaf-600/20 text-leaf-700"
                   : sub.status === "paused"
                   ? "bg-amber-500/15 text-amber-300"
                   : "bg-red-500/15 text-red-300"
               }`}
             >
-              {sub.status === "active" ? "সক্রিয়" : sub.status === "paused" ? "পজ করা" : "বাতিল"}
+              {sub.status === "pending"
+                ? "পেমেন্টের অপেক্ষায়"
+                : sub.status === "active"
+                ? "সক্রিয়"
+                : sub.status === "paused"
+                ? "পজ করা"
+                : "বাতিল"}
             </span>
           </div>
 
@@ -94,7 +102,11 @@ export default async function SubscriptionsPage() {
             {sub.address}, {sub.upazila}, {sub.district}
           </p>
 
-          {sub.status !== "cancelled" ? (
+          {sub.status === "pending" ? (
+            <p className="mt-3 border-t border-white/[0.06] pt-3 text-[12px] text-sand-100/60">
+              পেমেন্ট যাচাইয়ের পর সাবস্ক্রিপশন চালু হবে। আমাদের প্রতিনিধি শীঘ্রই কল করে নিশ্চিত করবেন।
+            </p>
+          ) : sub.status !== "cancelled" ? (
             <SubscriptionControls subNo={sub.sub_no} status={sub.status} />
           ) : null}
         </article>

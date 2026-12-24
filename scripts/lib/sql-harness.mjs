@@ -149,6 +149,8 @@ const CHAIN_FILES = [
   "57_revert_wallet_cap_to_order_total.sql",
   "58_order_no_max_plus_one.sql",
   "59_seo_product_descriptions.sql",
+  "60_supplier_quality_score_max_100.sql",
+  "61_subscription_pending_status.sql",
 ];
 
 export { CHAIN_FILES };

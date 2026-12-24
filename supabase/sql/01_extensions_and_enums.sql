@@ -71,7 +71,7 @@ begin
     create type public.combo_kind as enum ('daily', 'weekly', 'monthly');
   end if;
   if not exists (select 1 from pg_type where typname = 'subscription_status') then
-    create type public.subscription_status as enum ('active', 'paused', 'cancelled');
+    create type public.subscription_status as enum ('pending', 'active', 'paused', 'cancelled');
   end if;
   if not exists (select 1 from pg_type where typname = 'subscription_frequency') then
     create type public.subscription_frequency as enum ('weekly', 'biweekly', 'monthly');

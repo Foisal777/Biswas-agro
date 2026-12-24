@@ -69,7 +69,7 @@ export function SubscriptionForm({ packages }: { packages: Package[] }) {
       }
 
       setSuccess({ sub_no: json.data.sub_no, package_name: json.data.package_name });
-      toast.success(t("সাবস্ক্রিপশন চালু হয়েছে!", "Subscription created!"), json.data.sub_no);
+      toast.success(t("সাবস্ক্রিপশন আবেদন গৃহীত হয়েছে!", "Subscription request received!"), json.data.sub_no);
     } catch (err) {
       toast.error(t("সমস্যা হয়েছে", "Something went wrong"), (err as Error).message);
     } finally {
@@ -83,14 +83,14 @@ export function SubscriptionForm({ packages }: { packages: Package[] }) {
         <span className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-leaf-600/20 text-leaf-700">
           <CheckCircle2 className="h-6 w-6" strokeWidth={1.75} aria-hidden />
         </span>
-        <h2 className="mt-4 text-xl font-bold">অভিনন্দন! আপনার সাবস্ক্রিপশন চালু হয়েছে</h2>
+        <h2 className="mt-4 text-xl font-bold">আবেদন গৃহীত হয়েছে</h2>
         <p className="mt-2 text-[13.5px] leading-relaxed text-sand-100/60">
           সাবস্ক্রিপশন নম্বর: <strong className="text-leaf-200">{success.sub_no}</strong>
           <br />
           প্যাকেজ: {success.package_name}
         </p>
         <p className="mt-3 text-[12.5px] text-sand-100/70">
-          আমাদের প্রতিনিধি ২৪ ঘণ্টার মধ্যে কল করে পেমেন্ট ও প্রথম ডেলিভারি নিশ্চিত করবেন।
+          আপনার সাবস্ক্রিপশন এখন পেমেন্টের অপেক্ষায় আছে। আমাদের প্রতিনিধি ২৪ ঘণ্টার মধ্যে কল করে পেমেন্ট ও প্রথম ডেলিভারি নিশ্চিত করবেন — পেমেন্ট যাচাইয়ের পর সাবস্ক্রিপশন চালু হবে।
         </p>
         <div className="mt-6 flex flex-wrap justify-center gap-3">
           <Link href="/account/subscriptions" className="btn-primary">আমার সাবস্ক্রিপশন</Link>

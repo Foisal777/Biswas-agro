@@ -22,6 +22,10 @@ export async function POST(req: Request) {
 
     const user = await currentUser().catch(() => null);
 
+    /* A subscription is a REQUEST until payment is verified. Inserting as
+       `active` here meant the plan "started" on its own, with no money taken
+       and no confirmation. The row lands as `pending`; an admin moves it to
+       `active` from /foisal/subscriptions once payment is confirmed. */
     const { data: sub, error } = await db()
       .from("subscriptions")
       .insert({
@@ -39,7 +43,7 @@ export async function POST(req: Request) {
         start_date: data.start_date,
         frequency: data.frequency,
         price_monthly: pkg.price_monthly,
-        status: "active",
+        status: "pending",
       } as TablesInsert<"subscriptions">)
       .select("sub_no, package_name, start_date, price_monthly")
       .single();
@@ -49,7 +53,7 @@ export async function POST(req: Request) {
     await Promise.allSettled([
       notifyAdmins({
         kind: "order",
-        title: `নতুন ফুড প্ল্যান সাবস্ক্রিপশন #${sub.sub_no}`,
+        title: `নতুন সাবস্ক্রিপশন আবেদন #${sub.sub_no} — পেমেন্টের অপেক্ষায়`,
         body: `${data.customer_name} · ${pkg.name_bn} · ৳${pkg.price_monthly}/মাস`,
         link: adminHref("subscriptions"),
       }),
@@ -58,8 +62,8 @@ export async function POST(req: Request) {
             notify({
               userId: user.id,
               kind: "order",
-              title: `সাবস্ক্রিপশন #${sub.sub_no} চালু হয়েছে`,
-              body: `${pkg.name_bn} — শুরুর তারিখ: ${data.start_date}`,
+              title: `সাবস্ক্রিপশন আবেদন পেয়েছি #${sub.sub_no}`,
+              body: `${pkg.name_bn} — পেমেন্ট যাচাইয়ের পর চালু হবে`,
               link: "/account/subscriptions",
             }),
           ]

@@ -11,7 +11,9 @@ export const dynamic = "force-dynamic";
    dropdown stays a one-field request. */
 const schema = z.object({
   id: z.string().uuid(),
-  status: z.enum(["active", "paused", "cancelled"]).optional(),
+  /* `pending` included so an admin can send a mistakenly activated row
+     back to the payment-confirmation queue (migration 61). */
+  status: z.enum(["pending", "active", "paused", "cancelled"]).optional(),
   customer_name: z.string().trim().min(2).max(120).optional(),
   phone: z
     .string()
