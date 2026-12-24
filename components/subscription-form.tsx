@@ -100,9 +100,10 @@ export function SubscriptionForm({
       }
 
       if (paymentMethod) {
-        /* Go straight to payment — the subscription stays pending until the
-           customer pays and an admin verifies the TrxID. */
-        router.push(`/subscription-payment?sub=${encodeURIComponent(json.data.sub_no)}&method=${encodeURIComponent(paymentMethod)}`);
+        /* Go straight to the payment gateway (same as product checkout) —
+           the subscription stays pending until the customer pays and an
+           admin verifies the TrxID. */
+        router.push(`/payment/${encodeURIComponent(paymentMethod)}?sub=${encodeURIComponent(json.data.sub_no)}`);
         return;
       }
 

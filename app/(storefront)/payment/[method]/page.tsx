@@ -248,13 +248,35 @@ async function getSubscription(subNo: string): Promise<PaymentSub | null> {
     )
     .eq("sub_no", subNo.toUpperCase())
     .maybeSingle();
-  if (!full.error) return (full.data as unknown as PaymentSub) ?? null;
+  if (!full.error && full.data) return full.data as unknown as PaymentSub;
 
   const basic = await db()
     .from("user_subscriptions")
     .select("sub_no, amount, status, plan_name_bn, user_id, payment_method, payment_ref, cancel_reason")
     .eq("sub_no", subNo.toUpperCase())
     .maybeSingle();
-  if (basic.error) return null;
-  return (basic.data as unknown as PaymentSub) ?? null;
+  if (!basic.error && basic.data) return basic.data as unknown as PaymentSub;
+
+  /* Monthly food packages live in `subscriptions`, not `user_subscriptions`.
+     Same payment flow as orders/premium: pay here, report the TrxID, and an
+     admin verifies it before the plan goes active. */
+  const { data: monthly, error } = await db()
+    .from("subscriptions")
+    .select("sub_no, price_monthly, status, package_name, user_id, payment_method, payment_ref")
+    .eq("sub_no", subNo.toUpperCase())
+    .maybeSingle();
+  if (error || !monthly) return null;
+  return {
+    sub_no: monthly.sub_no,
+    amount: monthly.price_monthly,
+    status: monthly.status,
+    plan_name_bn: monthly.package_name,
+    user_id: monthly.user_id ?? "",
+    payment_method: monthly.payment_method,
+    payment_ref: monthly.payment_ref,
+    cancel_reason: null,
+    payment_reject_count: 0,
+    payment_reject_reason: null,
+    payment_max_attempts: null,
+  };
 }

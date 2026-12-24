@@ -115,7 +115,7 @@ export default async function SubscriptionsPage() {
                 </p>
                 {sub.payment_method ? (
                   <Link
-                    href={`/subscription-payment?sub=${encodeURIComponent(sub.sub_no)}&method=${encodeURIComponent(sub.payment_method)}`}
+                    href={`/payment/${encodeURIComponent(sub.payment_method)}?sub=${encodeURIComponent(sub.sub_no)}`}
                     className="btn-primary shrink-0"
                   >
                     পেমেন্ট করতে যান

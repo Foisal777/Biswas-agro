@@ -193,6 +193,59 @@ export function SubscriberTable({ initial, dbReady }: { initial: Subscription[];
         </p>
       ) : null}
 
+      {/* Payment verification queue: TrxIDs customers submitted on the
+          payment page land here first — verify against the receiving number,
+          then activate. Nothing goes active without a TrxID. */}
+      {(() => {
+        const awaitingVerification = rows.filter((r) => r.status === "pending" && r.payment_ref);
+        const awaitingPayment = rows.filter((r) => r.status === "pending" && !r.payment_ref);
+        if (!awaitingVerification.length && !awaitingPayment.length) return null;
+        return (
+          <div className="rounded-2xl border border-sky-500/30 bg-sky-500/[0.06] p-4">
+            <h2 className="text-[14px] font-bold text-sky-200">পেমেন্ট যাচাই</h2>
+            {awaitingVerification.length ? (
+              <ul className="mt-3 space-y-2.5">
+                {awaitingVerification.map((r) => (
+                  <li
+                    key={r.id}
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-ink-850/60 px-3.5 py-3"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate text-[13px] font-semibold">
+                        {r.customer_name} · {r.package_name}
+                      </p>
+                      <p className="mt-0.5 text-[11.5px] text-sand-100/60">
+                        {money(Number(r.price_monthly), true)} · {r.payment_method ?? "—"}
+                        {r.payment_sender ? ` · পাঠানো নম্বর: ${r.payment_sender}` : ""}
+                        {r.payment_submitted_at ? ` · জমা: ${formatDateBn(r.payment_submitted_at)}` : ""}
+                      </p>
+                      <p className="mt-0.5 font-mono text-[12px] text-leaf-200">
+                        TrxID: {r.payment_ref}
+                      </p>
+                      <p className="font-mono text-[10px] text-sand-100/40">{r.sub_no}</p>
+                    </div>
+                    <button
+                      onClick={() => void setStatus(r.id, "active")}
+                      disabled={busy === r.id}
+                      className="btn-primary shrink-0"
+                    >
+                      {busy === r.id ? <Spinner /> : null} যাচাই করে চালু করুন
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            {awaitingPayment.length ? (
+              <p className="mt-3 text-[12px] text-sand-100/60">
+                পেমেন্ট জমা হয়নি ({toBn(awaitingPayment.length)}টি):{" "}
+                {awaitingPayment.map((r) => `${r.sub_no} (${r.customer_name})`).join(", ")} — কাস্টমারকে
+                পেমেন্ট করতে বলুন।
+              </p>
+            ) : null}
+          </div>
+        );
+      })()}
+
       <div className="flex flex-wrap gap-1.5">
         <button onClick={() => setFilter("")} className={`chip ${!filter ? "chip-active" : ""}`}>সব ({toBn(rows.length)})</button>
         {(["pending", "active", "paused", "cancelled"] as const).map((s) => (
