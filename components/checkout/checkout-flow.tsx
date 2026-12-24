@@ -1275,27 +1275,36 @@ export function CheckoutFlow({
                   ))}
                 </ul>
 
-                <label className="flex cursor-pointer items-start gap-2.5 rounded-xl bg-neu-sunken/50 p-3">
-                  <input
-                    type="checkbox"
-                    checked={agreed}
-                    onChange={(e) => setAgreed(e.target.checked)}
-                    className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--neu-accent)]"
-                  />
-                  <span className="text-[12px] leading-relaxed text-neu-muted">
-                    {t(
-                      "আমি অর্ডারের তথ্য যাচাই করেছি এবং শর্তাবলী মেনে নিচ্ছি।",
-                      "I have checked the details and accept the terms."
-                    )}
-                  </span>
-                </label>
               </div>
             </section>
           ) : null}
+
+          {/* Step 1's own CTA — the summary card (and its button) only
+              exists on the review step now. */}
+          {step === 1 ? (
+            <div>
+              <button
+                type="button"
+                onClick={advance}
+                disabled={submitting}
+                className="btn-primary w-full !py-3.5 !text-[15px]"
+              >
+                <Lock className="h-4 w-4" />
+                {cta}
+                <ChevronRight className="h-4 w-4" />
+              </button>
+              <p className="mt-3 flex items-center justify-center gap-1.5 text-[11px] text-neu-muted">
+                <Wallet className="h-3.5 w-3.5 text-neu-accent" />
+                {t("ক্যাশ অন ডেলিভারি ও মোবাইল ব্যাংকিং দুটোই আছে", "Cash on delivery and mobile banking both available")}
+              </p>
+            </div>
+          ) : null}
         </div>
 
-        {/* RIGHT: sticky order summary */}
+        {/* RIGHT: sticky order summary — review (last) step only. Step 1
+            gets its own "Review" button below the payment section. */}
         <aside className="lg:sticky lg:top-24 lg:self-start">
+          {step === 2 ? (
           <div className="card overflow-hidden">
             <div className="flex items-center justify-between border-b border-neu-line/60 px-5 py-4 sm:px-6">
               <div>
@@ -1370,12 +1379,32 @@ export function CheckoutFlow({
               </div>
             </dl>
 
+            {/* Agreement under the summary, directly above the confirm
+                button — read at the moment of deciding, not buried in the
+                review recap. */}
+            <div className="px-5 sm:px-6">
+              <label className="flex cursor-pointer items-start gap-2.5 rounded-xl bg-neu-sunken/50 p-3">
+                <input
+                  type="checkbox"
+                  checked={agreed}
+                  onChange={(e) => setAgreed(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--neu-accent)]"
+                />
+                <span className="text-[12px] leading-relaxed text-neu-muted">
+                  {t(
+                    "আমি অর্ডারের তথ্য যাচাই করেছি এবং শর্তাবলী মেনে নিচ্ছি।",
+                    "I have checked the details and accept the terms."
+                  )}
+                </span>
+              </label>
+            </div>
+
             {/* the single CTA */}
-            <div className="px-5 pb-5 sm:px-6">
+            <div className="px-5 pt-3 pb-5 sm:px-6">
               <button
                 type="button"
                 onClick={advance}
-                disabled={submitting || (step === 2 && !agreed)}
+                disabled={submitting || !agreed}
                 className="btn-primary w-full !py-3.5 !text-[15px]"
               >
                 {submitting ? (
@@ -1397,6 +1426,7 @@ export function CheckoutFlow({
               </p>
             </div>
           </div>
+          ) : null}
 
           {/* The number here is the one the owner sets in /foisal/settings.
               It used to be typed into this file as ০১৭০০-০০০০০০, so editing
