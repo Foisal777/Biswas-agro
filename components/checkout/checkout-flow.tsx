@@ -953,10 +953,10 @@ export function CheckoutFlow({
               </div>
             ) : null}
 
-              {/* Compact rows: logo + name + select only. Account number,
-                  instructions and TrxID entry live on /payment/[method]
-                  after the order is placed. */}
-              <div className="space-y-2 p-4 sm:p-5">
+              {/* Compact two-up grid: logo + name + select only. Account
+                  number, instructions and TrxID entry live on
+                  /payment/[method] after the order is placed. */}
+              <div className="grid grid-cols-2 gap-2 p-4 sm:p-5">
                 {methods.map((m) => {
                   const selected = m.code === payment;
                   const brand = PAYMENT_BRANDS[m.code.toLowerCase()] ?? NEUTRAL_BRAND;
@@ -973,7 +973,7 @@ export function CheckoutFlow({
                           setPayment(m.code);
                         }
                       }}
-                      className="relative flex w-full cursor-pointer items-center gap-3 overflow-hidden rounded-xl border border-neu-line/60 bg-neu-surface px-3 py-2.5 text-left transition-all hover:brightness-[1.02]"
+                      className="relative flex w-full min-w-0 cursor-pointer items-center gap-2 overflow-hidden rounded-xl border border-neu-line/60 bg-neu-surface px-2.5 py-2.5 text-left transition-all hover:brightness-[1.02]"
                       style={
                         selected
                           ? { borderColor: brand.strong, backgroundColor: brand.tint, boxShadow: `0 6px 20px -8px ${brand.strong}66` }
@@ -987,17 +987,17 @@ export function CheckoutFlow({
                         style={{ backgroundColor: brand.strong }}
                       />
                       <span
-                        className="relative grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-lg border border-black/5"
+                        className="relative grid h-8 w-8 shrink-0 place-items-center overflow-hidden rounded-md border border-black/5"
                         style={{ backgroundColor: "#FFFFFF" }}
                       >
                         {m.logo_url && canOptimize(m.logo_url) ? (
-                          <Image src={m.logo_url} alt="" fill className="object-contain p-1" sizes="40px" />
+                          <Image src={m.logo_url} alt="" fill className="object-contain p-1" sizes="32px" />
                         ) : (
-                          <MethodIcon code={m.code} className="h-5 w-5" style={{ color: brand.strong }} />
+                          <MethodIcon code={m.code} className="h-4 w-4" style={{ color: brand.strong }} />
                         )}
                       </span>
 
-                      <span className="min-w-0 flex-1 truncate text-[14px] font-bold text-neu-ink">
+                      <span className="min-w-0 flex-1 truncate text-[13px] font-bold text-neu-ink">
                         {isBn ? m.name_bn : m.name_en || m.name_bn}
                       </span>
 
