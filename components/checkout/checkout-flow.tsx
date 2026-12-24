@@ -2,15 +2,17 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   BadgeCheck,
   Banknote,
   BookmarkPlus,
   Check,
+  ChevronDown,
   ChevronRight,
   Clock,
   MessageCircle,
+  Search,
   Phone,
   Landmark,
   Lock,
@@ -30,7 +32,7 @@ import { useLocale } from "@/lib/locale";
 import { useStoreInfo } from "@/lib/store-info";
 import { useToast } from "@/lib/toast";
 import { money } from "@/lib/format";
-import { dhakaMetroThanas, parseUpazilaKey, upazilaGroups, upazilaKey } from "@/lib/bd-locations";
+import { dhakaMetroThanas, upazilaGroups, upazilaKey } from "@/lib/bd-locations";
 import type { Address, PublicPaymentMethod } from "@/lib/types";
 import { Logo } from "@/components/icon-logo";
 import { EmptyState, Spinner } from "@/components/ui";
@@ -74,6 +76,149 @@ function MethodIcon({
  *  strict CSP if loaded raw), so it falls back to the method's emoji. */
 function canOptimize(src: string) {
   return src.startsWith("/") || /supabase\./i.test(src);
+}
+
+/** Searchable upazila picker. 462 upazilas across 64 districts — a plain
+ *  <select> meant scrolling blind, so typing filters by upazila, district
+ *  or division name and the list stays grouped by `division › district`.
+ *  The value still carries all three parts, so delivery pricing and the
+ *  order payload are untouched. */
+function UpazilaPicker({
+  division,
+  district,
+  upazila,
+  onChange,
+  onClear,
+}: {
+  division: string;
+  district: string;
+  upazila: string;
+  onChange: (parsed: { division: string; district: string; upazila: string }) => void;
+  onClear: () => void;
+}) {
+  const { t } = useLocale();
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const selectedRef = useRef<HTMLButtonElement | null>(null);
+
+  const selected = Boolean(division && district && upazila);
+  const q = query.trim();
+
+  const groups = (q ? upazilaGroups : [])
+    .map((g) => ({
+      ...g,
+      upazilas: q && (g.district.includes(q) || g.division.includes(q))
+        ? g.upazilas
+        : g.upazilas.filter((u) => u.includes(q)),
+    }))
+    .filter((g) => g.upazilas.length > 0);
+  const shown = q ? groups : upazilaGroups;
+  const firstItem = q && shown.length ? shown[0].upazilas[0] : undefined;
+
+  useEffect(() => {
+    if (open) selectedRef.current?.scrollIntoView({ block: "nearest" });
+  }, [open]);
+
+  const pick = (g: { division: string; district: string }, u: string) => {
+    onChange({ division: g.division, district: g.district, upazila: u });
+    setOpen(false);
+    setQuery("");
+  };
+
+  return (
+    <div className="relative">
+      <button
+        type="button"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        onClick={() => {
+          setOpen((o) => !o);
+          setQuery("");
+        }}
+        className="input flex items-center gap-2 !py-3 text-left"
+      >
+        <span className={`min-w-0 flex-1 truncate ${selected ? "text-neu-ink" : "text-neu-faint"}`}>
+          {selected ? upazila : t("নির্বাচন করুন", "Select")}
+        </span>
+        {selected ? (
+          <span
+            role="button"
+            aria-label={t("সাফ করুন", "Clear")}
+            tabIndex={-1}
+            onClick={(e) => {
+              e.stopPropagation();
+              onClear();
+            }}
+            className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-neu-sunken text-neu-muted transition hover:text-neu-ink"
+          >
+            <X className="h-3.5 w-3.5" />
+          </span>
+        ) : null}
+        <ChevronDown className={`h-4 w-4 shrink-0 text-neu-faint transition-transform ${open ? "rotate-180" : ""}`} />
+      </button>
+
+      {open ? (
+        <>
+          <div className="fixed inset-0 z-30" onClick={() => setOpen(false)} />
+          <div className="absolute inset-x-0 top-[calc(100%+6px)] z-40 overflow-hidden rounded-2xl border border-neu-line/60 bg-neu-surface shadow-neu-lg">
+            <div className="relative border-b border-neu-line/60">
+              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-neu-faint" />
+              <input
+                autoFocus
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Escape") setOpen(false);
+                  if (e.key === "Enter" && firstItem) {
+                    e.preventDefault();
+                    const g = shown[0];
+                    pick(g, firstItem);
+                  }
+                }}
+                placeholder={t("উপজেলা খুঁজুন…", "Search upazila…")}
+                aria-label={t("উপজেলা খুঁজুন", "Search upazila")}
+                className="w-full bg-transparent py-3 pl-10 pr-4 text-sm text-neu-ink outline-none placeholder:text-neu-faint"
+              />
+            </div>
+            <div className="max-h-[280px] overflow-y-auto" role="listbox">
+              {shown.length === 0 ? (
+                <p className="px-4 py-4 text-center text-[13px] text-neu-muted">
+                  {t("কোনো উপজেলা পাওয়া যায়নি", "No upazila found")}
+                </p>
+              ) : (
+                shown.map((g) => (
+                  <div key={`${g.division}-${g.district}`}>
+                    <p className="sticky top-0 z-10 bg-neu-sunken/90 px-4 py-1.5 text-[10.5px] font-bold uppercase tracking-wider text-neu-faint backdrop-blur">
+                      {g.division} › {g.district}
+                    </p>
+                    {g.upazilas.map((u) => {
+                      const isSel = selected && g.division === division && g.district === district && u === upazila;
+                      return (
+                        <button
+                          key={upazilaKey(g.division, g.district, u)}
+                          ref={isSel ? selectedRef : undefined}
+                          type="button"
+                          role="option"
+                          aria-selected={isSel}
+                          onClick={() => pick(g, u)}
+                          className={`flex w-full items-center justify-between gap-2 px-4 py-2 text-left text-[13.5px] transition hover:bg-neu-accent/[0.06] ${
+                            isSel ? "bg-neu-accent/10 font-semibold text-neu-accent-strong" : "text-neu-ink"
+                          }`}
+                        >
+                          <span className="min-w-0 truncate">{u}</span>
+                          {isSel ? <Check className="h-4 w-4 shrink-0" /> : null}
+                        </button>
+                      );
+                    })}
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        </>
+      ) : null}
+    </div>
+  );
 }
 
 /** Brand identity per payment method — each card gets its own tint and
@@ -214,11 +359,9 @@ export function CheckoutFlow({
     Array<{ id: string; name: string; reason: string; slug?: string }>
   >([]);
 
-  /* One upazila selector, grouped by division › district. The chosen group
-     carries division + district too, so delivery pricing (which is keyed on
-     both) keeps working exactly as before — only the three dropdowns
-     became one. */
-  const upazilaValue = upazilaKey(form.division, form.district, form.upazila);
+  /* One upazila selector (UpazilaPicker), grouped by division › district.
+     The chosen group carries division + district too, so delivery pricing
+     (keyed on both) keeps working exactly as before. */
 
   /* ── money: identical rules to computeDelivery() on the server ───────── */
   const isInsideDhaka = form.division === "ঢাকা" && dhakaMetroThanas.has(form.upazila);
@@ -762,31 +905,23 @@ export function CheckoutFlow({
                     <FieldError msg={errors.email} />
                   </label>
 
-                  <label className="sm:col-span-2">
+                  <div className="sm:col-span-2">
                     <span className="label">{t("উপজেলা", "Upazila")} *</span>
-                    <select
-                      value={upazilaValue}
-                      onChange={(e) => {
-                        const parsed = parseUpazilaKey(e.target.value);
-                        if (!parsed) return;
+                    <UpazilaPicker
+                      division={form.division}
+                      district={form.district}
+                      upazila={form.upazila}
+                      onChange={(parsed) => {
                         setForm((f) => ({ ...f, ...parsed }));
                         setErrors((err) => ({ ...err, division: "", district: "", upazila: "" }));
                       }}
-                      className="input"
-                    >
-                      <option value="">{t("নির্বাচন করুন", "Select")}</option>
-                      {upazilaGroups.map((g) => (
-                        <optgroup key={`${g.division}-${g.district}`} label={`${g.division} › ${g.district}`}>
-                          {g.upazilas.map((u) => (
-                            <option key={upazilaKey(g.division, g.district, u)} value={upazilaKey(g.division, g.district, u)}>
-                              {u}
-                            </option>
-                          ))}
-                        </optgroup>
-                      ))}
-                    </select>
+                      onClear={() => {
+                        setForm((f) => ({ ...f, division: "", district: "", upazila: "" }));
+                        setErrors((err) => ({ ...err, division: "", district: "", upazila: "" }));
+                      }}
+                    />
                     <FieldError msg={errors.upazila} />
-                  </label>
+                  </div>
 
                   <p className="flex items-center gap-1.5 self-end pb-2 text-[11.5px] text-neu-muted sm:col-span-2">
                     <Truck className="h-3.5 w-3.5 shrink-0 text-neu-accent" />
