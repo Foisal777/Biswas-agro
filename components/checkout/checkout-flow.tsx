@@ -998,7 +998,7 @@ export function CheckoutFlow({
                         )}
                       </span>
 
-                      <span className="min-w-0 flex-1 truncate text-[13px] font-bold text-neu-ink">
+                      <span className="min-w-0 flex-1 line-clamp-2 text-[13px] font-bold leading-snug text-neu-ink">
                         {isBn ? m.name_bn : m.name_en || m.name_bn}
                       </span>
 
@@ -1015,7 +1015,10 @@ export function CheckoutFlow({
                     </div>
                   );
                 })}
+              </div>
 
+              {/* Notes + coupon: full width, below the method grid. */}
+              <div className="space-y-3 px-4 pb-4 sm:px-5 sm:pb-5">
                 {walletUsedRaw > walletUsed && walletUsedRaw > 0 ? (
                   <p className="rounded-xl bg-neu-accent/[0.07] px-3.5 py-2.5 text-[11.5px] leading-relaxed text-neu-accent-strong">
                     {t(
