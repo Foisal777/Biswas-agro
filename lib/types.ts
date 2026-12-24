@@ -388,6 +388,13 @@ export type Subscription = {
   paused_until: string | null;
   /** set when the subscription is cancelled from the panel or by the customer */
   cancelled_at?: string | null;
+  /** payment method code chosen at application (bkash, nagad, …) */
+  payment_method?: string | null;
+  /** TrxID the customer submitted after paying */
+  payment_ref?: string | null;
+  /** sender (customer's) number from the payment */
+  payment_sender?: string | null;
+  payment_submitted_at?: string | null;
   created_at: string;
 };
 

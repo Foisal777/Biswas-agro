@@ -107,6 +107,10 @@ export const subscriptionSchema = z.object({
   members: z.coerce.number().int().min(1).max(20),
   start_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "শুরুর তারিখ দিন"),
   frequency: z.enum(["weekly", "biweekly", "monthly"]),
+  /* Chosen at application so the customer pays through that method before an
+     admin activates the subscription. Optional only when no payment method
+     is configured in the admin panel. */
+  payment_method: z.string().trim().min(1).max(40).optional(),
 });
 
 /* --------------------------------------------------------------- reviews */

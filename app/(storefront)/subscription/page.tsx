@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { CalendarClock, CreditCard, PauseCircle, Truck, XCircle } from "lucide-react";
 import { getPackages } from "@/lib/data";
+import { getPublicMethods } from "@/lib/payment-methods";
 import { Accordion, SectionHeader } from "@/components/ui";
 import { SubscriptionForm } from "@/components/subscription-form";
 import { alternatesFor } from "@/lib/seo";
@@ -53,7 +54,14 @@ const faqs = [
 ];
 
 export default async function SubscriptionPage() {
-  const packages = await getPackages();
+  const [packages, allMethods] = await Promise.all([
+    getPackages(),
+    /* The customer pays through one of these before an admin activates the
+       plan. COD is excluded — a monthly plan is paid in advance, not on
+       delivery. */
+    getPublicMethods().catch(() => []),
+  ]);
+  const methods = allMethods.filter((m) => m.kind !== "cod" && m.show_on_checkout !== false);
 
   return (
     <div>
@@ -93,7 +101,7 @@ export default async function SubscriptionPage() {
       </section>
 
       <div className="container-x">
-        <SubscriptionForm packages={packages} />
+        <SubscriptionForm packages={packages} methods={methods} />
 
         <section className="section">
           <SectionHeader

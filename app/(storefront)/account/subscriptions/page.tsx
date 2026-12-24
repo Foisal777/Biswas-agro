@@ -103,9 +103,30 @@ export default async function SubscriptionsPage() {
           </p>
 
           {sub.status === "pending" ? (
-            <p className="mt-3 border-t border-white/[0.06] pt-3 text-[12px] text-sand-100/60">
-              পেমেন্ট যাচাইয়ের পর সাবস্ক্রিপশন চালু হবে। আমাদের প্রতিনিধি শীঘ্রই কল করে নিশ্চিত করবেন।
-            </p>
+            sub.payment_ref ? (
+              <p className="mt-3 border-t border-white/[0.06] pt-3 text-[12px] text-sand-100/60">
+                পেমেন্ট তথ্য পাঠানো হয়েছে (TrxID: <span className="font-mono">{sub.payment_ref}</span>) —
+                অ্যাডমিন যাচাইয়ের পর সাবস্ক্রিপশন চালু হবে।
+              </p>
+            ) : (
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.06] pt-3">
+                <p className="text-[12px] text-sand-100/60">
+                  পেমেন্ট ছাড়া সাবস্ক্রিপশন চালু হবে না — এখনই পেমেন্ট করুন, অ্যাডমিন যাচাইয়ের পর চালু হবে।
+                </p>
+                {sub.payment_method ? (
+                  <Link
+                    href={`/subscription-payment?sub=${encodeURIComponent(sub.sub_no)}&method=${encodeURIComponent(sub.payment_method)}`}
+                    className="btn-primary shrink-0"
+                  >
+                    পেমেন্ট করতে যান
+                  </Link>
+                ) : (
+                  <Link href="/subscription" className="btn-primary shrink-0">
+                    পেমেন্ট মাধ্যম বেছে নিন
+                  </Link>
+                )}
+              </div>
+            )
           ) : sub.status !== "cancelled" ? (
             <SubscriptionControls subNo={sub.sub_no} status={sub.status} />
           ) : null}

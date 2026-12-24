@@ -44,8 +44,9 @@ export async function POST(req: Request) {
         frequency: data.frequency,
         price_monthly: pkg.price_monthly,
         status: "pending",
+        payment_method: data.payment_method ?? null,
       } as TablesInsert<"subscriptions">)
-      .select("sub_no, package_name, start_date, price_monthly")
+      .select("sub_no, package_name, start_date, price_monthly, payment_method")
       .single();
 
     if (error) {

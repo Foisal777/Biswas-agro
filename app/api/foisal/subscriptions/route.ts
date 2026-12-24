@@ -53,6 +53,13 @@ export async function PATCH(req: Request) {
       .eq("id", id)
       .maybeSingle();
 
+    /* Payment first, activation second: a `pending` request only goes active
+       once the customer has paid through a payment method and submitted the
+       TrxID. Activating without it would start a plan nobody paid for. */
+    if (patch.status === "active" && before?.status === "pending" && !before.payment_ref) {
+      return fail("কাস্টমার এখনো পেমেন্টের TrxID জমা দেয়নি — আগে পেমেন্ট নিশ্চিত করুন, তারপর চালু করুন", 422);
+    }
+
     const { data, error } = await db()
       .from("subscriptions")
       .update(update as never)
