@@ -7,8 +7,8 @@ import { useToast } from "@/lib/toast";
 /* ==========================================================================
    PushOptIn — browser notification permission + endpoint registration
    --------------------------------------------------------------------------
-   VAPID keys are optional. With none configured the component explains that
-   notifications are unavailable instead of silently failing.
+   VAPID keys are optional. With none configured the component renders
+   nothing, so customers never see a "not enabled on the server" notice.
    ========================================================================== */
 
 type Status = "loading" | "unsupported" | "disabled" | "blocked" | "off" | "on";
@@ -134,6 +134,9 @@ export function PushOptIn({ signedIn }: { signedIn: boolean }) {
     off: { title: "নোটিফিকেশন বন্ধ", body: "অর্ডার ও লাইভ ক্যামেরা আপডেট পেতে চালু করুন" },
     on: { title: "নোটিফিকেশন চালু", body: "আপনি অর্ডার আপডেট পাবেন" },
   };
+
+  /* No VAPID keys configured — hide the card entirely. */
+  if (status === "disabled") return null;
 
   const info = copy[status];
 
