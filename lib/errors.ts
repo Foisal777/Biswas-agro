@@ -87,17 +87,20 @@ export function dbErrorMessage(error: DbError | null | undefined): Mapped | null
     };
   }
 
-  /* --- an enum compared with a value it does not have ---
-     Postgres words this as `invalid input value for enum <type>: "..."`. It is
-     the signature of an "" sentinel being compared to an ENUM column, which
-     makes a column un-writable no matter what the code sends. Name it, because
-     the generic message sent the owner hunting in the wrong place. */
+  /* --- an enum value the live database does not have yet ---
+     Postgres words this as `invalid input value for enum <type>: "..."`.
+     In this codebase the usual cause is code shipping ahead of its
+     migration: the app sends a value (e.g. subscription_status 'pending')
+     that the live enum does not contain until supabase/sql/61_...sql is
+     applied. Name the missing value and the missing script instead of
+     blaming a trigger — the generic message sent the owner hunting in
+     the wrong place. */
   const enumHit = /invalid input value for enum (\w+): "([^"]*)"/.exec(raw);
   if (code === "22P02" || enumHit) {
     return {
       message: enumHit
-        ? `ডেটাবেসের "${enumHit[1]}" তালিকায় "${enumHit[2] || "(খালি)"}" মানটি নেই — একটি ট্রিগার/ফাংশন ভুল মান পাঠাচ্ছে। মালিককে জানান (SQL স্ক্রিপ্ট আপডেট দরকার)।`
-        : "মানটির ধরন মেলেনি — মালিককে জানান (SQL স্ক্রিপ্ট আপডেট দরকার)।",
+        ? `ডেটাবেসের "${enumHit[1]}" তালিকায় "${enumHit[2] || "(খালি)"}" মানটি এখনো নেই — নতুন SQL স্ক্রিপ্টটি ডেটাবেসে চালানো হয়নি। সর্বশেষ supabase/sql ফাইলটি Supabase-এ চালান, তারপর আবার চেষ্টা করুন।`
+        : "মানটির ধরন মেলেনি — ডেটাবেসের SQL স্ক্রিপ্ট আপডেট দরকার।",
       code: "DB_ENUM",
       status: 500,
     };

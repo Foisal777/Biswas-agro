@@ -48,7 +48,31 @@ export async function POST(req: Request) {
       .select("sub_no, package_name, start_date, price_monthly")
       .single();
 
-    if (error) throw error;
+    if (error) {
+      /* Migration 61 adds 'pending' to the subscription_status enum. Until
+         it is applied to the live database the insert is rejected with
+         `invalid input value for enum subscription_status: "pending"`
+         (22P02) — the subscription would crash instead of waiting. Do not
+         fall back to 'active' (that was the bug this change fixes); say
+         plainly that the service is awaiting the update. Once the owner
+         runs supabase/sql/61_subscription_pending_status.sql this path
+         never triggers again — no redeploy needed. */
+      const msg = String(error.message ?? "");
+      if (
+        error.code === "22P02" ||
+        /invalid input value for enum subscription_status/i.test(msg)
+      ) {
+        console.error(
+          "[subscriptions] subscription_status enum is missing 'pending' — run supabase/sql/61_subscription_pending_status.sql",
+          error
+        );
+        return fail(
+          "সাবস্ক্রিপশন সেবা সাময়িকভাবে আপডেটের অপেক্ষায় আছে — কিছুক্ষণ পর আবার চেষ্টা করুন অথবা হটলাইনে কল করুন।",
+          503
+        );
+      }
+      throw error;
+    }
 
     await Promise.allSettled([
       notifyAdmins({
