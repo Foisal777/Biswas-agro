@@ -10,7 +10,6 @@ import {
   Check,
   ChevronRight,
   Clock,
-  Copy,
   MessageCircle,
   Phone,
   Landmark,
@@ -954,11 +953,13 @@ export function CheckoutFlow({
               </div>
             ) : null}
 
-              <div className="space-y-3 p-5 sm:p-6">
+              {/* Compact rows: logo + name + select only. Account number,
+                  instructions and TrxID entry live on /payment/[method]
+                  after the order is placed. */}
+              <div className="space-y-2 p-4 sm:p-5">
                 {methods.map((m) => {
                   const selected = m.code === payment;
                   const brand = PAYMENT_BRANDS[m.code.toLowerCase()] ?? NEUTRAL_BRAND;
-                  const number = m.account_number ?? m.bank_name ?? "";
                   return (
                     <div
                       key={m.code}
@@ -972,7 +973,7 @@ export function CheckoutFlow({
                           setPayment(m.code);
                         }
                       }}
-                      className="relative flex w-full cursor-pointer items-center gap-3.5 overflow-hidden rounded-2xl border border-neu-line/60 bg-neu-surface p-3.5 text-left transition-all hover:brightness-[1.02]"
+                      className="relative flex w-full cursor-pointer items-center gap-3 overflow-hidden rounded-xl border border-neu-line/60 bg-neu-surface px-3 py-2.5 text-left transition-all hover:brightness-[1.02]"
                       style={
                         selected
                           ? { borderColor: brand.strong, backgroundColor: brand.tint, boxShadow: `0 6px 20px -8px ${brand.strong}66` }
@@ -982,85 +983,33 @@ export function CheckoutFlow({
                       {/* brand accent edge */}
                       <span
                         aria-hidden
-                        className="absolute inset-y-0 left-0 w-1.5"
+                        className="absolute inset-y-0 left-0 w-1"
                         style={{ backgroundColor: brand.strong }}
                       />
                       <span
-                        className="relative grid h-[52px] w-[52px] shrink-0 place-items-center overflow-hidden rounded-xl border border-black/5 text-[20px]"
+                        className="relative grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-lg border border-black/5"
                         style={{ backgroundColor: "#FFFFFF" }}
                       >
                         {m.logo_url && canOptimize(m.logo_url) ? (
-                          <Image src={m.logo_url} alt="" fill className="object-contain p-1.5" sizes="52px" />
+                          <Image src={m.logo_url} alt="" fill className="object-contain p-1" sizes="40px" />
                         ) : (
-                          <MethodIcon code={m.code} className="h-6 w-6" style={{ color: brand.strong }} />
+                          <MethodIcon code={m.code} className="h-5 w-5" style={{ color: brand.strong }} />
                         )}
                       </span>
 
-                      <span className="min-w-0 flex-1">
-                        <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                          <span className="text-[14.5px] font-bold text-neu-ink">{isBn ? m.name_bn : m.name_en || m.name_bn}</span>
-                          {m.kind === "cod" ? (
-                            <span className="rounded-full px-2 py-0.5 text-[10.5px] font-bold" style={{ backgroundColor: brand.strong, color: "#fff" }}>
-                              {t("ডেলিভারিতে বুঝবেন", "Pay on delivery")}
-                            </span>
-                          ) : null}
-                          {m.requires_trx ? (
-                            <span className="rounded-full border border-neu-line/70 px-2 py-0.5 text-[10.5px] font-medium text-neu-muted">
-                              {t("ট্রান্সাকশন আইডি লাগবে", "TrxID needed")}
-                            </span>
-                          ) : null}
-                          {m.requires_sender ? (
-                            <span className="rounded-full border border-neu-line/70 px-2 py-0.5 text-[10.5px] font-medium text-neu-muted">
-                              {t("সেন্ডার নম্বর লাগবে", "Sender number needed")}
-                            </span>
-                          ) : null}
-                        </span>
-                        {m.kind === "cod" ? (
-                          <span className="mt-1 block text-[12px] leading-relaxed text-neu-muted">
-                            {m.instruction_bn ?? t("পণ্য হাতে পেয়ে টাকা দিন।", "Pay when you receive your order.")}
-                          </span>
-                        ) : number ? (
-                          <span className="mt-1 flex items-center gap-1.5">
-                            <span className="min-w-0 truncate font-mono text-[13px] font-semibold" style={{ color: brand.strong }}>
-                              {number}
-                            </span>
-                            <button
-                              type="button"
-                              aria-label={t("নম্বর কপি করুন", "Copy number")}
-                              title={t("নম্বর কপি করুন", "Copy number")}
-                              onClick={async (e) => {
-                                e.stopPropagation();
-                                try {
-                                  await navigator.clipboard.writeText(number);
-                                  toast.success(t("নম্বর কপি হয়েছে", "Number copied"));
-                                } catch {
-                                  toast.error(t("কপি করা গেল না", "Could not copy"));
-                                }
-                              }}
-                              className="grid h-6 w-6 shrink-0 place-items-center rounded-md border border-neu-line/70 text-neu-muted transition hover:bg-white hover:text-neu-ink"
-                            >
-                              <Copy className="h-3.5 w-3.5" />
-                            </button>
-                          </span>
-                        ) : null}
-                        {m.min_amount > 0 || m.max_amount != null ? (
-                          <span className="mt-1 block text-[11px] text-neu-faint">
-                            {m.min_amount > 0 ? t(`ন্যূনতম ${money(m.min_amount, isBn)}`, `Min ${money(m.min_amount, isBn)}`) : null}
-                            {m.min_amount > 0 && m.max_amount != null ? " · " : ""}
-                            {m.max_amount != null ? t(`সর্বোচ্চ ${money(m.max_amount, isBn)}`, `Max ${money(m.max_amount, isBn)}`) : null}
-                          </span>
-                        ) : null}
+                      <span className="min-w-0 flex-1 truncate text-[14px] font-bold text-neu-ink">
+                        {isBn ? m.name_bn : m.name_en || m.name_bn}
                       </span>
 
                       <span
-                        className="grid h-6 w-6 shrink-0 place-items-center rounded-full border-2 transition"
+                        className="grid h-5 w-5 shrink-0 place-items-center rounded-full border-2 transition"
                         style={
                           selected
                             ? { borderColor: brand.strong, backgroundColor: brand.strong, color: "#fff" }
                             : { borderColor: "var(--neu-line, #d8ddd3)", color: "transparent" }
                         }
                       >
-                        <Check className="h-3.5 w-3.5" />
+                        <Check className="h-3 w-3" />
                       </span>
                     </div>
                   );
