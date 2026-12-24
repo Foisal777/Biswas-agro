@@ -1496,10 +1496,12 @@ export function CheckoutFlow({
           what it needs, when it expires, and one tap to apply. Only `all`
           codes are in here (pickableCoupons) — an influencer's promo code is
           never browsable. */}
-      {/* The picker only exists while the payment step is on screen. Moving it
-          out of the summary card was the whole point: "সব কুপন দেখুন" must not
-          sit next to a Review screen that cannot apply anything. */}
-      {couponPickerOpen && step === 2 ? (
+      {/* The picker only exists while the payment step (step 1) is on
+          screen. Moving it out of the summary card was the whole point:
+          "সব কুপন দেখুন" must not sit next to a Review screen that cannot
+          apply anything. (It used to require step === 2, so the dialog
+          never rendered — the button lived on step 1.) */}
+      {couponPickerOpen && step === 1 ? (
         <div
           className="fixed inset-0 z-[90] grid place-items-end bg-neu-ink/45 p-0 backdrop-blur-[2px] sm:place-items-center sm:p-4"
           role="dialog"
