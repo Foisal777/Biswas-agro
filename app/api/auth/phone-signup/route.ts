@@ -1,9 +1,12 @@
+import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
 import { clientKey, created, fail, handleError, rateLimit, tooMany } from "@/lib/api";
 import { isSupabaseAdminConfigured } from "@/lib/env";
 import { isBdMobile, phoneDigits, phoneToEmail } from "@/lib/phone-account";
+import { claimReferralCode } from "@/lib/referral-claim";
+import { REF_COOKIE } from "@/lib/referral-cookie";
 import { supabaseAdmin } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -122,6 +125,18 @@ export async function POST(req: Request) {
          panel later, so it is logged loudly but not treated as a signup
          failure — the trigger will usually have written it already. */
       console.error("[phone-signup] profile upsert failed:", profileError.message);
+    }
+
+    /* Referral link (or product share link) clicked earlier? The code waits
+       in a cookie (see components/referral-catcher.tsx). This is the first
+       moment there is a profile to attach it to — claim it here, while the
+       secret key is present, so the referrer's count rises automatically.
+       claimReferralCode never throws; a bad code never fails a signup. */
+    try {
+      const ref = (await cookies()).get(REF_COOKIE)?.value;
+      if (ref) await claimReferralCode(admin, userId, ref);
+    } catch (refProblem) {
+      console.warn("[phone-signup] referral step skipped:", (refProblem as Error).message);
     }
 
     return created({

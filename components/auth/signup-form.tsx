@@ -38,6 +38,7 @@ import {
 } from "@/components/auth/auth-ui";
 import { createClient, setRememberSession, supabaseConfigured } from "@/lib/supabase/client";
 import { safeNextPath } from "@/lib/session";
+import { claimParkedReferral } from "@/lib/claim-parked-referral";
 import { isBdMobile, phoneDigits } from "@/lib/phone-account";
 
 type Mode = "mobile" | "email";
@@ -71,6 +72,11 @@ export function SignUpForm() {
   const [sent, setSent] = useState(false);
 
   async function afterAccount() {
+    /* A referral code parked in a cookie (clicked a share/product link
+       earlier) is claimed now, while the session is fresh. The mobile path
+       already claimed it server-side in /api/auth/phone-signup — this is
+       the idempotent second pass that also covers e-mail signups. */
+    await claimParkedReferral();
     /* Full page load: the cookie must be on the request that reaches the
        server layout (see login-form.tsx for the full reasoning). */
     window.location.assign(destination);

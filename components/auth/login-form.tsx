@@ -32,6 +32,7 @@ import {
   TextField,
 } from "@/components/auth/auth-ui";
 import { createClient, setRememberSession, supabaseConfigured } from "@/lib/supabase/client";
+import { claimParkedReferral } from "@/lib/claim-parked-referral";
 import { safeNextPath } from "@/lib/session";
 import { identifierToEmail, isBdMobile } from "@/lib/phone-account";
 
@@ -332,6 +333,12 @@ export function LoginForm({
           return;
         }
       }
+
+      /* Referral link clicked earlier? Claim the parked code now that a
+         session exists, so the referrer's count rises without the visitor
+         having to visit /account/wallet first. Idempotent — a claim only
+         sticks while the account has no referrer yet. */
+      await claimParkedReferral();
 
       /* Full page load, not a client-side transition: the session cookies are
          written with document.cookie by the browser client, and a soft
