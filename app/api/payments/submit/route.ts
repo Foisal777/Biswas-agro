@@ -71,6 +71,105 @@ type Target = {
   product_slug?: string | null;
 };
 
+type SubmitBody = {
+  sub_no?: string;
+  trx_id: string;
+  sender_number?: string;
+  amount?: number;
+};
+
+/**
+ * Monthly food packages (`subscriptions`) — same customer flow as orders
+ * (pay → report TrxID → admin verifies), but the TrxID is stored directly on
+ * the pending row instead of through the payment_submit RPC, which only
+ * knows orders, pre-orders and premium subscriptions.
+ */
+async function submitMonthlySubscription(
+  body: SubmitBody,
+  user: { id: string } | null
+): Promise<Response> {
+  const subNo = (body.sub_no ?? "").trim().toUpperCase();
+  const { data, error } = await db()
+    .from("subscriptions")
+    .select("id, sub_no, user_id, phone, status, package_name, payment_method, payment_ref")
+    .eq("sub_no", subNo)
+    .maybeSingle();
+  if (error) throw error;
+  if (!data) return fail("এই সাব নম্বরে কোনো সাবস্ক্রিপশন পাওয়া যায়নি", 404);
+  if (data.status === "active") return fail("এই পেমেন্ট ইতিমধ্যে পরিশোধিত", 409);
+  if (data.status !== "pending") return fail("এই সাবস্ক্রিপশনটির পেমেন্ট আর লাগবে না", 409);
+
+  /* Only the owner may report payment — a logged-in user must own the row;
+     a guest application is identified by its number plus the phone it was
+     placed with (the sender number is that proof). */
+  if (data.user_id) {
+    if (!user || user.id !== data.user_id) {
+      return fail("এই সাবস্ক্রিপশনে পেমেন্ট জমা দেওয়ার অনুমতি আপনার নেই", 403);
+    }
+  } else if (!body.sender_number || normalisePhone(data.phone) !== normalisePhone(body.sender_number)) {
+    return fail("আবেদনের মোবাইল নম্বর দিয়ে পেমেন্ট করুন", 403);
+  }
+
+  const trx = body.trx_id.trim();
+  if (data.payment_method) {
+    const { data: method, error: methodError } = await db()
+      .from("payment_methods")
+      .select("trx_pattern, requires_trx")
+      .eq("code", data.payment_method)
+      .maybeSingle();
+    if (methodError) throw methodError;
+    if (method?.requires_trx && !trx) return fail("TrxID দিন", 422);
+    if (method?.trx_pattern) {
+      if (!trxPatternValid(method.trx_pattern)) {
+        console.error("[payments/submit] payment_methods.trx_pattern does not compile:", data.payment_method);
+        return fail("পেমেন্ট যাচাই করা যাচ্ছে না — অ্যাডমিনের সাথে যোগাযোগ করুন", 503);
+      }
+      if (!trxMatches(method.trx_pattern, trx)) {
+        return fail("TrxID ফরম্যাট ঠিক নয় — নির্দেশনা অনুসরণ করুন", 422);
+      }
+    }
+  }
+
+  const { data: updated, error: updateError } = await db()
+    .from("subscriptions")
+    .update({
+      payment_ref: trx.toUpperCase(),
+      payment_sender: body.sender_number ?? null,
+      payment_submitted_at: new Date().toISOString(),
+    })
+    .eq("id", data.id)
+    .select("sub_no, payment_ref")
+    .single();
+  if (updateError) throw updateError;
+
+  await Promise.allSettled([
+    notifyAdmins({
+      kind: "payment",
+      title: `নতুন TrxID জমা — ${updated.sub_no}`,
+      body: `${data.package_name} · মাধ্যম: ${data.payment_method ?? "online"} · TrxID: ${updated.payment_ref}${
+        body.sender_number ? ` · পাঠানো নম্বর: ${body.sender_number}` : ""
+      }`,
+      link: adminHref("subscriptions"),
+    }),
+    ...(data.user_id
+      ? [
+          notify({
+            userId: data.user_id,
+            kind: "payment",
+            title: `পেমেন্ট তথ্য জমা হয়েছে — ${updated.sub_no}`,
+            body: `TrxID: ${updated.payment_ref} — যাচাইয়ের পর আপনাকে জানানো হবে।`,
+            link: "/account/subscriptions",
+          }),
+        ]
+      : []),
+  ]);
+
+  return ok({
+    ref: updated.payment_ref,
+    message: "TrxID জমা দেওয়া হয়েছে — অ্যাডমিন যাচাই করবেন",
+  });
+}
+
 export async function POST(req: Request) {
   try {
     const limited = rateLimit(clientKey(req, "payment-submit"), 6, 60_000);
@@ -124,7 +223,12 @@ export async function POST(req: Request) {
         .eq("sub_no", body.sub_no.toUpperCase())
         .maybeSingle();
       if (error) throw error;
-      if (!data) return fail("এই সাব নম্বরে কোনো সাবস্ক্রিপশন পাওয়া যায়নি", 404);
+      if (!data) {
+        /* Not a premium subscription — a monthly food package in
+           `subscriptions` pays through the same gateway. Handled directly:
+           the plan stays pending until an admin verifies the TrxID. */
+        return await submitMonthlySubscription(body, user);
+      }
       target = {
         table: "user_subscriptions",
         id: data.id,

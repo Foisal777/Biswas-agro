@@ -100,7 +100,31 @@ export async function GET(req: Request) {
       getPaymentSettings(),
     ]);
     if (error) throw error;
-    if (!data) return fail("সাবস্ক্রিপশন পাওয়া যায়নি", 404);
+    if (!data) {
+      /* Monthly food package — same polling contract, owner-gated by login
+         or by the phone the application was placed with. */
+      const { data: monthly, error: monthlyError } = await db()
+        .from("subscriptions")
+        .select("user_id, phone, status, payment_ref")
+        .eq("sub_no", subNo)
+        .maybeSingle();
+      if (monthlyError) throw monthlyError;
+      if (!monthly) return fail("সাবস্ক্রিপশন পাওয়া যায়নি", 404);
+      const isOwner =
+        (monthly.user_id && user?.id === monthly.user_id) ||
+        (!monthly.user_id && phone && normalisePhone(monthly.phone) === normalisePhone(phone));
+      if (!isOwner) return fail("অনুমতি নেই", 403);
+      return ok({
+        payment_status:
+          monthly.status === "active" ? "paid" : monthly.status === "cancelled" ? "failed" : "pending",
+        order_status: monthly.status,
+        submitted: Boolean(monthly.payment_ref),
+        reject_count: 0,
+        max_attempts: paySettings.max_reject_attempts,
+        reject_reason: null,
+        locked: monthly.status === "cancelled",
+      });
+    }
     if (!user || user.id !== data.user_id) return fail("অনুমতি নেই", 403);
 
     const rejectCount = Math.max(0, Number((data as { payment_reject_count?: number }).payment_reject_count ?? 0));
