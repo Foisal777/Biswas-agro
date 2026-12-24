@@ -1,14 +1,26 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
-import { ArrowRight, CalendarDays, Check, CheckCircle2 } from "lucide-react";
+import { ArrowRight, CalendarDays, Check, CheckCircle2, Wallet } from "lucide-react";
 import { useLocale } from "@/lib/locale";
 import { useToast } from "@/lib/toast";
 import { money, todayISO } from "@/lib/format";
 import { divisions, districtsOf, upazilasOf } from "@/lib/bd-locations";
 import { Spinner } from "./ui";
-import type { Package } from "@/lib/types";
+import type { Package, PublicPaymentMethod } from "@/lib/types";
+
+/* Brand tints for the payment tiles — same palette as checkout. */
+const PAYMENT_BRANDS: Record<string, { tint: string; strong: string }> = {
+  bkash: { tint: "#FCE7F1", strong: "#C40E5A" },
+  nagad: { tint: "#FDE8E3", strong: "#D93A1F" },
+  rocket: { tint: "#F1E6F5", strong: "#7C2D86" },
+  upay: { tint: "#E3EEF9", strong: "#0058A8" },
+  bank: { tint: "#EDEFF3", strong: "#374151" },
+  sslcommerz: { tint: "#FFF3DC", strong: "#B07D10" },
+};
+const NEUTRAL_BRAND = { tint: "#F3F4F1", strong: "#6B7866" };
 
 const frequencies = [
   { value: "weekly", bn: "সাপ্তাহিক", en: "Weekly", hint: "সপ্তাহে ১ বার" },
@@ -16,9 +28,16 @@ const frequencies = [
   { value: "monthly", bn: "মাসিক", en: "Monthly", hint: "মাসে ১ বার" },
 ] as const;
 
-export function SubscriptionForm({ packages }: { packages: Package[] }) {
+export function SubscriptionForm({
+  packages,
+  methods = [],
+}: {
+  packages: Package[];
+  methods?: PublicPaymentMethod[];
+}) {
   const { t, isBn } = useLocale();
   const toast = useToast();
+  const router = useRouter();
 
   const [selected, setSelected] = useState(packages.find((p) => p.is_popular)?.id ?? packages[0]?.id ?? "");
   const [members, setMembers] = useState(4);
@@ -32,6 +51,9 @@ export function SubscriptionForm({ packages }: { packages: Package[] }) {
   const [upazila, setUpazila] = useState("");
   const [address, setAddress] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
+  /* Payment method chosen for the first month. The plan only starts after
+     the customer pays through it and an admin verifies the TrxID. */
+  const [paymentMethod, setPaymentMethod] = useState(methods[0]?.code ?? "");
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState<{ sub_no: string; package_name: string } | null>(null);
 
@@ -43,6 +65,14 @@ export function SubscriptionForm({ packages }: { packages: Package[] }) {
     e.preventDefault();
     setLoading(true);
     setErrors({});
+
+    /* A plan never starts on an unpaid request: when payment methods are
+       configured, one must be chosen so the customer can pay right away. */
+    if (methods.length > 0 && !paymentMethod) {
+      setLoading(false);
+      toast.error(t("পেমেন্ট মাধ্যম বেছে নিন", "Choose a payment method"));
+      return;
+    }
 
     try {
       const res = await fetch("/api/subscriptions", {
@@ -59,6 +89,7 @@ export function SubscriptionForm({ packages }: { packages: Package[] }) {
           members,
           start_date: startDate,
           frequency,
+          payment_method: paymentMethod || undefined,
         }),
       });
       const json = await res.json();
@@ -66,6 +97,13 @@ export function SubscriptionForm({ packages }: { packages: Package[] }) {
       if (!res.ok) {
         if (json.errors) setErrors(json.errors);
         throw new Error(json.message ?? "সাবস্ক্রিপশন তৈরি করা যায়নি");
+      }
+
+      if (paymentMethod) {
+        /* Go straight to payment — the subscription stays pending until the
+           customer pays and an admin verifies the TrxID. */
+        router.push(`/subscription-payment?sub=${encodeURIComponent(json.data.sub_no)}&method=${encodeURIComponent(paymentMethod)}`);
+        return;
       }
 
       setSuccess({ sub_no: json.data.sub_no, package_name: json.data.package_name });
@@ -164,6 +202,7 @@ export function SubscriptionForm({ packages }: { packages: Package[] }) {
 
       {/* form */}
       <form onSubmit={submit} className="mt-10 grid gap-5 lg:grid-cols-[1.4fr_1fr]">
+        <div className="space-y-5">
         <div className="card p-5 sm:p-6">
           <h2 className="text-[18px] font-bold">২. ডেলিভারি ও ব্যক্তিগত তথ্য</h2>
           <p className="mt-1 text-[12px] text-sand-100/70">সব তথ্য নিরাপদে সংরক্ষিত থাকে</p>
@@ -302,6 +341,67 @@ export function SubscriptionForm({ packages }: { packages: Package[] }) {
           </div>
         </div>
 
+          {/* payment method */}
+          {methods.length > 0 ? (
+            <div className="card mt-5 p-5 sm:p-6">
+              <h2 className="text-[18px] font-bold">৩. পেমেন্ট মাধ্যম</h2>
+              <p className="mt-1 text-[12px] text-sand-100/70">
+                প্রথম মাসের পেমেন্ট এখনই করুন — অ্যাডমিন TrxID যাচাইয়ের পর সাবস্ক্রিপশন চালু হবে।
+              </p>
+              <div className="mt-4 grid grid-cols-2 gap-2" role="radiogroup" aria-label="পেমেন্ট মাধ্যম">
+                {methods.map((m) => {
+                  const active = m.code === paymentMethod;
+                  const brand = PAYMENT_BRANDS[m.code.toLowerCase()] ?? NEUTRAL_BRAND;
+                  return (
+                    <button
+                      key={m.code}
+                      type="button"
+                      role="radio"
+                      aria-checked={active}
+                      onClick={() => setPaymentMethod(m.code)}
+                      className={`relative flex items-center gap-2.5 overflow-hidden rounded-xl border px-3 py-3 text-left transition ${
+                        active ? "" : "border-white/15 hover:border-white/30"
+                      }`}
+                      style={
+                        active
+                          ? { borderColor: brand.strong, backgroundColor: brand.tint }
+                          : undefined
+                      }
+                    >
+                      <span aria-hidden className="absolute inset-y-0 left-0 w-1" style={{ backgroundColor: brand.strong }} />
+                      <span
+                        className="relative grid h-9 w-9 shrink-0 place-items-center overflow-hidden rounded-md bg-white"
+                        style={{ color: brand.strong }}
+                      >
+                        {m.logo_url ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img src={m.logo_url} alt="" className="h-full w-full object-contain p-1" />
+                        ) : (
+                          <Wallet className="h-4 w-4" aria-hidden />
+                        )}
+                      </span>
+                      <span
+                        className="min-w-0 flex-1 truncate text-[13px] font-bold"
+                        style={{ color: active ? brand.strong : undefined }}
+                      >
+                        {isBn ? m.name_bn : m.name_en || m.name_bn}
+                      </span>
+                      <span
+                        className={`grid h-5 w-5 shrink-0 place-items-center rounded-full border ${
+                          active ? "border-transparent text-white" : "border-white/25"
+                        }`}
+                        style={active ? { backgroundColor: brand.strong } : undefined}
+                      >
+                        {active ? <Check className="h-3 w-3" aria-hidden /> : null}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ) : null}
+        </div>
+
         {/* summary */}
         <aside className="lg:sticky lg:top-24 lg:self-start">
           <div className="card p-5">
@@ -342,8 +442,16 @@ export function SubscriptionForm({ packages }: { packages: Package[] }) {
 
             <button type="submit" disabled={loading || !selected} className="btn-primary mt-4 w-full">
               {loading ? <Spinner /> : <ArrowRight className="h-4 w-4" />}
-              {t("সাবস্ক্রিপশন শুরু করুন", "Start subscription")}
+              {methods.length > 0
+                ? t("আবেদন ও পেমেন্ট করুন", "Apply and pay")
+                : t("সাবস্ক্রিপশন শুরু করুন", "Start subscription")}
             </button>
+
+            {methods.length > 0 ? (
+              <p className="mt-3 text-center text-[10.5px] leading-relaxed text-sand-100/60">
+                পেমেন্ট ছাড়া সাবস্ক্রিপশন চালু হবে না — TrxID জমা দিয়ে অ্যাডমিন যাচাইয়ের পর চালু হবে।
+              </p>
+            ) : null}
 
             <p className="mt-3 text-center text-[10.5px] leading-relaxed text-sand-100/60">
               সাবস্ক্রাইব করলে আপনি আমাদের{" "}

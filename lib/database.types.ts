@@ -2924,6 +2924,10 @@ export type Database = {
         cancelled_at: string | null
         created_at: string
         updated_at: string
+        payment_method: string | null
+        payment_ref: string | null
+        payment_sender: string | null
+        payment_submitted_at: string | null
       }
       Insert: {
         id?: string
@@ -2946,6 +2950,10 @@ export type Database = {
         cancelled_at?: string | null
         created_at?: string
         updated_at?: string
+        payment_method?: string | null
+        payment_ref?: string | null
+        payment_sender?: string | null
+        payment_submitted_at?: string | null
       }
       Update: {
         id?: string
@@ -2968,6 +2976,10 @@ export type Database = {
         cancelled_at?: string | null
         created_at?: string
         updated_at?: string
+        payment_method?: string | null
+        payment_ref?: string | null
+        payment_sender?: string | null
+        payment_submitted_at?: string | null
       }
       Relationships: []
     }

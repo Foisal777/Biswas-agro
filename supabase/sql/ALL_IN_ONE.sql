@@ -732,6 +732,15 @@ create table if not exists public.subscriptions (
   updated_at     timestamptz not null default now()
 );
 
+-- Payment proof for the monthly food-subscription request. A subscription
+-- stays `pending` until the customer pays through a payment method and the
+-- admin verifies the TrxID here — it never starts on an unpaid request.
+alter table public.subscriptions
+  add column if not exists payment_method text,
+  add column if not exists payment_ref text,
+  add column if not exists payment_sender text,
+  add column if not exists payment_submitted_at timestamptz;
+
 -- --------------------------------------------------------------- cart_items --
 create table if not exists public.cart_items (
   id          uuid primary key default gen_random_uuid(),

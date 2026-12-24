@@ -88,6 +88,13 @@ export function SubscriberTable({ initial, dbReady }: { initial: Subscription[];
   const mrr = rows.filter((r) => r.status === "active").reduce((s, r) => s + Number(r.price_monthly), 0);
 
   async function setStatus(id: string, status: "pending" | "active" | "paused" | "cancelled") {
+    /* Payment first: a pending request only goes active after the customer
+       has paid through a payment method and submitted the TrxID. */
+    const row = rows.find((r) => r.id === id);
+    if (status === "active" && row?.status === "pending" && !row.payment_ref) {
+      toast.error("পেমেন্ট TrxID জমা হয়নি", "আগে কাস্টমারকে পেমেন্ট করতে দিন — পেমেন্ট ছাড়া চালু হবে না");
+      return;
+    }
     setBusy(id);
     try {
       const res = await fetch("/api/foisal/subscriptions", {
@@ -205,6 +212,7 @@ export function SubscriberTable({ initial, dbReady }: { initial: Subscription[];
                 <th className="px-2 py-2.5 font-medium">প্যাকেজ</th>
                 <th className="px-2 py-2.5 font-medium">সদস্য</th>
                 <th className="px-2 py-2.5 font-medium">শুরু</th>
+                <th className="px-2 py-2.5 font-medium">পেমেন্ট</th>
                 <th className="px-2 py-2.5 font-medium">স্টেটাস</th>
                 <th className="px-2 py-2.5 text-right font-medium">মাসিক</th>
                 <th className="px-3 py-2.5 text-right font-medium">কাজ</th>
@@ -224,6 +232,18 @@ export function SubscriberTable({ initial, dbReady }: { initial: Subscription[];
                   </td>
                   <td className="px-2 py-2.5">{toBn(r.members)}</td>
                   <td className="whitespace-nowrap px-2 py-2.5 text-[11px]">{formatDateBn(r.start_date)}</td>
+                  <td className="px-2 py-2.5">
+                    {r.payment_ref ? (
+                      <>
+                        <p className="font-mono text-[10.5px] text-leaf-200">{r.payment_ref}</p>
+                        <p className="text-[9.5px] text-sand-100/30">
+                          {[r.payment_method, r.payment_sender].filter(Boolean).join(" · ") || "—"}
+                        </p>
+                      </>
+                    ) : (
+                      <span className="text-[10.5px] text-amber-300/90">পেমেন্ট হয়নি</span>
+                    )}
+                  </td>
                   <td className="px-2 py-2.5">
                     <select
                       value={r.status}
