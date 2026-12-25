@@ -1,20 +1,22 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { ArrowLeft, Printer } from "lucide-react";
+import { ArrowLeft, FileText, Printer, QrCode } from "lucide-react";
 import { currentUser } from "@/lib/api";
+import { db } from "@/lib/db";
 import { buildLabel } from "@/lib/parcels";
 import { qrSvg, scanUrlFor } from "@/lib/qr";
 import { site } from "@/lib/site";
 import { defaultStoreSettings, getStoreSettings } from "@/lib/site-settings";
 import { formatDateBn, money, paymentLabelBn, toBn } from "@/lib/format";
+import { computeOrderMoney, netPayableHeadingBn } from "@/lib/order-money";
 import { orderStatusLabelBn } from "@/lib/sellers";
-import { ReceiptSheet, type ReceiptSheetData } from "@/components/receipt/receipt-sheet";
+import { ReceiptSheet, type ReceiptMoney, type ReceiptSheetData } from "@/components/receipt/receipt-sheet";
 import { PrintButton } from "@/components/admin/print-button";
 import { ADMIN_BASE, ADMIN_LOGIN_PATH } from "@/lib/paths";
 
 export const dynamic = "force-dynamic";
 
-export const metadata = { title: "অর্ডার রসিদ", robots: { index: false } };
+export const metadata = { title: "অর্ডার ইনভয়েস ও লেবেল", robots: { index: false } };
 
 /** BA-261218-0001 → INV-261218-0001: a document number the customer can quote
     that is never confused with the order number printed right beside it. */
@@ -23,27 +25,55 @@ function invoiceNo(orderNo: string): string {
 }
 
 /**
- * The admin's receipt for one order — the SAME sheet the seller prints
- * (components/receipt/receipt-sheet.tsx), so the box never carries two
- * different-looking documents. This one covers the whole order, so the money
- * block shows what the customer paid rather than one vendor's share.
+ * The admin's print center for one order — supports two explicit modes via
+ * `?mode=invoice` (default: full invoice / cash memo) and `?mode=label`
+ * (dedicated shipping label + QR for rider & parcel box).
  *
- * buildLabel() owns the data: it caches this exact receipt as the parcel's
- * label snapshot (a reprint stays identical) and counts the print.
+ * Always reads live order money columns and runs `computeOrderMoney()` so
+ * gross total, coupon discount, wallet deduction, net payable, and paid/due
+ * status never drift from checkout or payment.
  */
-export default async function LabelPage({ params }: { params: Promise<{ orderNo: string }> }) {
+export default async function LabelPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ orderNo: string }>;
+  searchParams?: Promise<{ mode?: string }>;
+}) {
   const user = await currentUser();
   if (!user) redirect(ADMIN_LOGIN_PATH);
   if (user.role !== "admin") redirect("/");
 
   const { orderNo } = await params;
+  const sp = searchParams ? await searchParams : {};
+  const mode: "invoice" | "label" = sp.mode === "label" ? "label" : "invoice";
+
   const result = await buildLabel(orderNo).catch(() => null);
   if (!result) notFound();
 
   const { parcel, token } = result;
+
+  // Always read live order row so invoices/labels reflect current order figures
+  const { data: liveOrder } = await db()
+    .from("orders")
+    .select("subtotal, delivery_charge, discount, wallet_used, total, coupon_code, payment_method, payment_status, status")
+    .eq("order_no", parcel.order_no)
+    .maybeSingle();
+
   const store = await getStoreSettings().catch(() => defaultStoreSettings);
   const scanUrl = scanUrlFor(`/p/${token}`);
   const svg = await qrSvg(scanUrl);
+
+  const m = computeOrderMoney({
+    subtotal: liveOrder?.subtotal ?? parcel.subtotal,
+    delivery_charge: liveOrder?.delivery_charge ?? parcel.delivery_charge,
+    discount: liveOrder?.discount ?? parcel.discount,
+    wallet_used: liveOrder?.wallet_used ?? parcel.wallet_used,
+    total: liveOrder?.total ?? parcel.total,
+    coupon_code: liveOrder?.coupon_code ?? parcel.coupon_code,
+    payment_status: liveOrder?.payment_status ?? parcel.payment_status,
+    payment_method: liveOrder?.payment_method ?? parcel.payment_method,
+  });
 
   const vendorNames = parcel.sources;
   const vendor =
@@ -56,16 +86,75 @@ export default async function LabelPage({ params }: { params: Promise<{ orderNo:
             detail: vendorNames.join(", "),
           };
 
+  const moneyRows: ReceiptMoney[] = [
+    { label: "পণ্যের মূল্য (সাবটোটাল)", value: money(m.subtotal) },
+    {
+      label: "ডেলিভারি চার্জ",
+      value: m.delivery === 0 ? "ফ্রি" : money(m.delivery),
+      tone: m.delivery === 0 ? "positive" : "default",
+    },
+    {
+      label: "ছাড়ের আগে মোট মূল্য",
+      value: money(m.grossBeforeDiscount),
+      tone: "gross",
+      divider: true,
+    },
+  ];
+
+  if (m.hasDiscount) {
+    moneyRows.push({
+      label: `কুপন ছাড়${m.couponCode ? ` (${m.couponCode})` : ""}`,
+      value: `− ${money(m.couponDiscount)}`,
+      tone: "positive",
+    });
+  }
+
+  if (m.hasWallet) {
+    moneyRows.push({
+      label: "ওয়ালেট ব্যালেন্স কর্তন",
+      value: `− ${money(m.walletUsed)}`,
+      tone: "wallet",
+    });
+  }
+
+  const statusBreakdown = {
+    paidLabel: m.isPaid ? "পরিশোধিত" : m.hasWallet ? "পরিশোধিত (ওয়ালেট)" : "পরিশোধিত",
+    paidValue: money(m.paidAmount),
+    dueLabel: m.isPaid ? "বাকি" : m.isCod ? "ডেলিভারিতে সংগ্রহযোগ্য" : "পরিশোধ বাকি",
+    dueValue: m.dueAmount === 0 ? "৳০ (পরিশোধিত)" : money(m.dueAmount),
+    isPaid: m.isPaid,
+  };
+
+  const paymentSummary = [
+    paymentLabelBn[m.paymentMethod] ?? m.paymentMethod,
+    m.isPaid ? "পরিশোধিত" : "পেমেন্ট বাকি",
+    m.hasDiscount && m.couponCode ? `কুপন ${m.couponCode}` : "",
+    m.hasWallet ? `ওয়ালেট কর্তন −${money(m.walletUsed)}` : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
+  const isLabelMode = mode === "label";
+
   const data: ReceiptSheetData = {
     brand: { nameBn: store.name, nameEn: store.name_en, tagline: site.taglineBn, domain: site.domain },
     vendor,
-    meta: [
-      { label: "ইনভয়েস নম্বর", value: invoiceNo(parcel.order_no), mono: true },
-      { label: "অর্ডার নম্বর", value: parcel.order_no, mono: true },
-      { label: "তারিখ", value: formatDateBn(parcel.created_at) },
-      { label: "স্টেটাস", value: orderStatusLabelBn[parcel.status] ?? parcel.status },
-      { label: "পেমেন্ট", value: parcel.payment_status === "paid" ? "পরিশোধিত" : "বাকি" },
-    ],
+    headerBadge: isLabelMode ? "শিপিং লেবেল + QR" : "অর্ডার ইনভয়েস / রসিদ",
+    meta: isLabelMode
+      ? [
+          { label: "অর্ডার নম্বর", value: parcel.order_no, mono: true },
+          { label: "পার্সেল আইডি", value: invoiceNo(parcel.order_no), mono: true },
+          { label: "তারিখ", value: formatDateBn(parcel.created_at) },
+          { label: "স্টেটাস", value: orderStatusLabelBn[parcel.status] ?? parcel.status },
+          { label: "পেমেন্ট", value: m.isPaid ? "পরিশোধিত" : m.isCod ? "ক্যাশ অন ডেলিভারি" : "বাকি" },
+        ]
+      : [
+          { label: "ইনভয়েস নম্বর", value: invoiceNo(parcel.order_no), mono: true },
+          { label: "অর্ডার নম্বর", value: parcel.order_no, mono: true },
+          { label: "তারিখ", value: formatDateBn(parcel.created_at) },
+          { label: "স্টেটাস", value: orderStatusLabelBn[parcel.status] ?? parcel.status },
+          { label: "পেমেন্ট", value: m.isPaid ? "পরিশোধিত" : "বাকি" },
+        ],
     customer: {
       name: parcel.customer_name,
       phone: parcel.phone,
@@ -73,28 +162,42 @@ export default async function LabelPage({ params }: { params: Promise<{ orderNo:
       note: parcel.delivery_note,
     },
     lines: parcel.items.map((i) => ({ name: i.name_bn, qty: i.quantity, unit: i.unit, price: i.price })),
-    money: [
-      { label: "পণ্যের মোট", value: money(parcel.subtotal) },
-      { label: "ডেলিভারি চার্জ", value: parcel.delivery_charge === 0 ? "ফ্রি" : money(parcel.delivery_charge), muted: parcel.delivery_charge === 0 },
-      { label: "কুপন ছাড়", value: `− ${money(parcel.discount)}`, muted: parcel.discount === 0 },
-    ],
-    total: { label: "মোট পরিশোধ", value: money(parcel.total) },
-    payment: [
-      paymentLabelBn[parcel.payment_method] ?? parcel.payment_method,
-      parcel.payment_status === "paid" ? "পরিশোধিত" : "পেমেন্ট বাকি",
-      parcel.coupon_code ? `কুপন ${parcel.coupon_code}` : "",
-    ]
-      .filter(Boolean)
-      .join(" · "),
+    money: moneyRows,
+    total: {
+      label: isLabelMode
+        ? m.isPaid
+          ? "কুরিয়ার সংগ্রহ (সম্পূর্ণ পরিশোধিত)"
+          : "কুরিয়ার / গ্রাহক থেকে সংগ্রহযোগ্য"
+        : netPayableHeadingBn(m),
+      value: isLabelMode && m.isPaid ? "৳০ (পরিশোধিত)" : money(m.netPayable),
+      sublabel: m.hasAnyReduction
+        ? `ছাড়ের আগে মোট ${money(m.grossBeforeDiscount)}${
+            m.hasDiscount ? ` · ছাড় −${money(m.couponDiscount)}` : ""
+          }${m.hasWallet ? ` · ওয়ালেট −${money(m.walletUsed)}` : ""}`
+        : undefined,
+      paid: m.isPaid,
+    },
+    statusBreakdown,
+    riderCollectNote: isLabelMode
+      ? m.isPaid
+        ? `গ্রাহকের কাছ থেকে কোনো টাকা নেবেন না — সম্পূর্ণ পরিশোধিত (ওয়ালেটসহ)`
+        : `কুরিয়ার সংগ্রহ: ${money(m.netPayable)} (ছাড়ের আগে মোট ${money(m.grossBeforeDiscount)}${
+            m.hasDiscount ? `, ছাড় −${money(m.couponDiscount)}` : ""
+          }${m.hasWallet ? `, ওয়ালেট −${money(m.walletUsed)}` : ""})`
+      : null,
+    payment: paymentSummary,
     qr: {
       svg,
       url: scanUrl,
-      caption:
-        "অর্ডারের তথ্য, ভেন্ডর ও পণ্যের তালিকা — স্ক্যান করলে যেকোনো ফোনে দেখা যাবে। ডেলিভারির সময় স্টাফ এখান থেকেই ডেলিভারি নিশ্চিত করতে পারবেন।",
+      caption: isLabelMode
+        ? "ডেলিভারি স্টাফ বা গ্রাহক QR স্ক্যান করে সম্পূর্ণ অর্ডারের বিবরণ, পণ্য, ছাড়, ওয়ালেট ও পরিশোধের হিসাব দেখতে পারবেন।"
+        : "অর্ডারের তথ্য, ভেন্ডর, পণ্যের তালিকা ও পরিশোধের বিবরণ — স্ক্যান করলে যেকোনো ফোনে দেখা যাবে।",
       hint: scanUrl,
     },
-    footer: `এই রসিদটি পণ্যের বাক্সের ভেতরে/গায়ে লাগিয়ে দিন · ${store.name} · ${store.phone_display}`,
-    kind: "order",
+    footer: isLabelMode
+      ? `শিপিং লেবেলটি পার্সেলের গায়ে লাগিয়ে দিন · ${store.name} · ${store.phone_display}`
+      : `এই ইনভয়েসটি পণ্যের বাক্সের ভেতরে/গায়ে লাগিয়ে দিন · ${store.name} · ${store.phone_display}`,
+    kind: isLabelMode ? "label" : "order",
   };
 
   return (
@@ -106,23 +209,39 @@ export default async function LabelPage({ params }: { params: Promise<{ orderNo:
         >
           <ArrowLeft className="h-3.5 w-3.5" /> অর্ডারে ফিরে যান
         </Link>
-        <PrintButton />
+
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href={`${ADMIN_BASE}/orders/${encodeURIComponent(parcel.order_no)}/label?mode=invoice`}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[12px] font-semibold transition ${
+              !isLabelMode
+                ? "bg-leaf-600 text-white"
+                : "border border-white/15 text-sand-100/75 hover:bg-white/[0.06]"
+            }`}
+          >
+            <FileText className="h-3.5 w-3.5" /> ইনভয়েস / রসিদ
+          </Link>
+          <Link
+            href={`${ADMIN_BASE}/orders/${encodeURIComponent(parcel.order_no)}/label?mode=label`}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[12px] font-semibold transition ${
+              isLabelMode
+                ? "bg-leaf-600 text-white"
+                : "border border-white/15 text-sand-100/75 hover:bg-white/[0.06]"
+            }`}
+          >
+            <QrCode className="h-3.5 w-3.5" /> শিপিং লেবেল + QR
+          </Link>
+          <PrintButton />
+        </div>
       </div>
 
       <ReceiptSheet data={data} />
 
       <p className="mt-4 text-center text-[11.5px] text-sand-100/60 print:hidden">
-        <Printer className="mr-1 inline h-4 w-4 shrink-0 align-text-bottom" strokeWidth={1.75} aria-hidden />প্রিন্ট করতে Ctrl/Cmd + P · থার্মাল প্রিন্টারে ১০০×১৫০মিমি সিলেক্ট করুন · QR-এর চারপাশের সাদা ফাঁক কেটে ফেলবেন না
+        <Printer className="mr-1 inline h-4 w-4 shrink-0 align-text-bottom" strokeWidth={1.75} aria-hidden />
+        প্রিন্ট করতে Ctrl/Cmd + P · থার্মাল প্রিন্টারে ১০০×১৫০মিমি সিলেক্ট করুন · QR-এর চারপাশের সাদা ফাঁক কেটে ফেলবেন না
       </p>
       <p className="mt-1 break-all text-center text-[10px] text-sand-100/25 print:hidden">{scanUrl}</p>
-
-      <div className="mt-5 flex items-center justify-center gap-3 print:hidden">
-        <Printer className="h-4 w-4 text-sand-100/30" />
-        <span className="text-[11.5px] text-sand-100/60">
-          সেলারের রসিদের সাথে একই ডিজাইন — একই অর্ডারে দুই রকম কাগজ যাবে না।
-        </span>
-      </div>
     </div>
   );
 }
-

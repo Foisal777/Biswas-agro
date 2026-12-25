@@ -6,6 +6,8 @@ import { createOrder } from "@/lib/orders";
 import { rememberOrder } from "@/lib/order-access";
 import { notify, notifyAdmins } from "@/lib/notify";
 import { ADMIN_BASE } from "@/lib/paths";
+import { computeOrderMoney } from "@/lib/order-money";
+import { money } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
 
@@ -37,6 +39,16 @@ export async function POST(req: Request) {
       walletAmount: data.wallet_amount ?? 0,
     });
 
+    const orderMoney = computeOrderMoney({
+      subtotal: order.subtotal,
+      delivery_charge: order.delivery_charge,
+      discount: order.discount,
+      wallet_used: order.wallet_used,
+      total: order.total,
+      payment_status: order.payment_status,
+      payment_method: order.payment_method,
+    });
+
     /* Sub-orders, the payment row, the parcel/QR token and the in-app
        notifications are all written inside place_order()'s transaction. Here
        we only fan out the extra channels (push/email/SMS) — `storeInApp:false`
@@ -45,7 +57,7 @@ export async function POST(req: Request) {
       notifyAdmins({
         kind: "order",
         title: `নতুন অর্ডার #${order.order_no}`,
-        body: `${order.customer_name} · ৳${order.total} · ${order.district}`,
+        body: `${order.customer_name} · ${money(orderMoney.netPayable, true)}${orderMoney.hasWallet ? ` (মোট ${money(orderMoney.totalAfterCoupon, true)}, ওয়ালেট −${money(orderMoney.walletUsed, true)})` : ""} · ${order.district}`,
         link: `${ADMIN_BASE}/orders`,
         storeInApp: false,
       }),
@@ -56,7 +68,7 @@ export async function POST(req: Request) {
           userId: user.id,
           kind: "order",
           title: `অর্ডার #${order.order_no} গ্রহণ করা হয়েছে`,
-          body: `মোট ৳${order.total}। আমরা শীঘ্রই প্যাকিং শুরু করব।`,
+          body: `${orderMoney.hasAnyReduction ? `পরিশোধযোগ্য ${money(orderMoney.netPayable, true)}` : `মোট ${money(orderMoney.netPayable, true)}`}। আমরা শীঘ্রই প্যাকিং শুরু করব।`,
           link: `/track?order=${order.order_no}`,
           phone: data.phone,
           email: data.email || undefined,
@@ -69,7 +81,7 @@ export async function POST(req: Request) {
           userId: null,
           kind: "order",
           title: `অর্ডার #${order.order_no}`,
-          body: `${data.phone} — অর্ডার ট্র্যাক করতে অর্ডার নম্বর ও ফোন ব্যবহার করুন।`,
+          body: `${data.phone} — পরিশোধযোগ্য ${money(orderMoney.netPayable, true)}। অর্ডার ট্র্যাক করতে অর্ডার নম্বর ও ফোন ব্যবহার করুন।`,
           phone: data.phone,
           email: data.email || undefined,
           push: false,

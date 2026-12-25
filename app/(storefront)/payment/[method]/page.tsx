@@ -8,6 +8,7 @@ import { currentUser } from "@/lib/api";
 import { getMethodByCode } from "@/lib/payment-methods";
 import { getStoreSettings, defaultStoreSettings, getPaymentSettings, defaultPaymentSettings } from "@/lib/site-settings";
 import { money } from "@/lib/format";
+import { computeOrderMoney } from "@/lib/order-money";
 import { PaymentGateway } from "@/components/payment/payment-gateway";
 import { db } from "@/lib/db";
 
@@ -61,20 +62,34 @@ export default async function PaymentPage({
   const ownSub = Boolean(sub && viewer && sub.user_id === viewer.id);
   const isCod = method.kind === "cod";
 
-  const amount = order
-    ? Number(order.total)
+  const orderMoney = order
+    ? computeOrderMoney({
+        subtotal: order.subtotal,
+        delivery_charge: order.delivery_charge,
+        discount: order.discount,
+        wallet_used: (order as { wallet_used?: number | null }).wallet_used,
+        total: order.total,
+        coupon_code: order.coupon_code,
+        payment_status: order.payment_status,
+        payment_method: order.payment_method,
+      })
+    : null;
+
+  const amount = orderMoney
+    ? orderMoney.totalAfterCoupon
     : preorder
       ? Number(preorder.total)
       : sub
         ? Number(sub.amount)
         : null;
-  const paidByWallet = order
-    ? Number((order as { wallet_used?: number }).wallet_used ?? 0)
-    : 0;
-  const due =
-    amount == null
+  const paidByWallet = orderMoney ? orderMoney.walletUsed : 0;
+  const discountAmount = orderMoney ? orderMoney.couponDiscount : 0;
+  const couponCode = orderMoney ? orderMoney.couponCode : null;
+  const due = orderMoney
+    ? orderMoney.netPayable
+    : amount == null
       ? null
-      : Math.max(0, Math.round((amount - paidByWallet) * 100) / 100);
+      : Math.max(0, Math.round(amount * 100) / 100);
 
   const subRejectCount = ownSub
     ? Math.max(0, Number(sub?.payment_reject_count ?? 0))
@@ -156,12 +171,36 @@ export default async function PaymentPage({
               </p>
             </div>
             <div className="p-5">
-              {amount != null ? (
-                <div className="flex items-center justify-between border-b border-neutral-100 py-2 text-[13px]">
-                  <span className="text-neutral-500">পরিশোধযোগ্য পরিমাণ</span>
-                  <span className="font-extrabold text-forest-900">
-                    {money(due ?? amount, true)}
-                  </span>
+              {due != null ? (
+                <div className="space-y-1.5 border-b border-neutral-100 py-2.5 text-[13px]">
+                  {orderMoney && orderMoney.subtotal > 0 ? (
+                    <div className="flex items-center justify-between text-[12px] text-neutral-500">
+                      <span>ছাড়ের আগে মোট মূল্য (পণ্য + ডেলিভারি)</span>
+                      <span className="font-semibold text-neutral-700">{money(orderMoney.grossBeforeDiscount, true)}</span>
+                    </div>
+                  ) : null}
+                  {discountAmount > 0 ? (
+                    <div className="flex items-center justify-between text-[12px] text-emerald-700">
+                      <span>কুপন ছাড়{couponCode ? ` (${couponCode})` : ""}</span>
+                      <span className="font-semibold">−{money(discountAmount, true)}</span>
+                    </div>
+                  ) : null}
+                  {paidByWallet > 0 ? (
+                    <div className="flex items-center justify-between text-[12px] text-[#c2410c]">
+                      <span>ওয়ালেট ব্যালেন্স কর্তন</span>
+                      <span className="font-semibold">−{money(paidByWallet, true)}</span>
+                    </div>
+                  ) : null}
+                  <div className="flex items-center justify-between pt-0.5">
+                    <span className="font-semibold text-neutral-600">
+                      {paidByWallet > 0 || discountAmount > 0
+                        ? "ডেলিভারিতে পরিশোধযোগ্য (ছাড়/ওয়ালেট কর্তনের পর)"
+                        : "ডেলিভারিতে পরিশোধযোগ্য পরিমাণ"}
+                    </span>
+                    <span className="text-[16px] font-extrabold text-forest-900">
+                      {money(due, true)}
+                    </span>
+                  </div>
                 </div>
               ) : null}
               <div className="mt-5 flex flex-col gap-2 sm:flex-row">
@@ -181,7 +220,10 @@ export default async function PaymentPage({
             subNo={sub?.sub_no ?? subNo ?? undefined}
             preorderNo={preorder?.preorder_no ?? preorderNo ?? undefined}
             amount={due}
+            grossAmount={orderMoney ? orderMoney.grossBeforeDiscount : amount}
             paidByWallet={paidByWallet}
+            discountAmount={discountAmount}
+            couponCode={couponCode}
             initialPhone={ownOrder ? order?.phone ?? "" : ownPreOrder ? preorder?.customer_phone ?? "" : ""}
             initialPaymentStatus={paymentStatus}
             initialPaymentRef={paymentRef}

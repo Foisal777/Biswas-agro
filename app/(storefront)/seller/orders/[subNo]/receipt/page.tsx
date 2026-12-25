@@ -8,6 +8,7 @@ import { getSellerByUser } from "@/lib/sellers";
 import { ensureParcel } from "@/lib/parcels";
 import { qrSvg, scanUrlFor } from "@/lib/qr";
 import { formatDateBn, money, paymentLabelBn, toBn } from "@/lib/format";
+import { computeOrderMoney } from "@/lib/order-money";
 import { defaultStoreSettings, getStoreSettings } from "@/lib/site-settings";
 import { orderStatusLabelBn } from "@/lib/sellers";
 import { site } from "@/lib/site";
@@ -81,11 +82,15 @@ export default async function SellerReceiptPage({ params }: { params: Promise<{ 
   const svg = token ? await qrSvg(scanUrl) : "";
 
   const lines = (items ?? []) as unknown as Item[];
-  const orderSubtotal = Number(order.subtotal ?? 0);
+  const orderMoney = computeOrderMoney(order);
+  const orderSubtotal = orderMoney.subtotal;
   const subSubtotal = Number(sub.subtotal ?? 0);
-  // Proportional share of the order-level discount, guarded against a zero subtotal.
+  // Proportional share of order-level coupon discount & wallet deduction, guarded against a zero subtotal.
   const discountShare =
-    orderSubtotal > 0 ? Math.round((Number(order.discount ?? 0) * subSubtotal) / orderSubtotal) : 0;
+    orderSubtotal > 0 ? Math.round((orderMoney.couponDiscount * subSubtotal) / orderSubtotal) : 0;
+  const walletShare =
+    orderSubtotal > 0 ? Math.round((orderMoney.walletUsed * subSubtotal) / orderSubtotal) : 0;
+  const customerNetShare = Math.max(0, subSubtotal - discountShare - walletShare);
   const commission = Number(sub.commission ?? 0);
   const earning = Number(sub.seller_earning ?? 0);
   const vendorName =
@@ -122,19 +127,48 @@ export default async function SellerReceiptPage({ params }: { params: Promise<{ 
       price: Number(item.price ?? 0),
     })),
     money: [
-      { label: "পণ্যের মোট", value: money(subSubtotal) },
-      {
-        label: "কুপন ছাড় (আপনার অংশ)",
-        value: `− ${money(discountShare)}`,
-        muted: discountShare === 0,
-      },
+      { label: "ছাড়ের আগে পণ্যের মূল্য", value: money(subSubtotal), tone: "gross" },
+      ...(discountShare > 0
+        ? [
+            {
+              label: `কুপন ছাড় (আপনার অংশ)${orderMoney.couponCode ? ` · ${orderMoney.couponCode}` : ""}`,
+              value: `− ${money(discountShare)}`,
+              tone: "positive" as const,
+            },
+          ]
+        : []),
+      ...(walletShare > 0
+        ? [
+            {
+              label: "ওয়ালেট ব্যালেন্স কর্তন (আপনার অংশ)",
+              value: `− ${money(walletShare)}`,
+              tone: "wallet" as const,
+            },
+          ]
+        : []),
+      ...(discountShare > 0 || walletShare > 0
+        ? [
+            {
+              label: "কর্তনের পর গ্রাহকের অংশ",
+              value: money(customerNetShare),
+              divider: true,
+            },
+          ]
+        : []),
       {
         label: `কমিশন (${toBn(subSubtotal > 0 ? Math.round((commission / subSubtotal) * 100) : 0)}%)`,
         value: `− ${money(commission)}`,
         muted: commission === 0,
       },
     ],
-    total: { label: "আপনি পাবেন", value: money(earning) },
+    total: {
+      label: "আপনি পাবেন (নেট)",
+      value: money(earning),
+      sublabel:
+        discountShare > 0 || walletShare > 0
+          ? `ছাড়ের আগে মোট ${money(subSubtotal)} · গ্রাহক পরিশোধ ${money(customerNetShare)}`
+          : undefined,
+    },
     payment: [
       paymentLabelBn[order.payment_method] ?? order.payment_method,
       order.payment_status === "paid" ? "পরিশোধিত" : "পেমেন্ট বাকি",

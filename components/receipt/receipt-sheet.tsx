@@ -30,8 +30,22 @@ export type ReceiptLine = {
   price: number;
 };
 
-export type ReceiptMoney = { label: string; value: string; muted?: boolean };
+export type ReceiptMoney = {
+  label: string;
+  value: string;
+  muted?: boolean;
+  tone?: "default" | "positive" | "wallet" | "gross";
+  divider?: boolean;
+};
 export type ReceiptMeta = { label: string; value: string; mono?: boolean };
+
+export type ReceiptStatusBreakdown = {
+  paidLabel: string;
+  paidValue: string;
+  dueLabel: string;
+  dueValue: string;
+  isPaid: boolean;
+};
 
 export type ReceiptSheetData = {
   brand: { nameBn: string; nameEn: string; tagline?: string | null; domain?: string | null };
@@ -42,14 +56,20 @@ export type ReceiptSheetData = {
   customer: { name: string; phone: string; address: string; note?: string | null };
   lines: ReceiptLine[];
   money: ReceiptMoney[];
-  total: { label: string; value: string };
+  total: { label: string; value: string; sublabel?: string; paid?: boolean };
+  /** explicit paid vs due strip so gross vs net & paid vs due are unmistakable */
+  statusBreakdown?: ReceiptStatusBreakdown | null;
   /** one line: payment method + paid/pending + coupon */
   payment: string;
   qr: { svg: string; url: string; caption: string; hint?: string } | null;
   /** what the reader should do with the paper */
   footer: string;
   /** shown as a small chip in the header */
-  kind: "vendor" | "order";
+  kind: "vendor" | "order" | "label";
+  /** custom badge text in header, e.g. "অর্ডার ইনভয়েস" or "শিপিং লেবেল" */
+  headerBadge?: string;
+  /** optional bold callout box for shipping label rider collection */
+  riderCollectNote?: string | null;
 };
 
 const C = {
@@ -157,7 +177,12 @@ export function ReceiptSheet({ data }: { data: ReceiptSheetData }) {
                   color: "rgba(255,255,255,0.9)",
                 }}
               >
-                {data.kind === "vendor" ? "ভেন্ডর রসিদ" : "অর্ডার রসিদ"}
+                {data.headerBadge ??
+                  (data.kind === "vendor"
+                    ? "ভেন্ডর রসিদ"
+                    : data.kind === "label"
+                      ? "শিপিং লেবেল"
+                      : "অর্ডার ইনভয়েস")}
               </span>
             </div>
           </div>
@@ -201,20 +226,18 @@ export function ReceiptSheet({ data }: { data: ReceiptSheetData }) {
 
         <div style={{ padding: "8px 11px 5px" }}>
           {/* ── order numbers ────────────────────────────────────────── */}
-          <div style={{ display: "flex", gap: 8, marginBottom: 6 }}>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: "5px 8px", marginBottom: 6 }}>
             {data.meta.map((m) => (
-              <div key={m.label} style={{ flex: 1, minWidth: 0 }}>
+              <div key={m.label} style={{ flex: "1 1 72px", minWidth: 68 }}>
                 <div style={{ fontSize: 6.5, letterSpacing: 0.6, textTransform: "uppercase", color: C.faint, fontWeight: 600 }}>
                   {m.label}
                 </div>
                 <div
                   style={{
-                    fontSize: 8.5,
+                    fontSize: 8.3,
                     fontWeight: 700,
                     fontFamily: m.mono ? "ui-monospace, monospace" : "inherit",
-                    whiteSpace: "nowrap",
-                    overflow: "hidden",
-                    textOverflow: "ellipsis",
+                    overflowWrap: "anywhere",
                   }}
                 >
                   {m.value}
@@ -285,28 +308,118 @@ export function ReceiptSheet({ data }: { data: ReceiptSheetData }) {
 
           {/* ── money ────────────────────────────────────────────────── */}
           <div style={{ marginTop: 5, borderTop: `1px dashed ${C.line}`, paddingTop: 4 }}>
-            {data.money.map((row) => (
-              <div key={row.label} style={{ display: "flex", justifyContent: "space-between", fontSize: 8.5, padding: "1px 0" }}>
-                <span style={{ color: row.muted ? C.faint : C.muted }}>{row.label}</span>
-                <span style={{ color: row.muted ? C.faint : C.ink, fontWeight: 600 }}>{row.value}</span>
-              </div>
-            ))}
+            {data.money.map((row) => {
+              const isPositive = row.tone === "positive";
+              const isWallet = row.tone === "wallet";
+              const isGross = row.tone === "gross";
+              const labelColor = isPositive
+                ? "#166534"
+                : isWallet
+                  ? "#9a3412"
+                  : row.muted
+                    ? C.faint
+                    : isGross
+                      ? C.ink
+                      : C.muted;
+              const valColor = isPositive
+                ? "#166534"
+                : isWallet
+                  ? "#9a3412"
+                  : row.muted
+                    ? C.faint
+                    : C.ink;
+              return (
+                <div
+                  key={row.label}
+                  style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    fontSize: isGross ? 9 : 8.5,
+                    fontWeight: isGross ? 700 : 500,
+                    padding: row.divider ? "3px 0 2px" : "1px 0",
+                    marginTop: row.divider ? 2 : 0,
+                    borderTop: row.divider ? `1px solid ${C.line}` : undefined,
+                  }}
+                >
+                  <span style={{ color: labelColor, fontWeight: isGross || isWallet || isPositive ? 700 : 500 }}>
+                    {row.label}
+                  </span>
+                  <span style={{ color: valColor, fontWeight: isGross || isWallet || isPositive ? 800 : 600 }}>
+                    {row.value}
+                  </span>
+                </div>
+              );
+            })}
 
             <div
               style={{
                 display: "flex",
                 justifyContent: "space-between",
                 alignItems: "center",
-                marginTop: 3,
-                padding: "5px 9px",
+                gap: 6,
+                marginTop: 4,
+                padding: "6px 9px",
                 borderRadius: 5,
                 color: "#fff",
-                background: `linear-gradient(120deg, ${C.brandDark}, ${C.brand})`,
+                background: data.total.paid
+                  ? "linear-gradient(120deg, #14532d, #15803d)"
+                  : `linear-gradient(120deg, ${C.brandDark}, ${C.brand})`,
               }}
             >
-              <span style={{ fontSize: 9.5, fontWeight: 700, letterSpacing: 0.2 }}>{data.total.label}</span>
-              <span style={{ fontSize: 13, fontWeight: 800 }}>{data.total.value}</span>
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontSize: 9.5, fontWeight: 700, letterSpacing: 0.2 }}>{data.total.label}</div>
+                {data.total.sublabel ? (
+                  <div style={{ fontSize: 7, color: "rgba(255,255,255,0.82)", marginTop: 1 }}>
+                    {data.total.sublabel}
+                  </div>
+                ) : null}
+              </div>
+              <span style={{ fontSize: 13.5, fontWeight: 800, whiteSpace: "nowrap" }}>{data.total.value}</span>
             </div>
+
+            {data.statusBreakdown ? (
+              <div
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  gap: 8,
+                  marginTop: 4,
+                  padding: "4px 7px",
+                  borderRadius: 4,
+                  border: `1px solid ${data.statusBreakdown.isPaid ? "#bbf7d0" : "#fde68a"}`,
+                  background: data.statusBreakdown.isPaid ? "#f0fdf4" : "#fffbeb",
+                  fontSize: 8,
+                }}
+              >
+                <div>
+                  <span style={{ color: C.muted }}>{data.statusBreakdown.paidLabel}: </span>
+                  <strong style={{ color: "#166534" }}>{data.statusBreakdown.paidValue}</strong>
+                </div>
+                <div>
+                  <span style={{ color: C.muted }}>{data.statusBreakdown.dueLabel}: </span>
+                  <strong style={{ color: data.statusBreakdown.isPaid ? "#166534" : "#9a3412" }}>
+                    {data.statusBreakdown.dueValue}
+                  </strong>
+                </div>
+              </div>
+            ) : null}
+
+            {data.riderCollectNote ? (
+              <div
+                style={{
+                  marginTop: 4,
+                  padding: "4px 7px",
+                  borderRadius: 4,
+                  background: "#0f172a",
+                  color: "#fff",
+                  fontSize: 8.5,
+                  fontWeight: 700,
+                  textAlign: "center",
+                }}
+              >
+                {data.riderCollectNote}
+              </div>
+            ) : null}
 
             <div style={{ fontSize: 7.5, color: C.muted, marginTop: 3 }}>{data.payment}</div>
           </div>

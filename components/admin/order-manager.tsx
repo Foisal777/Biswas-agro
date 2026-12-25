@@ -6,6 +6,7 @@ import Link from "next/link";
 import { AlertTriangle, Ban, CheckCircle2, Download, Printer, QrCode, Search, Send, Trash2, X, XCircle } from "lucide-react";
 import { useToast } from "@/lib/toast";
 import { formatDateTimeBn, money, toBn } from "@/lib/format";
+import { computeOrderMoney, netPayableHeadingBn } from "@/lib/order-money";
 import type { Order } from "@/lib/types";
 import { adminHref } from "@/lib/paths";
 import { useAdminAccess } from "./admin-access-context";
@@ -247,21 +248,39 @@ export function OrderManager({
   }
 
   function exportCsv() {
-    const header = ["অর্ডার", "তারিখ", "কাস্টমার", "ফোন", "জেলা", "স্টেটাস", "পেমেন্ট", "সাবটোটাল", "ডেলিভারি", "ছাড়", "ওয়ালেট", "মোট"];
-    const rows = filtered.map((o) => [
-      o.order_no,
-      new Date(o.created_at).toISOString(),
-      o.customer_name,
-      o.phone,
-      o.district,
-      o.status,
-      o.payment_status,
-      o.subtotal,
-      o.delivery_charge,
-      o.discount,
-      o.wallet_used,
-      o.total,
-    ]);
+    const header = [
+      "অর্ডার",
+      "তারিখ",
+      "কাস্টমার",
+      "ফোন",
+      "জেলা",
+      "স্টেটাস",
+      "পেমেন্ট",
+      "সাবটোটাল",
+      "ডেলিভারি",
+      "ছাড়ের আগে মোট",
+      "কুপন ছাড়",
+      "ওয়ালেট কর্তন",
+      "পরিশোধযোগ্য/পরিশোধিত (নেট)",
+    ];
+    const rows = filtered.map((o) => {
+      const m = computeOrderMoney(o);
+      return [
+        o.order_no,
+        new Date(o.created_at).toISOString(),
+        o.customer_name,
+        o.phone,
+        o.district,
+        o.status,
+        o.payment_status,
+        m.subtotal,
+        m.delivery === 0 ? "ফ্রি" : m.delivery,
+        m.grossBeforeDiscount,
+        m.couponDiscount,
+        m.walletUsed,
+        m.netPayable,
+      ];
+    });
     const csv = [header, ...rows]
       .map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(","))
       .join("\n");
@@ -391,16 +410,28 @@ export function OrderManager({
                     </select>
                   </td>
                   <td className="px-3 py-2.5 text-right font-semibold">
-                    <span className="inline-flex items-center gap-1.5">
-                      {money(Number(o.total), true)}
+                    <div className="inline-flex items-center justify-end gap-1.5">
+                      {(() => {
+                        const m = computeOrderMoney(o);
+                        return (
+                          <div className="text-right">
+                            <p>{money(m.netPayable, true)}</p>
+                            {m.hasAnyReduction ? (
+                              <p className="text-[9.5px] font-normal text-sand-100/45">
+                                মোট {money(m.grossBeforeDiscount, true)}
+                              </p>
+                            ) : null}
+                          </div>
+                        );
+                      })()}
                       {isAdmin ? (
                         <Link
-                          href={adminHref(`orders/${o.order_no}/label`)}
+                          href={adminHref(`orders/${o.order_no}/label?mode=invoice`)}
                           target="_blank"
                           onClick={(e) => e.stopPropagation()}
                           className="rounded-lg p-1.5 text-sand-100/60 hover:bg-leaf-600/15 hover:text-leaf-200"
-                          aria-label={`অর্ডার ${o.order_no}-এর রসিদ ও QR`}
-                          title="রসিদ / ইনভয়েস + QR"
+                          aria-label={`অর্ডার ${o.order_no}-এর ইনভয়েস`}
+                          title="ইনভয়েস / রসিদ প্রিন্ট"
                         >
                           <Printer className="h-3.5 w-3.5" />
                         </Link>
@@ -435,7 +466,7 @@ export function OrderManager({
                           <Send className="h-3.5 w-3.5" />
                         </button>
                       )}
-                    </span>
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -594,7 +625,7 @@ export function OrderManager({
                 <p className="text-[10px] font-bold uppercase tracking-wider text-red-300">মুছে যাবে</p>
                 <ul className="mt-1.5 space-y-1 text-[11.5px] text-neu-ink">
                   <li>· {toBn((deleting.order_items ?? []).length)}টি আইটেম</li>
-                  <li>· {money(Number(deleting.total), true)} এর অর্ডার রেকর্ড</li>
+                  <li>· {money(computeOrderMoney(deleting).netPayable, true)} এর অর্ডার রেকর্ড</li>
                   {deleting.payment_status === "paid" ? <li className="text-red-300">· পরিশোধিত পেমেন্টের রেকর্ডও</li> : null}
                 </ul>
               </div>
@@ -674,6 +705,17 @@ export function OrderManager({
                 <span className="opacity-60">মাধ্যম</span>
                 <span className="font-medium uppercase">{selected.payment_method}</span>
               </div>
+              {(() => {
+                const sm = computeOrderMoney(selected);
+                return (
+                  <div className="mt-1 flex items-center justify-between text-[11.5px]">
+                    <span className="opacity-60">
+                      {selected.payment_status === "paid" ? "পরিশোধিত পরিমাণ" : "প্রত্যাশিত পেমেন্ট"}
+                    </span>
+                    <span className="font-bold text-leaf-200">{money(sm.netPayable, true)}</span>
+                  </div>
+                );
+              })()}
               {selected.payment_ref ? (
                 <>
                   <div className="mt-1 flex items-start justify-between gap-3">
@@ -735,42 +777,65 @@ export function OrderManager({
               <tbody>
                 {(selected.order_items ?? []).map((it) => (
                   <tr key={it.id} className="border-b border-white/[0.04] print:border-black/10">
-                    <td className="py-1.5">{it.name_bn}</td>
-                    <td className="py-1.5 text-center">{toBn(it.quantity)}</td>
-                    <td className="py-1.5 text-right">{money(Number(it.price) * it.quantity, true)}</td>
+                    <td className="py-1.5">
+                      <p className="font-medium">{it.name_bn}</p>
+                      <p className="text-[10px] opacity-55">
+                        {money(Number(it.price), true)} / {it.unit || "টি"}
+                      </p>
+                    </td>
+                    <td className="py-1.5 text-center">
+                      {toBn(it.quantity)} {it.unit || "টি"}
+                    </td>
+                    <td className="py-1.5 text-right font-medium">{money(Number(it.price) * it.quantity, true)}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
 
-            <div className="mt-3 space-y-1 text-[11.5px]">
-              <div className="flex justify-between">
-                <span className="opacity-60">সাবটোটাল</span>
-                <span>{money(Number(selected.subtotal), true)}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="opacity-60">ডেলিভারি</span>
-                <span>{money(Number(selected.delivery_charge), true)}</span>
-              </div>
-              {Number(selected.discount) > 0 ? (
-                <div className="flex justify-between">
-                  <span className="opacity-60">ছাড় {selected.coupon_code ? `(${selected.coupon_code})` : ""}</span>
-                  <span>−{money(Number(selected.discount), true)}</span>
+            {(() => {
+              const sm = computeOrderMoney(selected);
+              return (
+                <div className="mt-3 space-y-1.5 text-[11.5px]">
+                  <div className="flex justify-between">
+                    <span className="opacity-60">সাবটোটাল (পণ্যের মূল্য)</span>
+                    <span>{money(sm.subtotal, true)}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="opacity-60">ডেলিভারি চার্জ</span>
+                    <span className={sm.delivery === 0 ? "font-semibold text-leaf-300" : ""}>
+                      {sm.delivery === 0 ? "ফ্রি" : money(sm.delivery, true)}
+                    </span>
+                  </div>
+                  {sm.hasAnyReduction ? (
+                    <div className="flex justify-between border-t border-white/[0.06] pt-1 font-semibold">
+                      <span>ছাড়ের আগে মোট মূল্য</span>
+                      <span>{money(sm.grossBeforeDiscount, true)}</span>
+                    </div>
+                  ) : null}
+                  {sm.hasDiscount ? (
+                    <div className="flex justify-between text-leaf-300">
+                      <span>কুপন ছাড় {sm.couponCode ? `(${sm.couponCode})` : ""}</span>
+                      <span>−{money(sm.couponDiscount, true)}</span>
+                    </div>
+                  ) : null}
+                  {sm.hasWallet ? (
+                    <div className="flex justify-between text-amber-300">
+                      <span>ওয়ালেট ব্যালেন্স কর্তন</span>
+                      <span>−{money(sm.walletUsed, true)}</span>
+                    </div>
+                  ) : null}
+                  <div className="flex justify-between border-t border-white/[0.08] pt-2 text-[13.5px] font-bold print:border-black/20">
+                    <span>{netPayableHeadingBn(sm)}</span>
+                    <span className="text-leaf-200">{money(sm.netPayable, true)}</span>
+                  </div>
+                  {sm.totalSavings > 0 ? (
+                    <p className="text-right text-[10px] text-leaf-300/85">
+                      মোট সাশ্রয়: {money(sm.totalSavings, true)}
+                    </p>
+                  ) : null}
                 </div>
-              ) : null}
-              {Number((selected as { wallet_used?: number }).wallet_used ?? 0) > 0 ? (
-                <div className="flex justify-between">
-                  <span className="opacity-60">ওয়ালেট থেকে</span>
-                  <span>
-                    −{money(Number((selected as { wallet_used?: number }).wallet_used), true)}
-                  </span>
-                </div>
-              ) : null}
-              <div className="flex justify-between border-t border-white/[0.08] pt-1.5 text-[13px] font-bold print:border-black/20">
-                <span>সর্বমোট</span>
-                <span>{money(Number(selected.total), true)}</span>
-              </div>
-            </div>
+              );
+            })()}
 
             {selected.status === "cancelled" ? (
               <div className="mt-3 flex items-start gap-2 rounded-xl border border-red-500/25 bg-red-500/8 p-3 text-[12px] text-red-200">
@@ -870,14 +935,14 @@ export function OrderManager({
               {isAdmin ? (
                 <>
                   <Link
-                    href={adminHref(`orders/${selected.order_no}/label`)}
+                    href={adminHref(`orders/${selected.order_no}/label?mode=invoice`)}
                     className="btn-primary btn-sm"
                     target="_blank"
                   >
                     <Printer className="h-3.5 w-3.5" /> ইনভয়েস / রসিদ প্রিন্ট
                   </Link>
                   <Link
-                    href={adminHref(`orders/${selected.order_no}/label`)}
+                    href={adminHref(`orders/${selected.order_no}/label?mode=label`)}
                     className="btn-ghost btn-sm"
                     target="_blank"
                   >

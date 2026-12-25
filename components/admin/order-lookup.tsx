@@ -20,6 +20,7 @@ import {
 import { useToast } from "@/lib/toast";
 import { adminHref } from "@/lib/paths";
 import { money as formatTaka } from "@/lib/format";
+import { computeOrderMoney } from "@/lib/order-money";
 
 type LookupCustomer = {
   id: string;
@@ -439,6 +440,16 @@ export function OrderLookup({ initialQuery = "" }: { initialQuery?: string }) {
             const fullAddress = [order.address, order.upazila, order.district, order.division]
               .filter(Boolean)
               .join(", ");
+            const om = computeOrderMoney({
+              subtotal: order.subtotal,
+              delivery_charge: order.delivery_charge,
+              discount: order.discount,
+              wallet_used: order.wallet_used,
+              total: order.total,
+              coupon_code: order.coupon_code,
+              payment_status: order.payment_status,
+              payment_method: order.payment_method,
+            });
 
             return (
               <article key={order.id} className="card space-y-3 p-4">
@@ -464,7 +475,15 @@ export function OrderLookup({ initialQuery = "" }: { initialQuery?: string }) {
                     </p>
                   </div>
                   <div className="text-right">
-                    <p className="text-[16px] font-bold tabular-nums text-neu-ink">{formatTaka(Number(order.total ?? 0))}</p>
+                    <p className="text-[10px] text-neu-faint">
+                      {om.isPaid ? "পরিশোধিত" : "পরিশোধযোগ্য (নেট)"}
+                    </p>
+                    <p className="text-[16px] font-bold tabular-nums text-neu-ink">{formatTaka(om.netPayable)}</p>
+                    {om.hasAnyReduction ? (
+                      <p className="text-[10.5px] tabular-nums text-neu-muted">
+                        ছাড়ের আগে মোট {formatTaka(om.grossBeforeDiscount)}
+                      </p>
+                    ) : null}
                     <Link
                       href={adminHref("orders")}
                       className="text-[11px] font-semibold text-neu-accent-strong hover:underline"
@@ -510,11 +529,12 @@ export function OrderLookup({ initialQuery = "" }: { initialQuery?: string }) {
                       ) : null}
                     </p>
                     <p className="text-[11.5px] text-neu-muted">
-                      সাবটোটাল {formatTaka(Number(order.subtotal ?? 0))} + ডেলিভারি {formatTaka(Number(order.delivery_charge ?? 0))}
-                      {Number(order.discount ?? 0) > 0
-                        ? ` − ছাড় ${formatTaka(Number(order.discount))}${order.coupon_code ? ` (${order.coupon_code})` : ""}`
+                      সাবটোটাল {formatTaka(om.subtotal)} + ডেলিভারি {om.delivery === 0 ? "ফ্রি" : formatTaka(om.delivery)}
+                      {om.hasDiscount
+                        ? ` − ছাড় ${formatTaka(om.couponDiscount)}${om.couponCode ? ` (${om.couponCode})` : ""}`
                         : ""}
-                      {Number(order.wallet_used ?? 0) > 0 ? ` − ওয়ালেট ${formatTaka(Number(order.wallet_used))}` : ""}
+                      {om.hasWallet ? ` − ওয়ালেট ${formatTaka(om.walletUsed)}` : ""}
+                      {om.hasAnyReduction ? ` = পরিশোধযোগ্য ${formatTaka(om.netPayable)}` : ""}
                     </p>
                     {order.payment_reject_reason ? (
                       <p className="text-[11.5px] text-red-700">

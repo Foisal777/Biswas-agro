@@ -108,7 +108,10 @@ type Props = {
   subNo?: string;
   preorderNo?: string;
   amount: number | null;
+  grossAmount?: number | null;
   paidByWallet: number;
+  discountAmount?: number;
+  couponCode?: string | null;
   initialPhone?: string;
   initialPaymentStatus: string;
   initialPaymentRef?: string | null;
@@ -129,7 +132,10 @@ export function PaymentGateway({
   subNo,
   preorderNo,
   amount,
+  grossAmount = null,
   paidByWallet,
+  discountAmount = 0,
+  couponCode = null,
   initialPhone = "",
   initialPaymentStatus,
   initialPaymentRef,
@@ -365,12 +371,26 @@ export function PaymentGateway({
             </div>
           </div>
           <div className="shrink-0 text-right">
-            <p className="text-[19px] font-extrabold leading-none text-neutral-900">
+            <p className="text-[10.5px] font-semibold text-neutral-500">
+              {paidByWallet > 0 || discountAmount > 0
+                ? t("পরিশোধযোগ্য (কর্তনের পর)", "Payable after deductions")
+                : t("পরিশোধযোগ্য", "Amount due")}
+            </p>
+            <p className="mt-0.5 text-[20px] font-extrabold leading-none text-neutral-900">
               {amount != null ? money(amount, isBn) : "—"}
             </p>
-            {paidByWallet > 0 ? (
-              <p className="mt-1 text-[10px] font-medium text-[#c2410c]">
-                {t(`ওয়ালেট −${money(paidByWallet, true)}`, `Wallet −${money(paidByWallet, false)}`)}
+            {grossAmount != null && (paidByWallet > 0 || discountAmount > 0) ? (
+              <p className="mt-1 text-[10px] font-medium text-neutral-500">
+                {t(`মোট ${money(grossAmount, true)}`, `Total ${money(grossAmount, false)}`)}
+                {discountAmount > 0
+                  ? t(
+                      ` · ছাড়${couponCode ? ` (${couponCode})` : ""} −${money(discountAmount, true)}`,
+                      ` · Discount${couponCode ? ` (${couponCode})` : ""} −${money(discountAmount, false)}`
+                    )
+                  : ""}
+                {paidByWallet > 0
+                  ? t(` · ওয়ালেট −${money(paidByWallet, true)}`, ` · Wallet −${money(paidByWallet, false)}`)
+                  : ""}
               </p>
             ) : null}
           </div>

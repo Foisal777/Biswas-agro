@@ -3,7 +3,18 @@ import { ReportsView } from "@/components/admin/reports-view";
 
 export const dynamic = "force-dynamic";
 
-type Row = { id: string; total: number; status: string; created_at: string };
+type Row = {
+  id: string;
+  subtotal?: number | null;
+  delivery_charge?: number | null;
+  discount?: number | null;
+  wallet_used?: number | null;
+  total: number;
+  status: string;
+  payment_status?: string | null;
+  payment_method?: string | null;
+  created_at: string;
+};
 
 async function loadOrders(days: number): Promise<Row[]> {
   if (!isDbConfigured()) return [];
@@ -12,7 +23,7 @@ async function loadOrders(days: number): Promise<Row[]> {
     since.setDate(since.getDate() - days);
     const { data } = await db()
       .from("orders")
-      .select("id, total, status, created_at")
+      .select("id, subtotal, delivery_charge, discount, wallet_used, total, status, payment_status, payment_method, created_at")
       .gte("created_at", since.toISOString())
       .order("created_at", { ascending: true });
     return (data ?? []) as Row[];

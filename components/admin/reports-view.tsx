@@ -4,8 +4,20 @@ import { useMemo, useState } from "react";
 import { Download } from "lucide-react";
 import { useToast } from "@/lib/toast";
 import { money, toBn } from "@/lib/format";
+import { computeOrderMoney } from "@/lib/order-money";
 
-type Row = { id: string; total: number; status: string; created_at: string };
+type Row = {
+  id: string;
+  subtotal?: number | null;
+  delivery_charge?: number | null;
+  discount?: number | null;
+  wallet_used?: number | null;
+  total: number;
+  status: string;
+  payment_status?: string | null;
+  payment_method?: string | null;
+  created_at: string;
+};
 type Period = "daily" | "weekly" | "monthly";
 
 function bucketKey(date: Date, period: Period): string {
@@ -31,7 +43,7 @@ export function ReportsView({ orders, dbReady }: { orders: Row[]; dbReady: boole
       const key = bucketKey(new Date(o.created_at), period);
       const current = map.get(key) ?? { count: 0, revenue: 0 };
       current.count += 1;
-      current.revenue += Number(o.total);
+      current.revenue += computeOrderMoney(o).netPayable;
       map.set(key, current);
     }
     return Array.from(map.entries()).sort((a, b) => (a[0] < b[0] ? 1 : -1)).slice(0, 30);
@@ -39,7 +51,7 @@ export function ReportsView({ orders, dbReady }: { orders: Row[]; dbReady: boole
 
   const totals = useMemo(() => {
     const valid = orders.filter((o) => o.status !== "cancelled");
-    const revenue = valid.reduce((s, o) => s + Number(o.total), 0);
+    const revenue = valid.reduce((s, o) => s + computeOrderMoney(o).netPayable, 0);
     return {
       revenue,
       count: valid.length,

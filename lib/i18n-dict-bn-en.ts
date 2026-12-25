@@ -37,7 +37,9 @@ export const EXACT_BN_EN: Record<string, string> = {
   "সারা বাংলাদেশে ডেলিভারি · ঢাকায় ২৪ ঘণ্টায় পৌঁছে যাবে": "Nationwide delivery · 24-hour delivery inside Dhaka",
   "৳২০০০+ অর্ডারে ডেলিভারি ফ্রি": "Free delivery on orders over ৳2000",
   "সকাল ১০টার আগে অর্ডার করলে আজই ডেলিভারি — ঢাকার ভেতরে ফ্রি ডেলিভারি ১২০০৳+ অর্ডারে":
-    "Order before 10 AM for same-day delivery — free delivery inside Dhaka on orders over ৳1200",
+    "Order before 10 AM for same-day delivery — free delivery on orders over ৳2000",
+  "সকাল ১০টার আগে অর্ডার করলে আজই ডেলিভারি — ঢাকার ভেতরে ফ্রি ডেলিভারি ২০০০৳+ অর্ডারে":
+    "Order before 10 AM for same-day delivery — free delivery on orders over ৳2000",
   "মিরপুর(পল্লবী),ঢাকা ,বাংলাদেশ": "Mirpur (Pallabi), Dhaka, Bangladesh",
   "২৪ ঘন্টা": "24 Hours",
   "২৪ ঘণ্টা": "24 Hours",
@@ -275,7 +277,9 @@ export const EXACT_BN_EN: Record<string, string> = {
   "ডেলিভারির ২৪ ঘণ্টার মধ্যে অর্ডার থেকে অভিযোগ করুন — রিফান্ড বা রিপ্লেসমেন্ট।":
     "Submit a complaint from your order within 24 hours of delivery for a refund or replacement.",
   "ঢাকার ভেতরে ৬০৳, ঢাকার বাইরে ১২০৳। ১২০০৳+ অর্ডারে ডেলিভারি ফ্রি।":
-    "৳60 inside Dhaka, ৳120 outside Dhaka. Free delivery on orders over ৳1200.",
+    "৳60 inside Dhaka, ৳120 outside Dhaka. Free delivery on orders over ৳2000.",
+  "ঢাকার ভেতরে ৬০৳, ঢাকার বাইরে ১২০৳। ২০০০৳+ অর্ডারে ডেলিভারি ফ্রি।":
+    "৳60 inside Dhaka, ৳120 outside Dhaka. Free delivery on orders over ৳2000.",
   "ঢাকার ভেতরে একই দিনে, ঢাকার বাইরে ২-৩ দিনে।":
     "Same day inside Dhaka, 2–3 days outside Dhaka.",
   "বিকাশ, নগদ, রকেট (ম্যানুয়াল ভেরিফিকেশন) অথবা ক্যাশ অন ডেলিভারি।":
@@ -766,8 +770,9 @@ export const EXACT_BN_EN: Record<string, string> = {
   "মাসিক ফুড সাবস্ক্রিপশন | বিশ্বাস এগ্রো": "Monthly Food Subscription | Bishwas Agro",
   "অর্ডার ট্র্যাকিং | বিশ্বাস এগ্রো": "Order Tracking | Bishwas Agro",
   "অফলাইন | বিশ্বাস এগ্রো": "Offline | Bishwas Agro",
-  "৳১২০০+ অর্ডারে ডেলিভারি ফ্রি": "Free delivery on orders over ৳1200",
-  "৳১,২০০+ অর্ডারে ফ্রি ডেলিভারি": "Free delivery on orders over ৳1,200",
+  "৳১২০০+ অর্ডারে ডেলিভারি ফ্রি": "Free delivery on orders over ৳2000",
+  "৳১,২০০+ অর্ডারে ফ্রি ডেলিভারি": "Free delivery on orders over ৳2,000",
+  "৳২,০০০+ অর্ডারে ফ্রি ডেলিভারি": "Free delivery on orders over ৳2,000",
   "২০২১ সাল থেকে বিশ্বাস এগ্রো বাংলাদেশের কৃষকদের কাছ থেকে সরাসরি তাজা ও নিরাপদ খাবার পরিবারের কাছে পৌঁছে দিচ্ছে। কোনো মধ্যস্বত্বভোগী নেই, কোনো ক্ষতিকর কেমিক্যাল নেই।":
     "Since 2021, Bishwas Agro has delivered safe, traceable food from Bangladeshi farmers directly to families — no middlemen, no harmful chemicals.",
   "হাউজ ১২, রোড ৭, ধানমন্ডি, ঢাকা ১২০৯, বাংলাদেশ": "House 12, Road 7, Dhanmondi, Dhaka 1209, Bangladesh",
@@ -844,7 +849,9 @@ export const EXACT_BN_EN: Record<string, string> = {
   "পণ্য পছন্দ না হলে ২৪ ঘণ্টার মধ্যে ছবি পাঠিয়ে রিটার্ন করুন — সম্পূর্ণ টাকা ফেরত।":
     "Not happy? Send a photo within 24 hours for a no-questions-asked full refund.",
   "ঢাকা সিটির ভেতরে ৳৬০, ঢাকার বাইরে ৳১২০–১৭০ (জেলা অনুযায়ী)। ৳১,২০০+ অর্ডারে ঢাকায় ফ্রি ডেলিভারি।":
-    "৳60 inside Dhaka City, ৳120–170 outside Dhaka (by district). Free delivery in Dhaka on orders over ৳1,200.",
+    "৳60 inside Dhaka City, ৳120–170 outside Dhaka (by district). Free delivery nationwide on orders over ৳2,000.",
+  "ঢাকা সিটিতে ৳৬০, অন্যান্য জেলায় ৳১২০–১৯০ (জেলা অনুযায়ী)। ৳২,০০০+ অর্ডারে সারা দেশে ফ্রি ডেলিভারি।":
+    "৳60 in Dhaka, ৳120–190 in other districts. Free delivery nationwide on orders over ৳2,000.",
   "কত দিনে ডেলিভারি পাব?": "How soon will my order arrive?",
   "কী কী পেমেন্ট পদ্ধতি আছে?": "What payment methods are accepted?",
   "বিকাশ, নগদ, কার্ড/SSLCommerz এবং ক্যাশ অন ডেলিভারি।":

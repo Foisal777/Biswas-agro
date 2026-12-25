@@ -270,6 +270,7 @@ export default async function ProductPage({
           product={product}
           categoryName={category?.name_bn ?? "পণ্য"}
           initialSaved={savedProductIds.includes(product.id)}
+          freeDeliveryOver={delivery.free_over}
           paymentMethods={paymentMethods}
           initialCustomer={
             session

@@ -6,6 +6,7 @@ import { DbUnavailable } from "@/components/account/db-unavailable";
 import { db, isDbConfigured } from "@/lib/db";
 import { getOrdersForUser } from "@/lib/data";
 import { formatDateBn, money } from "@/lib/format";
+import { computeOrderMoney } from "@/lib/order-money";
 import type { Order, Subscription } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -34,7 +35,20 @@ export default async function AccountDashboard() {
   const activeSubs = subs.filter((s) => s.status === "active").length;
   const spent = orders
     .filter((o) => o.status !== "cancelled")
-    .reduce((sum, o) => sum + Number(o.total), 0);
+    .reduce(
+      (sum, o) =>
+        sum +
+        computeOrderMoney({
+          subtotal: o.subtotal,
+          delivery_charge: o.delivery_charge,
+          discount: o.discount,
+          wallet_used: (o as { wallet_used?: number | null }).wallet_used,
+          total: o.total,
+          payment_status: o.payment_status,
+          payment_method: o.payment_method,
+        }).netPayable,
+      0
+    );
 
   const stats = [
     { label: "মোট অর্ডার", value: String(orders.length), href: "/account/orders", Icon: Package },
@@ -75,7 +89,20 @@ export default async function AccountDashboard() {
                 <span className="badge bg-white/[0.06] text-sand-100/70">
                   {o.status === "received" ? "গৃহীত" : o.status === "packing" ? "প্যাকিং" : o.status === "shipped" ? "পথে" : o.status === "delivered" ? "সম্পন্ন" : "বাতিল"}
                 </span>
-                <p className="text-[13px] font-bold">{money(Number(o.total), true)}</p>
+                <p className="text-[13px] font-bold">
+                  {money(
+                    computeOrderMoney({
+                      subtotal: o.subtotal,
+                      delivery_charge: o.delivery_charge,
+                      discount: o.discount,
+                      wallet_used: (o as { wallet_used?: number | null }).wallet_used,
+                      total: o.total,
+                      payment_status: o.payment_status,
+                      payment_method: o.payment_method,
+                    }).netPayable,
+                    true
+                  )}
+                </p>
                 <Link href={`/track?order=${o.order_no}`} className="text-[11.5px] text-leaf-300 hover:underline">
                   ট্র্যাক
                 </Link>

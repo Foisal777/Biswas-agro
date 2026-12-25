@@ -49,7 +49,7 @@ export default async function ParcelScanPage({
   const { data: order } = await client
     .from("orders")
     .select(
-      "order_no, customer_name, customer_phone, address, upazila, district, division, delivery_note, subtotal, delivery_charge, discount, total, payment_method, payment_status, coupon_code, status"
+      "order_no, customer_name, customer_phone, address, upazila, district, division, delivery_note, subtotal, delivery_charge, discount, wallet_used, total, payment_method, payment_status, coupon_code, status"
     )
     .eq("id", parcel.order_id)
     .maybeSingle();
@@ -75,6 +75,7 @@ export default async function ParcelScanPage({
       subtotal: order.subtotal,
       delivery_charge: order.delivery_charge,
       discount: order.discount,
+      wallet_used: (order as { wallet_used?: number | null }).wallet_used ?? 0,
       total: order.total,
       payment_method: order.payment_method,
       payment_status: order.payment_status,

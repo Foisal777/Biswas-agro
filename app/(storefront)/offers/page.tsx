@@ -4,6 +4,7 @@ import { Copy, Tag, Truck } from "lucide-react";
 import { currentUser } from "@/lib/api";
 import { db } from "@/lib/db";
 import { money } from "@/lib/format";
+import { defaultDeliverySettings, getDeliverySettings } from "@/lib/site-settings";
 import type { Coupon } from "@/lib/types";
 import { alternatesFor } from "@/lib/seo";
 
@@ -57,9 +58,10 @@ export default async function OffersPage() {
      must not look available. The real gate remains coupon_allows_user() at
      checkout. */
   const now = Date.now();
-  const [user, rawCoupons] = await Promise.all([
+  const [user, rawCoupons, delivery] = await Promise.all([
     currentUser().catch(() => null),
     loadCoupons(),
+    getDeliverySettings().catch(() => defaultDeliverySettings),
   ]);
 
   const activeCoupons = rawCoupons.filter((c) => {
@@ -143,9 +145,9 @@ export default async function OffersPage() {
           <span className="grid h-10 w-10 place-items-center rounded-xl bg-leaf-500/25 text-leaf-200">
             <Truck className="h-5 w-5" />
           </span>
-          <p className="mt-3 text-[14.5px] font-bold">৳১,২০০+ অর্ডারে ফ্রি ডেলিভারি</p>
+          <p className="mt-3 text-[14.5px] font-bold">{money(delivery.free_over, true)}+ অর্ডারে ফ্রি ডেলিভারি</p>
           <p className="mt-1 text-[12px] leading-relaxed text-sand-100/60">
-            কোনো কুপন লাগবে না — ঢাকা সিটির ভেতরে স্বয়ংক্রিয়ভাবে প্রযোজ্য।
+            কোনো কুপন লাগবে না — সারা বাংলাদেশে স্বয়ংক্রিয়ভাবে প্রযোজ্য।
           </p>
         </article>
       </div>

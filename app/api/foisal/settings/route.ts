@@ -6,6 +6,7 @@ import { fail, handleError, ok, requirePermission } from "@/lib/api";
 import { clientIp } from "@/lib/api";
 import { recordAudit } from "@/lib/audit";
 import { revalidateSiteSettings } from "@/lib/site-settings";
+import { dbDynamic } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 
@@ -86,6 +87,23 @@ export async function GET() {
  * PATCH — merge a patch into one setting area.
  * Body: { key: "premium", value: { trial_minutes: 15 } }
  */
+/** Keep per-district delivery_charges.free_over aligned with the store-wide
+ *  free-delivery policy whenever the owner updates it in /foisal/settings. */
+async function syncDeliveryFreeOver(value: Record<string, unknown>) {
+  if (!Object.prototype.hasOwnProperty.call(value, "free_over")) return;
+  const n = Number(value.free_over);
+  if (!Number.isFinite(n) || n < 0) return;
+  try {
+    await dbDynamic()
+      .from("delivery_charges")
+      .update({ free_over: n, updated_at: new Date().toISOString() })
+      .gte("free_over", 0);
+  } catch {
+    /* Best-effort: `place_order()` and `computeDeliveryQuote()` already enforce
+       the global free_over ceiling even if this sync fails transiently. */
+  }
+}
+
 export async function PATCH(req: Request) {
   try {
     const user = await requirePermission("settings.write");
@@ -118,6 +136,10 @@ export async function PATCH(req: Request) {
 
     if (error) throw error;
     revalidateSiteSettings(key);
+    if (key === "delivery") {
+      await syncDeliveryFreeOver(merged);
+      revalidatePath("/", "layout");
+    }
 
     /* Audit BEFORE returning: a settings change moves money (commission,
        delivery charge) or opens a door (lockout limits), so it must always be
@@ -167,13 +189,16 @@ export async function PUT(req: Request) {
         .from("site_settings")
         .upsert({ key, value: merged as unknown as Json, updated_at: new Date().toISOString() }, { onConflict: "key" });
       if (error) throw error;
+      if (key === "delivery") {
+        await syncDeliveryFreeOver(merged);
+      }
       changed.push(key);
     }
 
     if (!changed.length) return fail("কোনো পরিবর্তন আসেনি", 400);
     for (const k of changed) revalidateSiteSettings(k);
 
-    if (changed.includes("store") || changed.includes("announcement")) {
+    if (changed.includes("store") || changed.includes("announcement") || changed.includes("delivery")) {
       revalidatePath("/", "layout");
       revalidatePath("/policies/[slug]", "page");
       revalidatePath("/faq");

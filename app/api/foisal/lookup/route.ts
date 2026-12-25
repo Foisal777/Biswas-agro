@@ -1,5 +1,6 @@
 import { db, isDbConfigured } from "@/lib/db";
 import { fail, handleError, ok, requirePermission } from "@/lib/api";
+import { computeOrderMoney } from "@/lib/order-money";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -194,7 +195,7 @@ export async function GET(req: Request) {
       const cancelledOrders = userOrders.filter((o) => o.status === "cancelled").length;
       const totalSpent = userOrders
         .filter((o) => o.status !== "cancelled")
-        .reduce((sum, o) => sum + Number(o.total ?? 0), 0);
+        .reduce((sum, o) => sum + computeOrderMoney(o).netPayable, 0);
       return {
         ...profile,
         stats: { totalOrders, deliveredOrders, cancelledOrders, totalSpent },
