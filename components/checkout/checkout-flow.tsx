@@ -27,12 +27,18 @@ import {
   X,
 } from "lucide-react";
 import { useCart } from "@/lib/cart";
-import { useDeliveryConfig } from "@/lib/delivery-settings";
+import {
+  computeDeliveryQuote,
+  defaultDeliveryConfig,
+  useDeliveryConfig,
+  type DeliveryConfig,
+} from "@/lib/delivery-settings";
+import { computeOrderMoney } from "@/lib/order-money";
 import { useLocale } from "@/lib/locale";
 import { useStoreInfo } from "@/lib/store-info";
 import { useToast } from "@/lib/toast";
 import { money } from "@/lib/format";
-import { dhakaMetroThanas, upazilaGroups, upazilaKey } from "@/lib/bd-locations";
+import { upazilaGroups, upazilaKey } from "@/lib/bd-locations";
 import type { Address, PublicPaymentMethod } from "@/lib/types";
 import { Logo } from "@/components/icon-logo";
 import { EmptyState, Spinner } from "@/components/ui";
@@ -238,10 +244,12 @@ export function CheckoutFlow({
   methods: initialMethods,
   customer,
   addresses = [],
+  deliveryPolicy,
 }: {
   methods: PublicPaymentMethod[];
   customer?: { full_name: string | null; phone: string | null; email: string | null } | null;
   addresses?: Address[];
+  deliveryPolicy?: DeliveryConfig | null;
 }) {
   /* If the database returned nothing (outage, or a brand-new project), fall
      back to cash-on-delivery only. Never invent a wallet flow without a
@@ -271,7 +279,19 @@ export function CheckoutFlow({
       ];
 
   const cart = useCart();
-  const rules = useDeliveryConfig();
+  const contextRules = useDeliveryConfig();
+  const rules: DeliveryConfig = useMemo(
+    () => ({
+      ...defaultDeliveryConfig,
+      ...contextRules,
+      ...(deliveryPolicy ?? {}),
+      zones:
+        deliveryPolicy?.zones && deliveryPolicy.zones.length > 0
+          ? deliveryPolicy.zones
+          : contextRules.zones ?? defaultDeliveryConfig.zones,
+    }),
+    [contextRules, deliveryPolicy]
+  );
   const { t, isBn } = useLocale();
   const toast = useToast();
   const store = useStoreInfo();
@@ -363,16 +383,22 @@ export function CheckoutFlow({
      The chosen group carries division + district too, so delivery pricing
      (keyed on both) keeps working exactly as before. */
 
-  /* ── money: identical rules to computeDelivery() on the server ───────── */
-  const isInsideDhaka = form.division === "ঢাকা" && dhakaMetroThanas.has(form.upazila);
-  const baseDelivery = isInsideDhaka
-    ? rules.inside_dhaka
-    : form.district
-      ? rules.outside_dhaka
-      : 0;
-  const freeDelivery = cart.subtotal >= rules.free_over;
-  const delivery = cart.items.some((l) => l.kind === "combo") ? 0 : freeDelivery ? 0 : baseDelivery;
-  const total = Math.max(0, cart.subtotal + delivery - discount);
+  /* ── money: identical rules to `public.place_order()` in SQL ─────────── */
+  const hasCombo = cart.items.some((l) => l.kind === "combo");
+  const deliveryQuote = computeDeliveryQuote(
+    {
+      subtotal: cart.subtotal,
+      hasCombo,
+      division: form.division,
+      district: form.district,
+      upazila: form.upazila,
+    },
+    rules
+  );
+  const isInsideDhaka = deliveryQuote.scope === "inside_dhaka";
+  const freeDelivery = deliveryQuote.isFree;
+  const delivery = deliveryQuote.charge;
+  const total = Math.max(0, Math.round((cart.subtotal + delivery - discount) * 100) / 100);
 
   /* Wallet + a "your coupons" strip are only meaningful for a signed-in
      account, and a failure here must never block checkout. */
@@ -476,7 +502,16 @@ export function CheckoutFlow({
   if (methodFloor > 0 && total - walletUsedRaw < methodFloor) {
     walletUsed = Math.max(0, Math.min(walletUsedRaw, total - methodFloor));
   }
-  const payable = Math.max(0, Math.round((total - walletUsed) * 100) / 100);
+  const orderMoney = computeOrderMoney({
+    subtotal: cart.subtotal,
+    delivery_charge: delivery,
+    discount,
+    wallet_used: walletUsed,
+    coupon_code: appliedCoupon,
+    payment_status: "pending",
+    payment_method: selectedMethod?.code,
+  });
+  const payable = orderMoney.netPayable;
 
   const belowMinimum = Boolean(selectedMethod && methodFloor > 0 && total < methodFloor);
   const aboveMaximum = Boolean(
@@ -741,7 +776,7 @@ export function CheckoutFlow({
   const cta =
     step === 1
       ? t("রিভিউ করুন", "Review order")
-      : t(`অর্ডার দিন — ${money(total, isBn)}`, `Place order — ${money(total, isBn)}`);
+      : t(`অর্ডার দিন — ${money(payable, isBn)}`, `Place order — ${money(payable, isBn)}`);
 
   return (
     <CheckoutShell>
@@ -932,6 +967,7 @@ export function CheckoutFlow({
                     {form.upazila ? (
                       <span className="text-neu-faint">
                         · {isInsideDhaka ? t("ঢাকার ভেতরে", "inside Dhaka") : t("ঢাকার বাইরে", "outside Dhaka")}
+                        {deliveryQuote.etaDays ? ` · ${deliveryQuote.etaDays}` : ""}
                       </span>
                     ) : null}
                   </p>
@@ -1318,28 +1354,50 @@ export function CheckoutFlow({
 
                 {/* totals */}
                 <dl className="mt-3 space-y-1.5 border-t border-neu-line/60 pt-3 text-[12.5px]">
-                  <Row label={t("সাবটোটাল", "Subtotal")} value={money(cart.subtotal, isBn)} />
+                  <Row label={t("সাবটোটাল (পণ্যের মূল্য)", "Subtotal")} value={money(cart.subtotal, isBn)} />
                   <Row
-                    label={t("ডেলিভারি", "Delivery")}
+                    label={t("ডেলিভারি চার্জ", "Delivery")}
                     value={delivery === 0 ? t("ফ্রি", "Free") : money(delivery, isBn)}
                     accent={delivery === 0}
                   />
-                  {discount > 0 ? <Row label={t("ছাড়", "Discount")} value={`− ${money(discount, isBn)}`} accent /> : null}
-                  {appliedCoupon ? (
-                    <p className="flex items-center gap-1.5 text-[11px] text-neu-accent-strong">
-                      <Tag className="h-3 w-3" />
-                      {t(`${appliedCoupon} প্রয়োগ করা আছে`, `${appliedCoupon} applied`)}
-                    </p>
+                  {orderMoney.hasAnyReduction ? (
+                    <Row
+                      label={t("ছাড়ের আগে মোট মূল্য", "Total before discounts")}
+                      value={money(orderMoney.grossBeforeDiscount, isBn)}
+                    />
                   ) : null}
-                  {walletUsed > 0 ? <Row label={t("ওয়ালেট থেকে", "From wallet")} value={`− ${money(walletUsed, isBn)}`} accent /> : null}
+                  {discount > 0 ? (
+                    <Row
+                      label={
+                        appliedCoupon
+                          ? t(`কুপন ছাড় (${appliedCoupon})`, `Coupon (${appliedCoupon})`)
+                          : t("কুপন ছাড়", "Discount")
+                      }
+                      value={`− ${money(discount, isBn)}`}
+                      accent
+                    />
+                  ) : null}
+                  {walletUsed > 0 ? (
+                    <Row
+                      label={t("ওয়ালেট ব্যালেন্স কর্তন", "Wallet balance applied")}
+                      value={`− ${money(walletUsed, isBn)}`}
+                      accent
+                    />
+                  ) : null}
                   {freeDelivery ? (
                     <p className="rounded-lg bg-neu-accent/10 px-2.5 py-1.5 text-[11px] font-semibold text-neu-accent-strong">
                       {t("ফ্রি ডেলিভারি পেয়েছেন", "You got free delivery")}
                     </p>
                   ) : null}
                   <div className="mt-1 flex items-center justify-between border-t border-neu-line/60 pt-2">
-                    <dt className="text-[14px] font-bold text-neu-ink">
-                      {walletUsed > 0 ? t("পরিশোধ করতে হবে", "To pay") : t("মোট", "Total")}
+                    <dt className="text-[13.5px] font-bold text-neu-ink">
+                      {orderMoney.hasDiscount && orderMoney.hasWallet
+                        ? t("পরিশোধ করতে হবে (ছাড় ও ওয়ালেট কর্তনের পর)", "To pay (after discount & wallet)")
+                        : orderMoney.hasDiscount
+                          ? t("পরিশোধ করতে হবে (ছাড়ের পর)", "To pay (after discount)")
+                          : orderMoney.hasWallet
+                            ? t("পরিশোধ করতে হবে (ওয়ালেট কর্তনের পর)", "To pay (after wallet)")
+                            : t("সর্বমোট", "Total")}
                     </dt>
                     <dd className="text-[19px] font-extrabold text-neu-accent-strong">{money(payable, isBn)}</dd>
                   </div>

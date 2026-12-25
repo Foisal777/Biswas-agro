@@ -5,6 +5,7 @@ import { CheckCircle2, Package, Phone, Truck } from "lucide-react";
 import { getOrderByNo } from "@/lib/data";
 import { canViewOrder } from "@/lib/order-access";
 import { formatDateBn, money } from "@/lib/format";
+import { computeOrderMoney, netPayableHeadingBn } from "@/lib/order-money";
 import { SiteIcon } from "@/components/icons/site-icon";
 import { orderStatusSteps } from "@/lib/site";
 
@@ -26,6 +27,18 @@ export default async function OrderSuccessPage({
   /* An order number is guessable — details only for the person who placed it. */
   const order = found && (await canViewOrder(found)) ? found : null;
   const store = await getStoreSettings().catch(() => defaultStoreSettings);
+  const orderMoney = order
+    ? computeOrderMoney({
+        subtotal: order.subtotal,
+        delivery_charge: order.delivery_charge,
+        discount: order.discount,
+        wallet_used: (order as { wallet_used?: number | null }).wallet_used,
+        total: order.total,
+        coupon_code: order.coupon_code,
+        payment_status: order.payment_status,
+        payment_method: order.payment_method,
+      })
+    : null;
 
   return (
     <div className="container-x py-10 sm:py-16">
@@ -53,8 +66,17 @@ export default async function OrderSuccessPage({
                 <p className="mt-0.5 text-[13px] font-medium">{formatDateBn(order.created_at)}</p>
               </div>
               <div className="text-right">
-                <p className="text-[10.5px] uppercase tracking-wider text-sand-100/60">মোট</p>
-                <p className="mt-0.5 text-lg font-bold text-leaf-200">{money(Number(order.total), true)}</p>
+                <p className="text-[10.5px] uppercase tracking-wider text-sand-100/60">
+                  {orderMoney?.isPaid ? "পরিশোধিত" : orderMoney?.hasAnyReduction ? "পরিশোধযোগ্য" : "মোট"}
+                </p>
+                <p className="mt-0.5 text-lg font-bold text-leaf-200">
+                  {money(orderMoney ? orderMoney.netPayable : Number(order.total), true)}
+                </p>
+                {orderMoney?.hasAnyReduction ? (
+                  <p className="text-[10.5px] text-sand-100/60">
+                    ছাড়ের আগে মোট {money(orderMoney.grossBeforeDiscount, true)}
+                  </p>
+                ) : null}
               </div>
             </div>
 
@@ -108,41 +130,42 @@ export default async function OrderSuccessPage({
                   ))}
                 </ul>
 
-                <dl className="mt-3 space-y-1.5 border-t border-white/[0.06] pt-3 text-[12.5px]">
-                  <div className="flex justify-between">
-                    <dt className="text-sand-100/70">সাবটোটাল</dt>
-                    <dd>{money(Number(order.subtotal), true)}</dd>
-                  </div>
-                  <div className="flex justify-between">
-                    <dt className="text-sand-100/70">ডেলিভারি</dt>
-                    <dd>{Number(order.delivery_charge) === 0 ? "ফ্রি" : money(Number(order.delivery_charge), true)}</dd>
-                  </div>
-                  {Number(order.discount) > 0 ? (
-                    <div className="flex justify-between text-leaf-300">
-                      <dt>ছাড়</dt>
-                      <dd>−{money(Number(order.discount), true)}</dd>
+                {orderMoney ? (
+                  <dl className="mt-3 space-y-1.5 border-t border-white/[0.06] pt-3 text-[12.5px]">
+                    <div className="flex justify-between">
+                      <dt className="text-sand-100/70">সাবটোটাল (পণ্যের মূল্য)</dt>
+                      <dd>{money(orderMoney.subtotal, true)}</dd>
                     </div>
-                  ) : null}
-                  {Number((order as { wallet_used?: number }).wallet_used ?? 0) > 0 ? (
-                    <div className="flex justify-between text-leaf-300">
-                      <dt>ওয়ালেট থেকে</dt>
-                      <dd>−{money(Number((order as { wallet_used?: number }).wallet_used), true)}</dd>
+                    <div className="flex justify-between">
+                      <dt className="text-sand-100/70">ডেলিভারি চার্জ</dt>
+                      <dd className={orderMoney.delivery === 0 ? "font-semibold text-leaf-300" : ""}>
+                        {orderMoney.delivery === 0 ? "ফ্রি" : money(orderMoney.delivery, true)}
+                      </dd>
                     </div>
-                  ) : null}
-                  <div className="flex justify-between pt-1 text-[14px] font-bold">
-                    <dt>
-                      {Number((order as { wallet_used?: number }).wallet_used ?? 0) > 0
-                        ? "পরিশোধ করতে হবে"
-                        : "সর্বমোট"}
-                    </dt>
-                    <dd className="text-leaf-200">
-                      {money(
-                        Number(order.total) - Number((order as { wallet_used?: number }).wallet_used ?? 0),
-                        true
-                      )}
-                    </dd>
-                  </div>
-                </dl>
+                    {orderMoney.hasAnyReduction ? (
+                      <div className="flex justify-between border-t border-white/[0.06] pt-1.5 font-medium">
+                        <dt className="text-sand-100/80">ছাড়ের আগে মোট মূল্য</dt>
+                        <dd>{money(orderMoney.grossBeforeDiscount, true)}</dd>
+                      </div>
+                    ) : null}
+                    {orderMoney.hasDiscount ? (
+                      <div className="flex justify-between text-leaf-300">
+                        <dt>কুপন ছাড়{orderMoney.couponCode ? ` (${orderMoney.couponCode})` : ""}</dt>
+                        <dd>−{money(orderMoney.couponDiscount, true)}</dd>
+                      </div>
+                    ) : null}
+                    {orderMoney.hasWallet ? (
+                      <div className="flex justify-between text-leaf-300">
+                        <dt>ওয়ালেট ব্যালেন্স কর্তন</dt>
+                        <dd>−{money(orderMoney.walletUsed, true)}</dd>
+                      </div>
+                    ) : null}
+                    <div className="flex justify-between border-t border-white/[0.08] pt-2 text-[14px] font-bold">
+                      <dt>{netPayableHeadingBn(orderMoney)}</dt>
+                      <dd className="text-leaf-200">{money(orderMoney.netPayable, true)}</dd>
+                    </div>
+                  </dl>
+                ) : null}
               </div>
             ) : null}
 

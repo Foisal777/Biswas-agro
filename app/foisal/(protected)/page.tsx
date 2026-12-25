@@ -3,6 +3,7 @@ import { AlertTriangle, ArrowUpRight, Package, ShoppingCart, TrendingUp, Users }
 import { db } from "@/lib/db";
 import { getProducts } from "@/lib/data";
 import { formatDateTimeBn, money, toBn } from "@/lib/format";
+import { computeOrderMoney } from "@/lib/order-money";
 import type { Order } from "@/lib/types";
 import { adminHref } from "@/lib/paths";
 import { BiText } from "@/components/i18n/bi-text";
@@ -25,10 +26,21 @@ async function loadStats() {
   const weekStart = new Date();
   weekStart.setDate(weekStart.getDate() - 7);
 
+  type MoneyRow = {
+    subtotal?: number | null;
+    delivery_charge?: number | null;
+    discount?: number | null;
+    wallet_used?: number | null;
+    total: number;
+    status: string;
+    payment_status?: string | null;
+    payment_method?: string | null;
+  };
+
   const [todayOrders, weekOrders, allOrders, customers, lowStock] = await Promise.all([
-    client.from("orders").select("id, total, status, payment_status").gte("created_at", todayStart.toISOString()),
-    client.from("orders").select("id, total, status, created_at").gte("created_at", weekStart.toISOString()),
-    client.from("orders").select("id, total, status").limit(1000),
+    client.from("orders").select("id, subtotal, delivery_charge, discount, wallet_used, total, status, payment_status, payment_method").gte("created_at", todayStart.toISOString()),
+    client.from("orders").select("id, subtotal, delivery_charge, discount, wallet_used, total, status, created_at, payment_status, payment_method").gte("created_at", weekStart.toISOString()),
+    client.from("orders").select("id, subtotal, delivery_charge, discount, wallet_used, total, status, payment_status, payment_method").limit(1000),
     client.from("profiles").select("id", { count: "exact", head: true }).eq("role", "customer"),
     client
       .from("products")
@@ -39,12 +51,14 @@ async function loadStats() {
       .limit(8),
   ]);
 
-  const todayList = (todayOrders.data ?? []) as { total: number; status: string }[];
-  const weekList = (weekOrders.data ?? []) as { total: number; status: string }[];
-  const allList = (allOrders.data ?? []) as { total: number; status: string }[];
+  const todayList = (todayOrders.data ?? []) as MoneyRow[];
+  const weekList = (weekOrders.data ?? []) as MoneyRow[];
+  const allList = (allOrders.data ?? []) as MoneyRow[];
 
-  const sum = (rows: { total: number; status?: string }[]) =>
-    rows.filter((r) => r.status !== "cancelled").reduce((s, r) => s + Number(r.total), 0);
+  const sum = (rows: MoneyRow[]) =>
+    rows
+      .filter((r) => r.status !== "cancelled")
+      .reduce((s, r) => s + computeOrderMoney(r).netPayable, 0);
 
   return {
     todayCount: todayList.length,
@@ -183,29 +197,39 @@ export default async function AdminDashboard() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-neu-line/40">
-                  {recent.map((o) => (
-                    <tr key={o.id} className="hover:bg-black/[0.02]">
-                      <td className="px-4 py-2.5">
-                        <Link href={adminHref(`orders?q=${o.order_no}`)} className="font-mono text-[11px] font-semibold text-leaf-700">
-                          {o.order_no}
-                        </Link>
-                        <p className="text-[9.5px] text-sand-100/50">{formatDateTimeBn(o.created_at)}</p>
-                      </td>
-                      <td className="px-2 py-2.5">
-                        <p className="truncate">{o.customer_name}</p>
-                        <p className="text-[9.5px] text-sand-100/50">{o.phone}</p>
-                      </td>
-                      <td className="px-2 py-2.5">
-                        <span className={`badge ${statusTone[o.status] ?? statusTone.received} !text-[9px]`}>
-                          <BiText
-                            bn={o.status === "received" ? "গৃহীত" : o.status === "packing" ? "প্যাকিং" : o.status === "shipped" ? "পথে" : o.status === "delivered" ? "সম্পন্ন" : "বাতিল"}
-                            en={o.status === "received" ? "Received" : o.status === "packing" ? "Packing" : o.status === "shipped" ? "Shipped" : o.status === "delivered" ? "Delivered" : "Cancelled"}
-                          />
-                        </span>
-                      </td>
-                      <td className="px-4 py-2.5 text-right font-semibold">{money(Number(o.total), true)}</td>
-                    </tr>
-                  ))}
+                  {recent.map((o) => {
+                    const om = computeOrderMoney(o);
+                    return (
+                      <tr key={o.id} className="hover:bg-black/[0.02]">
+                        <td className="px-4 py-2.5">
+                          <Link href={adminHref(`orders?q=${o.order_no}`)} className="font-mono text-[11px] font-semibold text-leaf-700">
+                            {o.order_no}
+                          </Link>
+                          <p className="text-[9.5px] text-sand-100/50">{formatDateTimeBn(o.created_at)}</p>
+                        </td>
+                        <td className="px-2 py-2.5">
+                          <p className="truncate">{o.customer_name}</p>
+                          <p className="text-[9.5px] text-sand-100/50">{o.phone}</p>
+                        </td>
+                        <td className="px-2 py-2.5">
+                          <span className={`badge ${statusTone[o.status] ?? statusTone.received} !text-[9px]`}>
+                            <BiText
+                              bn={o.status === "received" ? "গৃহীত" : o.status === "packing" ? "প্যাকিং" : o.status === "shipped" ? "পথে" : o.status === "delivered" ? "সম্পন্ন" : "বাতিল"}
+                              en={o.status === "received" ? "Received" : o.status === "packing" ? "Packing" : o.status === "shipped" ? "Shipped" : o.status === "delivered" ? "Delivered" : "Cancelled"}
+                            />
+                          </span>
+                        </td>
+                        <td className="px-4 py-2.5 text-right font-semibold">
+                          <p>{money(om.netPayable, true)}</p>
+                          {om.hasAnyReduction ? (
+                            <p className="text-[9.5px] font-normal text-sand-100/45">
+                              মোট {money(om.grossBeforeDiscount, true)}
+                            </p>
+                          ) : null}
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>

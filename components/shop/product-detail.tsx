@@ -35,12 +35,14 @@ export function ProductDetail({
   product,
   categoryName,
   initialSaved = false,
+  freeDeliveryOver = 2000,
   initialCustomer,
   paymentMethods,
 }: {
   product: Product;
   categoryName: string;
   initialSaved?: boolean;
+  freeDeliveryOver?: number;
   initialCustomer?: PreOrderCustomerDefaults;
   paymentMethods?: PublicPaymentMethod[];
 }) {
@@ -366,7 +368,7 @@ export function ProductDetail({
               <ul className="space-y-2">
                 <li className="pd-check-row"><Check className="pd-check-ico" /> ঢাকা সিটিতে: একই দিনে (সকাল ১০টার আগে অর্ডার করলে)।</li>
                 <li className="pd-check-row"><Check className="pd-check-ico" /> ঢাকার বাইরে: ২–৩ কর্মদিবস।</li>
-                <li className="pd-check-row"><Check className="pd-check-ico" /> ৳১,২০০+ অর্ডারে ঢাকায় ফ্রি ডেলিভারি।</li>
+                <li className="pd-check-row"><Check className="pd-check-ico" /> {money(freeDeliveryOver, isBn)}+ অর্ডারে সারা দেশে ফ্রি ডেলিভারি।</li>
                 <li className="pd-check-row"><Check className="pd-check-ico" /> পণ্য নষ্ট বা পছন্দ না হলে ২৪ ঘণ্টায় রিটার্ন করুন।</li>
               </ul>
             ) : null}

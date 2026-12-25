@@ -30,7 +30,14 @@ export function CartDrawer({ open, onClose }: { open: boolean; onClose: () => vo
   if (!open) return null;
 
   const freeDeliveryTarget = rules.free_over;
-  const progress = Math.min(100, (cart.subtotal / freeDeliveryTarget) * 100);
+  const hasCombo = cart.items.some((line) => line.kind === "combo");
+  const comboFree = hasCombo && rules.combo_free_delivery !== false;
+  const freeUnlocked = comboFree || cart.subtotal >= freeDeliveryTarget;
+  const progress = comboFree
+    ? 100
+    : freeDeliveryTarget > 0
+      ? Math.min(100, (cart.subtotal / freeDeliveryTarget) * 100)
+      : 100;
 
   return (
     <div className="fixed inset-0 z-[80]" role="dialog" aria-modal="true" aria-label={t("শপিং কার্ট", "Shopping cart")}>
@@ -76,11 +83,13 @@ export function CartDrawer({ open, onClose }: { open: boolean; onClose: () => vo
             <div className="border-b border-neu-line/50 px-5 py-3">
               <div className="mb-1.5 flex items-center justify-between text-[11.5px]">
                 <span className="text-neu-muted">
-                  {cart.subtotal >= freeDeliveryTarget
+                  {freeUnlocked
                     ? (
                         <span className="inline-flex items-center gap-1.5 text-neu-accent-strong">
                           <CheckCircle2 className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden />
-                          {t("ফ্রি ডেলিভারি পেয়েছেন!", "You unlocked free delivery!")}
+                          {comboFree
+                            ? t("কম্বো অর্ডারে ফ্রি ডেলিভারি!", "Free delivery on combo orders!")
+                            : t("ফ্রি ডেলিভারি পেয়েছেন!", "You unlocked free delivery!")}
                         </span>
                       )
                     : t(

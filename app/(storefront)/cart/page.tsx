@@ -88,10 +88,11 @@ export default function CartPage() {
       });
   }, [ready, items, replaceAll]);
 
-  /* From settings.delivery — the same row the server charges from. */
+  /* From settings.delivery — the same rule `place_order()` enforces in SQL. */
   const rules = useDeliveryConfig();
+  const hasCombo = cart.items.some((l) => l.kind === "combo");
   const delivery =
-    cart.subtotal >= rules.free_over || cart.subtotal === 0 ? 0 : rules.inside_dhaka;
+    hasCombo || cart.subtotal >= rules.free_over || cart.subtotal === 0 ? 0 : rules.inside_dhaka;
   const total = cart.subtotal + delivery;
 
   if (!cart.ready) {
@@ -246,8 +247,15 @@ export default function CartPage() {
                 {cart.subtotal < rules.free_over ? (
                   <p className="rounded-xl bg-leaf-600/10 px-3 py-2 text-[11.5px] text-leaf-700">
                     {t(
-                      `আর ${money(rules.free_over - cart.subtotal, isBn)} কিনলে ডেলিভারি ফ্রি!`,
-                      `Add ${money(rules.free_over - cart.subtotal, false)} more for free delivery!`
+                      `আর ${money(rules.free_over - cart.subtotal, isBn)} কিনলে সারা দেশে ডেলিভারি ফ্রি! (এলাকা অনুযায়ী চার্জ চেকআউটে নিশ্চিত হবে)`,
+                      `Add ${money(rules.free_over - cart.subtotal, false)} more for nationwide free delivery! (Exact fee by district confirmed at checkout)`
+                    )}
+                  </p>
+                ) : cart.subtotal > 0 ? (
+                  <p className="rounded-xl bg-leaf-600/10 px-3 py-2 text-[11.5px] font-medium text-leaf-700">
+                    {t(
+                      `${money(rules.free_over, isBn)}+ অর্ডারে সারা দেশে ডেলিভারি ফ্রি!`,
+                      `Free nationwide delivery on orders ${money(rules.free_over, false)}+!`
                     )}
                   </p>
                 ) : null}

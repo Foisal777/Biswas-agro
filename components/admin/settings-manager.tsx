@@ -47,13 +47,15 @@ const GROUPS: Group[] = [
   {
     key: "delivery",
     title: "ডেলিভারি চার্জ",
-    desc: "চেকআউটে এই সংখ্যাগুলোই যোগ হয়।",
+    desc: "চেকআউট ও অর্ডারে এই নিয়মই প্রযোজ্য হয়।",
+    link: { href: adminHref("delivery"), label: "জেলাভিত্তিক চার্জ পাতা" },
     fields: [
       { path: "delivery.inside_dhaka", label: "ঢাকার ভেতরে", type: "number", suffix: "৳" },
       { path: "delivery.outside_dhaka", label: "ঢাকার বাইরে", type: "number", suffix: "৳" },
       {
         path: "delivery.free_over",
         label: "এই টাকার বেশি অর্ডারে ফ্রি",
+        hint: "এই পরিমাণ বা তার বেশি অর্ডারে সারা দেশে ডেলিভারি ফ্রি হবে (যেমন ২০০০)।",
         type: "number",
         suffix: "৳",
       },

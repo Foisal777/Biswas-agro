@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { currentUser } from "@/lib/api";
 import { db, isDbConfigured } from "@/lib/db";
+import { defaultDeliverySettings, getDeliverySettings } from "@/lib/site-settings";
 import { getPublicMethods } from "@/lib/payment-methods";
 import { getProfile } from "@/lib/profile";
 import { CheckoutFlow } from "@/components/checkout/checkout-flow";
@@ -20,11 +21,13 @@ export default async function CheckoutPage() {
   /* The page is only ever as good as the data behind it:
      - payment methods come from the owner's admin panel (/foisal/payment-methods)
      - the address book comes from the signed-in customer's `addresses` rows
-     Both are read per request; a database blip degrades to COD + a blank form
+     - delivery rules & per-district charges come from site_settings + delivery_charges
+     All are read per request; a database blip degrades to COD + defaults
      instead of a 500, exactly like the admin pages do. */
   let methods: PublicPaymentMethod[] = [];
   let customer: { full_name: string | null; phone: string | null; email: string | null } | null = null;
   let addresses: Address[] = [];
+  const deliveryPolicy = await getDeliverySettings().catch(() => defaultDeliverySettings);
 
   if (isDbConfigured()) {
     try {
@@ -51,5 +54,12 @@ export default async function CheckoutPage() {
     }
   }
 
-  return <CheckoutFlow methods={methods} customer={customer} addresses={addresses} />;
+  return (
+    <CheckoutFlow
+      methods={methods}
+      customer={customer}
+      addresses={addresses}
+      deliveryPolicy={deliveryPolicy}
+    />
+  );
 }

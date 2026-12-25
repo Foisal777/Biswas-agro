@@ -8,7 +8,8 @@ import { notify } from "@/lib/notify";
 import { recordAudit, diffOf } from "@/lib/audit";
 import { announceCancellation, cancelOrder, deleteOrder, OrderActionError } from "@/lib/orders";
 import { getPaymentSettings } from "@/lib/site-settings";
-import { toBn } from "@/lib/format";
+import { toBn, money } from "@/lib/format";
+import { computeOrderMoney } from "@/lib/order-money";
 import type { PaymentRejectEntry } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -41,6 +42,9 @@ type OrderRow = {
   payment_reject_history?: PaymentRejectEntry[] | null;
   user_id: string | null;
   coupon_code: string | null;
+  subtotal?: number | string | null;
+  delivery_charge?: number | string | null;
+  discount?: number | string | null;
   total: number | string;
   /** Taka taken from the referral wallet at checkout (migration 25). */
   wallet_used?: number | string | null;
@@ -73,7 +77,7 @@ export async function PATCH(req: Request) {
 
     const { data: before, error: loadError } = await db()
       .from("orders")
-      .select("id, order_no, status, payment_method, payment_status, payment_ref, payment_reject_count, payment_reject_reason, payment_reject_history, user_id, coupon_code, total, wallet_used, cancel_reason")
+      .select("id, order_no, status, payment_method, payment_status, payment_ref, payment_reject_count, payment_reject_reason, payment_reject_history, user_id, coupon_code, subtotal, delivery_charge, discount, total, wallet_used, cancel_reason")
       .eq("id", id)
       .maybeSingle<OrderRow>();
     if (loadError) throw loadError;
@@ -364,13 +368,14 @@ export async function PATCH(req: Request) {
     // The customer should hear about a money decision either way
     if (data.user_id && patch.payment_status && patch.payment_status !== before.payment_status) {
       const paid = patch.payment_status === "paid";
+      const netAmt = computeOrderMoney(before).netPayable;
       await notify({
         userId: data.user_id as string,
         audience: "user",
         kind: "order",
         title: paid ? `পেমেন্ট গৃহীত — ${data.order_no}` : `পেমেন্ট গৃহীত হয়নি — ${data.order_no}`,
         body: paid
-          ? "আপনার পেমেন্ট যাচাই হয়েছে, অর্ডার প্রসেস হচ্ছে।"
+          ? `আপনার ${money(netAmt, true)} পেমেন্ট যাচাই হয়েছে, অর্ডার প্রসেস হচ্ছে।`
           : (patch.cancel_reason as string | undefined) || "প্রেরিত TrxID যাচাই হয়নি। সঠিক তথ্য দিয়ে নতুন অর্ডার করুন।",
         link: "/account/orders",
       }).catch(() => undefined);
@@ -461,7 +466,7 @@ export async function GET(req: Request) {
 
     const { data, error } = await db()
       .from("orders")
-      .select("id, total, status, created_at")
+      .select("id, subtotal, delivery_charge, discount, wallet_used, total, status, payment_status, payment_method, created_at")
       .gte("created_at", since.toISOString())
       .order("created_at", { ascending: true });
 

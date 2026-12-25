@@ -1,6 +1,7 @@
 import { notify } from "./notify";
 import { createHash, randomBytes } from "node:crypto";
 import { db } from "./db";
+import { computeOrderMoney } from "./order-money";
 
 /* ==========================================================================
    Parcels + QR labels
@@ -30,6 +31,7 @@ export type ParcelLabel = {
   subtotal: number;
   delivery_charge: number;
   discount: number;
+  wallet_used: number;
   total: number;
   coupon_code: string | null;
   status: string;
@@ -121,6 +123,7 @@ export async function buildLabel(orderNo: string): Promise<{ parcel: ParcelLabel
     subtotal: Number(order.subtotal ?? 0),
     delivery_charge: Number(order.delivery_charge ?? 0),
     discount: Number(order.discount ?? 0),
+    wallet_used: Number(order.wallet_used ?? 0),
     total: Number(order.total),
     coupon_code: order.coupon_code ?? null,
     status: order.status,
@@ -151,6 +154,52 @@ export async function parcelByToken(token: string) {
 
   if (error) throw error;
   return data;
+}
+
+/**
+ * Merge a cached parcel label snapshot with the authoritative `orders` row so
+ * legacy cached labels (missing `wallet_used` or stale delivery/total) always
+ * reflect the real money breakdown.
+ */
+export function normalizeParcelLabel(
+  raw: Partial<ParcelLabel> | null | undefined,
+  order: Record<string, unknown> | null | undefined
+): ParcelLabel {
+  const o = order ?? {};
+  const money = computeOrderMoney({
+    subtotal: (o.subtotal ?? raw?.subtotal) as number | null | undefined,
+    delivery_charge: (o.delivery_charge ?? raw?.delivery_charge) as number | null | undefined,
+    discount: (o.discount ?? raw?.discount) as number | null | undefined,
+    wallet_used: (o.wallet_used ?? raw?.wallet_used) as number | null | undefined,
+    total: (o.total ?? raw?.total) as number | null | undefined,
+    coupon_code: (o.coupon_code ?? raw?.coupon_code) as string | null | undefined,
+    payment_status: (o.payment_status ?? raw?.payment_status) as string | null | undefined,
+    payment_method: (o.payment_method ?? raw?.payment_method) as string | null | undefined,
+  });
+
+  return {
+    order_no: String(o.order_no ?? raw?.order_no ?? ""),
+    customer_name: String(o.customer_name ?? raw?.customer_name ?? ""),
+    phone: String(o.customer_phone ?? raw?.phone ?? ""),
+    address: String(o.address ?? raw?.address ?? ""),
+    district: String(o.district ?? raw?.district ?? ""),
+    upazila: String(o.upazila ?? raw?.upazila ?? ""),
+    division: String(o.division ?? raw?.division ?? ""),
+    delivery_note: (o.delivery_note ?? raw?.delivery_note ?? null) as string | null,
+    item_count: Number(raw?.item_count ?? 0),
+    subtotal: money.subtotal,
+    delivery_charge: money.delivery,
+    discount: money.couponDiscount,
+    wallet_used: money.walletUsed,
+    total: money.totalAfterCoupon,
+    coupon_code: money.couponCode,
+    status: String(o.status ?? raw?.status ?? "received"),
+    payment_method: String(o.payment_method ?? raw?.payment_method ?? "cod"),
+    payment_status: String(o.payment_status ?? raw?.payment_status ?? "pending"),
+    items: Array.isArray(raw?.items) ? raw!.items : [],
+    sources: Array.isArray(raw?.sources) ? raw!.sources : [],
+    created_at: String(o.created_at ?? raw?.created_at ?? new Date().toISOString()),
+  };
 }
 
 /**

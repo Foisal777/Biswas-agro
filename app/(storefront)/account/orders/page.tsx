@@ -5,6 +5,7 @@ import { currentUser } from "@/lib/api";
 import { getOrdersForUser } from "@/lib/data";
 import { defaultPaymentSettings, defaultStoreSettings, getPaymentSettings, getStoreSettings } from "@/lib/site-settings";
 import { formatDateBn, money, toBn } from "@/lib/format";
+import { computeOrderMoney, netPayableHeadingBn } from "@/lib/order-money";
 import { EmptyState } from "@/components/ui";
 import { OrderItemActions } from "@/components/shop/order-item-actions";
 import { OrderProgress } from "@/components/orders/order-progress";
@@ -66,6 +67,17 @@ export default async function OrdersPage() {
           isOnline && order.status !== "cancelled" && order.payment_status === "pending" && !order.payment_ref;
         const payHref = `/payment/${encodeURIComponent(order.payment_method)}?order=${encodeURIComponent(order.order_no)}`;
 
+        const orderMoney = computeOrderMoney({
+          subtotal: order.subtotal,
+          delivery_charge: order.delivery_charge,
+          discount: order.discount,
+          wallet_used: (order as { wallet_used?: number | null }).wallet_used,
+          total: order.total,
+          coupon_code: order.coupon_code,
+          payment_status: order.payment_status,
+          payment_method: order.payment_method,
+        });
+
         const paymentText =
           order.payment_status === "paid"
             ? "পরিশোধিত"
@@ -86,7 +98,15 @@ export default async function OrdersPage() {
               </div>
               <span className={`badge ${status.tone}`}>{status.bn}</span>
               <div className="text-right">
-                <p className="text-[14px] font-bold">{money(Number(order.total), true)}</p>
+                <p className="text-[10.5px] text-sand-100/60">{netPayableHeadingBn(orderMoney)}</p>
+                <p className="text-[14px] font-bold">{money(orderMoney.netPayable, true)}</p>
+                {orderMoney.hasAnyReduction ? (
+                  <p className="text-[10px] text-sand-100/50">
+                    ছাড়ের আগে মোট {money(orderMoney.grossBeforeDiscount, true)}
+                    {orderMoney.hasDiscount ? ` · ছাড় −${money(orderMoney.couponDiscount, true)}` : ""}
+                    {orderMoney.hasWallet ? ` · ওয়ালেট −${money(orderMoney.walletUsed, true)}` : ""}
+                  </p>
+                ) : null}
                 <p className="text-[10.5px] text-sand-100/60">
                   {order.payment_method === "cod" ? "ক্যাশ অন ডেলিভারি" : order.payment_method.toUpperCase()}
                   {" · "}

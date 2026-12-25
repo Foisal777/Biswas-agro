@@ -106,7 +106,9 @@ export function TrackForm({ initialOrder }: { initialOrder: string }) {
               <p className="text-[12px] font-medium">{formatDateTimeBn(order.updated_at ?? order.created_at)}</p>
             </div>
             <div className="text-right">
-              <p className="text-[10.5px] uppercase tracking-wider text-sand-100/60">মোট</p>
+              <p className="text-[10.5px] uppercase tracking-wider text-sand-100/60">
+                {Number(order.discount ?? 0) > 0 ? "মোট (কুপন ছাড়ের পর)" : "মোট"}
+              </p>
               <p className="text-base font-bold text-leaf-200">{money(Number(order.total), true)}</p>
             </div>
           </div>

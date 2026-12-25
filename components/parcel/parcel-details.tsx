@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { CheckCircle2, FileText, MapPin, Package, Phone, Store, Truck } from "lucide-react";
 import { money, paymentLabelBn, toBn } from "@/lib/format";
+import { computeOrderMoney, netPayableHeadingBn } from "@/lib/order-money";
 import { orderStatusLabelBn } from "@/lib/sellers";
 import { MarkDelivered } from "@/components/admin/mark-delivered";
 
@@ -21,6 +22,7 @@ export type ParcelScanData = {
     subtotal: number | string;
     delivery_charge: number | string;
     discount: number | string;
+    wallet_used?: number | string | null;
     total: number | string;
     payment_method: string;
     payment_status: string;
@@ -61,10 +63,17 @@ export function ParcelDetails({ data }: { data: ParcelScanData }) {
   const shownVendors = focus ? [focus] : data.vendors;
   const shownItems = focus ? data.items.filter((i) => i.sub_order_id === focus.id) : data.items;
 
-  const subtotal = Number(order.subtotal ?? 0);
-  const delivery = Number(order.delivery_charge ?? 0);
-  const discount = Number(order.discount ?? 0);
-  const paid = order.payment_status === "paid";
+  const orderMoney = computeOrderMoney({
+    subtotal: order.subtotal,
+    delivery_charge: order.delivery_charge,
+    discount: order.discount,
+    wallet_used: order.wallet_used,
+    total: order.total,
+    coupon_code: order.coupon_code,
+    payment_status: order.payment_status,
+    payment_method: order.payment_method,
+  });
+  const paid = orderMoney.isPaid;
 
   return (
     <div className="container-x max-w-md py-8 sm:py-12">
@@ -148,19 +157,43 @@ export function ParcelDetails({ data }: { data: ParcelScanData }) {
 
           {/* ── money ──────────────────────────────────────────────── */}
           <section className="rounded-2xl border border-neu-line/70 bg-white/60 p-3.5">
-            <Row label="পণ্যের মোট" value={money(subtotal)} />
-            <Row label="ডেলিভারি চার্জ" value={delivery === 0 ? "ফ্রি" : money(delivery)} />
-            {discount > 0 ? <Row label="কুপন ছাড়" value={`− ${money(discount)}`} /> : null}
+            <Row label="পণ্যের মূল্য (সাবটোটাল)" value={money(orderMoney.subtotal)} />
+            <Row label="ডেলিভারি চার্জ" value={orderMoney.delivery === 0 ? "ফ্রি" : money(orderMoney.delivery)} />
+            {orderMoney.hasAnyReduction ? (
+              <div className="mt-1.5 flex items-center justify-between border-t border-neu-line/60 pt-1.5 text-[12.5px] font-bold">
+                <span className="text-neu-ink">ছাড়ের আগে মোট মূল্য</span>
+                <span className="text-neu-ink">{money(orderMoney.grossBeforeDiscount)}</span>
+              </div>
+            ) : null}
+            {orderMoney.hasDiscount ? (
+              <div className="flex items-center justify-between py-0.5 text-[12.5px]">
+                <span className="font-medium text-emerald-700">
+                  কুপন ছাড়{orderMoney.couponCode ? ` (${orderMoney.couponCode})` : ""}
+                </span>
+                <span className="font-semibold text-emerald-700">− {money(orderMoney.couponDiscount)}</span>
+              </div>
+            ) : null}
+            {orderMoney.hasWallet ? (
+              <div className="flex items-center justify-between py-0.5 text-[12.5px]">
+                <span className="font-medium text-[#c2410c]">ওয়ালেট ব্যালেন্স কর্তন</span>
+                <span className="font-semibold text-[#c2410c]">− {money(orderMoney.walletUsed)}</span>
+              </div>
+            ) : null}
             <div className="mt-2 flex items-center justify-between border-t border-dashed border-neu-line pt-2">
-              <span className="text-[13px] font-bold text-neu-ink">মোট</span>
+              <div>
+                <span className="block text-[13px] font-bold text-neu-ink">{netPayableHeadingBn(orderMoney)}</span>
+                {orderMoney.hasAnyReduction ? (
+                  <span className="text-[10.5px] text-neu-faint">মোট সাশ্রয় {money(orderMoney.totalSavings)}</span>
+                ) : null}
+              </div>
               <span className="text-[17px] font-extrabold text-neu-accent-strong">
-                {money(Number(order.total ?? 0))}
+                {money(orderMoney.netPayable)}
               </span>
             </div>
             <p className="mt-1.5 flex items-center gap-1.5 text-[11px] text-neu-muted">
               <Truck className="h-3.5 w-3.5" />
-              {paymentLabelBn[order.payment_method] ?? order.payment_method} · {paid ? "পরিশোধিত" : "পরিশোধ বাকি"}
-              {order.coupon_code ? ` · ${order.coupon_code}` : ""}
+              {paymentLabelBn[orderMoney.paymentMethod] ?? orderMoney.paymentMethod} · {paid ? "পরিশোধিত" : "পরিশোধ বাকি"}
+              {orderMoney.hasWallet ? ` · ওয়ালেট −${money(orderMoney.walletUsed)}` : ""}
             </p>
           </section>
 

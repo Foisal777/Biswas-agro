@@ -1847,19 +1847,28 @@ begin
   select value into v_settings from public.site_settings where key = 'delivery';
   v_settings := coalesce(v_settings, '{}'::jsonb);
 
-  if v_has_combo then
+  if v_has_combo and coalesce((v_settings ->> 'combo_free_delivery')::boolean, true) then
     v_delivery := 0;
     v_eta := '১ দিন';
   else
     select * into v_zone from public.delivery_charges
-     where is_active and (district = v_customer ->> 'district')
+     where is_active and (district = trim(coalesce(v_customer ->> 'district', '')))
      limit 1;
 
-    v_scope := case when coalesce(v_customer ->> 'division', '') = 'ঢাকা' then 'inside_dhaka' else 'outside_dhaka' end;
-    v_free_over := coalesce(v_zone.free_over,
-                            (v_settings ->> 'free_over')::numeric,
-                            1200);
-    v_eta := coalesce(v_zone.eta_days, case when v_scope = 'inside_dhaka' then 'আজ' else '২-৩ দিন' end);
+    if v_zone.id is not null and v_zone.scope in ('inside_dhaka', 'outside_dhaka') then
+      v_scope := v_zone.scope;
+    else
+      v_scope := case when trim(coalesce(v_customer ->> 'division', '')) = 'ঢাকা' then 'inside_dhaka' else 'outside_dhaka' end;
+    end if;
+
+    v_free_over := least(
+      coalesce((v_settings ->> 'free_over')::numeric, 2000),
+      coalesce(v_zone.free_over, 999999999)
+    );
+    if v_free_over < 0 then
+      v_free_over := 0;
+    end if;
+    v_eta := coalesce(v_zone.eta_days, case when v_scope = 'inside_dhaka' then 'আজকের মধ্যে' else '২-৩ দিন' end);
 
     if v_subtotal >= v_free_over then
       v_delivery := 0;
@@ -2995,11 +3004,11 @@ begin;
 -- ------------------------------------------------------------ site settings --
 insert into public.site_settings (key, value) values
   ('store', '{"name_bn":"বিশ্বাস এগ্রো","name_en":"Bishwas Agro","tagline_bn":"বিশুদ্ধতার আস্থায়, খামার থেকে আপনার ঘরে","phone":"01700000000","whatsapp":"01700000000","email":"hello@bishwasagro.com","address_bn":"ঢাকা, বাংলাদেশ","logo_url":"","favicon_url":"/favicon.svg","currency":"BDT","primary_color":"#1f7a4d"}'::jsonb),
-  ('delivery', '{"inside_dhaka":60,"outside_dhaka":120,"free_over":1200,"combo_free_delivery":true}'::jsonb),
+  ('delivery', '{"inside_dhaka":60,"outside_dhaka":120,"free_over":2000,"combo_free_delivery":true}'::jsonb),
   ('seller', '{"auto_approve":false,"default_commission_percent":10}'::jsonb),
   ('reviews', '{"max_photos":3,"edit_window_days":7,"low_rating_threshold":2}'::jsonb),
   ('premium', '{"trial_minutes":10,"grace_days":3,"default_device_limit":2,"max_viewers_per_camera":50}'::jsonb),
-  ('announcement', '{"text_bn":"সকাল ১০টার আগে অর্ডার করলে আজই ডেলিভারি — ঢাকার ভেতরে ফ্রি ডেলিভারি ১২০০৳+ অর্ডারে","is_active":true}'::jsonb)
+  ('announcement', '{"text_bn":"সকাল ১০টার আগে অর্ডার করলে আজই ডেলিভারি — ২০০০৳+ অর্ডারে ফ্রি ডেলিভারি","is_active":true}'::jsonb)
 on conflict (key) do nothing;
 
 -- ------------------------------------------------------------- 9 categories --
@@ -3435,17 +3444,17 @@ on conflict (slug) do nothing;
 
 -- ------------------------------------------- 11 delivery charges (Dhaka +) --
 insert into public.delivery_charges (district, district_en, division, scope, charge, free_over, eta_days, sort_order) values
-  ('ঢাকা', 'Dhaka', 'ঢাকা', 'inside_dhaka', 60, 1200, 'আজকের মধ্যে', 1),
-  ('গাজীপুর', 'Gazipur', 'ঢাকা', 'inside_dhaka', 80, 1500, '১ দিন', 2),
-  ('নারায়ণগঞ্জ', 'Narayanganj', 'ঢাকা', 'inside_dhaka', 80, 1500, '১ দিন', 3),
-  ('সাভার', 'Savar', 'ঢাকা', 'inside_dhaka', 80, 1500, '১ দিন', 4),
-  ('চট্টগ্রাম', 'Chattogram', 'চট্টগ্রাম', 'outside_dhaka', 150, 2500, '২ দিন', 5),
-  ('সিলেট', 'Sylhet', 'সিলেট', 'outside_dhaka', 160, 2500, '২–৩ দিন', 6),
-  ('খুলনা', 'Khulna', 'খুলনা', 'outside_dhaka', 150, 2500, '২–৩ দিন', 7),
-  ('রাজশাহী', 'Rajshahi', 'রাজশাহী', 'outside_dhaka', 150, 2500, '২–৩ দিন', 8),
-  ('বরিশাল', 'Barishal', 'বরিশাল', 'outside_dhaka', 160, 2500, '৩ দিন', 9),
-  ('রংপুর', 'Rangpur', 'রংপুর', 'outside_dhaka', 170, 3000, '৩ দিন', 10),
-  ('ময়মনসিংহ', 'Mymensingh', 'ময়মনসিংহ', 'outside_dhaka', 140, 2500, '২ দিন', 11)
+  ('ঢাকা', 'Dhaka', 'ঢাকা', 'inside_dhaka', 60, 2000, 'আজকের মধ্যে', 1),
+  ('গাজীপুর', 'Gazipur', 'ঢাকা', 'inside_dhaka', 80, 2000, '১ দিন', 2),
+  ('নারায়ণগঞ্জ', 'Narayanganj', 'ঢাকা', 'inside_dhaka', 80, 2000, '১ দিন', 3),
+  ('সাভার', 'Savar', 'ঢাকা', 'inside_dhaka', 80, 2000, '১ দিন', 4),
+  ('চট্টগ্রাম', 'Chattogram', 'চট্টগ্রাম', 'outside_dhaka', 150, 2000, '২ দিন', 5),
+  ('সিলেট', 'Sylhet', 'সিলেট', 'outside_dhaka', 160, 2000, '২–৩ দিন', 6),
+  ('খুলনা', 'Khulna', 'খুলনা', 'outside_dhaka', 150, 2000, '২–৩ দিন', 7),
+  ('রাজশাহী', 'Rajshahi', 'রাজশাহী', 'outside_dhaka', 150, 2000, '২–৩ দিন', 8),
+  ('বরিশাল', 'Barishal', 'বরিশাল', 'outside_dhaka', 160, 2000, '৩ দিন', 9),
+  ('রংপুর', 'Rangpur', 'রংপুর', 'outside_dhaka', 170, 2000, '৩ দিন', 10),
+  ('ময়মনসিংহ', 'Mymensingh', 'ময়মনসিংহ', 'outside_dhaka', 140, 2000, '২ দিন', 11)
 on conflict (district) do nothing;
 
 -- --------------------------------------------------------- 3 sample coupons -
@@ -3521,7 +3530,7 @@ where not exists (select 1 from public.hero_slides h where h.title_bn = v.title_
 insert into public.faq_items (group_bn, question_bn, answer_bn, sort_order, is_active)
 select v.group_bn, v.question_bn, v.answer_bn, v.sort_order, true
 from (values
-  ('ডেলিভারি', 'ডেলিভারি চার্জ কত?', 'ঢাকার ভেতরে ৬০৳, ঢাকার বাইরে ১২০৳। ১২০০৳+ অর্ডারে ডেলিভারি ফ্রি।', 1),
+  ('ডেলিভারি', 'ডেলিভারি চার্জ কত?', 'ঢাকার ভেতরে ৬০৳, ঢাকার বাইরে ১২০৳ (জেলা অনুযায়ী)। ২০০০৳+ অর্ডারে সারা দেশে ডেলিভারি ফ্রি।', 1),
   ('ডেলিভারি', 'কত সময়ে পৌঁছাবে?', 'ঢাকার ভেতরে একই দিনে, ঢাকার বাইরে ২-৩ দিনে।', 2),
   ('পেমেন্ট', 'কীভাবে টাকা দেব?', 'বিকাশ, নগদ, রকেট (ম্যানুয়াল ভেরিফিকেশন) অথবা ক্যাশ অন ডেলিভারি।', 3),
   ('পেমেন্ট', 'পেমেন্ট ভেরিফাই হতে কত সময় লাগে?', 'সাধারণত ১০-৩০ মিনিট, কাজের সময়ে সর্বোচ্চ ২ ঘণ্টা।', 4),
@@ -3692,8 +3701,8 @@ on conflict (slug) do nothing;
 
 -- ------------------------------------------------------------- 1 banner ----
 insert into public.banners (title_bn, subtitle_bn, link, placement, is_active, sort_order)
-select '১২০০৳+ অর্ডারে ফ্রি ডেলিভারি', 'ঢাকার ভেতরে আজই ডেলিভারি', '/products', 'home_strip', true, 1
-where not exists (select 1 from public.banners b where b.title_bn = '১২০০৳+ অর্ডারে ফ্রি ডেলিভারি');
+select '২০০০৳+ অর্ডারে ফ্রি ডেলিভারি', 'সারা বাংলাদেশে দ্রুত ডেলিভারি', '/products', 'home_strip', true, 1
+where not exists (select 1 from public.banners b where b.title_bn in ('১২০০৳+ অর্ডারে ফ্রি ডেলিভারি', '২০০০৳+ অর্ডারে ফ্রি ডেলিভারি'));
 
 commit;
 
@@ -5398,19 +5407,32 @@ begin
   select value into v_settings from public.site_settings where key = 'delivery';
   v_settings := coalesce(v_settings, '{}'::jsonb);
 
-  if v_has_combo then
+  if v_has_combo and coalesce((v_settings ->> 'combo_free_delivery')::boolean, true) then
     v_delivery := 0;
     v_eta := '১ দিন';
   else
     select * into v_zone from public.delivery_charges
-     where is_active and (district = v_customer ->> 'district')
+     where is_active and (district = trim(coalesce(v_customer ->> 'district', '')))
      limit 1;
 
-    v_scope := case when coalesce(v_customer ->> 'division', '') = 'ঢাকা' then 'inside_dhaka' else 'outside_dhaka' end;
-    v_free_over := coalesce(v_zone.free_over,
-                            (v_settings ->> 'free_over')::numeric,
-                            1200);
-    v_eta := coalesce(v_zone.eta_days, case when v_scope = 'inside_dhaka' then 'আজ' else '২-৩ দিন' end);
+    if v_zone.id is not null and v_zone.scope in ('inside_dhaka', 'outside_dhaka') then
+      v_scope := v_zone.scope;
+    else
+      v_scope := case when trim(coalesce(v_customer ->> 'division', '')) = 'ঢাকা' then 'inside_dhaka' else 'outside_dhaka' end;
+    end if;
+
+    -- Authoritative free-delivery threshold:
+    -- site_settings.delivery.free_over (default ৳2,000) is the store-wide promise;
+    -- never charge delivery at or above it, even if a seeded district row has a higher free_over.
+    -- If a district row has an explicit LOWER free_over, honour the more generous lower threshold.
+    v_free_over := least(
+      coalesce((v_settings ->> 'free_over')::numeric, 2000),
+      coalesce(v_zone.free_over, 999999999)
+    );
+    if v_free_over < 0 then
+      v_free_over := 0;
+    end if;
+    v_eta := coalesce(v_zone.eta_days, case when v_scope = 'inside_dhaka' then 'আজকের মধ্যে' else '২-৩ দিন' end);
 
     if v_subtotal >= v_free_over then
       v_delivery := 0;
@@ -5425,22 +5447,9 @@ begin
 
   v_total := greatest(0, v_subtotal + v_delivery - v_discount);
 
-  /* An "online" method (bKash/Nagad/…) usually has a floor — e.g. ৳50. If the
-     wallet already covers most of this order, what is left for the method
-     falls under that floor; the customer must then pay the floor itself
-     through the method and take less from the wallet. Cash-on-delivery has
-     min_amount = 0 and is unaffected. */
-  if coalesce(p_wallet, 0) > 0 and p_user is not null then
-    select coalesce(min_amount, 0) into v_method_floor
-      from public.payment_methods where code = v_method_code;
-    v_method_floor := coalesce(v_method_floor, 0);
-
-    if v_method_floor > 0 and (v_total - least(coalesce(p_wallet, 0), v_total)) < v_method_floor then
-      p_wallet := least(coalesce(p_wallet, 0), greatest(0, v_total - v_method_floor));
-    end if;
-  end if;
-
-  -- ---------------------------------------------------------------- wallet ---
+  /* An "online" method (bKash/Nagad/…) usually has a floor — e.g. ৳50. Clamp
+     the requested wallet spend by balance and wallet_max_percent FIRST, and
+     then respect the payment method's floor so checkout and DB agree. */
   if coalesce(p_wallet, 0) > 0 and p_user is not null then
     select value into v_ref from public.site_settings where key = 'referral';
     v_ref := coalesce(v_ref, '{}'::jsonb);
@@ -5456,6 +5465,14 @@ begin
     );
     if v_wallet_use < 0 then
       v_wallet_use := 0;
+    end if;
+
+    select coalesce(min_amount, 0) into v_method_floor
+      from public.payment_methods where code = v_method_code;
+    v_method_floor := coalesce(v_method_floor, 0);
+
+    if v_method_floor > 0 and (v_total - v_wallet_use) < v_method_floor then
+      v_wallet_use := least(v_wallet_use, greatest(0, v_total - v_method_floor));
     end if;
   end if;
 
@@ -5582,9 +5599,10 @@ begin
     values (
       v_admin.id, 'admin', 'order',
       'নতুন অর্ডার #' || v_order_no,
-      (v_customer ->> 'customer_name') || ' — ' || v_total::text || ' টাকা',
+      (v_customer ->> 'customer_name') || ' — ' || greatest(0, v_total - v_wallet_use)::text || ' টাকা' ||
+        case when v_wallet_use > 0 then ' (মোট ' || v_total::text || ', ওয়ালেট −' || v_wallet_use::text || ')' else '' end,
       '/foisal/orders',
-      jsonb_build_object('order_no', v_order_no, 'total', v_total)
+      jsonb_build_object('order_no', v_order_no, 'total', v_total, 'wallet_used', v_wallet_use, 'payable', greatest(0, v_total - v_wallet_use))
     );
   end loop;
 
@@ -5595,7 +5613,9 @@ begin
     'delivery_charge', v_delivery,
     'discount', v_discount,
     'wallet_used', v_wallet_use,
+    'gross_total', v_subtotal + v_delivery,
     'total', v_total,
+    'payable', greatest(0, v_total - v_wallet_use),
     'method_code', v_method.code,
     'eta_days', v_eta,
     'item_count', jsonb_array_length(v_lines)
@@ -9244,70 +9264,70 @@ delete from public.delivery_charges where district = 'সাভার';
 --    outside_dhaka → বাকি সব (২–৪ দিন)
 -- ---------------------------------------------------------------------------
 insert into public.delivery_charges (district, district_en, division, scope, charge, free_over, eta_days, sort_order) values
-  ('ঢাকা','Dhaka','ঢাকা','inside_dhaka',60,1200,'আজকের মধ্যে',1),
-  ('গাজীপুর','Gazipur','ঢাকা','inside_dhaka',80,1500,'১ দিন',2),
-  ('নারায়ণগঞ্জ','Narayanganj','ঢাকা','inside_dhaka',80,1500,'১ দিন',3),
-  ('মানিকগঞ্জ','Manikganj','ঢাকা','inside_dhaka',100,1800,'১ দিন',4),
-  ('মুন্সিগঞ্জ','Munshiganj','ঢাকা','inside_dhaka',100,1800,'১ দিন',5),
-  ('নরসিংদী','Narsingdi','ঢাকা','inside_dhaka',110,1800,'১–২ দিন',6),
+  ('ঢাকা','Dhaka','ঢাকা','inside_dhaka',60,2000,'আজকের মধ্যে',1),
+  ('গাজীপুর','Gazipur','ঢাকা','inside_dhaka',80,2000,'১ দিন',2),
+  ('নারায়ণগঞ্জ','Narayanganj','ঢাকা','inside_dhaka',80,2000,'১ দিন',3),
+  ('মানিকগঞ্জ','Manikganj','ঢাকা','inside_dhaka',100,2000,'১ দিন',4),
+  ('মুন্সিগঞ্জ','Munshiganj','ঢাকা','inside_dhaka',100,2000,'১ দিন',5),
+  ('নরসিংদী','Narsingdi','ঢাকা','inside_dhaka',110,2000,'১–২ দিন',6),
   ('টাঙ্গাইল','Tangail','ঢাকা','outside_dhaka',130,2000,'২ দিন',7),
   ('কিশোরগঞ্জ','Kishoreganj','ঢাকা','outside_dhaka',130,2000,'২ দিন',8),
-  ('ফরিদপুর','Faridpur','ঢাকা','outside_dhaka',140,2200,'২–৩ দিন',9),
-  ('গোপালগঞ্জ','Gopalganj','ঢাকা','outside_dhaka',140,2200,'২–৩ দিন',10),
-  ('মাদারীপুর','Madaripur','ঢাকা','outside_dhaka',140,2200,'২–৩ দিন',11),
-  ('রাজবাড়ী','Rajbari','ঢাকা','outside_dhaka',140,2200,'২–৩ দিন',12),
-  ('শরীয়তপুর','Shariatpur','ঢাকা','outside_dhaka',140,2200,'২–৩ দিন',13),
-  ('চট্টগ্রাম','Chattogram','চট্টগ্রাম','outside_dhaka',150,2500,'২ দিন',14),
-  ('কক্সবাজার','Cox''s Bazar','চট্টগ্রাম','outside_dhaka',180,3000,'৩ দিন',15),
-  ('কুমিল্লা','Cumilla','চট্টগ্রাম','outside_dhaka',150,2500,'২ দিন',16),
-  ('ব্রাহ্মণবাড়িয়া','Brahmanbaria','চট্টগ্রাম','outside_dhaka',150,2500,'২–৩ দিন',17),
-  ('চাঁদপুর','Chandpur','চট্টগ্রাম','outside_dhaka',150,2500,'২–৩ দিন',18),
-  ('ফেনী','Feni','চট্টগ্রাম','outside_dhaka',160,2500,'২–৩ দিন',19),
-  ('লক্ষ্মীপুর','Lakshmipur','চট্টগ্রাম','outside_dhaka',160,2500,'২–৩ দিন',20),
-  ('নোয়াখালী','Noakhali','চট্টগ্রাম','outside_dhaka',160,2500,'২–৩ দিন',21),
-  ('খাগড়াছড়ি','Khagrachhari','চট্টগ্রাম','outside_dhaka',180,3000,'৩–৪ দিন',22),
-  ('রাঙ্গামাটি','Rangamati','চট্টগ্রাম','outside_dhaka',180,3000,'৩–৪ দিন',23),
-  ('বান্দরবান','Bandarban','চট্টগ্রাম','outside_dhaka',190,3000,'৩–৪ দিন',24),
-  ('রাজশাহী','Rajshahi','রাজশাহী','outside_dhaka',150,2500,'২–৩ দিন',25),
-  ('বগুড়া','Bogura','রাজশাহী','outside_dhaka',150,2500,'২–৩ দিন',26),
-  ('জয়পুরহাট','Joypurhat','রাজশাহী','outside_dhaka',160,2500,'২–৩ দিন',27),
-  ('নওগাঁ','Naogaon','রাজশাহী','outside_dhaka',160,2500,'২–৩ দিন',28),
-  ('নাটোর','Natore','রাজশাহী','outside_dhaka',155,2500,'২–৩ দিন',29),
-  ('চাঁপাইনবাবগঞ্জ','Chapainawabganj','রাজশাহী','outside_dhaka',165,2500,'৩ দিন',30),
-  ('পাবনা','Pabna','রাজশাহী','outside_dhaka',150,2500,'২–৩ দিন',31),
-  ('সিরাজগঞ্জ','Sirajganj','রাজশাহী','outside_dhaka',150,2500,'২–৩ দিন',32),
-  ('খুলনা','Khulna','খুলনা','outside_dhaka',150,2500,'২–৩ দিন',33),
-  ('বাগেরহাট','Bagerhat','খুলনা','outside_dhaka',160,2500,'২–৩ দিন',34),
-  ('চুয়াডাঙ্গা','Chuadanga','খুলনা','outside_dhaka',160,2500,'২–৩ দিন',35),
-  ('যশোর','Jashore','খুলনা','outside_dhaka',150,2500,'২–৩ দিন',36),
-  ('ঝিনাইদহ','Jhenaidah','খুলনা','outside_dhaka',160,2500,'২–৩ দিন',37),
-  ('কুষ্টিয়া','Kushtia','খুলনা','outside_dhaka',155,2500,'২–৩ দিন',38),
-  ('মাগুরা','Magura','খুলনা','outside_dhaka',160,2500,'২–৩ দিন',39),
-  ('মেহেরপুর','Meherpur','খুলনা','outside_dhaka',170,2500,'৩ দিন',40),
-  ('নড়াইল','Narail','খুলনা','outside_dhaka',160,2500,'২–৩ দিন',41),
-  ('সাতক্ষীরা','Satkhira','খুলনা','outside_dhaka',165,2500,'৩ দিন',42),
-  ('বরিশাল','Barishal','বরিশাল','outside_dhaka',160,2500,'৩ দিন',43),
-  ('বরগুনা','Barguna','বরিশাল','outside_dhaka',170,2500,'৩ দিন',44),
-  ('ভোলা','Bhola','বরিশাল','outside_dhaka',175,2500,'৩ দিন',45),
-  ('ঝালকাঠি','Jhalokati','বরিশাল','outside_dhaka',165,2500,'৩ দিন',46),
-  ('পটুয়াখালী','Patuakhali','বরিশাল','outside_dhaka',170,2500,'৩ দিন',47),
-  ('পিরোজপুর','Pirojpur','বরিশাল','outside_dhaka',165,2500,'৩ দিন',48),
-  ('সিলেট','Sylhet','সিলেট','outside_dhaka',160,2500,'২–৩ দিন',49),
-  ('হবিগঞ্জ','Habiganj','সিলেট','outside_dhaka',165,2500,'৩ দিন',50),
-  ('মৌলভীবাজার','Moulvibazar','সিলেট','outside_dhaka',165,2500,'৩ দিন',51),
-  ('সুনামগঞ্জ','Sunamganj','সিলেট','outside_dhaka',175,3000,'৩–৪ দিন',52),
-  ('রংপুর','Rangpur','রংপুর','outside_dhaka',170,3000,'৩ দিন',53),
-  ('দিনাজপুর','Dinajpur','রংপুর','outside_dhaka',170,3000,'৩ দিন',54),
-  ('গাইবান্ধা','Gaibandha','রংপুর','outside_dhaka',170,3000,'৩ দিন',55),
-  ('কুড়িগ্রাম','Kurigram','রংপুর','outside_dhaka',180,3000,'৩–৪ দিন',56),
-  ('লালমনিরহাট','Lalmonirhat','রংপুর','outside_dhaka',175,3000,'৩ দিন',57),
-  ('নীলফামারী','Nilphamari','রংপুর','outside_dhaka',175,3000,'৩ দিন',58),
-  ('পঞ্চগড়','Panchagarh','রংপুর','outside_dhaka',190,3000,'৪ দিন',59),
-  ('ঠাকুরগাঁও','Thakurgaon','রংপুর','outside_dhaka',180,3000,'৩–৪ দিন',60),
-  ('ময়মনসিংহ','Mymensingh','ময়মনসিংহ','outside_dhaka',140,2500,'২ দিন',61),
-  ('জামালপুর','Jamalpur','ময়মনসিংহ','outside_dhaka',150,2500,'২–৩ দিন',62),
-  ('নেত্রকোণা','Netrokona','ময়মনসিংহ','outside_dhaka',155,2500,'২–৩ দিন',63),
-  ('শেরপুর','Sherpur','ময়মনসিংহ','outside_dhaka',155,2500,'২–৩ দিন',64)
+  ('ফরিদপুর','Faridpur','ঢাকা','outside_dhaka',140,2000,'২–৩ দিন',9),
+  ('গোপালগঞ্জ','Gopalganj','ঢাকা','outside_dhaka',140,2000,'২–৩ দিন',10),
+  ('মাদারীপুর','Madaripur','ঢাকা','outside_dhaka',140,2000,'২–৩ দিন',11),
+  ('রাজবাড়ী','Rajbari','ঢাকা','outside_dhaka',140,2000,'২–৩ দিন',12),
+  ('শরীয়তপুর','Shariatpur','ঢাকা','outside_dhaka',140,2000,'২–৩ দিন',13),
+  ('চট্টগ্রাম','Chattogram','চট্টগ্রাম','outside_dhaka',150,2000,'২ দিন',14),
+  ('কক্সবাজার','Cox''s Bazar','চট্টগ্রাম','outside_dhaka',180,2000,'৩ দিন',15),
+  ('কুমিল্লা','Cumilla','চট্টগ্রাম','outside_dhaka',150,2000,'২ দিন',16),
+  ('ব্রাহ্মণবাড়িয়া','Brahmanbaria','চট্টগ্রাম','outside_dhaka',150,2000,'২–৩ দিন',17),
+  ('চাঁদপুর','Chandpur','চট্টগ্রাম','outside_dhaka',150,2000,'২–৩ দিন',18),
+  ('ফেনী','Feni','চট্টগ্রাম','outside_dhaka',160,2000,'২–৩ দিন',19),
+  ('লক্ষ্মীপুর','Lakshmipur','চট্টগ্রাম','outside_dhaka',160,2000,'২–৩ দিন',20),
+  ('নোয়াখালী','Noakhali','চট্টগ্রাম','outside_dhaka',160,2000,'২–৩ দিন',21),
+  ('খাগড়াছড়ি','Khagrachhari','চট্টগ্রাম','outside_dhaka',180,2000,'৩–৪ দিন',22),
+  ('রাঙ্গামাটি','Rangamati','চট্টগ্রাম','outside_dhaka',180,2000,'৩–৪ দিন',23),
+  ('বান্দরবান','Bandarban','চট্টগ্রাম','outside_dhaka',190,2000,'৩–৪ দিন',24),
+  ('রাজশাহী','Rajshahi','রাজশাহী','outside_dhaka',150,2000,'২–৩ দিন',25),
+  ('বগুড়া','Bogura','রাজশাহী','outside_dhaka',150,2000,'২–৩ দিন',26),
+  ('জয়পুরহাট','Joypurhat','রাজশাহী','outside_dhaka',160,2000,'২–৩ দিন',27),
+  ('নওগাঁ','Naogaon','রাজশাহী','outside_dhaka',160,2000,'২–৩ দিন',28),
+  ('নাটোর','Natore','রাজশাহী','outside_dhaka',155,2000,'২–৩ দিন',29),
+  ('চাঁপাইনবাবগঞ্জ','Chapainawabganj','রাজশাহী','outside_dhaka',165,2000,'৩ দিন',30),
+  ('পাবনা','Pabna','রাজশাহী','outside_dhaka',150,2000,'২–৩ দিন',31),
+  ('সিরাজগঞ্জ','Sirajganj','রাজশাহী','outside_dhaka',150,2000,'২–৩ দিন',32),
+  ('খুলনা','Khulna','খুলনা','outside_dhaka',150,2000,'২–৩ দিন',33),
+  ('বাগেরহাট','Bagerhat','খুলনা','outside_dhaka',160,2000,'২–৩ দিন',34),
+  ('চুয়াডাঙ্গা','Chuadanga','খুলনা','outside_dhaka',160,2000,'২–৩ দিন',35),
+  ('যশোর','Jashore','খুলনা','outside_dhaka',150,2000,'২–৩ দিন',36),
+  ('ঝিনাইদহ','Jhenaidah','খুলনা','outside_dhaka',160,2000,'২–৩ দিন',37),
+  ('কুষ্টিয়া','Kushtia','খুলনা','outside_dhaka',155,2000,'২–৩ দিন',38),
+  ('মাগুরা','Magura','খুলনা','outside_dhaka',160,2000,'২–৩ দিন',39),
+  ('মেহেরপুর','Meherpur','খুলনা','outside_dhaka',170,2000,'৩ দিন',40),
+  ('নড়াইল','Narail','খুলনা','outside_dhaka',160,2000,'২–৩ দিন',41),
+  ('সাতক্ষীরা','Satkhira','খুলনা','outside_dhaka',165,2000,'৩ দিন',42),
+  ('বরিশাল','Barishal','বরিশাল','outside_dhaka',160,2000,'৩ দিন',43),
+  ('বরগুনা','Barguna','বরিশাল','outside_dhaka',170,2000,'৩ দিন',44),
+  ('ভোলা','Bhola','বরিশাল','outside_dhaka',175,2000,'৩ দিন',45),
+  ('ঝালকাঠি','Jhalokati','বরিশাল','outside_dhaka',165,2000,'৩ দিন',46),
+  ('পটুয়াখালী','Patuakhali','বরিশাল','outside_dhaka',170,2000,'৩ দিন',47),
+  ('পিরোজপুর','Pirojpur','বরিশাল','outside_dhaka',165,2000,'৩ দিন',48),
+  ('সিলেট','Sylhet','সিলেট','outside_dhaka',160,2000,'২–৩ দিন',49),
+  ('হবিগঞ্জ','Habiganj','সিলেট','outside_dhaka',165,2000,'৩ দিন',50),
+  ('মৌলভীবাজার','Moulvibazar','সিলেট','outside_dhaka',165,2000,'৩ দিন',51),
+  ('সুনামগঞ্জ','Sunamganj','সিলেট','outside_dhaka',175,2000,'৩–৪ দিন',52),
+  ('রংপুর','Rangpur','রংপুর','outside_dhaka',170,2000,'৩ দিন',53),
+  ('দিনাজপুর','Dinajpur','রংপুর','outside_dhaka',170,2000,'৩ দিন',54),
+  ('গাইবান্ধা','Gaibandha','রংপুর','outside_dhaka',170,2000,'৩ দিন',55),
+  ('কুড়িগ্রাম','Kurigram','রংপুর','outside_dhaka',180,2000,'৩–৪ দিন',56),
+  ('লালমনিরহাট','Lalmonirhat','রংপুর','outside_dhaka',175,2000,'৩ দিন',57),
+  ('নীলফামারী','Nilphamari','রংপুর','outside_dhaka',175,2000,'৩ দিন',58),
+  ('পঞ্চগড়','Panchagarh','রংপুর','outside_dhaka',190,2000,'৪ দিন',59),
+  ('ঠাকুরগাঁও','Thakurgaon','রংপুর','outside_dhaka',180,2000,'৩–৪ দিন',60),
+  ('ময়মনসিংহ','Mymensingh','ময়মনসিংহ','outside_dhaka',140,2000,'২ দিন',61),
+  ('জামালপুর','Jamalpur','ময়মনসিংহ','outside_dhaka',150,2000,'২–৩ দিন',62),
+  ('নেত্রকোণা','Netrokona','ময়মনসিংহ','outside_dhaka',155,2000,'২–৩ দিন',63),
+  ('শেরপুর','Sherpur','ময়মনসিংহ','outside_dhaka',155,2000,'২–৩ দিন',64)
 on conflict (district) do update set
   district_en = excluded.district_en,
   division    = excluded.division,

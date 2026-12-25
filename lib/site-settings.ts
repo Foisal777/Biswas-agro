@@ -2,6 +2,12 @@ import { cache } from "react";
 import { db } from "./db";
 import { readWithOutcome } from "./read-deadline";
 import {
+  DEFAULT_DELIVERY_CONFIG,
+  DEFAULT_FREE_DELIVERY_OVER,
+  type DeliveryConfig,
+  type DeliveryZoneRule,
+} from "./delivery";
+import {
   defaultStoreSettings,
   normalizePhone,
   normalizeWhatsapp,
@@ -51,6 +57,9 @@ const settingsCache = new Map<string, { value: Record<string, unknown>; at: numb
 const settingsInflight = new Map<string, Promise<Record<string, unknown>>>();
 
 export function revalidateSiteSettings(key?: string) {
+  if (!key || key === "delivery") {
+    settingsCache.delete("delivery_charges");
+  }
   if (!key) settingsCache.clear();
   else settingsCache.delete(key);
 }
@@ -90,34 +99,72 @@ async function readRow(key: string): Promise<Record<string, unknown>> {
 
 /* ------------------------------------------------------------- delivery */
 
-export type DeliverySettings = {
-  /** Delivery inside Dhaka metro thanas. */
-  inside_dhaka: number;
-  /** Everywhere else. */
-  outside_dhaka: number;
-  /** Subtotal at or above this ships free. */
-  free_over: number;
-};
+export type DeliverySettings = DeliveryConfig;
 
 export const defaultDeliverySettings: DeliverySettings = {
-  inside_dhaka: 60,
-  outside_dhaka: 120,
-  free_over: 1200,
+  inside_dhaka: DEFAULT_DELIVERY_CONFIG.inside_dhaka,
+  outside_dhaka: DEFAULT_DELIVERY_CONFIG.outside_dhaka,
+  free_over: DEFAULT_FREE_DELIVERY_OVER,
+  combo_free_delivery: true,
+  zones: [],
 };
 
+async function readDeliveryZones(): Promise<DeliveryZoneRule[]> {
+  const hit = settingsCache.get("delivery_charges");
+  if (hit && Date.now() - hit.at < SETTINGS_TTL_MS && Array.isArray(hit.value.list)) {
+    return hit.value.list as DeliveryZoneRule[];
+  }
+  const outcome = await readWithOutcome(
+    "settings",
+    "delivery_charges",
+    async (signal) => {
+      const { data, error } = await db()
+        .from("delivery_charges")
+        .select("district, division, scope, charge, free_over, eta_days, is_active")
+        .eq("is_active", true)
+        .abortSignal(signal)
+        .limit(100);
+      if (error) throw error;
+      const list: DeliveryZoneRule[] = (data ?? []).map((row) => ({
+        district: String(row.district ?? ""),
+        division: row.division ?? null,
+        scope: row.scope ?? null,
+        charge: Number(row.charge ?? 0),
+        free_over: row.free_over == null ? null : Number(row.free_over),
+        eta_days: row.eta_days ?? null,
+        is_active: row.is_active !== false,
+      }));
+      return { list } as unknown as Record<string, unknown>;
+    },
+    { list: [] } as unknown as Record<string, unknown>
+  );
+  const list = Array.isArray((outcome.value as { list?: unknown })?.list)
+    ? ((outcome.value as unknown as { list: DeliveryZoneRule[] }).list)
+    : [];
+  if (outcome.ok) {
+    settingsCache.set("delivery_charges", { value: { list } as unknown as Record<string, unknown>, at: Date.now() });
+  }
+  return list;
+}
+
 /**
- * Delivery numbers from `settings.delivery`.
+ * Delivery numbers from `site_settings.delivery` + active `delivery_charges`.
  *
- * `delivery_zones` still exists and still wins for a *named* district — a zone
- * row is a per-place override. These three values are the fallback that used to
- * be hard-coded (60 / 120 / 1200) and are what the owner edits in the panel.
+ * `free_over` is the store-wide free-delivery policy (default ৳2,000), while
+ * `zones` carries the 64 per-district charges & ETAs so checkout, cart and
+ * `place_order()` always compute the exact same delivery fee.
  */
 export const getDeliverySettings = cache(async (): Promise<DeliverySettings> => {
-  const row = await readRow("delivery");
+  const [row, zones] = await Promise.all([
+    readRow("delivery"),
+    readDeliveryZones().catch(() => [] as DeliveryZoneRule[]),
+  ]);
   return {
     inside_dhaka: num(row.inside_dhaka, defaultDeliverySettings.inside_dhaka),
     outside_dhaka: num(row.outside_dhaka, defaultDeliverySettings.outside_dhaka),
     free_over: num(row.free_over, defaultDeliverySettings.free_over),
+    combo_free_delivery: bool(row.combo_free_delivery, true),
+    zones,
   };
 });
 
@@ -255,12 +302,12 @@ export const defaultAnnouncementSettings: AnnouncementSettings = {
   messages_bn: [
     "খামার থেকে সরাসরি আপনার পরিবারের খাবার টেবিলে",
     "সারা বাংলাদেশে ডেলিভারি · ঢাকায় ২৪ ঘণ্টায় পৌঁছে যাবে",
-    "৳১২০০+ অর্ডারে ডেলিভারি ফ্রি",
+    "৳২০০০+ অর্ডারে ডেলিভারি ফ্রি",
   ],
   messages_en: [
     "Straight from the farm to your family table",
     "Nationwide delivery · 24-hour delivery inside Dhaka",
-    "Free delivery on orders over ৳1200",
+    "Free delivery on orders over ৳2000",
   ],
   speed: 38,
   link_url: "",

@@ -10,6 +10,7 @@ import { notify } from "@/lib/notify";
 import { clientIp } from "@/lib/api";
 import type { Permission } from "@/lib/permissions";
 import { ensureSellerFarm, provisionRequestCameras } from "@/lib/seller-farm";
+import { revalidateSiteSettings } from "@/lib/site-settings";
 import type { Seller } from "@/lib/types";
 import { ZodError } from "zod";
 import {
@@ -451,6 +452,12 @@ async function afterWrite(resource: string) {
      seconds later, which is exactly the "I changed the price and the site still
      shows the old one" message the owner would send. */
   invalidateCatalogue();
+
+  if (resource === "delivery") {
+    revalidateSiteSettings("delivery");
+    revalidatePath("/", "layout");
+    return;
+  }
 
   if (resource === "cms-pages") {
     clearCmsCache();
