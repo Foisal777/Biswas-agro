@@ -6,7 +6,14 @@
    appear in it; the SQL check constraint is the real source of truth.
    ========================================================================== */
 
-export type WalletKind = "referral" | "order" | "refund" | "admin" | "bonus";
+export type WalletKind =
+  | "referral"
+  | "referral_reversal"
+  | "referral_repay"
+  | "order"
+  | "refund"
+  | "admin"
+  | "bonus";
 
 export type WalletRow = {
   id: string;
@@ -34,6 +41,10 @@ export function walletKindLabel(kind: WalletKind | string): string {
   switch (kind) {
     case "referral":
       return "রেফারেল বোনাস";
+    case "referral_reversal":
+      return "বাতিল অর্ডারের কমিশন ফেরত";
+    case "referral_repay":
+      return "রেফারেল কমিশন সমন্বয়";
     case "order":
       return "অর্ডারে ব্যবহার";
     case "refund":

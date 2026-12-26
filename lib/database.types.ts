@@ -544,6 +544,42 @@ export type Database = {
       }
       Relationships: []
     }
+      combo_bundles: {
+      Row: {
+        id: string
+        token: string
+        user_id: string | null
+        lines: Json
+        item_count: number
+        expires_at: string
+        used_order_id: string | null
+        used_at: string | null
+        created_at: string
+      }
+      Insert: {
+        id?: string
+        token: string
+        user_id?: string | null
+        lines: Json
+        item_count: number
+        expires_at?: string
+        used_order_id?: string | null
+        used_at?: string | null
+        created_at?: string
+      }
+      Update: {
+        id?: string
+        token?: string
+        user_id?: string | null
+        lines?: Json
+        item_count?: number
+        expires_at?: string
+        used_order_id?: string | null
+        used_at?: string | null
+        created_at?: string
+      }
+      Relationships: []
+    }
       combo_items: {
       Row: {
         id: string
@@ -2138,6 +2174,7 @@ export type Database = {
         wallet_earned: number
         wallet_spent: number
         custom_role: string | null
+        referral_debt: number
       }
       Insert: {
         id: string
@@ -2166,6 +2203,7 @@ export type Database = {
         wallet_earned?: number
         wallet_spent?: number
         custom_role?: string | null
+        referral_debt?: number
       }
       Update: {
         id?: string
@@ -2194,6 +2232,7 @@ export type Database = {
         wallet_earned?: number
         wallet_spent?: number
         custom_role?: string | null
+        referral_debt?: number
       }
       Relationships: []
     }
@@ -3527,6 +3566,10 @@ export type Database = {
       Args: { p_qty: number; p_subtotal: number }
       Returns: number
     }
+      bundle_issue: {
+      Args: { p_user: string; p_lines: Json }
+      Returns: Json
+    }
       bundle_percent: {
       Args: { p_qty: number }
       Returns: number
@@ -3595,6 +3638,10 @@ export type Database = {
       Args: {  }
       Returns: Json
     }
+      on_order_cancelled_referral: {
+      Args: {  }
+      Returns: Json
+    }
       on_order_delivered: {
       Args: {  }
       Returns: Json
@@ -3632,7 +3679,7 @@ export type Database = {
       Returns: Json
     }
       place_order: {
-      Args: { p_user: string; p_customer: Json; p_items: Json; p_payment_method: string; p_coupon: string; p_wallet: number }
+      Args: { p_user: string; p_customer: Json; p_items: Json; p_payment_method: string; p_coupon: string; p_wallet: number; p_bundles: string[] }
       Returns: Json
     }
       premium_device_register: {
@@ -3674,6 +3721,10 @@ export type Database = {
       revalidate_farm_hosts: {
       Args: {  }
       Returns: undefined
+    }
+      reverse_referral: {
+      Args: { p_order: string }
+      Returns: Json
     }
       role_permission_defaults: {
       Args: {  }

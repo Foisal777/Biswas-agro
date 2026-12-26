@@ -11,6 +11,11 @@ import { getPaymentSettings } from "@/lib/site-settings";
 import { toBn, money } from "@/lib/format";
 import { ADMIN_BASE } from "@/lib/paths";
 import { computeOrderMoney } from "@/lib/order-money";
+import {
+  conditionalStatus,
+  describeConcurrentChange,
+  guardAdminStatusPatch,
+} from "@/lib/order-status-guard";
 import type { PaymentRejectEntry } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -90,12 +95,17 @@ export async function PATCH(req: Request) {
     if (loadError) throw loadError;
     if (!before) return fail("অর্ডার পাওয়া যায়নি", 404);
 
+    /* The exact status this handler read. Every write below is conditional on
+       it, so an order cancelled (or moved) in the meantime matches zero rows
+       instead of being overwritten — see lib/order-status-guard.ts. */
+    const seenStatus = conditionalStatus(before) as NonNullable<TablesUpdate<"orders">["status"]>;
+
     if (action === "reset_payment_attempts") {
       if (before.status === "cancelled") {
         return fail("বাতিল হওয়া অর্ডারের পেমেন্ট চেষ্টা রিসেট করা যায় না", 409);
       }
       const nextPaymentStatus = before.payment_status === "failed" ? "pending" : before.payment_status;
-      const { error: resetErr } = await db()
+      const { data: reset, error: resetErr } = await db()
         .from("orders")
         .update({
           payment_reject_count: 0,
@@ -103,8 +113,12 @@ export async function PATCH(req: Request) {
           payment_status: nextPaymentStatus as TablesUpdate<"orders">["payment_status"],
           updated_at: new Date().toISOString(),
         })
-        .eq("id", id);
+        .eq("id", id)
+        .eq("status", seenStatus)
+        .select("id")
+        .maybeSingle();
       if (resetErr) throw resetErr;
+      if (!reset) return fail(describeConcurrentChange(before.status), 409);
 
       await recordAudit({
         actor,
@@ -175,7 +189,7 @@ export async function PATCH(req: Request) {
 
       const shouldCancelOrder = reachedLimit && Boolean(cancel_order);
 
-      const { error: rejErr } = await db()
+      const { data: rejected, error: rejErr } = await db()
         .from("orders")
         .update({
           payment_status: "failed",
@@ -184,8 +198,14 @@ export async function PATCH(req: Request) {
           payment_reject_history: nextHistory as unknown as Json,
           updated_at: new Date().toISOString(),
         })
-        .eq("id", id);
+        .eq("id", id)
+        /* Same conditional write: a rejection must not land on an order that
+           was cancelled a moment ago. */
+        .eq("status", seenStatus)
+        .select("id")
+        .maybeSingle();
       if (rejErr) throw rejErr;
+      if (!rejected) return fail(describeConcurrentChange(before.status), 409);
 
       let finalStatus = before.status;
       let walletRefunded = 0;
@@ -287,10 +307,9 @@ export async function PATCH(req: Request) {
 
     /* order_cancel() has already put the stock, coupon and wallet money back.
        Moving that order forward again would ship goods that were never
-       re-reserved or paid for. */
-    if (before.status === "cancelled" && patch.status && patch.status !== "cancelled") {
-      return fail("বাতিল হওয়া অর্ডার আর বদলানো যায় না — নতুন অর্ডার তৈরি করুন", 409);
-    }
+       re-reserved or paid for (lib/order-status-guard.ts). */
+    const statusGuard = guardAdminStatusPatch({ status: before.status }, patch);
+    if (!statusGuard.ok) return fail(statusGuard.message, 409);
     /* A cancelled order's payment can still be settled — that is how a claimed
        TrxID becomes "money really arrived, so send it back". Nothing else on
        the row may move. */
@@ -391,15 +410,30 @@ export async function PATCH(req: Request) {
       });
     }
 
-    /* ---- everything that is not a cancellation ------------------------- */
+    /* ---- everything that is not a cancellation -------------------------
+       The write carries the status this handler read. If the customer
+       cancelled in between (or another staff member moved it), zero rows match
+       and nothing is overwritten — the alternative is a shipped sale of goods
+       whose stock, wallet credit and coupon were already given back. */
     const { data, error } = await db()
       .from("orders")
       .update({ ...patch, updated_at: new Date().toISOString() })
       .eq("id", id)
+      .eq("status", seenStatus)
       .select("id, order_no, status, payment_status, user_id, refund_status, refund_amount")
       .maybeSingle();
     if (error) throw error;
-    if (!data) return fail("অর্ডার পাওয়া যায়নি", 404);
+    if (!data) {
+      /* Either it is gone, or it changed underneath us. Ask which, so the
+         panel can say "this order was cancelled" rather than "not found". */
+      const { data: now } = await db()
+        .from("orders")
+        .select("status")
+        .eq("id", id)
+        .maybeSingle();
+      if (!now) return fail("অর্ডার পাওয়া যায়নি", 404);
+      return fail(describeConcurrentChange(now.status), 409);
+    }
 
     // The order's progress is the sellers' progress too — their dashboard
     // reads sub_orders.status, which used to stay "received" until delivery.

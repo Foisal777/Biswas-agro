@@ -34,7 +34,8 @@ import {
   type DeliveryConfig,
 } from "@/lib/delivery-settings";
 import { computeOrderMoney } from "@/lib/order-money";
-import { bundleItemCount, bundlePercent, computeBundleDiscount } from "@/lib/bundle";
+import { bundleEligibility } from "@/lib/bundle";
+import { clearComboTokens, useComboTokens } from "@/lib/combo-tokens";
 import { useLocale } from "@/lib/locale";
 import { useStoreInfo } from "@/lib/store-info";
 import { useToast } from "@/lib/toast";
@@ -399,14 +400,17 @@ export function CheckoutFlow({
   const isInsideDhaka = deliveryQuote.scope === "inside_dhaka";
   const freeDelivery = deliveryQuote.isFree;
   const delivery = deliveryQuote.charge;
-  /* The combo-builder's promise, applied here exactly as the server will:
-     the same quantities and the same subtotal go into the same formula
-     (lib/bundle.ts mirrors public.bundle_discount()), so the number on this
-     screen is the number the database will charge — a saved combo reordered
-     from the account page included, since it comes back as ordinary lines. */
-  const bundleQty = bundleItemCount(cart.items);
-  const bundleDiscount = computeBundleDiscount(bundleQty, cart.subtotal);
-  const bundlePct = bundlePercent(bundleQty);
+  /* The combo-builder's promise, applied here exactly as the server will.
+     `bundleEligibility()` is a literal replay of the walk `place_order()` does
+     over the cart's builder tokens (SECTION 63): only items a live, unused,
+     owned token covers are counted, at their server-issued price. So four
+     packets of rice picked up from the shop page earn nothing, and the number
+     on this screen is the number the database will charge. */
+  const comboTokens = useComboTokens();
+  const bundle = bundleEligibility(cart.items, comboTokens);
+  const bundleQty = bundle.itemCount;
+  const bundleDiscount = bundle.discount;
+  const bundlePct = bundle.percent;
   const total = Math.max(
     0,
     Math.round((cart.subtotal + delivery - discount - bundleDiscount) * 100) / 100
@@ -735,6 +739,9 @@ export function CheckoutFlow({
             slug: l.slug,
             name: isBn ? l.nameBn : l.nameEn,
           })),
+          /* Combo-builder receipts. Only tokens the cart actually holds for a
+             covered line are sent — the server re-verifies every one. */
+          bundles: bundle.tokens,
         }),
       });
       const json = await res.json();
@@ -750,6 +757,8 @@ export function CheckoutFlow({
 
       const { order_no } = json.data;
       cart.clear();
+      /* The receipts were spent by this order; nothing left to carry. */
+      clearComboTokens();
 
       // COD needs no payment step; every other method redirects straight to
       // our SSLCommerz / bKash-style payment gateway page.
@@ -1400,11 +1409,11 @@ export function CheckoutFlow({
                       value={`− ${money(bundleDiscount, isBn)}`}
                       accent
                     />
-                  ) : bundleQty >= 2 && bundleQty < 4 ? (
-                    <p className="rounded-lg border border-neu-line bg-neu-sunken px-2.5 py-1.5 text-[11px] text-neu-muted">
+                  ) : bundle.expired.length ? (
+                    <p className="rounded-lg border border-amber-300/40 bg-amber-50 px-2.5 py-1.5 text-[11px] text-amber-800">
                       {t(
-                        `আর ${4 - bundleQty}টি আইটেম যোগ করলে ৫% কম্বো ছাড় পাবেন (সর্বোচ্চ ৳৩০০)`,
-                        `Add ${4 - bundleQty} more item(s) for a 5% combo discount`
+                        "কম্বো ছাড়ের মেয়াদ শেষ — কম্বো বিল্ডার থেকে আবার যোগ করুন",
+                        "The combo discount expired — re-add it from the combo builder"
                       )}
                     </p>
                   ) : null}

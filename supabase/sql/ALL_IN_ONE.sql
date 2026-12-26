@@ -4869,9 +4869,26 @@ declare
   v_amount numeric;
   v_credit_on text;
   v_rows integer := 0;
+  v_debt numeric := 0;
+  v_repay numeric := 0;
+  v_after_repay numeric;
 begin
   select * into v_order from public.orders where id = p_order;
   if not found or v_order.user_id is null then
+    return;
+  end if;
+
+  /* ---------------------------------------------------------------
+     A CANCELLED ORDER EARNS NOTHING.
+     ---------------------------------------------------------------
+     The trigger below fires whenever `payment_status` becomes 'paid', and the
+     admin panel can verify the payment of an order that was cancelled while
+     the money was in flight (the customer sent bKash anyway — see
+     order_mark_refund). Without this line that verification paid the inviter a
+     commission on a sale that never happened, out of the shop's pocket, and the
+     only way back was a manual wallet correction.
+     --------------------------------------------------------------- */
+  if v_order.status = 'cancelled' then
     return;
   end if;
 
@@ -4949,13 +4966,41 @@ begin
          updated_at     = now()
    where id = v_inviter;
 
+  /* ---- outstanding clawback debt ---------------------------------------
+     A cancelled order's commission may have been spent before the cancel
+     (SECTION 63). The part that could not be taken back then is recorded as
+     `profiles.referral_debt`; the next commission settles it before the
+     inviter can spend it again. Never negative, never silently forgotten. */
+  select coalesce(referral_debt, 0) into v_debt
+    from public.profiles where id = v_inviter for update;
+
+  if v_debt > 0 then
+    v_repay := least(v_debt, v_amount);
+
+    update public.profiles
+       set wallet_balance = coalesce(wallet_balance, 0) - v_repay,
+           referral_debt  = greatest(0, coalesce(referral_debt, 0) - v_repay),
+           updated_at     = now()
+     where id = v_inviter
+     returning wallet_balance into v_after_repay;
+
+    insert into public.wallet_transactions
+      (user_id, kind, amount, balance_after, note_bn)
+    values
+      (v_inviter, 'referral_repay', -v_repay, v_after_repay,
+       'বাতিল অর্ডারের রেফারেল কমিশন সমন্বয় (৳' || v_repay::text || ')');
+  end if;
+
   insert into public.notifications (user_id, audience, kind, title_bn, body_bn, link, meta)
   values (
     v_inviter, 'user', 'premium',
     'রেফারেল কমিশন যোগ হয়েছে',
-    '৳' || v_amount::text || ' আপনার ভার্চুয়াল ব্যালেন্সে যোগ হয়েছে (' || v_order.order_no || ')।',
+    '৳' || v_amount::text || ' আপনার ভার্চুয়াল ব্যালেন্সে যোগ হয়েছে (' || v_order.order_no || ')।'
+      || case when v_repay > 0
+              then ' এর মধ্যে ৳' || v_repay::text || ' আগের বাতিল অর্ডারের কমিশন সমন্বয়ে কেটে নেওয়া হয়েছে।'
+              else '' end,
     '/account/wallet',
-    jsonb_build_object('amount', v_amount, 'order_no', v_order.order_no)
+    jsonb_build_object('amount', v_amount, 'order_no', v_order.order_no, 'debt_repaid', v_repay)
   );
 exception
   when others then
@@ -5221,6 +5266,7 @@ $$;
 -- `create or replace` with an extra parameter would create an OVERLOAD, and
 -- PostgREST then answers "could not choose the best candidate function".
 drop function if exists public.place_order(uuid, jsonb, jsonb, text, text);
+drop function if exists public.place_order(uuid, jsonb, jsonb, text, text, numeric);
 
 create or replace function public.place_order(
   p_user uuid,
@@ -5228,7 +5274,11 @@ create or replace function public.place_order(
   p_items jsonb,
   p_payment_method text default 'cod',
   p_coupon text default null,
-  p_wallet numeric default 0
+  p_wallet numeric default 0,
+  /* Server-issued combo-builder tokens. A token is the ONLY proof that a line
+     came from the builder (or from reordering a saved combo); the browser can
+     neither invent one nor widen one. See SECTION 63. */
+  p_bundles text[] default '{}'
 )
 returns jsonb
 language plpgsql
@@ -5277,6 +5327,22 @@ declare
   v_qty_total integer := 0;
   v_bundle numeric := 0;
   v_bundle_pct integer := 0;
+  v_bundle_qty integer := 0;
+  v_bundle_base numeric := 0;
+  /* `combo_bundles` lives in SECTION 63, after this function is compiled, so
+     the row is read through plain variables — %rowtype would resolve now and
+     fail on a fresh database. */
+  v_bundle_lines jsonb;
+  v_bl jsonb;
+  v_token text;
+  v_pid text;
+  v_allow integer;
+  v_have integer;
+  v_take integer;
+  v_unit numeric;
+  v_token_take integer;
+  v_claimed jsonb := '{}'::jsonb;
+  v_used_tokens text[] := '{}';
 begin
   -- the app posts `phone` too; older callers posted only that — accept both
   v_customer := v_customer || jsonb_build_object(
@@ -5448,21 +5514,95 @@ begin
     end if;
   end if;
 
-  /* ---- bundle (combo-builder) discount -------------------------------
-     The combo builder promises a tier: 5% from 4 items, 8% from 7 items,
-     never more than ৳300. That promise is a PRICE, so it is computed here
-     from the cart this function just priced — the browser never sends an
-     amount, and a saved combo reordered later is priced by the same rule.
-     Like a coupon it is store-funded: sellers are still paid on the gross. */
-  v_qty_total := 0;
-  for v_item in select * from jsonb_array_elements(v_lines)
-  loop
-    v_qty_total := v_qty_total + coalesce((v_item ->> 'quantity')::int, 0);
-  end loop;
+  /* ---- bundle (combo-builder) discount — ELIGIBLE LINES ONLY ----------
+     The combo builder promises a tier: 5% from 4 items, 8% from 7 items, never
+     more than ৳300. That promise belongs to the items the builder produced —
+     not to any cart that happens to hold four things. The first version of
+     this counted the whole cart, so four packets of rice picked up in the
+     normal shop flow also got the combo price: a permanent, unearned discount
+     that nobody promised.
 
-  v_bundle_pct := public.bundle_percent(v_qty_total);
+     How eligibility is proven without trusting the browser:
+       • the builder (and the saved-combo reorder) asks the SERVER to price the
+         selection; that call writes a `combo_bundles` row and returns an
+         unguessable token,
+       • the cart carries those tokens to checkout,
+       • here each token is re-read from its own row: unused, unexpired and
+         owned by this customer. Its stored lines say exactly which products
+         and how many are covered.
+     Anything else — a token this customer does not own, one already spent on
+     another order, an expired one, a hand-written string — contributes
+     nothing. The amount is then computed from the SERVER prices of the
+     covered lines, so a client price is irrelevant.
+     Like a coupon the discount is store-funded: sellers are paid on the gross. */
+  v_bundle_qty := 0;
+  v_bundle_base := 0;
+  v_claimed := '{}'::jsonb;
+
+  if p_bundles is not null and coalesce(array_length(p_bundles, 1), 0) > 0 then
+    foreach v_token in array p_bundles
+    loop
+      v_bundle_lines := null;
+      select b.lines into v_bundle_lines
+        from public.combo_bundles b
+       where b.token = v_token
+         and b.used_at is null
+         and b.expires_at > now()
+         and b.user_id is not distinct from p_user
+       limit 1;
+
+      if v_bundle_lines is null then
+        continue;
+      end if;
+
+      v_token_take := 0;
+
+      for v_bl in select * from jsonb_array_elements(v_bundle_lines)
+      loop
+        v_pid   := v_bl ->> 'product_id';
+        v_allow := coalesce((v_bl ->> 'qty')::int, 0);
+        if v_pid is null or v_allow <= 0 then
+          continue;
+        end if;
+
+        /* how much of that product is actually in THIS cart */
+        select coalesce(sum((l ->> 'quantity')::int), 0)
+          into v_have
+          from jsonb_array_elements(v_lines) l
+         where (l ->> 'product_id') = v_pid;
+
+        /* …minus whatever an earlier token already claimed, so two tokens can
+           never discount the same physical item twice */
+        v_take := least(v_allow, greatest(0, v_have - coalesce((v_claimed ->> v_pid)::int, 0)));
+
+        if v_take > 0 then
+          select (l ->> 'price')::numeric
+            into v_unit
+            from jsonb_array_elements(v_lines) l
+           where (l ->> 'product_id') = v_pid
+           limit 1;
+
+          v_bundle_qty  := v_bundle_qty + v_take;
+          v_token_take  := v_token_take + v_take;
+          v_bundle_base := v_bundle_base + v_take * coalesce(v_unit, 0);
+          v_claimed := jsonb_set(
+            v_claimed,
+            array[v_pid],
+            to_jsonb(coalesce((v_claimed ->> v_pid)::int, 0) + v_take),
+            true
+          );
+        end if;
+      end loop;
+
+      if v_token_take > 0 then
+        v_used_tokens := v_used_tokens || v_token;
+      end if;
+    end loop;
+  end if;
+
+  v_bundle_pct := public.bundle_percent(v_bundle_qty);
   v_bundle := least(
-    public.bundle_discount(v_qty_total, v_subtotal),
+    public.bundle_discount(v_bundle_qty, v_bundle_base),
     greatest(0, v_subtotal + v_delivery - v_discount)
   );
 
@@ -5520,6 +5660,15 @@ begin
     v_method.code, v_status, 'received', v_eta
   )
   returning id into v_order_id;
+
+  /* Each token is single-use: the same bundle can never discount two orders. */
+  if coalesce(array_length(v_used_tokens, 1), 0) > 0 then
+    update public.combo_bundles
+       set used_order_id = v_order_id,
+           used_at = now()
+     where token = any (v_used_tokens)
+       and used_at is null;
+  end if;
 
   -- --------------------------------------------------------- sub-orders -----
   for v_group in
@@ -5636,6 +5785,7 @@ begin
     'discount', v_discount,
     'bundle_discount', v_bundle,
     'bundle_percent', v_bundle_pct,
+    'bundle_item_count', v_bundle_qty,
     'wallet_used', v_wallet_use,
     'gross_total', v_subtotal + v_delivery,
     'total', v_total,
@@ -5686,7 +5836,7 @@ $$;
 
 -- The dropped function took its grant with it — restore execution rights for
 -- the same roles the original had.
-grant execute on function public.place_order(uuid, jsonb, jsonb, text, text, numeric)
+grant execute on function public.place_order(uuid, jsonb, jsonb, text, text, numeric, text[])
   to anon, authenticated, service_role;
 grant execute on function public.coupon_allows_user(uuid, uuid)       to anon, authenticated, service_role;
 grant execute on function public.coupon_refusal(uuid, uuid)           to anon, authenticated, service_role;
@@ -6878,7 +7028,7 @@ declare
   v_guard text;
 begin
   v_src := pg_get_functiondef(
-    'public.place_order(uuid, jsonb, jsonb, text, text, numeric)'::regprocedure
+    'public.place_order(uuid, jsonb, jsonb, text, text, numeric, text[])'::regprocedure
   );
 
   if v_src like '%ORDER_FORBIDDEN%' then
@@ -6940,9 +7090,9 @@ end $$;
 
 -- ব্রাউজার আর সরাসরি place_order ডাকতে পারবে না। app সবসময় /api/orders দিয়ে
 -- যায় (lib/orders.ts → db()), অর্থাৎ service_role।
-revoke execute on function public.place_order(uuid, jsonb, jsonb, text, text, numeric)
+revoke execute on function public.place_order(uuid, jsonb, jsonb, text, text, numeric, text[])
   from public, anon, authenticated;
-grant execute on function public.place_order(uuid, jsonb, jsonb, text, text, numeric)
+grant execute on function public.place_order(uuid, jsonb, jsonb, text, text, numeric, text[])
   to service_role;
 
 
@@ -7399,7 +7549,7 @@ create policy "complaint photos read by owner or staff" on storage.objects
 --
 --   -- 1. ক্লায়েন্ট ওয়ালেট ফাংশন ডাকতে পারে না
 --   select has_function_privilege('authenticated','public.wallet_apply(uuid,text,numeric,uuid,text,text,uuid)','execute');  -- false
---   select has_function_privilege('anon','public.place_order(uuid,jsonb,jsonb,text,text,numeric)','execute');               -- false
+--   select has_function_privilege('anon','public.place_order(uuid,jsonb,jsonb,text,text,numeric,text[])','execute');               -- false
 --   select has_function_privilege('authenticated','public.apply_referral(uuid,text)','execute');                            -- false
 --   -- 2. মেয়াদোত্তীর্ণ টোকেন পরিষ্কার হয়
 --   select public.stream_prune_tokens();   -- service role থেকেই, 0 বা তার বেশি
@@ -7413,7 +7563,7 @@ create policy "complaint photos read by owner or staff" on storage.objects
 --   -- তারপর 09_storage_buckets_and_policies.sql আবার চালালে পাবলিক read পলিসি ফিরে আসবে
 --   drop policy if exists "complaint photos read by owner or staff" on storage.objects;
 --   grant execute on function public.wallet_apply(uuid,text,numeric,uuid,text,text,uuid) to authenticated;
---   grant execute on function public.place_order(uuid,jsonb,jsonb,text,text,numeric) to anon, authenticated;
+--   grant execute on function public.place_order(uuid,jsonb,jsonb,text,text,numeric,text[]) to anon, authenticated;
 --   grant execute on function public.apply_referral(uuid,text) to authenticated;
 --   drop index if exists public.wallet_transactions_one_per_order_kind;
 --   -- payment_refs / helper ফাংশন থাকতে দেওয়া নিরাপদ; দরকার হলে:
@@ -7751,6 +7901,13 @@ begin
      --------------------------------------------------------------------- */
   select * into v_row from public.orders where id = p_order;
   v_refund := round(greatest(0, coalesce(v_row.total, 0) - coalesce(v_row.wallet_used, 0)), 2);
+
+  /* বাতিল মানে ওই অর্ডারের রেফারেল কমিশনও আর প্রাপ্য নয়। credit_referral()
+     ইতিমধ্যে ইনভাইটারকে দিয়ে থাকলে সেটা ফেরত নেওয়া হয় — ঠিক একবার
+     (`referral_reversal` সারি), আর ব্যালেন্সে টাকা না থাকলে বাকিটা
+     profiles.referral_debt-এ জমা থাকে (SECTION 63)। ফাংশনটা নিজেই ভিতরে
+     exception ধরে, তাই এটি ব্যর্থ হলেও বাতিল আটকাবে না। */
+  perform public.reverse_referral(p_order);
 
   update public.orders
      set status = 'cancelled',
@@ -11798,7 +11955,7 @@ DECLARE
   v_def text;
 BEGIN
   v_def := pg_get_functiondef(
-    'public.place_order(uuid, jsonb, jsonb, text, text, numeric)'::regprocedure
+    'public.place_order(uuid, jsonb, jsonb, text, text, numeric, text[])'::regprocedure
   );
 
   IF position('round(v_total * v_wallet_pct / 100.0, 2)' IN v_def) > 0 THEN
@@ -11836,7 +11993,7 @@ DECLARE
   v_def text;
 BEGIN
   v_def := pg_get_functiondef(
-    'public.place_order(uuid, jsonb, jsonb, text, text, numeric)'::regprocedure
+    'public.place_order(uuid, jsonb, jsonb, text, text, numeric, text[])'::regprocedure
   );
 
   IF position('round(v_wallet_balance * v_wallet_pct / 100.0, 2), v_total' IN v_def) > 0 THEN
@@ -12584,6 +12741,392 @@ end $$;
 
 
 -- ############################################################################
+-- ## SECTION 63 — 63_bundle_tokens_referral_clawback.sql
+-- ############################################################################
+
+-- ============================================================================
+-- 63_bundle_tokens_referral_clawback.sql
+-- ----------------------------------------------------------------------------
+-- এই ফাইল দুটো আলাদা সমস্যার, দুটোরই শিকড় এক: "কে কী প্রমাণ করতে পারে"।
+--
+--  ১. **কম্বো ছাড় শুধু কম্বো-বিল্ডারের পণ্যে** — আগের সংস্করণ কার্টের মোট
+--     আইটেম-সংখ্যা গুনে ছাড় দিত। ফলে সাধারণ শপিংয়ে ৪টি প্যাকেট কিনলেও ৫%
+--     ছাড় চলে যেত — যা বিল্ডার কখনো প্রতিশ্রুতি দেয়নি, আর স্টোরের জন্য
+--     স্থায়ী লোকসান। এখন ছাড়ের একমাত্র প্রমাণ `combo_bundles` টোকেন, যা
+--     সার্ভারই তৈরি করে (বিল্ডার বা সেভ করা কম্বো রি-অর্ডারের সময়)। টোকেন
+--     একবারই চলে, মেয়াদ আছে, আর কার জন্য তৈরি হয়েছে সেটাও লেখা থাকে —
+--     ব্রাউজার চাইলে টোকেন বানাতে বা চওড়া করতে পারে না।
+--
+--  ২. **বাতিল অর্ডারের রেফারেল কমিশন ফেরত** — credit_referral() এখন বাতিল
+--     অর্ডারে কিছুই দেয় না, আর আগে দেওয়া থাকলে order_cancel() থেকে
+--     `reverse_referral()` ঠিক একবার টাকা ফেরত নেয় (লেজার সারি সহ)।
+--     ইনভাইটার টাকা খরচ করে ফেললে ব্যালেন্স ঋণাত্মক হয় না — যতটুকু আছে
+--     কাটা হয়, বাকিটা `profiles.referral_debt`-এ বাকি হিসেবে থাকে এবং পরের
+--     কমিশন থেকে স্বয়ংক্রিয়ভাবে সমন্বয় হয়।
+--
+-- SAFE TO RE-RUN: সবই if-not-exists / create-or-replace / guarded DO।
+-- ============================================================================
+
+
+-- ============================================================================
+-- 1. কম্বো-বিল্ডার টোকেন (সার্ভার-ইস্যুড, একবার ব্যবহারযোগ্য)
+-- ----------------------------------------------------------------------------
+-- `lines` = [{"product_id": uuid, "qty": int}, …] — ঠিক কোন পণ্য, কতটি।
+-- place_order() এই সারির ভিতরকার পণ্য/পরিমাণই শুধু ছাড়ের যোগ্য ধরে, আর
+-- অর্ডার হতে পারলে টোকেনটা used_at/used_order_id দিয়ে বন্ধ হয়ে যায়।
+-- ============================================================================
+create table if not exists public.combo_bundles (
+  id          uuid primary key default gen_random_uuid(),
+  token       text not null unique,
+  user_id     uuid references public.profiles (id) on delete cascade,
+  lines       jsonb not null,
+  item_count  integer not null,
+  expires_at  timestamptz not null default (now() + interval '3 days'),
+  used_order_id uuid references public.orders (id) on delete set null,
+  used_at     timestamptz,
+  created_at  timestamptz not null default now()
+);
+
+create index if not exists combo_bundles_user
+  on public.combo_bundles (user_id, created_at desc);
+create index if not exists combo_bundles_open
+  on public.combo_bundles (user_id)
+  where used_at is null;
+
+alter table public.combo_bundles enable row level security;
+revoke all on table public.combo_bundles from public, anon, authenticated;
+grant all on table public.combo_bundles to service_role;
+
+comment on table public.combo_bundles is
+  'Server-issued proof that a group of products came from the combo builder (or a saved-combo reorder). place_order() discounts only what a live, unused, owned token covers — the cart cannot claim the tier for ordinary shopping lines.';
+
+-- টোকেন তৈরি — শুধু সার্ভার (service role) ডাকতে পারে
+create or replace function public.bundle_issue(p_user uuid, p_lines jsonb)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, extensions, pg_temp
+as $$
+declare
+  v_map    jsonb := '{}'::jsonb;
+  v_lines  jsonb := '[]'::jsonb;
+  v_line   jsonb;
+  v_key    text;
+  v_val    text;
+  v_pid    uuid;
+  v_qty    integer;
+  v_count  integer := 0;
+  v_token  text;
+  v_expires timestamptz := now() + interval '3 days';
+begin
+  if not public.is_service_request() then
+    raise exception 'BUNDLE_FORBIDDEN' using
+      hint = 'bundle_issue() may only be called by the server (service role).';
+  end if;
+
+  if p_lines is null or jsonb_typeof(p_lines) <> 'array' then
+    raise exception 'BUNDLE_EMPTY';
+  end if;
+
+  for v_line in select * from jsonb_array_elements(p_lines)
+  loop
+    v_pid := nullif(v_line ->> 'product_id', '')::uuid;
+    v_qty := coalesce((v_line ->> 'qty')::int, 0);
+    if v_pid is null or v_qty <= 0 then
+      continue;
+    end if;
+    v_qty := least(v_qty, 50);
+    -- একই পণ্য দুইবার এলে যোগ হয়, নকল সারি হয় না
+    v_map := jsonb_set(
+      v_map,
+      array[v_pid::text],
+      to_jsonb(coalesce((v_map ->> v_pid::text)::int, 0) + v_qty),
+      true
+    );
+  end loop;
+
+  for v_key, v_val in select key, value from jsonb_each_text(v_map)
+  loop
+    v_lines := v_lines || jsonb_build_object('product_id', v_key, 'qty', (v_val)::int);
+    v_count := v_count + (v_val)::int;
+  end loop;
+
+  if v_count < 2 then
+    raise exception 'BUNDLE_TOO_SMALL' using
+      hint = 'A combo needs at least two items.';
+  end if;
+
+  -- পুরোনো, অব্যবহৃত, মেয়াদোত্তীর্ণ টোকেন পরিষ্কার (হাউসকিপিং)
+  delete from public.combo_bundles
+   where used_at is null
+     and expires_at < now()
+     and user_id is not distinct from p_user;
+
+  v_token := encode(extensions.gen_random_bytes(16), 'hex');
+
+  insert into public.combo_bundles (token, user_id, lines, item_count, expires_at)
+  values (v_token, p_user, v_lines, v_count, v_expires);
+
+  return jsonb_build_object(
+    'token', v_token,
+    'item_count', v_count,
+    'expires_at', v_expires
+  );
+end;
+$$;
+
+comment on function public.bundle_issue(uuid, jsonb) is
+  'Issues a single-use combo-builder token for exactly these lines. The only way a cart can become eligible for the 5%/8% tier. Service-role only.';
+
+revoke all on function public.bundle_issue(uuid, jsonb) from public, anon, authenticated;
+grant execute on function public.bundle_issue(uuid, jsonb) to service_role;
+
+
+-- ============================================================================
+-- 2. রেফারেল ক্লব্যাকের জন্য লেজার ও ঋণের ঘর
+-- ----------------------------------------------------------------------------
+--   referral_reversal — বাতিল হওয়া অর্ডারের কমিশন ফেরত (ব্যালেন্স থেকে যতটা
+--                       কাটা গেছে ঠিক ততটুকু; বাকিটা ঋণ হিসেবে নিচে)
+--   referral_repay    — সেই ঋণ পরের কমিশন থেকে সমন্বয়
+-- দুইটাই ঋণাত্মক অঙ্ক, তাই লেজারের যোগফলই গ্রাহকের প্রকৃত রেফারেল আয়।
+-- ============================================================================
+alter table public.profiles
+  add column if not exists referral_debt numeric(12, 2) not null default 0;
+
+comment on column public.profiles.referral_debt is
+  'Referral commission that had to be clawed back after an order was cancelled, but was already spent. Recovered automatically from the next commission; the wallet is never allowed to go negative.';
+
+alter table public.wallet_transactions drop constraint if exists wallet_transactions_kind_check;
+alter table public.wallet_transactions
+  add constraint wallet_transactions_kind_check
+  check (kind in ('referral', 'referral_reversal', 'referral_repay', 'order', 'refund', 'admin', 'bonus'));
+
+-- একটি অর্ডারের কমিশন ঠিক একবারই ফেরত নেওয়া যাবে
+create unique index if not exists wallet_transactions_reversal_once
+  on public.wallet_transactions (order_id)
+  where kind = 'referral_reversal' and order_id is not null;
+
+
+-- ============================================================================
+-- 3. reverse_referral() — ঠিক একবার, লেজার সারি সহ
+-- ----------------------------------------------------------------------------
+-- ইনভাইটার টাকা খরচ করে ফেললে কী হয় (এটাই সবচেয়ে জরুরি প্রশ্ন):
+--   • ব্যালেন্স কখনো ঋণাত্মক হয় না (অ্যাপের নিয়ম)
+--   • যতটুকু আছে কাটা হয়, সেটাই লেজারে ঋণাত্মক সারি হিসেবে লেখা হয়
+--   • বাকি অংশ `profiles.referral_debt`-এ বাকি হিসেবে জমা থাকে
+--   • পরের কমিশন এলে credit_referral() প্রথমে সেই ঋণ শোধ করে
+--   • ইনভাইটার নিজে নোটিফিকেশনে পুরো হিসাব দেখে
+-- ব্যর্থ হলেও exception ভিতরেই ধরা হয় — বাতিল কখনো আটকাবে না।
+-- ============================================================================
+create or replace function public.reverse_referral(p_order uuid)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_order   public.orders%rowtype;
+  v_credit  public.wallet_transactions%rowtype;
+  v_balance numeric := 0;
+  v_taken   numeric := 0;
+  v_debt    numeric := 0;
+  v_new     numeric := 0;
+  v_rows    integer := 0;
+  v_note    text;
+begin
+  select * into v_order from public.orders where id = p_order;
+  if not found then
+    return jsonb_build_object('result', 'not_found');
+  end if;
+
+  select * into v_credit
+    from public.wallet_transactions
+   where order_id = p_order and kind = 'referral'
+   order by created_at asc
+   limit 1;
+
+  if not found then
+    return jsonb_build_object('result', 'none');
+  end if;
+
+  -- আগেই ফেরত নেওয়া হয়েছে? (ডাবল বাতিল, রিট্রি, দুই অ্যাডমিন)
+  if exists (
+    select 1 from public.wallet_transactions
+     where order_id = p_order and kind = 'referral_reversal'
+  ) then
+    return jsonb_build_object('result', 'already');
+  end if;
+
+  select wallet_balance into v_balance
+    from public.profiles where id = v_credit.user_id
+   for update;
+
+  if not found then
+    return jsonb_build_object('result', 'no_profile');
+  end if;
+
+  v_balance := coalesce(v_balance, 0);
+  v_taken   := least(v_balance, v_credit.amount);
+  v_debt    := round(v_credit.amount - v_taken, 2);
+  v_new     := v_balance - v_taken;
+
+  v_note := 'বাতিল অর্ডারের রেফারেল কমিশন ফেরত (' || coalesce(v_order.order_no, '') || ')';
+  if v_debt > 0 then
+    v_note := v_note || ' — ব্যালেন্সে ৳' || v_debt::text || ' ছিল না; পরের কমিশন থেকে কাটা হবে';
+  end if;
+
+  insert into public.wallet_transactions
+    (user_id, kind, amount, balance_after, order_id, order_no, note_bn)
+  values
+    (v_credit.user_id, 'referral_reversal', -v_taken, v_new, p_order, v_order.order_no, v_note)
+  on conflict do nothing;
+
+  get diagnostics v_rows = row_count;
+  if v_rows = 0 then
+    return jsonb_build_object('result', 'already');
+  end if;
+
+  update public.profiles
+     set wallet_balance = v_new,
+         wallet_earned  = greatest(0, coalesce(wallet_earned, 0) - v_credit.amount),
+         referral_debt  = coalesce(referral_debt, 0) + v_debt,
+         updated_at     = now()
+   where id = v_credit.user_id;
+
+  insert into public.notifications (user_id, audience, kind, title_bn, body_bn, link, meta)
+  values (
+    v_credit.user_id, 'user', 'order',
+    'রেফারেল কমিশন সমন্বয় হয়েছে',
+    'অর্ডার ' || coalesce(v_order.order_no, '') || ' বাতিল হয়েছে, তাই এই অর্ডারের কমিশন ৳'
+      || v_credit.amount::text || ' বাতিল হয়েছে।'
+      || case when v_taken > 0 then ' ব্যালেন্স থেকে ৳' || v_taken::text || ' কাটা হয়েছে।' else '' end
+      || case when v_debt > 0
+              then ' বাকি ৳' || v_debt::text || ' পরের রেফারেল কমিশন থেকে কেটে নেওয়া হবে (ব্যালেন্স ঋণাত্মক হবে না)।'
+              else '' end,
+    '/account/wallet',
+    jsonb_build_object(
+      'order_no', v_order.order_no,
+      'reversed', v_credit.amount,
+      'taken', v_taken,
+      'debt', v_debt
+    )
+  );
+
+  return jsonb_build_object(
+    'result', 'reversed',
+    'inviter', v_credit.user_id,
+    'amount', v_credit.amount,
+    'taken', v_taken,
+    'debt', v_debt,
+    'balance', v_new
+  );
+exception
+  when others then
+    raise warning 'reverse_referral failed for %: %', p_order, sqlerrm;
+    return jsonb_build_object('result', 'error');
+end;
+$$;
+
+comment on function public.reverse_referral(uuid) is
+  'Claws back the referral commission of a cancelled order exactly once (unique index), with a ledger row. Never lets the wallet go negative: whatever cannot be taken is stored on profiles.referral_debt and recovered from the next commission. Service-role only, called from order_cancel().';
+
+revoke all on function public.reverse_referral(uuid) from public, anon, authenticated;
+grant execute on function public.reverse_referral(uuid) to service_role;
+
+
+-- ============================================================================
+-- 3b. যে কোনো পথে বাতিল হলেই ক্লব্যাক
+-- ----------------------------------------------------------------------------
+-- order_cancel() নিজেই reverse_referral() ডাকে, কিন্তু অর্ডার বাতিল হওয়ার আরও
+-- পথ থাকতে পারে (অ্যাডমিন প্যানেলের সরাসরি স্টেটাস আপডেট, ভবিষ্যতের কোনো
+-- ফাংশন)। তাই স্টেটাস 'cancelled' হওয়ার মুহূর্তেই ট্রিগারটা চলে — আর
+-- reverse_referral() নিজেই "ঠিক একবার" নিশ্চিত করে, তাই দুবার ডাকলে ক্ষতি নেই।
+-- ============================================================================
+create or replace function public.on_order_cancelled_referral()
+returns trigger
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+begin
+  begin
+    perform public.reverse_referral(new.id);
+  exception
+    when others then
+      raise warning 'referral clawback on cancel failed for %: %', new.id, sqlerrm;
+  end;
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_order_cancelled_referral on public.orders;
+create trigger trg_order_cancelled_referral
+  after update of status on public.orders
+  for each row
+  when (new.status = 'cancelled' and old.status is distinct from 'cancelled')
+  execute function public.on_order_cancelled_referral();
+
+revoke all on function public.on_order_cancelled_referral() from public, anon, authenticated;
+
+
+-- ============================================================================
+-- 4. মালিকানা ও search_path
+-- ============================================================================
+do $$
+declare
+  v_fn text;
+begin
+  foreach v_fn in array array[
+    'public.bundle_issue(uuid,jsonb)',
+    'public.reverse_referral(uuid)'
+  ]
+  loop
+    if not exists (
+      select 1 from pg_proc p join pg_roles r on r.oid = p.proowner
+       where p.oid = v_fn::regprocedure and r.rolsuper
+    ) then
+      execute format('alter function %s owner to postgres', v_fn);
+    end if;
+
+    if not exists (
+      select 1 from pg_proc
+       where oid = v_fn::regprocedure
+         and exists (
+           select 1 from unnest(coalesce(proconfig, '{}')) c
+            where c like 'search_path=%'
+         )
+    ) then
+      raise exception 'BUNDLE_FN_NO_SEARCH_PATH:%', v_fn;
+    end if;
+  end loop;
+end $$;
+
+
+-- ============================================================================
+-- 5. READ-ONLY — পুরোনো ডেটা দেখে নেওয়ার জন্য (কিছুই বদলায় না)
+-- ----------------------------------------------------------------------------
+-- কোন বাতিল অর্ডারে কমিশন দেওয়া হয়েছিল অথচ ফেরত নেওয়া হয়নি:
+--
+--   select o.order_no, o.status, o.payment_status, w.created_at,
+--          w.user_id as inviter, w.amount as commission,
+--          exists (select 1 from public.wallet_transactions r
+--                   where r.order_id = o.id and r.kind = 'referral_reversal') as reversed
+--     from public.orders o
+--     join public.wallet_transactions w
+--       on w.order_id = o.id and w.kind = 'referral'
+--    where o.status = 'cancelled'
+--    order by w.created_at desc;
+--
+-- কার কাছে কমিশন ফেরতের বাকি আছে (referral_debt):
+--
+--   select p.id, p.full_name, p.phone, p.referral_debt, p.wallet_balance
+--     from public.profiles p
+--    where coalesce(p.referral_debt, 0) > 0
+--    order by p.referral_debt desc;
+-- ============================================================================
+
+
+-- ############################################################################
 -- ## SECTION 13 — 13_verify_setup.sql  ·  read-only যাচাই — শেষ ফলাফল
 -- ############################################################################
 
@@ -12640,7 +13183,9 @@ expected_functions(name, schema) as (
     ('set_complaint_ticket', 'public'),('sync_product_images', 'public'),
     ('order_cancel', 'public'),('order_cancel_customer', 'public'),
     ('order_mark_refund', 'public'),('order_delete', 'public'),
-    ('bundle_discount', 'public'),('bundle_percent', 'public')
+    ('bundle_discount', 'public'),('bundle_percent', 'public'),
+    ('bundle_issue', 'public'),('reverse_referral', 'public'),
+    ('on_order_cancelled_referral', 'public')
 ),
 expected_views(name) as (
   values
@@ -12798,10 +13343,10 @@ select 'SECURITY', 'wallet_apply closed to clients',
   'security hardening §1'
 
 union all select 'SECURITY', 'place_order closed to clients',
-  case when to_regprocedure('public.place_order(uuid,jsonb,jsonb,text,text,numeric)') is null
+  case when to_regprocedure('public.place_order(uuid,jsonb,jsonb,text,text,numeric,text[])') is null
          then 'FAIL'
        when has_function_privilege('anon',
-              'public.place_order(uuid,jsonb,jsonb,text,text,numeric)','execute')
+              'public.place_order(uuid,jsonb,jsonb,text,text,numeric,text[])','execute')
          then 'FAIL' else 'PASS' end,
   'security hardening §3'
 

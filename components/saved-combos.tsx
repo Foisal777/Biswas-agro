@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { Loader2, RefreshCw, ShoppingBag, Trash2 } from "lucide-react";
 import { useToast } from "@/lib/toast";
 import { useCart } from "@/lib/cart";
+import { addComboToken } from "@/lib/combo-tokens";
 import { money, toBn } from "@/lib/format";
 
 type SavedCombo = {
@@ -40,36 +41,84 @@ export function SavedCombos({ initial }: { initial: SavedCombo[] }) {
   const [rows, setRows] = useState(initial);
   const [busy, setBusy] = useState<string | null>(null);
 
-  const reorder = (combo: SavedCombo) => {
-    const available = combo.items.filter((i) => !i.unavailable);
-    if (!available.length) {
+  /**
+   * Reorder a saved combo.
+   * ------------------------------------------------------------------------
+   * The saved row keeps the prices of the day it was built, so it is re-priced
+   * from the database here — and, because a saved combo IS a combo-builder
+   * selection, the same call hands back a builder token. Without that token
+   * the reorder would arrive in the cart as four ordinary lines and get no
+   * tier at all, which is the bug this fixes.
+   */
+  const reorder = async (combo: SavedCombo) => {
+    if (combo.items.every((i) => i.unavailable)) {
       errorToast("এই কম্বোর পণ্যগুলো আর পাওয়া যাচ্ছে না");
       return;
     }
-    for (const item of available) {
-      cart.add(
-        {
-          id: item.productId,
-          kind: "product",
-          slug: item.slug || item.productId,
-          nameBn: item.name_bn,
-          nameEn: item.name_bn,
-          price: item.price,
-          unit: item.unit,
-          image: item.image ?? null,
-          stock: 99,
-        },
-        item.qty
+    setBusy(combo.id);
+    try {
+      const res = await fetch("/api/combos/custom", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ combo_id: combo.id, repeat_interval: "none", save: false }),
+      });
+      const json = await res.json();
+
+      if (!res.ok || !json?.ok) {
+        errorToast("কার্টে যোগ হয়নি", json?.message);
+        return;
+      }
+
+      const data = json.data as {
+        items: { productId: string; qty: number; price: number; slug: string; name_bn: string; unit: string; image: string | null }[];
+        token: string | null;
+        expires_at: string | null;
+        item_count: number;
+        bundle_discount: number;
+      };
+
+      for (const item of data.items) {
+        cart.add(
+          {
+            id: item.productId,
+            kind: "product",
+            slug: item.slug,
+            nameBn: item.name_bn,
+            nameEn: item.name_bn,
+            /* today's price, straight from the server */
+            price: item.price,
+            unit: item.unit,
+            image: item.image,
+            stock: 99,
+          },
+          item.qty
+        );
+      }
+
+      if (data.token) {
+        addComboToken({
+          token: data.token,
+          lines: data.items.map((i) => ({ product_id: i.productId, qty: i.qty })),
+          itemCount: data.item_count,
+          expiresAt: data.expires_at ?? null,
+        });
+      }
+
+      const skipped = combo.items.filter((i) => i.unavailable).length;
+      success(
+        "কার্টে যোগ হয়েছে",
+        skipped > 0
+          ? `${data.items.length}টি পণ্য (${skipped}টি অনুপলব্ধ পণ্য বাদ দেওয়া হয়েছে)`
+          : data.bundle_discount > 0
+            ? `${data.item_count}টি পণ্য · কম্বো ছাড় ${money(data.bundle_discount, true)}`
+            : `${data.item_count}টি পণ্য`
       );
+      router.push("/cart");
+    } catch {
+      errorToast("নেটওয়ার্ক সমস্যা");
+    } finally {
+      setBusy(null);
     }
-    const skipped = combo.items.length - available.length;
-    success(
-      "কার্টে যোগ হয়েছে",
-      skipped > 0
-        ? `${available.length}টি পণ্য (${skipped}টি অনুপলব্ধ পণ্য বাদ দেওয়া হয়েছে)`
-        : `${available.length}টি পণ্য`
-    );
-    router.push("/cart");
   };
 
   const remove = async (combo: SavedCombo) => {
@@ -129,7 +178,7 @@ export function SavedCombos({ initial }: { initial: SavedCombo[] }) {
               <button
                 type="button"
                 onClick={() => reorder(combo)}
-                disabled={combo.items.every((i) => i.unavailable)}
+                disabled={busy === combo.id || combo.items.every((i) => i.unavailable)}
                 className="btn-primary btn-sm disabled:opacity-50"
                 title="আবার অর্ডার করুন"
               >

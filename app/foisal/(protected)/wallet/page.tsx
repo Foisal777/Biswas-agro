@@ -14,7 +14,10 @@ export const dynamic = "force-dynamic";
 
    Each row then carries what the admin actually needs:
      • invited_count      — how many accounts this person referred
-     • referral_earned    — commission credited to them (wallet ledger, kind 'referral')
+     • referral_earned    — commission they actually kept (referral ledger rows
+                            net of the clawbacks a cancelled order caused)
+     • referral_debt      — clawback that could not be taken because it had
+                            already been spent; recovered from the next one
      • last_referred_at   — is the link still working?
      • invited[]          — who they were, for the expandable detail
 
@@ -32,7 +35,7 @@ type LinkRow = {
 };
 
 const ACCOUNT_COLS =
-  "id, full_name, phone, email, wallet_balance, wallet_earned, wallet_spent, referral_code";
+  "id, full_name, phone, email, wallet_balance, wallet_earned, wallet_spent, referral_code, referral_debt";
 
 export default async function AdminWalletPage() {
   let rows: ReferrerRow[] = [];
@@ -86,7 +89,10 @@ export default async function AdminWalletPage() {
           db()
             .from("wallet_transactions")
             .select("user_id, amount")
-            .eq("kind", "referral")
+            /* The two clawback kinds are the same commission moving back, so
+               the panel shows what the inviter actually kept — not a total
+               that includes a commission a cancelled order took away. */
+            .in("kind", ["referral", "referral_reversal", "referral_repay"])
             .in("user_id", ids)
             .limit(5000),
         ]);

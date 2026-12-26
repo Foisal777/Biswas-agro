@@ -10,18 +10,32 @@
 
    So the headline is derived from the ledger itself, per kind:
 
-     referral → রেফারেল কমিশন      (an earning)
-     refund   → রিফান্ড             (money that came back, not income)
-     bonus    → বোনাস               (a gift from the shop)
-     admin    → অ্যাডমিন সমন্বয়    (a correction, either direction)
-     order    → অর্ডারে ব্যবহার     (a debit)
+     referral           → রেফারেল কমিশন     (an earning)
+     referral_reversal  → কমিশন ফেরত        (a cancelled order's commission)
+     referral_repay     → কমিশন সমন্বয়     (that debt settled from a later one)
+     refund             → রিফান্ড            (money that came back, not income)
+     bonus              → বোনাস              (a gift from the shop)
+     admin              → অ্যাডমিন সমন্বয়   (a correction, either direction)
+     order              → অর্ডারে ব্যবহার    (a debit)
+
+   The two clawback kinds are folded into the referral bucket, because they are
+   the same money moving back: +১০০ commission, −৪০ clawed back, later −৬০
+   settled leaves exactly the ০ that was actually earned. Counting them as
+   separate "other" credits would show a customer revenue they never kept.
 
    Pure and dependency-free on purpose: the same function runs on the server
    (rendering the page) and in `scripts/test-pricing-invoices.mjs`, which is how
    the arithmetic is actually tested instead of eyeballed.
    ========================================================================== */
 
-export type WalletLedgerKind = "referral" | "order" | "refund" | "admin" | "bonus";
+export type WalletLedgerKind =
+  | "referral"
+  | "referral_reversal"
+  | "referral_repay"
+  | "order"
+  | "refund"
+  | "admin"
+  | "bonus";
 
 export type WalletLedgerLike = { kind: string; amount: number | string };
 
@@ -85,7 +99,13 @@ export function summariseWallet(rows: WalletLedgerLike[] | null | undefined): Wa
   }
 
   const of = (kind: string) => byKind[kind] ?? { credit: 0, debit: 0 };
-  const referral = of("referral");
+  const credit_ = of("referral");
+  const reversal = of("referral_reversal");
+  const repay = of("referral_repay");
+  const referral = {
+    credit: credit_.credit,
+    debit: credit_.debit + reversal.debit + repay.debit,
+  };
   const refund = of("refund");
   const bonus = of("bonus");
   const admin = of("admin");
