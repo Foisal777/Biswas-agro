@@ -230,7 +230,7 @@ export function WalletManager({
               <th className="px-3 py-2">কতজন রেফার করেছেন</th>
               <th className="px-3 py-2">রেফারেল আয়</th>
               <th className="px-3 py-2">ব্যালেন্স</th>
-              <th className="px-3 py-2">আয় / খরচ</th>
+              <th className="px-3 py-2">জমা / খরচ</th>
               <th className="px-3 py-2" />
             </tr>
           </thead>
@@ -274,6 +274,7 @@ export function WalletManager({
                     <td className="whitespace-nowrap px-3 py-2 text-[11px] text-sand-100/70">
                       ↑{money(Number(r.wallet_earned ?? 0), true)} · ↓
                       {money(Number(r.wallet_spent ?? 0), true)}
+                      <span className="ml-1 text-[9.5px] text-sand-100/40">(সব জমা)</span>
                     </td>
                     <td className="whitespace-nowrap px-3 py-2 text-right">
                       <button
