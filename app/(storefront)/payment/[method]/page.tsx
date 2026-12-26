@@ -83,7 +83,9 @@ export default async function PaymentPage({
         ? Number(sub.amount)
         : null;
   const paidByWallet = orderMoney ? orderMoney.walletUsed : 0;
-  const discountAmount = orderMoney ? orderMoney.couponDiscount : 0;
+  /* Coupon + combo-builder tier: both are reductions on the bill, and the
+     payment page must show the same number the order will charge. */
+  const discountAmount = orderMoney ? orderMoney.couponDiscount + orderMoney.bundleDiscount : 0;
   const couponCode = orderMoney ? orderMoney.couponCode : null;
   const due = orderMoney
     ? orderMoney.netPayable
@@ -181,7 +183,11 @@ export default async function PaymentPage({
                   ) : null}
                   {discountAmount > 0 ? (
                     <div className="flex items-center justify-between text-[12px] text-emerald-700">
-                      <span>কুপন ছাড়{couponCode ? ` (${couponCode})` : ""}</span>
+                      <span>
+                        ছাড়
+                        {couponCode ? ` (${couponCode})` : ""}
+                        {orderMoney?.hasBundle ? " · কম্বো টায়ার" : ""}
+                      </span>
                       <span className="font-semibold">−{money(discountAmount, true)}</span>
                     </div>
                   ) : null}

@@ -4,11 +4,12 @@ import type { Json, TablesUpdate } from "@/lib/database.types";
 import { canDeleteRecords, clientIp, fail, handleError, ok, requirePermission } from "@/lib/api";
 import { can } from "@/lib/permissions";
 import { getRoleOverrides } from "@/lib/role-access";
-import { notify } from "@/lib/notify";
+import { notify, notifyAdmins } from "@/lib/notify";
 import { recordAudit, diffOf } from "@/lib/audit";
 import { announceCancellation, cancelOrder, deleteOrder, OrderActionError } from "@/lib/orders";
 import { getPaymentSettings } from "@/lib/site-settings";
 import { toBn, money } from "@/lib/format";
+import { ADMIN_BASE } from "@/lib/paths";
 import { computeOrderMoney } from "@/lib/order-money";
 import type { PaymentRejectEntry } from "@/lib/types";
 
@@ -48,7 +49,13 @@ type OrderRow = {
   total: number | string;
   /** Taka taken from the referral wallet at checkout (migration 25). */
   wallet_used?: number | string | null;
+  bundle_discount?: number | string | null;
   cancel_reason?: string | null;
+  refund_status?: string | null;
+  refund_amount?: number | string | null;
+  refund_method?: string | null;
+  refund_trx_id?: string | null;
+  refunded_at?: string | null;
 };
 
 export async function PATCH(req: Request) {
@@ -77,7 +84,7 @@ export async function PATCH(req: Request) {
 
     const { data: before, error: loadError } = await db()
       .from("orders")
-      .select("id, order_no, status, payment_method, payment_status, payment_ref, payment_reject_count, payment_reject_reason, payment_reject_history, user_id, coupon_code, subtotal, delivery_charge, discount, total, wallet_used, cancel_reason")
+      .select("id, order_no, status, payment_method, payment_status, payment_ref, payment_reject_count, payment_reject_reason, payment_reject_history, user_id, coupon_code, subtotal, delivery_charge, discount, bundle_discount, total, wallet_used, cancel_reason, refund_status, refund_amount, refund_method, refund_trx_id, refunded_at")
       .eq("id", id)
       .maybeSingle<OrderRow>();
     if (loadError) throw loadError;
@@ -256,14 +263,43 @@ export async function PATCH(req: Request) {
         patch.payment_reject_reason = null;
       }
     }
+
+    /* Verifying the payment of an ALREADY CANCELLED order is allowed, and it is
+       the step the panel prompts for ("verify payment, then refund if
+       received"): the customer says they sent money for an order that was
+       cancelled, so the money must be checked and, if it really arrived, sent
+       back by hand. Verifying it therefore opens the refund request — it never
+       marks anything refunded, because no gateway reversal exists here. */
+    const verifyingCancelled =
+      before.status === "cancelled" && payment_status === "paid" && before.refund_status !== "done";
+    if (verifyingCancelled && before.refund_status !== "pending") {
+      const paidOutsideWallet = Math.max(
+        0,
+        Math.round((Number(before.total ?? 0) - Number(before.wallet_used ?? 0)) * 100) / 100
+      );
+      if (paidOutsideWallet > 0) {
+        patch.refund_status = "pending";
+        patch.refund_amount = paidOutsideWallet;
+      }
+    }
     if (status === "cancelled" && cancel_reason?.trim()) patch.cancel_reason = cancel_reason.trim();
     if (!Object.keys(patch).length) return fail("আপডেট করার কিছু নেই", 422);
 
     /* order_cancel() has already put the stock, coupon and wallet money back.
        Moving that order forward again would ship goods that were never
        re-reserved or paid for. */
-    if (before.status === "cancelled" && patch.status !== "cancelled") {
+    if (before.status === "cancelled" && patch.status && patch.status !== "cancelled") {
       return fail("বাতিল হওয়া অর্ডার আর বদলানো যায় না — নতুন অর্ডার তৈরি করুন", 409);
+    }
+    /* A cancelled order's payment can still be settled — that is how a claimed
+       TrxID becomes "money really arrived, so send it back". Nothing else on
+       the row may move. */
+    if (before.status === "cancelled") {
+      const allowed = new Set(["payment_status", "payment_reject_reason", "refund_status", "refund_amount", "status"]);
+      const stray = Object.keys(patch).filter((k) => !allowed.has(k));
+      if (stray.length) {
+        return fail("বাতিল হওয়া অর্ডারে শুধু পেমেন্ট/রিফান্ডের তথ্য বদলানো যায়", 409);
+      }
     }
 
     /* ---------------------------------------------------------------------
@@ -285,12 +321,38 @@ export async function PATCH(req: Request) {
       const finalStatus = "cancelled";
       const after = await db()
         .from("orders")
-        .select("id, order_no, status, payment_status, user_id, cancel_reason")
+        .select("id, order_no, status, payment_status, user_id, cancel_reason, refund_status, refund_amount")
         .eq("id", id)
         .maybeSingle();
 
       if (outcome.result === "cancelled") {
         await announceCancellation(before, patch.cancel_reason ?? "");
+
+        /* Money was taken outside the wallet and has to go back by hand.
+           Nothing is reversed automatically — this is the nudge. */
+        if (outcome.refundStatus === "pending") {
+          await notify({
+            userId: before.user_id,
+            audience: "user",
+            kind: "order",
+            title: `রিফান্ড প্রক্রিয়াধীন — ${before.order_no}`,
+            body: `আপনার ${money(outcome.refundAmount, true)} রিফান্ড আমাদের টিম হাতে (bKash/Nagad/ব্যাংক) পাঠিয়ে দেবে · ওয়ালেটের ${money(
+              outcome.walletRefunded,
+              true
+            )} এখনই ফেরত দেওয়া হয়েছে।`,
+            link: "/account/orders",
+            meta: { order_no: before.order_no, refund_status: "pending" },
+            push: true,
+          }).catch(() => undefined);
+
+          await notifyAdmins({
+            kind: "order",
+            title: `রিফান্ড বাকি — ${before.order_no}`,
+            body: `অর্ডার বাতিল হয়েছে, কিন্তু ${money(outcome.refundAmount, true)} গ্রাহককে হাতে ফেরত দিতে হবে — TrxID দিয়ে "রিফান্ড সম্পন্ন" করুন।`,
+            link: `${ADMIN_BASE}/orders`,
+            meta: { order_no: before.order_no, refund_status: "pending", refund_amount: outcome.refundAmount },
+          }).catch(() => undefined);
+        }
       }
 
       await recordAudit({
@@ -302,7 +364,11 @@ export async function PATCH(req: Request) {
           status: { from: before.status, to: finalStatus },
           ...(patch.cancel_reason ? { cancel_reason: { from: before.cancel_reason ?? null, to: patch.cancel_reason } } : {}),
           ...(outcome.result === "cancelled"
-            ? { wallet_refunded: { from: 0, to: outcome.walletRefunded } }
+            ? {
+                wallet_refunded: { from: 0, to: outcome.walletRefunded },
+                refund_status: { from: before.refund_status ?? null, to: outcome.refundStatus },
+                refund_amount: { from: before.refund_amount ?? null, to: outcome.refundAmount },
+              }
             : {}),
         },
         ip: clientIp(req),
@@ -316,6 +382,12 @@ export async function PATCH(req: Request) {
         cancel_reason: after.data?.cancel_reason ?? patch.cancel_reason ?? null,
         already: outcome.result === "already",
         wallet_refunded: outcome.result === "cancelled" ? outcome.walletRefunded : 0,
+        refund_status:
+          after.data?.refund_status ??
+          (outcome.result === "cancelled" ? outcome.refundStatus : null),
+        refund_amount:
+          after.data?.refund_amount ??
+          (outcome.result === "cancelled" ? outcome.refundAmount : 0),
       });
     }
 
@@ -324,7 +396,7 @@ export async function PATCH(req: Request) {
       .from("orders")
       .update({ ...patch, updated_at: new Date().toISOString() })
       .eq("id", id)
-      .select("id, order_no, status, payment_status, user_id")
+      .select("id, order_no, status, payment_status, user_id, refund_status, refund_amount")
       .maybeSingle();
     if (error) throw error;
     if (!data) return fail("অর্ডার পাওয়া যায়নি", 404);
@@ -381,7 +453,16 @@ export async function PATCH(req: Request) {
       }).catch(() => undefined);
     }
 
-    return ok({ id: data.id, status: data.status, payment_status: data.payment_status, cancel_reason: patch.cancel_reason ?? null });
+    return ok({
+      id: data.id,
+      status: data.status,
+      payment_status: data.payment_status,
+      cancel_reason: patch.cancel_reason ?? null,
+      /* Verifying the payment of a cancelled order opens a manual refund — say
+         so, so the panel can show the next step instead of an empty success. */
+      refund_status: data.refund_status ?? null,
+      refund_amount: data.refund_amount ?? null,
+    });
   } catch (error) {
     if (error instanceof OrderActionError) return fail(error.message, error.status);
     const code = (error as { status?: number }).status;

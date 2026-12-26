@@ -79,10 +79,25 @@ type SubmitBody = {
 };
 
 /**
- * Monthly food packages (`subscriptions`) — same customer flow as orders
- * (pay → report TrxID → admin verifies), but the TrxID is stored directly on
- * the pending row instead of through the payment_submit RPC, which only
- * knows orders, pre-orders and premium subscriptions.
+ * Monthly food packages (`subscriptions`) — pay → report TrxID → admin verifies.
+ *
+ * WHAT WAS WRONG
+ *   This path wrote `payment_ref` with a plain UPDATE and never touched
+ *   `payment_refs`. Every other payment in the app goes through
+ *   `payment_submit()`, which claims the TrxID first — so the monthly packages
+ *   were the one hole where the same bKash TrxID could be reported twice: once
+ *   on an order and once on a package (or on two packages), and both could be
+ *   approved by hand because nothing compared them.
+ *
+ * NOW
+ *   The same locked, claimed path is used with `p_kind = 'package'`:
+ *   the row is locked FOR UPDATE, the TrxID is claimed in payment_refs (globally
+ *   unique), the reference is written — all in one transaction, so a crash
+ *   between claim and write cannot burn a TrxID. A repeated TrxID comes back as
+ *   `duplicate` from the database, not from a browser check.
+ *
+ *   The sender number is stored next to the reference ("TRX | sender"), the
+ *   same convention the rest of the panel reads with splitRef().
  */
 async function submitMonthlySubscription(
   body: SubmitBody,
@@ -111,6 +126,8 @@ async function submitMonthlySubscription(
   }
 
   const trx = body.trx_id.trim();
+  if (!trx) return fail("TrxID দিন", 422);
+
   if (data.payment_method) {
     const { data: method, error: methodError } = await db()
       .from("payment_methods")
@@ -130,23 +147,53 @@ async function submitMonthlySubscription(
     }
   }
 
-  const { data: updated, error: updateError } = await db()
-    .from("subscriptions")
-    .update({
-      payment_ref: trx.toUpperCase(),
-      payment_sender: body.sender_number ?? null,
-      payment_submitted_at: new Date().toISOString(),
-    })
-    .eq("id", data.id)
-    .select("sub_no, payment_ref")
-    .single();
-  if (updateError) throw updateError;
+  const ref = body.sender_number ? `${trx} | ${body.sender_number}` : trx;
+
+  const { data: claim, error: claimError } = await db().rpc("payment_submit" as never, {
+    p_kind: "package",
+    p_target: data.id,
+    p_ref: ref,
+    p_user: data.user_id,
+  } as never);
+
+  if (claimError) {
+    if (/PAYMENT_STALE/.test(claimError.message ?? "")) {
+      return fail("এই পেমেন্ট ইতিমধ্যে পরিশোধিত হয়েছে — নতুন করে জমা দেওয়ার দরকার নেই", 409);
+    }
+    if (/PAYMENT_REF_EMPTY/.test(claimError.message ?? "")) {
+      return fail("TrxID দিন", 422);
+    }
+    throw claimError;
+  }
+
+  const result = claim as { result?: string; ref?: string } | null;
+
+  if (result?.result === "duplicate") {
+    return fail(
+      "এই TrxID আগেই অন্য একটি অর্ডার/পেমেন্টে জমা দেওয়া হয়েছে — সঠিক TrxID দিন অথবা হেল্পলাইনে যোগাযোগ করুন",
+      409
+    );
+  }
+  if (result?.result === "paid") {
+    return fail("এই পেমেন্ট ইতিমধ্যে পরিশোধিত", 409);
+  }
+  if (result?.result === "cancelled") {
+    return fail("এই সাবস্ক্রিপশনটি বাতিল — নতুন করে আবেদন করুন", 409);
+  }
+  if (result?.result === "not_found") {
+    return fail("এই সাব নম্বরে কোনো সাবস্ক্রিপশন পাওয়া যায়নি", 404);
+  }
+  if (result?.result !== "claimed" && result?.result !== "already") {
+    return fail("পেমেন্ট তথ্য জমা দেওয়া যায়নি — আবার চেষ্টা করুন", 409);
+  }
+
+  const storedRef = result.ref ?? ref;
 
   await Promise.allSettled([
     notifyAdmins({
       kind: "payment",
-      title: `নতুন TrxID জমা — ${updated.sub_no}`,
-      body: `${data.package_name} · মাধ্যম: ${data.payment_method ?? "online"} · TrxID: ${updated.payment_ref}${
+      title: `নতুন TrxID জমা — ${data.sub_no}`,
+      body: `${data.package_name} · মাধ্যম: ${data.payment_method ?? "online"} · TrxID: ${storedRef}${
         body.sender_number ? ` · পাঠানো নম্বর: ${body.sender_number}` : ""
       }`,
       link: adminHref("subscriptions"),
@@ -156,8 +203,8 @@ async function submitMonthlySubscription(
           notify({
             userId: data.user_id,
             kind: "payment",
-            title: `পেমেন্ট তথ্য জমা হয়েছে — ${updated.sub_no}`,
-            body: `TrxID: ${updated.payment_ref} — যাচাইয়ের পর আপনাকে জানানো হবে।`,
+            title: `পেমেন্ট তথ্য জমা হয়েছে — ${data.sub_no}`,
+            body: `TrxID: ${storedRef} — যাচাইয়ের পর আপনাকে জানানো হবে।`,
             link: "/account/subscriptions",
           }),
         ]
@@ -165,7 +212,7 @@ async function submitMonthlySubscription(
   ]);
 
   return ok({
-    ref: updated.payment_ref,
+    ref: storedRef,
     message: "TrxID জমা দেওয়া হয়েছে — অ্যাডমিন যাচাই করবেন",
   });
 }

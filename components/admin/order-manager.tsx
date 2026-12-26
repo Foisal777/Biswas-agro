@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { AlertTriangle, Ban, CheckCircle2, Download, Printer, QrCode, Search, Send, Trash2, X, XCircle } from "lucide-react";
+import { AlertTriangle, Ban, CheckCircle2, Download, HandCoins, Printer, QrCode, Search, Send, Trash2, X, XCircle } from "lucide-react";
 import { useToast } from "@/lib/toast";
 import { formatDateTimeBn, money, toBn } from "@/lib/format";
 import { computeOrderMoney, netPayableHeadingBn } from "@/lib/order-money";
@@ -43,6 +43,9 @@ export function OrderManager({
     isAdmin || (canDelete && o.status !== "delivered" && o.payment_status !== "paid");
   const canUpdateStatus = can("orders.write");
   const canCancel = can("orders.refund");
+  /* Recording that the money was sent back is an admin/manager act; the SQL
+     function refuses a customer-role id as actor. */
+  const canRefund = can("orders.refund");
   const canManagePayments = can("orders.refund") || can("payments.manage");
   const canExport = can("data.export");
 
@@ -58,10 +61,25 @@ export function OrderManager({
   /* Deleting is a separate, rarer step from cancelling: the row is gone, not
      marked. It gets its own confirmation so the two can never be confused. */
   const [deleting, setDeleting] = useState<Order | null>(null);
+  /* Manual refunds. Nothing is reversed automatically in this shop: when a
+     paid order is cancelled somebody has to send the money back by bKash/Nagad/
+     bank and then record the TrxID here. This dialog is that record. */
+  const [refunding, setRefunding] = useState<Order | null>(null);
+  const [refundTrx, setRefundTrx] = useState("");
+  const [refundMethod, setRefundMethod] = useState("bkash");
+  /* "রিফান্ড বাকি" is not an order status — it cuts across statuses — so it is
+     its own switch rather than one more chip in the status row. */
+  const [refundOnly, setRefundOnly] = useState(false);
+
+  const refundPendingCount = useMemo(
+    () => orders.filter((o) => o.refund_status === "pending").length,
+    [orders]
+  );
 
   const filtered = useMemo(() => {
     let list = orders;
     if (statusFilter) list = list.filter((o) => o.status === statusFilter);
+    if (refundOnly) list = list.filter((o) => o.refund_status === "pending");
     const q = query.trim().toLowerCase();
     if (q) {
       list = list.filter(
@@ -72,7 +90,7 @@ export function OrderManager({
       );
     }
     return list;
-  }, [orders, query, statusFilter]);
+  }, [orders, query, statusFilter, refundOnly]);
 
   const counts = useMemo(
     () =>
@@ -235,13 +253,63 @@ export function OrderManager({
       });
       const json = await res.json().catch(() => null);
       if (!res.ok) throw new Error(json?.message ?? "আপডেট ব্যর্থ");
-      applyPatch(order.id, { payment_status: "paid" });
+      applyPatch(order.id, {
+        payment_status: "paid",
+        ...(json?.data?.refund_status ? { refund_status: json.data.refund_status } : {}),
+        ...(json?.data?.refund_amount != null ? { refund_amount: Number(json.data.refund_amount) } : {}),
+      });
       toast.success(
-        order.payment_ref ? `ভেরিফাই হয়েছে — TrxID: ${order.payment_ref}` : "পেমেন্ট পরিশোধিত হিসেবে চিহ্নিত",
+        json?.data?.refund_status === "pending"
+          ? "টাকা পাওয়া গেছে — এখন গ্রাহককে হাতে ফেরত পাঠিয়ে TrxID দিন"
+          : order.payment_ref
+            ? `ভেরিফাই হয়েছে — TrxID: ${order.payment_ref}`
+            : "পেমেন্ট পরিশোধিত হিসেবে চিহ্নিত",
         order.order_no
       );
     } catch (err) {
       toast.error("ব্যর্থ", (err as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  /* Record a manual refund. The TrxID is mandatory: without it there is no
+     evidence the money ever left, and the order would look settled forever. */
+  async function confirmRefund() {
+    if (!refunding) return;
+    const order = refunding;
+    const trx = refundTrx.trim();
+    if (trx.length < 3) {
+      toast.error("TrxID দিন", "যে ট্রানজেকশনে টাকা পাঠিয়েছেন তার আইডি ছাড়া রেকর্ড করা যাবে না");
+      return;
+    }
+    setBusy(order.id);
+    try {
+      const res = await fetch("/api/foisal/orders/refund", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: order.id, refund_method: refundMethod, refund_trx_id: trx }),
+      });
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json?.ok) throw new Error(json?.message ?? "রিফান্ড রেকর্ড করা যায়নি");
+
+      applyPatch(order.id, {
+        refund_status: "done",
+        refund_amount: Number(json.data?.refund_amount ?? order.refund_amount ?? 0),
+        refund_method: json.data?.refund_method ?? refundMethod,
+        refund_trx_id: json.data?.refund_trx_id ?? trx.toUpperCase(),
+        refunded_at: json.data?.refunded_at ?? new Date().toISOString(),
+        payment_status: "refunded",
+      });
+      toast.success(
+        "রিফান্ড রেকর্ড হয়েছে",
+        `${order.order_no} · TrxID: ${json.data?.refund_trx_id ?? trx.toUpperCase()}`
+      );
+      setRefunding(null);
+      setRefundTrx("");
+      router.refresh();
+    } catch (err) {
+      toast.error("রিফান্ড রেকর্ড ব্যর্থ", (err as Error).message);
     } finally {
       setBusy(null);
     }
@@ -328,6 +396,15 @@ export function OrderManager({
           <button onClick={() => setStatusFilter("")} className={`chip shrink-0 ${!statusFilter ? "chip-active" : ""}`}>
             সব ({toBn(orders.length)})
           </button>
+          <button
+            onClick={() => setRefundOnly((v) => !v)}
+            className={`chip shrink-0 ${
+              refundOnly ? "!border-amber-400/60 !bg-amber-500/20 !text-amber-200" : ""
+            }`}
+            title="যেসব বাতিল অর্ডারে গ্রাহকের টাকা এখনো ফেরত দেওয়া হয়নি"
+          >
+            <HandCoins className="mr-1 inline h-3 w-3" /> রিফান্ড বাকি ({toBn(refundPendingCount)})
+          </button>
           {statuses.map((s) => (
             <button
               key={s.key}
@@ -384,6 +461,15 @@ export function OrderManager({
                           }`}
                         >
                           ভুল {toBn(o.payment_reject_count ?? 0)}/{toBn(maxAttempts)}
+                        </span>
+                      ) : null}
+                      {o.refund_status === "pending" ? (
+                        <span className="badge !text-[8.5px] bg-amber-500/25 text-amber-100" title="গ্রাহকের টাকা এখনো পাঠানো হয়নি">
+                          <HandCoins className="mr-0.5 inline h-2.5 w-2.5" /> রিফান্ড বাকি
+                        </span>
+                      ) : o.refund_status === "done" ? (
+                        <span className="badge !text-[8.5px] bg-sky-500/20 text-sky-200" title={`TrxID: ${o.refund_trx_id ?? "—"}`}>
+                          রিফান্ড সম্পন্ন
                         </span>
                       ) : null}
                     </div>
@@ -477,6 +563,89 @@ export function OrderManager({
           <p className="py-10 text-center text-[12px] text-sand-100/60">কোনো অর্ডার পাওয়া যায়নি</p>
         ) : null}
       </div>
+
+      {/* refund dialog — the record of money that actually left the shop */}
+      {refunding ? (
+        <div
+          className="fixed inset-0 z-[95] flex items-center justify-center bg-ink-950/80 p-3 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+        >
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void confirmRefund();
+            }}
+            className="card w-full max-w-md p-5"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2 className="text-[15px] font-bold">রিফান্ড সম্পন্ন করুন</h2>
+                <p className="mt-0.5 text-[11.5px] text-sand-100/60">
+                  {refunding.order_no} · {refunding.customer_name}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setRefunding(null)}
+                className="rounded-lg p-1 text-sand-100/50 hover:bg-white/5"
+                aria-label="বন্ধ করুন"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="mt-3 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-[12px] text-amber-100">
+              <p className="font-bold">ফেরত দিতে হবে: {money(Number(refunding.refund_amount ?? 0), true)}</p>
+              <p className="mt-1 text-[11px] leading-relaxed text-amber-100/85">
+                এই টাকা ইতিমধ্যে গ্রাহককে পাঠিয়েছেন তবেই রেকর্ড করুন। অ্যাপ নিজে কোনো টাকা
+                ফেরত দেয় না — শুধু আপনার দেওয়া তথ্য সংরক্ষণ করে।
+              </p>
+            </div>
+
+            <label className="mt-3 block text-[11.5px] text-sand-100/70">
+              যে মাধ্যমে পাঠিয়েছেন
+              <select
+                value={refundMethod}
+                onChange={(e) => setRefundMethod(e.target.value)}
+                className="input mt-1 !py-2 text-[12.5px]"
+              >
+                <option value="bkash">বিকাশ</option>
+                <option value="nagad">নগদ</option>
+                <option value="rocket">রকেট</option>
+                <option value="bank">ব্যাংক</option>
+                <option value="cash">হাতে হাতে</option>
+                <option value="other">অন্যান্য</option>
+              </select>
+            </label>
+
+            <label className="mt-3 block text-[11.5px] text-sand-100/70">
+              TrxID (বাধ্যতামূলক)
+              <input
+                value={refundTrx}
+                onChange={(e) => setRefundTrx(e.target.value)}
+                placeholder="যেমন: 9F7HK2LM3P"
+                autoComplete="off"
+                className="input mt-1 font-mono !py-2 text-[12.5px] uppercase"
+              />
+            </label>
+
+            <p className="mt-2 text-[10.5px] leading-relaxed text-sand-100/45">
+              একবার রেকর্ড হলে আর বদলানো যাবে না (অডিট লগে থেকে যাবে)। ভুল হলে অ্যাডমিনের
+              সাথে যোগাযোগ করুন।
+            </p>
+
+            <div className="mt-4 flex gap-2">
+              <button type="submit" disabled={busy === refunding.id} className="btn-primary btn-sm">
+                <CheckCircle2 className="h-3.5 w-3.5" /> রিফান্ড রেকর্ড করুন
+              </button>
+              <button type="button" onClick={() => setRefunding(null)} className="btn-ghost btn-sm">
+                বাতিল
+              </button>
+            </div>
+          </form>
+        </div>
+      ) : null}
 
       {/* cancel / reject-payment dialog */}
       {cancelling ? (
@@ -848,14 +1017,58 @@ export function OrderManager({
               </div>
             ) : null}
 
+            {/* ---- manual refund ------------------------------------------
+                This shop never reverses a payment by itself: the owner sends
+                the money back by bKash/Nagad/bank and records it here. The
+                block therefore states plainly what to do next instead of
+                showing a "refunded" badge nobody earned. */}
+            {selected.refund_status === "pending" ? (
+              <div className="mt-3 rounded-xl border border-amber-500/35 bg-amber-500/10 p-3 text-[12px] text-amber-100">
+                <p className="flex items-center gap-1.5 font-bold">
+                  <HandCoins className="h-4 w-4 shrink-0" /> রিফান্ড বাকি —{" "}
+                  {money(Number(selected.refund_amount ?? 0), true)}
+                </p>
+                <p className="mt-1 leading-relaxed text-amber-100/85">
+                  ওয়ালেটের অংশ ইতিমধ্যে ফেরত দেওয়া হয়েছে। বাকি টাকা গ্রাহককে হাতে
+                  (bKash/Nagad/ব্যাংক) পাঠান, তারপর TrxID দিয়ে নিচের বোতামে রেকর্ড করুন।
+                  {selected.payment_ref
+                    ? " গ্রাহক যে TrxID পাঠিয়েছিলেন সেটি আগে যাচাই করুন — টাকা না পেলে রিফান্ড নয়।"
+                    : " গ্রাহক কোনো TrxID জমা দেননি, তাই ফোনে যাচাই করে নিন।"}
+                </p>
+                <p className="mt-1 text-[10.5px] text-amber-100/60">
+                  গ্রাহকের দেওয়া TrxID: <span className="font-mono">{selected.payment_ref?.split(" | ")[0] ?? "—"}</span>
+                </p>
+              </div>
+            ) : selected.refund_status === "done" ? (
+              <div className="mt-3 rounded-xl border border-sky-500/30 bg-sky-500/10 p-3 text-[12px] text-sky-100">
+                <p className="font-bold">রিফান্ড সম্পন্ন — {money(Number(selected.refund_amount ?? 0), true)}</p>
+                <p className="mt-1 font-mono text-[11px] text-sky-100/85">
+                  {selected.refund_method ?? "manual"} · TrxID: {selected.refund_trx_id ?? "—"}
+                </p>
+                {selected.refunded_at ? (
+                  <p className="text-[10.5px] text-sky-100/60">পাঠানো হয়েছে: {formatDateTimeBn(selected.refunded_at)}</p>
+                ) : null}
+              </div>
+            ) : null}
+
             <div className="mt-4 flex flex-wrap gap-2 print:hidden">
-              {canManagePayments && selected.payment_status !== "paid" && selected.status !== "cancelled" ? (
+              {canManagePayments &&
+              selected.payment_status !== "paid" &&
+              /* A cancelled order's payment can still be settled: the customer
+                 says they sent money for an order that was cancelled, so it has
+                 to be verified and — if it really arrived — sent back by hand.
+                 Verifying it opens the refund request; it never marks anything
+                 refunded by itself. */
+              (selected.status !== "cancelled" || selected.refund_status == null) ? (
                 <button
                   onClick={() => markPaid(selected)}
                   disabled={busy === selected.id}
                   className="btn-primary btn-sm"
                 >
-                  <CheckCircle2 className="h-3.5 w-3.5" /> ভেরিফাই করুন (পরিশোধিত)
+                  <CheckCircle2 className="h-3.5 w-3.5" />
+                  {selected.status === "cancelled"
+                    ? "টাকা পেয়েছি — রিফান্ড খুলুন"
+                    : "ভেরিফাই করুন (পরিশোধিত)"}
                 </button>
               ) : null}
               {selected.payment_status === "paid" ? (
@@ -909,7 +1122,24 @@ export function OrderManager({
                   <XCircle className="h-3.5 w-3.5" /> অর্ডার বাতিল
                 </button>
               ) : null}
-              {canDeleteOrder(selected) ? (
+              {canRefund && selected.refund_status === "pending" ? (
+                <button
+                  onClick={() => {
+                    setRefundTrx("");
+                    setRefundMethod(
+                      ["bkash", "nagad", "rocket"].includes(String(selected.payment_method))
+                        ? String(selected.payment_method)
+                        : "bkash"
+                    );
+                    setRefunding(selected);
+                  }}
+                  disabled={busy === selected.id}
+                  className="btn-primary btn-sm !bg-amber-500/90 !text-ink-950 hover:!bg-amber-400"
+                >
+                  <HandCoins className="h-3.5 w-3.5" /> রিফান্ড সম্পন্ন করুন
+                </button>
+              ) : null}
+              {canDeleteOrder(selected) && selected.refund_status !== "pending" ? (
                 <button
                   onClick={() => setDeleting(selected)}
                   disabled={busy === selected.id}

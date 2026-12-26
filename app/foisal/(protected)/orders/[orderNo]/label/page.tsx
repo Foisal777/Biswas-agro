@@ -109,6 +109,17 @@ export default async function LabelPage({
     });
   }
 
+  /* The combo-builder tier (5%/8%, capped ৳300) is a real discount the store
+     funds — it must be visible on the invoice, not silently folded into the
+     total, or the customer cannot check what the builder promised. */
+  if (m.hasBundle) {
+    moneyRows.push({
+      label: `কম্বো ছাড়${m.bundlePercent ? ` (${m.bundlePercent}%)` : ""}`,
+      value: `− ${money(m.bundleDiscount)}`,
+      tone: "positive",
+    });
+  }
+
   if (m.hasWallet) {
     moneyRows.push({
       label: "ওয়ালেট ব্যালেন্স কর্তন",
@@ -172,7 +183,9 @@ export default async function LabelPage({
       value: isLabelMode && m.isPaid ? "৳০ (পরিশোধিত)" : money(m.netPayable),
       sublabel: m.hasAnyReduction
         ? `ছাড়ের আগে মোট ${money(m.grossBeforeDiscount)}${
-            m.hasDiscount ? ` · ছাড় −${money(m.couponDiscount)}` : ""
+            m.hasDiscount || m.hasBundle
+              ? ` · ছাড় −${money(m.couponDiscount + m.bundleDiscount)}`
+              : ""
           }${m.hasWallet ? ` · ওয়ালেট −${money(m.walletUsed)}` : ""}`
         : undefined,
       paid: m.isPaid,
@@ -182,7 +195,9 @@ export default async function LabelPage({
       ? m.isPaid
         ? `গ্রাহকের কাছ থেকে কোনো টাকা নেবেন না — সম্পূর্ণ পরিশোধিত (ওয়ালেটসহ)`
         : `কুরিয়ার সংগ্রহ: ${money(m.netPayable)} (ছাড়ের আগে মোট ${money(m.grossBeforeDiscount)}${
-            m.hasDiscount ? `, ছাড় −${money(m.couponDiscount)}` : ""
+            m.hasDiscount || m.hasBundle
+              ? `, ছাড় −${money(m.couponDiscount + m.bundleDiscount)}`
+              : ""
           }${m.hasWallet ? `, ওয়ালেট −${money(m.walletUsed)}` : ""})`
       : null,
     payment: paymentSummary,

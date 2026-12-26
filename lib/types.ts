@@ -231,6 +231,10 @@ export type Order = {
   subtotal: number;
   delivery_charge: number;
   discount: number;
+  /** Combo-builder tier discount, computed server-side in place_order() (section 62). */
+  bundle_discount?: number;
+  /** 0 / 5 / 8 — which tier was applied, for the invoice line. */
+  bundle_percent?: number;
   /** Taka paid from the referral wallet (migration 25). */
   wallet_used?: number;
   total: number;
@@ -243,6 +247,16 @@ export type Order = {
   payment_reject_history?: PaymentRejectEntry[] | null;
   status: OrderStatus;
   cancel_reason?: string | null;
+  /* ---- manual refund (section 62) -------------------------------------
+     'pending' = the customer's money came back out-of-band and nobody has sent
+     it yet. 'done' = an admin transferred it by bKash/Nagad/bank and recorded
+     the TrxID. There is no automatic reversal anywhere in this app. */
+  refund_status?: "pending" | "done" | null;
+  refund_amount?: number | null;
+  refund_method?: string | null;
+  refund_trx_id?: string | null;
+  refunded_at?: string | null;
+  refunded_by?: string | null;
   admin_note?: string | null;
   /** set when the courier hands the box over — printed on the timeline */
   delivered_at?: string | null;

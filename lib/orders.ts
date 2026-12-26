@@ -44,6 +44,8 @@ type RpcResult = {
   subtotal: number;
   delivery_charge: number;
   discount: number;
+  bundle_discount?: number;
+  bundle_percent?: number;
   wallet_used?: number;
   total: number;
   method_code: string;
@@ -304,7 +306,15 @@ export async function createOrder(params: {
    ========================================================================== */
 
 export type CancelOutcome =
-  | { result: "cancelled"; walletRefunded: number; stockRestored: number; couponRestored: boolean }
+  | {
+      result: "cancelled";
+      walletRefunded: number;
+      stockRestored: number;
+      couponRestored: boolean;
+      /** 'pending' when money was taken outside the wallet and must be sent back by hand. */
+      refundStatus: "pending" | "done" | null;
+      refundAmount: number;
+    }
   | { result: "already" }
   | { result: "delivered" };
 
@@ -313,6 +323,8 @@ type CancelRpcRow = {
   wallet_refunded?: number | string;
   stock_restored?: number | string;
   coupon_restored?: boolean;
+  refund_status?: string | null;
+  refund_amount?: number | string | null;
 };
 
 /** RPC refusals that mean "nothing was changed" — the caller answers 409. */
@@ -320,6 +332,15 @@ const CANCEL_REFUSALS: Record<string, string> = {
   ORDER_NOT_FOUND: "অর্ডার পাওয়া যায়নি",
   ORDER_DELIVERED: "ডেলিভারি হয়ে যাওয়া অর্ডার বাতিল করা যায় না",
   ORDER_PAYMENT_UNRESOLVED: "পেমেন্ট নিষ্পত্তি না করে অর্ডার মোছা যাবে না",
+  /* customer path */
+  ORDER_ALREADY_SHIPPED: "অর্ডারটি ইতিমধ্যে ডেলিভারির পথে — এখন আর বাতিল করা যাবে না। সাহায্যের জন্য কল করুন।",
+  /* manual refund path */
+  ORDER_REFUND_PENDING: "এই অর্ডারের ম্যানুয়াল রিফান্ড এখনো বাকি — আগে রিফান্ড সম্পন্ন করুন, তারপর মুছুন",
+  ORDER_NOT_CANCELLED: "শুধু বাতিল হওয়া অর্ডারের রিফান্ড রেকর্ড করা যায়",
+  ORDER_REFUND_DONE: "এই রিফান্ড আগেই রেকর্ড হয়েছে — একবারই করা যায়",
+  ORDER_REFUND_NOT_REQUIRED: "এই অর্ডারে ওয়ালেটের বাইরে কোনো টাকা নেওয়া হয়নি — ফেরত দেওয়ার কিছু নেই",
+  REFUND_TRX_REQUIRED: "রিফান্ডের TrxID দিন",
+  ORDER_ACTOR_FORBIDDEN: "এই কাজের অনুমতি আপনার নেই",
 };
 
 export class OrderActionError extends Error {
@@ -360,11 +381,105 @@ export async function cancelOrder(orderId: string, reason: string, actorId: stri
   if (row.result === "delivered") return { result: "delivered" };
   if (row.result !== "cancelled") raiseFrom("ORDER_FAILED");
 
+  const refundStatus = row.refund_status === "pending" || row.refund_status === "done" ? row.refund_status : null;
+
   return {
     result: "cancelled",
     walletRefunded: Number(row.wallet_refunded ?? 0),
     stockRestored: Number(row.stock_restored ?? 0),
     couponRestored: Boolean(row.coupon_restored),
+    refundStatus,
+    refundAmount: Number(row.refund_amount ?? 0),
+  };
+}
+
+/**
+ * A CUSTOMER cancelling their own order.
+ *
+ * The rule "only received / packing" is enforced inside SQL, under the row
+ * lock (order_cancel_customer), not only here — an admin packing the box in the
+ * same second must win, and the answer must be a clear refusal rather than a
+ * cancelled order that is already on the courier's van.
+ *
+ * The customer is never passed as `p_actor`: order_cancel() only accepts
+ * staff actors by design, so the caller proves ownership and the SQL records
+ * the customer in the audit row instead.
+ */
+export async function cancelCustomerOrder(orderId: string, reason: string): Promise<CancelOutcome> {
+  const { data, error } = await db().rpc("order_cancel_customer" as never, {
+    p_order: orderId,
+    p_reason: reason?.trim() || null,
+  } as never);
+
+  if (error) {
+    console.error("[orders] order_cancel_customer failed:", error.message);
+    raiseFrom(error.message ?? "");
+  }
+
+  const row = (data ?? {}) as CancelRpcRow;
+  if (row.result === "already") return { result: "already" };
+  if (row.result === "delivered") return { result: "delivered" };
+  if (row.result !== "cancelled") raiseFrom("ORDER_FAILED");
+
+  return {
+    result: "cancelled",
+    walletRefunded: Number(row.wallet_refunded ?? 0),
+    stockRestored: Number(row.stock_restored ?? 0),
+    couponRestored: Boolean(row.coupon_restored),
+    refundStatus: row.refund_status === "pending" || row.refund_status === "done" ? row.refund_status : null,
+    refundAmount: Number(row.refund_amount ?? 0),
+  };
+}
+
+export type RefundOutcome = {
+  orderNo: string;
+  refundAmount: number;
+  refundMethod: string;
+  refundTrxId: string;
+  refundedAt: string | null;
+};
+
+/**
+ * Record ONE manual refund.
+ *
+ * There is no gateway call anywhere in this file — no automatic reversal exists
+ * in this business. The admin sends the money by bKash/Nagad/bank, then records
+ * the TrxID; `order_mark_refund()` flips refund_status pending → done and
+ * payment_status → refunded exactly once, and writes the audit row inside the
+ * same transaction.
+ */
+export async function markOrderRefunded(
+  orderId: string,
+  actorId: string,
+  method: string,
+  trxId: string
+): Promise<RefundOutcome> {
+  const { data, error } = await db().rpc("order_mark_refund" as never, {
+    p_order: orderId,
+    p_actor: actorId,
+    p_method: method?.trim() || null,
+    p_trx: trxId?.trim() || null,
+  } as never);
+
+  if (error) {
+    console.error("[orders] order_mark_refund failed:", error.message);
+    raiseFrom(error.message ?? "");
+  }
+
+  const row = (data ?? {}) as {
+    order_no?: string;
+    refund_amount?: number | string;
+    refund_method?: string;
+    refund_trx_id?: string;
+    refunded_at?: string;
+  };
+
+  return {
+    orderNo: String(row.order_no ?? ""),
+    refundAmount: Number(row.refund_amount ?? 0),
+    refundMethod: String(row.refund_method ?? method ?? ""),
+    refundTrxId: String(row.refund_trx_id ?? trxId ?? ""),
+    refundedAt: row.refunded_at ?? null,
   };
 }
 

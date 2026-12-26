@@ -5274,6 +5274,9 @@ declare
   v_wallet_use numeric := 0;
   v_wallet_balance numeric := 0;
   v_method_floor numeric := 0;
+  v_qty_total integer := 0;
+  v_bundle numeric := 0;
+  v_bundle_pct integer := 0;
 begin
   -- the app posts `phone` too; older callers posted only that — accept both
   v_customer := v_customer || jsonb_build_object(
@@ -5445,7 +5448,25 @@ begin
     end if;
   end if;
 
-  v_total := greatest(0, v_subtotal + v_delivery - v_discount);
+  /* ---- bundle (combo-builder) discount -------------------------------
+     The combo builder promises a tier: 5% from 4 items, 8% from 7 items,
+     never more than ৳300. That promise is a PRICE, so it is computed here
+     from the cart this function just priced — the browser never sends an
+     amount, and a saved combo reordered later is priced by the same rule.
+     Like a coupon it is store-funded: sellers are still paid on the gross. */
+  v_qty_total := 0;
+  for v_item in select * from jsonb_array_elements(v_lines)
+  loop
+    v_qty_total := v_qty_total + coalesce((v_item ->> 'quantity')::int, 0);
+  end loop;
+
+  v_bundle_pct := public.bundle_percent(v_qty_total);
+  v_bundle := least(
+    public.bundle_discount(v_qty_total, v_subtotal),
+    greatest(0, v_subtotal + v_delivery - v_discount)
+  );
+
+  v_total := greatest(0, v_subtotal + v_delivery - v_discount - v_bundle);
 
   /* An "online" method (bKash/Nagad/…) usually has a floor — e.g. ৳50. Clamp
      the requested wallet spend by balance and wallet_max_percent FIRST, and
@@ -5481,7 +5502,8 @@ begin
   insert into public.orders (
     order_no, user_id, customer_name, customer_phone, customer_email,
     division, district, upazila, address, delivery_note,
-    subtotal, delivery_charge, discount, total, wallet_used, coupon_code,
+    subtotal, delivery_charge, discount, bundle_discount, bundle_percent,
+    total, wallet_used, coupon_code,
     payment_method, payment_status, status, eta_days
   ) values (
     v_order_no, p_user,
@@ -5493,7 +5515,7 @@ begin
     coalesce(v_customer ->> 'upazila', ''),
     v_customer ->> 'address',
     nullif(v_customer ->> 'delivery_note', ''),
-    v_subtotal, v_delivery, v_discount, v_total, v_wallet_use,
+    v_subtotal, v_delivery, v_discount, v_bundle, v_bundle_pct, v_total, v_wallet_use,
     case when v_have_coupon then upper(trim(p_coupon)) else null end,
     v_method.code, v_status, 'received', v_eta
   )
@@ -5612,6 +5634,8 @@ begin
     'subtotal', v_subtotal,
     'delivery_charge', v_delivery,
     'discount', v_discount,
+    'bundle_discount', v_bundle,
+    'bundle_percent', v_bundle_pct,
     'wallet_used', v_wallet_use,
     'gross_total', v_subtotal + v_delivery,
     'total', v_total,
@@ -7672,6 +7696,8 @@ declare
   v_actor_role text;
   v_release jsonb;
   v_payment public.payment_status;
+  v_row public.orders%rowtype;
+  v_refund numeric := 0;
 begin
   if not public.is_service_request() then
     raise exception 'ORDER_FORBIDDEN' using
@@ -7703,17 +7729,45 @@ begin
 
   v_release := public.order_release_order(p_order, p_actor);
 
-  /* গ্রাহক টাকা দিয়েছিলেন → এখন 'refunded'। এটা না করলে অর্ডার বাতিল,
-     কিন্তু পেমেন্ট 'paid' পড়ে থাকত — হিসাবের বইয়ে গ্রাহকের টাকা আটকে
-     থাকার মতো দেখাত। (আসল টাকা ফেরত দেওয়া manual/complex; এখানে শুধু
-     সঠিক অবস্থা রেকর্ড হয়, যাতে অ্যাডমিন তালিকায় স্পষ্ট থাকে।) */
+  /* ---------------------------------------------------------------------
+     NO AUTOMATIC MONEY REVERSAL (owner's rule).
+     ---------------------------------------------------------------------
+     We have no gateway refund API: an admin sends the money by hand
+     (bKash/Nagad/bank) and then records it. So cancelling a PAID order must
+     NOT pretend the money came back. `payment_status` stays 'paid' and the
+     order asks for a manual refund instead:
+
+       refund_amount = total − wallet_used
+         Only the part paid OUTSIDE the wallet needs sending back; the wallet
+         part was already returned by order_release_order() above, inside this
+         same transaction.
+
+       refund_status = 'pending' when that is > 0
+         The admin panel shows it; order_mark_refund() closes it once with the
+         TrxID of the manual transfer.
+
+       refund_amount = 0 → nothing to send: the whole bill had been covered by
+       the wallet we just returned, so 'refunded' is the truthful state.
+     --------------------------------------------------------------------- */
+  select * into v_row from public.orders where id = p_order;
+  v_refund := round(greatest(0, coalesce(v_row.total, 0) - coalesce(v_row.wallet_used, 0)), 2);
+
   update public.orders
      set status = 'cancelled',
          cancel_reason = coalesce(v_reason, cancel_reason, 'অ্যাডমিনের সিদ্ধান্তে'),
-         payment_status = case when payment_status = 'paid' then 'refunded'::public.payment_status
-                              else payment_status end,
+         refund_amount = case when v_row.payment_status = 'paid' then v_refund else refund_amount end,
+         refund_status = case
+                           when v_row.payment_status = 'paid' and v_refund > 0 then 'pending'
+                           else refund_status
+                         end,
+         payment_status = case
+                            when v_row.payment_status = 'paid' and v_refund <= 0
+                              then 'refunded'::public.payment_status
+                            else payment_status
+                          end,
          updated_at = now()
-   where id = p_order;
+   where id = p_order
+   returning * into v_row;
 
   return jsonb_build_object(
     'result', 'cancelled',
@@ -7721,7 +7775,10 @@ begin
     'wallet_refunded', (v_release ->> 'wallet_refunded')::numeric,
     'coupon_restored', (v_release ->> 'coupon_restored')::boolean,
     'stock_restored', (v_release ->> 'stock_restored')::integer,
-    'sub_orders_cancelled', (v_release ->> 'sub_orders_cancelled')::integer
+    'sub_orders_cancelled', (v_release ->> 'sub_orders_cancelled')::integer,
+    'payment_status', v_row.payment_status,
+    'refund_status', v_row.refund_status,
+    'refund_amount', coalesce(v_row.refund_amount, 0)
   );
 end;
 $$;
@@ -9824,6 +9881,14 @@ begin
 
   v_was_delivered := (v_order.status = 'delivered');
 
+  /* গ) একটি ম্যানুয়াল রিফান্ড বাকি → সারিটা মুছলে রিফান্ডের একমাত্র প্রমাণটাই
+     হারিয়ে যেত। p_force=true (মেইন অ্যাডমিন) দিয়েও নয় — আগে টাকা পাঠিয়ে
+     refund_status='done' করুন, নাহলে গ্রাহকের পাওনা চিরতরে অদৃশ্য হবে। */
+  if coalesce(v_order.refund_status, '') = 'pending' then
+    raise exception 'ORDER_REFUND_PENDING' using
+      hint = 'A manual refund is still pending on this cancelled order. Mark it refunded first — force delete does not bypass this.';
+  end if;
+
   /* ক) ডেলিভারি হয়ে গেছে → শুধু মেইন অ্যাডমিন p_force=true দিয়ে স্থায়ীভাবে মুছতে পারবেন */
   if v_was_delivered and not (coalesce(p_force, false) and v_actor_role = 'admin') then
     raise exception 'ORDER_DELIVERED' using
@@ -10325,7 +10390,12 @@ begin
     raise exception 'PAYMENT_REF_EMPTY';
   end if;
 
-  if p_kind is null or p_kind not in ('order', 'subscription', 'preorder') then
+  /* 'package' = a monthly food package in public.subscriptions. It used to
+     bypass this function entirely (a bare UPDATE of payment_ref), so the same
+     TrxID could be reported on a package and on an order and both could be
+     approved. See SECTION 62. */
+  if p_kind is null
+     or p_kind not in ('order', 'subscription', 'preorder', 'package') then
     raise exception 'PAYMENT_BAD_KIND:%', coalesce(p_kind, '(null)');
   end if;
 
@@ -10394,6 +10464,30 @@ begin
         'max_attempts', v_max_attempts
       );
     end if;
+  elsif p_kind = 'package' then
+    /* Monthly food packages live in public.subscriptions — pending until an
+       admin verifies the TrxID. Same lock, same claim, same answer. */
+    select status::text, user_id, payment_ref, 0
+      into v_status, v_owner, v_old_ref, v_reject_count
+      from public.subscriptions
+     where id = p_target
+       for update;
+
+    if not found then
+      return jsonb_build_object('result', 'not_found');
+    end if;
+
+    if v_status = 'active' then
+      return jsonb_build_object('result', 'paid');
+    end if;
+
+    if v_status in ('cancelled', 'paused') then
+      return jsonb_build_object('result', 'cancelled');
+    end if;
+
+    if v_status <> 'pending' then
+      return jsonb_build_object('result', 'stale');
+    end if;
   else
     select status::text, user_id, payment_ref, coalesce(payment_reject_count, 0), payment_max_attempts
       into v_status, v_owner, v_old_ref, v_reject_count, v_sub_max
@@ -10457,6 +10551,13 @@ begin
            updated_at = now()
      where id = p_target
        and payment_status in ('pending', 'failed');
+  elsif p_kind = 'package' then
+    update public.subscriptions
+       set payment_ref = p_ref,
+           payment_submitted_at = now(),
+           updated_at = now()
+     where id = p_target
+       and status = 'pending';
   else
     update public.user_subscriptions
        set payment_ref = p_ref,
@@ -12021,6 +12122,468 @@ left join order_stats o     on o.seller_id = s.id;
 alter type public.subscription_status add value if not exists 'pending';
 
 -- ############################################################################
+-- ## SECTION 62 — 62_refunds_bundle_premium.sql
+-- ############################################################################
+
+-- ============================================================================
+-- 62_refunds_bundle_premium.sql
+-- ----------------------------------------------------------------------------
+-- পাঁচটি আলাদা সমস্যা, একটাই ফাইল। কোনোটাতেই স্বয়ংক্রিয় টাকা ফেরত নেই।
+--
+--  ১. **গ্রাহক নিজে বাতিল** — রুটটা শুধু `orders.status` বদলাত; স্টক, কুপন,
+--     ওয়ালেট ও সেলারের sub_orders আলাদা পথে ফেরত যেত, তাই একটা ধাপ ফেল করলে
+--     অর্ডার বাতিল অথচ টাকা/স্টক আটকে যেত। এখন সবই order_cancel()-এর এক
+--     ট্রানজেকশনে; গ্রাহকের জন্য আলাদা দরজা `order_cancel_customer()`, যা
+--     **শুধু received / packing** অনুমোদন করে — রো-লকের ভিতরে।
+--
+--  ২. **ম্যানুয়াল রিফান্ড** — আগে paid অর্ডার বাতিল হলে payment_status
+--     'refunded' হয়ে যেত, যদিও কেউ টাকা ফেরত দেয়নি। অথচ এই ব্যবসায় কোনো
+--     গেটওয়ে রিফান্ড API নেই: অ্যাডমিন নিজে bKash/Nagad/ব্যাংকে টাকা পাঠান,
+--     তারপর রেকর্ড করেন। এখন বাতিলে `refund_status='pending'` বসে, আর টাকা
+--     পাঠানোর পর `order_mark_refund()` একবারেই সেটা 'done' করে।
+--
+--  ৩. **বাতিল অর্ডার ডেলিভারি** — পার্সেল স্ক্যানেই delivered হয়ে যেত।
+--     অ্যাপের পাহারা lib/parcels.ts-এ (markDelivered); এখানে সেই পাহারার
+--     ভিত্তি — বাতিল অর্ডারকে ডেলিভারি বানানোর কোনো বৈধ পথ নেই।
+--
+--  ৪. **ডুপ্লিকেট TrxID (মাসিক প্যাকেজ)** — `subscriptions`-এ TrxID লেখা হতো
+--     সরাসরি UPDATE দিয়ে, payment_refs-এ claim ছাড়াই; একই TrxID একটি অর্ডার
+--     ও একটি প্যাকেজে দুইবার জমা দিয়ে দুইবার অনুমোদন করা যেত। এখন
+--     payment_submit(kind = 'package')-এর একই তালাবন্ধ পথ (SECTION 46-এ
+--     ফাংশনটা বাড়ানো হয়েছে), আর পুরোনো TrxID-গুলোও backfill হয়ে পাহারায়।
+--
+--  ৫. **কম্বো ছাড়** — কম্বো বিল্ডার "৪ আইটেমে ৫%, ৭-এ ৮%" দেখাত, কিন্তু
+--     checkout-এ সেই ছাড় কোথাও বসত না — গ্রাহক পূর্ণ দাম দিতেন। এখন ছাড়টা
+--     place_order()-এ, কার্টের আইটেম-সংখ্যা থেকে; ক্লায়েন্টের দাম কখনো
+--     বিশ্বাস করা হয় না, আর সেভ করা কম্বো আবার অর্ডার করলেও একই নিয়ম।
+--     (প্রিমিয়াম বাতিলের ঠিকটা অ্যাপে: lib/premium.ts + activate রুট — মেয়াদ
+--     শেষ পর্যন্ত অ্যাক্সেস থাকে, নবায়ন বন্ধ হয়।)
+--
+-- SAFE TO RE-RUN: প্রতিটি ধাপ add-column-if-not-exists / create-or-replace /
+-- guarded DO। কিছুই মুছে ফেলা হয় না।
+-- ============================================================================
+
+
+-- ============================================================================
+-- 1. orders — রিফান্ডের কলাম + কম্বো ছাড়ের কলাম
+-- ----------------------------------------------------------------------------
+--   refund_status    null | 'pending' | 'done'
+--                    'pending' = টাকা এখনো পাঠানো হয়নি (অ্যাডমিনের কাজ বাকি)
+--   refund_amount    কত টাকা ফেরত দিতে হবে — total − wallet_used (ওয়ালেটের
+--                    অংশ order_release_order() নিজেই ফেরত দেয়)
+--   refund_method    bKash / Nagad / ব্যাংক …
+--   refund_trx_id    অ্যাডমিন যে ট্রানজেকশনে টাকা পাঠিয়েছেন
+--   refunded_at/by   কে, কখন
+--   bundle_discount  কম্বো-বিল্ডারের ছাড়ের টাকা (স্টোর বহন করে)
+--   bundle_percent   কত শতাংশ ধরা পড়েছে (৫/৮/০) — ইনভয়েসে দেখানোর জন্য
+-- ============================================================================
+alter table public.orders
+  add column if not exists refund_status   text,
+  add column if not exists refund_amount   numeric(12, 2),
+  add column if not exists refund_method   text,
+  add column if not exists refund_trx_id   text,
+  add column if not exists refunded_at     timestamptz,
+  add column if not exists refunded_by     uuid references public.profiles (id) on delete set null,
+  add column if not exists bundle_discount numeric(12, 2) not null default 0,
+  add column if not exists bundle_percent  integer not null default 0;
+
+comment on column public.orders.refund_status is
+  'null = no refund owed · pending = the admin still has to send the money by hand · done = sent and recorded with a TrxID. Nothing is ever reversed automatically.';
+comment on column public.orders.refund_amount is
+  'total − wallet_used at the moment of cancelling: only the money the customer actually paid outside the wallet needs a manual refund.';
+comment on column public.orders.bundle_discount is
+  'Combo-builder tier discount (5% from 4 items, 8% from 7, capped ৳300), computed server-side in place_order(). Store-funded, like a coupon.';
+
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'orders_refund_status_check') then
+    alter table public.orders
+      add constraint orders_refund_status_check
+      check (refund_status is null or refund_status in ('pending', 'done'));
+  end if;
+end $$;
+
+-- "যেগুলোতে রিফান্ড বাকি" — অ্যাডমিনের ফিল্টার এই ইনডেক্সেই চলে।
+create index if not exists orders_refund_pending
+  on public.orders (created_at desc)
+  where refund_status = 'pending';
+
+
+-- ============================================================================
+-- 2. কম্বো-বিল্ডারের বান্ডল ছাড় — এক জায়গায়, একই নিয়ম
+-- ----------------------------------------------------------------------------
+-- components/combo-builder.tsx যা দেখায় (৪ → ৫%, ৭+ → ৮%, সর্বোচ্চ ৳৩০০)
+-- ঠিক সেটাই। অ্যাপের `lib/bundle.ts` এই দুটো ফাংশনের হুবহু প্রতিচ্ছবি, আর
+-- `npm run test:pricing` দুই দিকের সংখ্যা মিলিয়ে দেখে।
+-- ============================================================================
+create or replace function public.bundle_percent(p_qty integer)
+returns integer
+language sql
+immutable
+as $$
+  select case
+           when coalesce(p_qty, 0) >= 7 then 8
+           when coalesce(p_qty, 0) >= 4 then 5
+           else 0
+         end;
+$$;
+
+create or replace function public.bundle_discount(p_qty integer, p_subtotal numeric)
+returns numeric
+language sql
+immutable
+as $$
+  select round(
+           least(
+             300,
+             greatest(0, coalesce(p_subtotal, 0)) * public.bundle_percent(p_qty) / 100.0
+           ),
+           2
+         );
+$$;
+
+comment on function public.bundle_discount(integer, numeric) is
+  'Combo-builder tier discount: 5% of the product subtotal from 4 items, 8% from 7, never more than ৳300. The single source of truth for the promise the builder shows.';
+
+revoke all on function public.bundle_percent(integer) from public;
+revoke all on function public.bundle_discount(integer, numeric) from public;
+
+
+-- ============================================================================
+-- 3. গ্রাহকের নিজের বাতিল — শুধু received / packing, রো-লকের ভিতরে
+-- ----------------------------------------------------------------------------
+-- order_cancel()-এর p_actor শুধু admin/manager/staff নেয়, তাই গ্রাহকের id
+-- কখনো actor হিসেবে পাঠানো হয় না (হলে ORDER_ACTOR_FORBIDDEN)। মালিকানা
+-- রুটেই যাচাই হয়; এখানে কেবল অবস্থার নিয়মটা পাকা করা হয়, লকের ভিতরে — যাতে
+-- অ্যাডমিনের প্যাকিং আর গ্রাহকের বাতিল একই সেকেন্ডে এলে একটা স্পষ্ট "না"
+-- পায়, আধা-বাতিল অর্ডার নয়।
+--
+--   result = cancelled | already | delivered
+--   exception ORDER_ALREADY_SHIPPED — কুরিয়ার নিয়ে গেছে
+-- ============================================================================
+create or replace function public.order_cancel_customer(
+  p_order  uuid,
+  p_reason text default null
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_order  public.orders%rowtype;
+  v_reason text := coalesce(nullif(trim(p_reason), ''), 'গ্রাহক নিজে বাতিল করেছেন');
+  v_result jsonb;
+begin
+  if not public.is_service_request() then
+    raise exception 'ORDER_FORBIDDEN' using
+      hint = 'order_cancel_customer() may only be called by the server (service role).';
+  end if;
+
+  select * into v_order from public.orders where id = p_order for update;
+  if not found then
+    raise exception 'ORDER_NOT_FOUND';
+  end if;
+
+  if v_order.status = 'cancelled' then
+    return jsonb_build_object('result', 'already', 'status', 'cancelled');
+  end if;
+
+  if v_order.status = 'delivered' then
+    return jsonb_build_object('result', 'delivered', 'status', 'delivered');
+  end if;
+
+  /* শুধু বাক্স প্যাক হওয়ার আগে। shipped মানে কুরিয়ারের হাতে — তখন আর নয়। */
+  if v_order.status not in ('received', 'packing') then
+    raise exception 'ORDER_ALREADY_SHIPPED' using
+      hint = 'A customer may cancel only while the order is received or packing.';
+  end if;
+
+  /* p_actor = null: কাজটা গ্রাহকের, কিন্তু actor-নিয়ম (staff-only) ভাঙা হয় না। */
+  v_result := public.order_cancel(p_order, v_reason, null);
+
+  /* কে বাতিল করল — অডিটে গ্রাহকের নামেই থাকুক। */
+  if coalesce(v_result ->> 'result', '') = 'cancelled' then
+    insert into public.audit_log
+      (actor_id, actor_email, actor_role, action, entity, entity_id, diff, meta)
+    values
+      (v_order.user_id, null, 'customer', 'update', 'orders', p_order::text,
+       jsonb_build_object(
+         'status', jsonb_build_object('from', v_order.status, 'to', 'cancelled'),
+         'refund_status', jsonb_build_object('from', null, 'to', v_result ->> 'refund_status'),
+         'refund_amount', jsonb_build_object('from', null, 'to', v_result ->> 'refund_amount')
+       ),
+       jsonb_build_object('via', 'customer_cancel', 'order_no', v_order.order_no, 'reason', v_reason));
+  end if;
+
+  return v_result;
+end;
+$$;
+
+comment on function public.order_cancel_customer(uuid, text) is
+  'Customer-initiated cancel: the same locked transaction as order_cancel(), but only while the order is received or packing. The route has already proved ownership; this function never takes the customer as p_actor. Service-role only.';
+
+revoke all on function public.order_cancel_customer(uuid, text) from public, anon, authenticated;
+grant execute on function public.order_cancel_customer(uuid, text) to service_role;
+
+
+-- ============================================================================
+-- 4. order_mark_refund() — "টাকা পাঠিয়েছি" একবারই রেকর্ড হয়
+-- ----------------------------------------------------------------------------
+-- অ্যাডমিন হাতে টাকা পাঠিয়ে (bKash/Nagad/ব্যাংক) TrxID দিয়ে এটা ডাকেন।
+--   • শুধু cancelled অর্ডারে
+--   • শুধু refund_status = 'pending' অবস্থায় (দ্বিতীয়বার → ORDER_REFUND_DONE,
+--     তাই ডাবল ট্যাপে দুইবার হিসাব হয় না)
+--   • TrxID বাধ্যতামূলক — রেফারেন্স ছাড়া "রিফান্ড" কোনো রেকর্ড নয়
+--   • audit_log সারিটা এই ট্রানজেকশনের ভিতরেই
+-- payment_status তখন 'refunded' হয় — পুরো ফাইলে এটাই একমাত্র জায়গা।
+-- ============================================================================
+create or replace function public.order_mark_refund(
+  p_order  uuid,
+  p_actor  uuid,
+  p_method text default null,
+  p_trx    text default null
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_order  public.orders%rowtype;
+  v_trx    text := nullif(trim(coalesce(p_trx, '')), '');
+  v_method text;
+  v_role   text;
+  v_email  text;
+  v_amount numeric(12, 2);
+  v_after  public.orders%rowtype;
+begin
+  if not public.is_service_request() then
+    raise exception 'ORDER_FORBIDDEN' using
+      hint = 'order_mark_refund() may only be called by the server (service role).';
+  end if;
+
+  if v_trx is null then
+    raise exception 'REFUND_TRX_REQUIRED' using
+      hint = 'A manual refund must record the transaction id of the transfer.';
+  end if;
+
+  if p_actor is not null then
+    select role, email into v_role, v_email from public.profiles where id = p_actor;
+    if v_role is null or v_role not in ('admin', 'manager', 'staff') then
+      raise exception 'ORDER_ACTOR_FORBIDDEN';
+    end if;
+  end if;
+
+  select * into v_order from public.orders where id = p_order for update;
+  if not found then
+    raise exception 'ORDER_NOT_FOUND';
+  end if;
+
+  if v_order.status <> 'cancelled' then
+    raise exception 'ORDER_NOT_CANCELLED' using
+      hint = 'Only a cancelled order can carry a manual refund.';
+  end if;
+
+  if v_order.refund_status = 'done' then
+    raise exception 'ORDER_REFUND_DONE' using
+      hint = 'This refund is already recorded; it can be marked once only.';
+  end if;
+
+  if coalesce(v_order.refund_status, '') <> 'pending' then
+    raise exception 'ORDER_REFUND_NOT_REQUIRED' using
+      hint = 'Nothing was paid outside the wallet, so there is no money to send back.';
+  end if;
+
+  v_amount := coalesce(
+    v_order.refund_amount,
+    round(greatest(0, coalesce(v_order.total, 0) - coalesce(v_order.wallet_used, 0)), 2)
+  );
+
+  if coalesce(v_amount, 0) <= 0 then
+    raise exception 'ORDER_REFUND_NOT_REQUIRED';
+  end if;
+
+  v_method := coalesce(nullif(trim(p_method), ''), v_order.payment_method, 'manual');
+
+  update public.orders
+     set refund_status  = 'done',
+         refund_amount  = v_amount,
+         refund_method  = v_method,
+         refund_trx_id  = upper(v_trx),
+         refunded_at    = now(),
+         refunded_by    = p_actor,
+         payment_status = 'refunded',
+         updated_at     = now()
+   where id = p_order
+   returning * into v_after;
+
+  insert into public.audit_log
+    (actor_id, actor_email, actor_role, action, entity, entity_id, diff, meta)
+  values
+    (p_actor, v_email, v_role, 'refund', 'orders', p_order::text,
+     jsonb_build_object(
+       'refund_status', jsonb_build_object('from', 'pending', 'to', 'done'),
+       'refund_amount', jsonb_build_object('from', v_order.refund_amount, 'to', v_amount),
+       'refund_method', jsonb_build_object('from', null, 'to', v_method),
+       'refund_trx_id', jsonb_build_object('from', null, 'to', upper(v_trx)),
+       'payment_status', jsonb_build_object('from', v_order.payment_status, 'to', 'refunded')
+     ),
+     jsonb_build_object('via', 'order_mark_refund', 'order_no', v_order.order_no));
+
+  return jsonb_build_object(
+    'result', 'refunded',
+    'order_no', v_after.order_no,
+    'refund_amount', v_after.refund_amount,
+    'refund_method', v_after.refund_method,
+    'refund_trx_id', v_after.refund_trx_id,
+    'refunded_at', v_after.refunded_at,
+    'payment_status', v_after.payment_status
+  );
+end;
+$$;
+
+comment on function public.order_mark_refund(uuid, uuid, text, text) is
+  'Records ONE manual refund (the admin sent the money out-of-band) on a cancelled order: pending → done, payment_status → refunded, TrxID required, audit row inside the same transaction. Service-role only.';
+
+revoke all on function public.order_mark_refund(uuid, uuid, text, text) from public, anon, authenticated;
+grant execute on function public.order_mark_refund(uuid, uuid, text, text) to service_role;
+
+
+-- ============================================================================
+-- 5. মাসিক প্যাকেজের TrxID — payment_refs-এর একই দরজা
+-- ----------------------------------------------------------------------------
+-- SECTION 46-এ payment_submit() 'preorder'-এর জন্য বাড়ানো হয়েছিল; এখানে
+-- kind তালিকায় 'package' যোগ হচ্ছে (ফাংশনের ভিতরের শাখাটাও ওখানেই যোগ করা
+-- হয়েছে — p_kind = 'package' → public.subscriptions)।
+-- পুরোনো subscription TrxID-গুলো backfill করা হয়, যাতে নতুন নিয়ম কার্যকর
+-- হওয়ার আগে জমা দেওয়া রেফারেন্সও পাহারায় পড়ে।
+-- ============================================================================
+alter table public.payment_refs drop constraint if exists payment_refs_kind_check;
+
+alter table public.payment_refs
+  add constraint payment_refs_kind_check
+  check (kind in ('order', 'subscription', 'preorder', 'package'));
+
+-- পুরোনো ডেটায় একই TrxID দুই সারিতে থাকলে unique index ফেল করবে। সবচেয়ে
+-- পুরোনোটা রাখা হয়; বাকিরা `legacy-duplicate:` প্রিফিক্স নিয়ে বাইরে সরে যায়
+-- (কিছু মুছে ফেলা হয় না — অডিটের জন্য সারিগুলো থাকুক)।
+do $$
+declare
+  r record;
+  v_count integer := 0;
+begin
+  for r in
+    select id, payment_ref,
+           row_number() over (partition by public.payment_ref_key(payment_ref)
+                              order by created_at, id) as rn
+      from public.subscriptions
+     where payment_ref is not null
+       and public.payment_ref_key(payment_ref) is not null
+  loop
+    if r.rn > 1 then
+      update public.subscriptions
+         set payment_ref = 'legacy-duplicate:' || payment_ref
+       where id = r.id;
+      v_count := v_count + 1;
+    end if;
+  end loop;
+  if v_count > 0 then
+    raise notice 'subscriptions — %টি ডুপ্লিকেট TrxID legacy-duplicate: প্রিফিক্স পেল', v_count;
+  end if;
+end $$;
+
+insert into public.payment_refs (ref, kind, target_id, user_id, created_at)
+select public.payment_ref_key(s.payment_ref), 'package', s.id, s.user_id, s.created_at
+  from public.subscriptions s
+ where s.payment_ref is not null
+   and public.payment_ref_key(s.payment_ref) is not null
+   and s.payment_ref not like 'legacy-duplicate:%'
+on conflict (ref) do nothing;
+
+
+-- ============================================================================
+-- 6. মালিকানা ও search_path — নতুন ফাংশনগুলোও একই পাহারায়
+-- ============================================================================
+do $$
+declare
+  v_fn text;
+begin
+  foreach v_fn in array array[
+    'public.order_cancel_customer(uuid,text)',
+    'public.order_mark_refund(uuid,uuid,text,text)'
+  ]
+  loop
+    if not exists (
+      select 1
+        from pg_proc p
+        join pg_roles r on r.oid = p.proowner
+       where p.oid = v_fn::regprocedure and r.rolsuper
+    ) then
+      execute format('alter function %s owner to postgres', v_fn);
+    end if;
+
+    if not exists (
+      select 1 from pg_proc
+       where oid = v_fn::regprocedure
+         and exists (
+           select 1 from unnest(coalesce(proconfig, '{}')) c
+            where c like 'search_path=%'
+         )
+    ) then
+      raise exception 'ORDER_FN_NO_SEARCH_PATH:%', v_fn;
+    end if;
+  end loop;
+end $$;
+
+
+-- ============================================================================
+-- 7. READ-ONLY — পুরোনো বাতিল অর্ডার যেগুলো হাতে দেখে নিতে হবে
+-- ----------------------------------------------------------------------------
+-- এটা কিছুই বদলায় না, টাকা বা স্টকে হাত দেয় না। শুধু দেখায় কার রিফান্ড
+-- বাকি, কার TrxID যাচাই বাকি, আর কোনগুলো এই ফিচারের আগে বাতিল হয়েছিল:
+--
+--   select o.order_no,
+--          o.status,
+--          o.payment_status,
+--          o.payment_method,
+--          o.payment_ref,
+--          o.total,
+--          coalesce(o.wallet_used, 0)                       as wallet_used,
+--          greatest(0, o.total - coalesce(o.wallet_used, 0)) as paid_outside_wallet,
+--          o.refund_status,
+--          o.refund_amount,
+--          o.refund_trx_id,
+--          o.created_at,
+--          case
+--            when o.refund_status = 'pending'
+--              then 'রিফান্ড বাকি — টাকা পাঠিয়ে TrxID দিন'
+--            when o.refund_status = 'done'
+--              then 'রিফান্ড সম্পন্ন'
+--            when o.payment_status = 'paid'
+--              then 'টাকা নেওয়া হয়েছিল — রিফান্ড দরকার কি না দেখুন'
+--            when o.payment_ref is not null
+--              then 'TrxID জমা আছে — আগে যাচাই করুন, টাকা পেলে রিফান্ড'
+--            else 'কিছু বাকি নেই'
+--          end as কী_করতে_হবে
+--     from public.orders o
+--    where o.status = 'cancelled'
+--    order by o.created_at desc;
+--
+-- শুধু যেগুলোতে সত্যিই কাজ বাকি:
+--
+--   select order_no, payment_status, refund_status, refund_amount,
+--          payment_ref, created_at
+--     from public.orders
+--    where status = 'cancelled'
+--      and (refund_status = 'pending'
+--           or (refund_status is null
+--               and (payment_status = 'paid' or payment_ref is not null)))
+--    order by created_at desc;
+-- ============================================================================
+
+
+-- ############################################################################
 -- ## SECTION 13 — 13_verify_setup.sql  ·  read-only যাচাই — শেষ ফলাফল
 -- ############################################################################
 
@@ -12074,7 +12637,10 @@ expected_functions(name, schema) as (
     ('guard_profile_role', 'public'),('set_updated_at', 'public'),('place_order', 'public'),
     ('recalc_product_rating', 'public'),('log_audit', 'public'),('login_help', 'public'),
     ('gen_order_no', 'public'),
-    ('set_complaint_ticket', 'public'),('sync_product_images', 'public')
+    ('set_complaint_ticket', 'public'),('sync_product_images', 'public'),
+    ('order_cancel', 'public'),('order_cancel_customer', 'public'),
+    ('order_mark_refund', 'public'),('order_delete', 'public'),
+    ('bundle_discount', 'public'),('bundle_percent', 'public')
 ),
 expected_views(name) as (
   values

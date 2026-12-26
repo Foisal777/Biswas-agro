@@ -103,7 +103,9 @@ export default async function OrdersPage() {
                 {orderMoney.hasAnyReduction ? (
                   <p className="text-[10px] text-sand-100/50">
                     ছাড়ের আগে মোট {money(orderMoney.grossBeforeDiscount, true)}
-                    {orderMoney.hasDiscount ? ` · ছাড় −${money(orderMoney.couponDiscount, true)}` : ""}
+                    {orderMoney.hasDiscount || orderMoney.hasBundle
+                      ? ` · ছাড় −${money(orderMoney.couponDiscount + orderMoney.bundleDiscount, true)}`
+                      : ""}
                     {orderMoney.hasWallet ? ` · ওয়ালেট −${money(orderMoney.walletUsed, true)}` : ""}
                   </p>
                 ) : null}
@@ -228,7 +230,12 @@ export default async function OrdersPage() {
               <Link href={`/track?order=${order.order_no}`} className="btn-ghost btn-sm">
                 বিস্তারিত ট্র্যাকিং
               </Link>
-              <CancelOrderButton orderNo={order.order_no} status={order.status} />
+              <CancelOrderButton
+                orderNo={order.order_no}
+                status={order.status}
+                refundStatus={order.refund_status ?? null}
+                refundAmount={Number(order.refund_amount ?? 0)}
+              />
               {order.status === "delivered" ? (
                 <Link href={`/order-success?order=${order.order_no}`} className="btn-ghost btn-sm">
                   ইনভয়েস দেখুন

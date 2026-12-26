@@ -1513,6 +1513,14 @@ export type Database = {
         payment_reject_count: number
         payment_reject_reason: string | null
         payment_reject_history: Json
+        refund_status: string | null
+        refund_amount: number | null
+        refund_method: string | null
+        refund_trx_id: string | null
+        refunded_at: string | null
+        refunded_by: string | null
+        bundle_discount: number
+        bundle_percent: number
       }
       Insert: {
         id?: string
@@ -1546,6 +1554,14 @@ export type Database = {
         payment_reject_count?: number
         payment_reject_reason?: string | null
         payment_reject_history?: Json
+        refund_status?: string | null
+        refund_amount?: number | null
+        refund_method?: string | null
+        refund_trx_id?: string | null
+        refunded_at?: string | null
+        refunded_by?: string | null
+        bundle_discount?: number
+        bundle_percent?: number
       }
       Update: {
         id?: string
@@ -1579,6 +1595,14 @@ export type Database = {
         payment_reject_count?: number
         payment_reject_reason?: string | null
         payment_reject_history?: Json
+        refund_status?: string | null
+        refund_amount?: number | null
+        refund_method?: string | null
+        refund_trx_id?: string | null
+        refunded_at?: string | null
+        refunded_by?: string | null
+        bundle_discount?: number
+        bundle_percent?: number
       }
       Relationships: []
     }
@@ -3499,6 +3523,14 @@ export type Database = {
       Args: {  }
       Returns: Json
     }
+      bundle_discount: {
+      Args: { p_qty: number; p_subtotal: number }
+      Returns: number
+    }
+      bundle_percent: {
+      Args: { p_qty: number }
+      Returns: number
+    }
       chat_claim: {
       Args: { p_chat: string; p_actor: string }
       Returns: Json
@@ -3571,8 +3603,16 @@ export type Database = {
       Args: { p_order: string; p_reason: string; p_actor: string }
       Returns: Json
     }
+      order_cancel_customer: {
+      Args: { p_order: string; p_reason: string }
+      Returns: Json
+    }
       order_delete: {
       Args: { p_order: string; p_actor: string; p_force: boolean }
+      Returns: Json
+    }
+      order_mark_refund: {
+      Args: { p_order: string; p_actor: string; p_method: string; p_trx: string }
       Returns: Json
     }
       order_release_order: {

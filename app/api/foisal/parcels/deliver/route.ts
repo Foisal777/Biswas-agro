@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { fail, handleError, ok, requirePermission } from "@/lib/api";
-import { markDelivered } from "@/lib/parcels";
+import { DeliverRefusal, markDelivered } from "@/lib/parcels";
 import { db } from "@/lib/db";
 import { notify } from "@/lib/notify";
 
@@ -41,6 +41,12 @@ export async function POST(req: Request) {
 
     return ok({ orderNo: parcel.order_no, delivered: true });
   } catch (error) {
+    /* A cancelled order's parcel must not become a delivered sale. The scan
+       screen shows this verbatim, and nothing was written. */
+    if (error instanceof DeliverRefusal) {
+      return fail(error.message, error.code === "CANCELLED" ? 409 : 404);
+    }
+
     const code = (error as { status?: number }).status;
     if (code === 401) return fail("অনুমতি নেই", 401);
     if (code === 403) return fail("এই কাজের অনুমতি আপনার নেই", 403);

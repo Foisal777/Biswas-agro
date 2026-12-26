@@ -2,6 +2,7 @@ import { notify } from "./notify";
 import { createHash, randomBytes } from "node:crypto";
 import { db } from "./db";
 import { computeOrderMoney } from "./order-money";
+import { deliveryRefusal } from "./delivery-guard";
 
 /* ==========================================================================
    Parcels + QR labels
@@ -227,9 +228,55 @@ async function notifyReviewInvite(orderId: string, orderNo: string) {
   });
 }
 
+export { deliveryRefusal } from "./delivery-guard";
+
+/**
+ * Refusals markDelivered() can answer with. The caller turns these into a
+ * message on the scanner screen; nothing is written for any of them.
+ */
+export class DeliverRefusal extends Error {
+  readonly code: "CANCELLED" | "NOT_FOUND";
+  constructor(code: "CANCELLED" | "NOT_FOUND", message: string) {
+    super(message);
+    this.name = "DeliverRefusal";
+    this.code = code;
+  }
+}
+
+/**
+ * QR scan → delivered.
+ *
+ * The scan used to be a blind UPDATE: any token that existed turned its order
+ * into a delivered sale — including an order the customer (or the admin) had
+ * already cancelled. That is worse than a wrong badge: a cancelled order has
+ * had its stock put back and its wallet money refunded, so "delivering" it
+ * silently invents a sale, credits nobody, and leaves a box that no longer
+ * exists as far as inventory is concerned.
+ *
+ * So the order is read first and a cancelled one is refused BEFORE anything is
+ * written — the parcel, the order and the seller sub_orders all keep their
+ * state. The ride/rider still gets a clear answer (`DeliverRefusal`) instead of
+ * a green tick.
+ */
 export async function markDelivered(token: string, userId?: string | null) {
   const client = db();
   const now = new Date().toISOString();
+
+  const { data: found } = await client
+    .from("parcels")
+    .select("order_id, order_no")
+    .eq("qr_token", token)
+    .maybeSingle();
+
+  if (!found) throw new DeliverRefusal("NOT_FOUND", "পার্সেল পাওয়া যায়নি");
+
+  const { data: linked } = found.order_id
+    ? await client.from("orders").select("status").eq("id", found.order_id).maybeSingle()
+    : { data: null };
+  const orderStatus = linked?.status;
+
+  const refusal = deliveryRefusal(orderStatus, found.order_no);
+  if (refusal) throw new DeliverRefusal("CANCELLED", refusal);
 
   const { data: parcel } = await client
     .from("parcels")

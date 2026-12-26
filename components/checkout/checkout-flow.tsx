@@ -34,6 +34,7 @@ import {
   type DeliveryConfig,
 } from "@/lib/delivery-settings";
 import { computeOrderMoney } from "@/lib/order-money";
+import { bundleItemCount, bundlePercent, computeBundleDiscount } from "@/lib/bundle";
 import { useLocale } from "@/lib/locale";
 import { useStoreInfo } from "@/lib/store-info";
 import { useToast } from "@/lib/toast";
@@ -398,7 +399,18 @@ export function CheckoutFlow({
   const isInsideDhaka = deliveryQuote.scope === "inside_dhaka";
   const freeDelivery = deliveryQuote.isFree;
   const delivery = deliveryQuote.charge;
-  const total = Math.max(0, Math.round((cart.subtotal + delivery - discount) * 100) / 100);
+  /* The combo-builder's promise, applied here exactly as the server will:
+     the same quantities and the same subtotal go into the same formula
+     (lib/bundle.ts mirrors public.bundle_discount()), so the number on this
+     screen is the number the database will charge — a saved combo reordered
+     from the account page included, since it comes back as ordinary lines. */
+  const bundleQty = bundleItemCount(cart.items);
+  const bundleDiscount = computeBundleDiscount(bundleQty, cart.subtotal);
+  const bundlePct = bundlePercent(bundleQty);
+  const total = Math.max(
+    0,
+    Math.round((cart.subtotal + delivery - discount - bundleDiscount) * 100) / 100
+  );
 
   /* Wallet + a "your coupons" strip are only meaningful for a signed-in
      account, and a failure here must never block checkout. */
@@ -506,6 +518,8 @@ export function CheckoutFlow({
     subtotal: cart.subtotal,
     delivery_charge: delivery,
     discount,
+    bundle_discount: bundleDiscount,
+    bundle_percent: bundlePct,
     wallet_used: walletUsed,
     coupon_code: appliedCoupon,
     payment_status: "pending",
@@ -1377,6 +1391,23 @@ export function CheckoutFlow({
                       accent
                     />
                   ) : null}
+                  {bundleDiscount > 0 ? (
+                    <Row
+                      label={t(
+                        `কম্বো ছাড় (${bundlePct}% · ${bundleQty} আইটেম)`,
+                        `Combo discount (${bundlePct}% · ${bundleQty} items)`
+                      )}
+                      value={`− ${money(bundleDiscount, isBn)}`}
+                      accent
+                    />
+                  ) : bundleQty >= 2 && bundleQty < 4 ? (
+                    <p className="rounded-lg border border-neu-line bg-neu-sunken px-2.5 py-1.5 text-[11px] text-neu-muted">
+                      {t(
+                        `আর ${4 - bundleQty}টি আইটেম যোগ করলে ৫% কম্বো ছাড় পাবেন (সর্বোচ্চ ৳৩০০)`,
+                        `Add ${4 - bundleQty} more item(s) for a 5% combo discount`
+                      )}
+                    </p>
+                  ) : null}
                   {walletUsed > 0 ? (
                     <Row
                       label={t("ওয়ালেট ব্যালেন্স কর্তন", "Wallet balance applied")}
@@ -1391,9 +1422,9 @@ export function CheckoutFlow({
                   ) : null}
                   <div className="mt-1 flex items-center justify-between border-t border-neu-line/60 pt-2">
                     <dt className="text-[13.5px] font-bold text-neu-ink">
-                      {orderMoney.hasDiscount && orderMoney.hasWallet
+                      {(orderMoney.hasDiscount || orderMoney.hasBundle) && orderMoney.hasWallet
                         ? t("পরিশোধ করতে হবে (ছাড় ও ওয়ালেট কর্তনের পর)", "To pay (after discount & wallet)")
-                        : orderMoney.hasDiscount
+                        : orderMoney.hasDiscount || orderMoney.hasBundle
                           ? t("পরিশোধ করতে হবে (ছাড়ের পর)", "To pay (after discount)")
                           : orderMoney.hasWallet
                             ? t("পরিশোধ করতে হবে (ওয়ালেট কর্তনের পর)", "To pay (after wallet)")

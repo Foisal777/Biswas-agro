@@ -8,6 +8,7 @@ import { Leaf, Loader2, Minus, Plus, ShoppingBag, Trash2 } from "lucide-react";
 import { useToast } from "@/lib/toast";
 import { useCart } from "@/lib/cart";
 import { money, toBn } from "@/lib/format";
+import { bundlePercent, computeBundleDiscount } from "@/lib/bundle";
 
 type BuilderProduct = {
   id: string;
@@ -74,8 +75,11 @@ export function ComboBuilder({
   const priced: Priced = useMemo(() => {
     const subtotal = lines.reduce((n, l) => n + l.product.price * l.qty, 0);
     const count = lines.reduce((n, l) => n + l.qty, 0);
-    const pct = count >= 7 ? 8 : count >= 4 ? 5 : 0;
-    const discount = Math.min(300, Math.round(subtotal * (pct / 100) * 100) / 100);
+    /* Same functions the server uses (lib/bundle.ts mirrors
+       public.bundle_discount()), so the number shown here is the number
+       place_order() will charge — not a preview that drifts. */
+    const pct = bundlePercent(count);
+    const discount = computeBundleDiscount(count, subtotal);
     return {
       subtotal,
       bundle_discount: discount,
