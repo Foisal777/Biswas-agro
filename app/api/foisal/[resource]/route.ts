@@ -6,6 +6,7 @@ import { dbDynamic } from "@/lib/db";
 import { canDeleteRecords, fail, handleError, ok, requirePermission } from "@/lib/api";
 import { slugifyAscii, toBn } from "@/lib/format";
 import { recordAudit, diffOf } from "@/lib/audit";
+import { internalLinkPath } from "@/lib/internal-link";
 import { notify } from "@/lib/notify";
 import { clientIp } from "@/lib/api";
 import type { Permission } from "@/lib/permissions";
@@ -38,7 +39,7 @@ export const dynamic = "force-dynamic";
  * lives in the DB constraints and the UI form.
  */
 
-type LightSchema = {
+type ColumnSchema = {
   parse: (input: unknown) => Record<string, unknown>;
 };
 
@@ -180,73 +181,209 @@ const CAMERA_REQUEST_COLUMNS = [
   "updated_at",
 ];
 
-/** Coerce empty strings to null and numeric strings to numbers. When
- *  `allowed` is given, anything that is not a column is dropped — a
- *  display-only key must never reach the table. */
-function lightSchema(numeric: string[] = [], dates: string[] = [], allowed?: string[]): LightSchema {
+/** Real columns of `plans` — the premium membership tiers (/premium). */
+const PREMIUM_PLAN_COLUMNS = [
+  "slug",
+  "name_bn",
+  "name_en",
+  "tier",
+  "interval",
+  "price",
+  "compare_price",
+  "duration_days",
+  "max_devices",
+  "features",
+  "is_active",
+  "is_popular",
+  "sort_order",
+];
+
+/** Real columns of `access_codes` — one-time premium invite codes. */
+const ACCESS_CODE_COLUMNS = [
+  "code",
+  "plan_id",
+  "user_id",
+  "subscription_id",
+  "status",
+  "issued_at",
+  "used_at",
+  "expires_at",
+  "note",
+  "meta",
+];
+
+/** Real columns of `seller_payouts` — money paid out to a seller. */
+const PAYOUT_COLUMNS = [
+  "seller_id",
+  "amount",
+  "method",
+  "reference",
+  "status",
+  "note",
+  "paid_at",
+  "created_by",
+];
+
+/** Real columns of `notifications`. `created_at` is the database's business;
+ *  the panel may write the message itself. */
+const NOTIFICATION_COLUMNS = [
+  "user_id",
+  "audience",
+  "kind",
+  "title_bn",
+  "body_bn",
+  "link",
+  "meta",
+  "is_read",
+];
+
+/** Real columns of `seo_meta` (its key is `path`, not `id`). */
+const SEO_COLUMNS = [
+  "path",
+  "title_bn",
+  "title_en",
+  "description_bn",
+  "description_en",
+  "keywords_bn",
+  "og_title",
+  "og_description",
+  "og_image",
+  "canonical",
+  "noindex",
+];
+
+/** Real columns of `static_pages` (served as /policies/<slug>). */
+const STATIC_PAGE_COLUMNS = [
+  "slug",
+  "title_bn",
+  "title_en",
+  "blocks",
+  "seo_title",
+  "seo_description",
+  "is_published",
+  "show_in_footer",
+  "sort_order",
+];
+
+/** Real columns of `faq_items`. */
+const FAQ_COLUMNS = ["group_bn", "question_bn", "answer_bn", "sort_order", "is_active"];
+
+/** Real columns of `menus` (the header/footer link groups). */
+const MENU_COLUMNS = ["key", "label_bn", "is_active"];
+
+/** Real columns of `coupon_audiences` — which account may use a coupon. */
+const COUPON_AUDIENCE_COLUMNS = ["coupon_id", "user_id"];
+
+/**
+ * The write shape of one generic resource.
+ *
+ * `columns` is REQUIRED and exhaustive: the browser may send anything (a
+ * display-only `contact` key, a foreign `role`, a column of the next table
+ * along) and the only keys that survive parsing are the ones named here. The
+ * old version made the list optional, so thirteen resources — notifications,
+ * seo, menus, static pages, plans, access codes, payouts, wallet … — passed
+ * every key they were handed straight into `update()`/`insert()`. A table name
+ * is not a permission to write every column it happens to have.
+ *
+ * The rest are coercions the forms need: `numeric` (a form posts strings),
+ * `dates` (→ ISO timestamps) and `links` (an in-app path only — see
+ * lib/internal-link.ts).
+ */
+type ColumnRules = {
+  columns: readonly string[];
+  numeric?: readonly string[];
+  dates?: readonly string[];
+  links?: readonly string[];
+};
+
+function columnSchema({ columns, numeric = [], dates = [], links = [] }: ColumnRules): ColumnSchema {
+  const allowed = new Set(columns);
+  const numericKeys = new Set(numeric);
+  const dateKeys = new Set(dates);
+  const linkKeys = new Set(links);
+
   return {
     parse(input) {
       const out: Record<string, unknown> = {};
       for (const [key, value] of Object.entries(input as Record<string, unknown>)) {
         if (key === "id") continue;
-        if (allowed && !allowed.includes(key)) continue;
+        if (!allowed.has(key)) continue;
         out[key] = value;
       }
       for (const key of Object.keys(out)) {
         if (out[key] === "") out[key] = null;
-        if (numeric.includes(key) && out[key] !== null && out[key] !== undefined) {
+        if (linkKeys.has(key)) {
+          /* A notification's link is rendered inside the app; only "/…"
+             survives, anything else becomes no link at all. */
+          out[key] = internalLinkPath(out[key]);
+          continue;
+        }
+        if (numericKeys.has(key) && out[key] !== null && out[key] !== undefined) {
           const n = Number(out[key]);
           out[key] = Number.isFinite(n) ? n : null;
         }
-        if (dates.includes(key) && out[key]) out[key] = new Date(String(out[key])).toISOString();
+        if (dateKeys.has(key) && out[key]) out[key] = new Date(String(out[key])).toISOString();
       }
       return out;
     },
   };
 }
 
-const schemas: Record<string, LightSchema> = {
+const schemas: Record<string, ColumnSchema> = {
   categories: categorySchema,
   coupons: couponSchema,
   blog: blogSchema,
   banners: bannerSchema,
   delivery: deliveryZoneSchema,
 
-  farms: lightSchema(
-    ["lat", "lng", "established_year", "sort_order"],
-    ["created_at"],
-    FARM_COLUMNS
-  ),
-  cameras: lightSchema(
-    ["location_lat", "location_lng", "max_viewers", "sort_order"],
-    ["last_heartbeat"],
-    CAMERA_COLUMNS
-  ),
-  "premium-plans": lightSchema(["price", "compare_price", "duration_days", "max_devices", "sort_order"]),
+  farms: columnSchema({
+    columns: FARM_COLUMNS,
+    numeric: ["lat", "lng", "established_year", "sort_order"],
+    dates: ["created_at"],
+  }),
+  cameras: columnSchema({
+    columns: CAMERA_COLUMNS,
+    numeric: ["location_lat", "location_lng", "max_viewers", "sort_order"],
+    dates: ["last_heartbeat"],
+  }),
+  "premium-plans": columnSchema({
+    columns: PREMIUM_PLAN_COLUMNS,
+    numeric: ["price", "compare_price", "duration_days", "max_devices", "sort_order"],
+  }),
   /* The monthly food plans the storefront sells (/subscription). price_monthly
      and the member band are numbers; features is a text[] the form sends as an
      array of lines. */
-  "subscription-plans": lightSchema(
-    ["price_monthly", "members_min", "members_max", "sort_order"],
-    [],
-    SUBSCRIPTION_PLAN_COLUMNS
-  ),
-  "access-codes": lightSchema([], ["expires_at"]),
-  sellers: lightSchema(["commission_percent"], ["approved_at"], SELLER_COLUMNS),
-  payouts: lightSchema(["amount"], ["paid_at"]),
-  "camera-requests": lightSchema(["camera_count"], [], CAMERA_REQUEST_COLUMNS),
-  combos: lightSchema(["price", "original_price", "sort_order"], [], COMBO_COLUMNS),
-  notifications: lightSchema([]),
-  seo: lightSchema([], []),
-  "cms-pages": lightSchema([], []),
-  faq: lightSchema(["sort_order"]),
-  menus: lightSchema([], []),
-  "static-pages": lightSchema(["sort_order"], []),
+  "subscription-plans": columnSchema({
+    columns: SUBSCRIPTION_PLAN_COLUMNS,
+    numeric: ["price_monthly", "members_min", "members_max", "sort_order"],
+  }),
+  "access-codes": columnSchema({ columns: ACCESS_CODE_COLUMNS, dates: ["expires_at"] }),
+  sellers: columnSchema({
+    columns: SELLER_COLUMNS,
+    numeric: ["commission_percent"],
+    dates: ["approved_at"],
+  }),
+  payouts: columnSchema({ columns: PAYOUT_COLUMNS, numeric: ["amount"], dates: ["paid_at"] }),
+  "camera-requests": columnSchema({ columns: CAMERA_REQUEST_COLUMNS, numeric: ["camera_count"] }),
+  combos: columnSchema({
+    columns: COMBO_COLUMNS,
+    numeric: ["price", "original_price", "sort_order"],
+  }),
+  /* A notification is a message in someone's bell with a link they tap, so the
+     link is sanitised to an in-app path (never another site). */
+  notifications: columnSchema({ columns: NOTIFICATION_COLUMNS, links: ["link"] }),
+  seo: columnSchema({ columns: SEO_COLUMNS }),
+  "cms-pages": columnSchema({ columns: STATIC_PAGE_COLUMNS }),
+  faq: columnSchema({ columns: FAQ_COLUMNS, numeric: ["sort_order"] }),
+  menus: columnSchema({ columns: MENU_COLUMNS }),
+  "static-pages": columnSchema({ columns: STATIC_PAGE_COLUMNS, numeric: ["sort_order"] }),
   /* Who may use a restricted coupon. Rows are (coupon_id, user_id); the admin
      form sends a phone or an email and this route resolves it. */
-  "coupon-audiences": lightSchema([], []),
-  /* Wallet — read-only list of balances plus a manual credit/debit action. */
-  wallet: lightSchema([], []),
+  "coupon-audiences": columnSchema({ columns: COUPON_AUDIENCE_COLUMNS }),
+  /* Wallet — read-only list of balances plus a manual credit/debit action.
+     NO column of `profiles` is writable through the generic route (an UPDATE
+     here could set `role`); the manual credit goes through wallet_apply(). */
+  wallet: columnSchema({ columns: [] }),
 };
 
 const tables: Record<string, string> = {
@@ -297,7 +434,12 @@ const ACCESS: Record<string, { read: Permission; write: Permission }> = {
   payouts: { read: "payouts.read", write: "payouts.write" },
   "camera-requests": { read: "cams.manage", write: "cams.manage" },
   combos: { read: "combos.write", write: "combos.write" },
-  notifications: { read: "customers.read", write: "customers.read" },
+  /* Reading the bell is a customer-support task (`customers.read`). WRITING a
+     notification is not: it drops a message — with a link — into someone else's
+     inbox, and it cannot be edited afterwards. That needs a settings-level
+     (admin) permission, not the read that used to authorise it. An owner who
+     wants a manager to send announcements can grant it in /foisal/access. */
+  notifications: { read: "customers.read", write: "settings.write" },
   seo: { read: "seo.write", write: "seo.write" },
   "cms-pages": { read: "content.write", write: "content.write" },
   faq: { read: "content.write", write: "content.write" },

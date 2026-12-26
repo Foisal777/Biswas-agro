@@ -26,7 +26,9 @@ const RESOURCE_WRITE_PERM: Record<string, Permission> = {
   payouts: "payouts.write",
   "camera-requests": "cams.manage",
   combos: "combos.write",
-  notifications: "customers.read",
+  /* writing a notification is a settings-level action — reading the bell is not
+     enough (mirrors ACCESS in app/api/foisal/[resource]/route.ts) */
+  notifications: "settings.write",
   seo: "seo.write",
   "cms-pages": "content.write",
   faq: "content.write",

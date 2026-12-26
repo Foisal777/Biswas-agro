@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { canDeleteRecords, created, fail, handleError, ok, requirePermission, clientIp } from "@/lib/api";
-import { paymentMethodSchema } from "@/lib/validation";
+import { paymentMethodPatchSchema, paymentMethodSchema } from "@/lib/validation";
 import { listAllMethods, createMethod, updateMethod, deleteMethod } from "@/lib/payment-methods";
 import { recordAudit, diffOf } from "@/lib/audit";
 
@@ -113,7 +113,12 @@ export async function PATCH(req: Request) {
       return ok({ methods });
     }
 
-    const body = paymentMethodSchema.partial().parse(raw);
+    /* `paymentMethodPatchSchema`, never `paymentMethodSchema.partial()`: Zod 4
+       keeps `.default()` inside `.partial()`, so editing a method's name also
+       re-sent kind="mfs", min_amount=1, requires_trx/sender/is_active/
+       show_on_checkout=true and sort_order=0 — every one of them a silent
+       reset of the owner's configuration. */
+    const body = paymentMethodPatchSchema.parse(raw);
     const id = body.id;
     if (!id) return fail("মেথড id দিন", 422);
 

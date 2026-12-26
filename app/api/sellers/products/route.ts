@@ -3,7 +3,7 @@ import { invalidateCatalogue } from "@/lib/catalogue-cache";
 import { db } from "@/lib/db";
 import type { TablesInsert, TablesUpdate } from "@/lib/database.types";
 import { created, fail, handleError, limitGuard, ok, requireUser } from "@/lib/api";
-import { sellerProductSchema } from "@/lib/validation";
+import { sellerProductPatchSchema, sellerProductSchema } from "@/lib/validation";
 import { getSellerByUser, getSellerSettings } from "@/lib/sellers";
 import { notifyAdmins } from "@/lib/notify";
 import { ADMIN_BASE } from "@/lib/paths";
@@ -188,7 +188,11 @@ export async function PATCH(req: Request) {
   try {
     const { user, seller } = await requireApprovedSeller();
     const body = await req.json();
-    const data = sellerProductSchema.partial().parse(body);
+    /* The PATCH shape, not `sellerProductSchema.partial()`: in Zod 4 a
+       `.default()` survives `.partial()`, so changing only the price also
+       sent unit="কেজি" and unit_en="kg" and silently rewrote a product sold
+       by the litre or the dozen. */
+    const data = sellerProductPatchSchema.parse(body);
     const id = String(body.id ?? "");
     if (!id) return fail("পণ্যের আইডি দিন", 422);
 
@@ -256,6 +260,18 @@ export async function PATCH(req: Request) {
         .filter((src) => src !== existing.image)
         .slice(0, 5);
       patch.images = data.image ? [data.image, ...rest] : rest;
+    }
+
+    /* A body that carried only an id (or an empty image list) leaves nothing
+       to update; PostgREST would answer an empty UPDATE with a 400. */
+    if (Object.keys(patch).length === 0) {
+      const { data: current, error: currentError } = await client
+        .from("products")
+        .select("*")
+        .eq("id", id)
+        .single();
+      if (currentError) throw currentError;
+      return ok(current);
     }
 
     const { data: product, error } = await client
