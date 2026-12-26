@@ -5,6 +5,7 @@ import { SUPABASE_PUBLIC_KEY, SUPABASE_URL, isSupabasePublicConfigured } from "@
 import { normalizeCustomRole, normalizeRole } from "@/lib/session";
 import { devAuthIdentity } from "@/lib/dev-auth";
 import { withDeadline } from "@/lib/fetch-deadline";
+import { hasSupabaseSessionCookie } from "@/lib/session-cookie";
 import type { UserRole } from "@/lib/types";
 
 /* ==========================================================================
@@ -80,6 +81,28 @@ export async function updateSession(
     return { response, user: null, role: null, customRole: null, supabase: null, authError: null, profileError: false };
   }
 
+  /* ⚡ THE ANONYMOUS FAST PATH — no network at all.
+     ---------------------------------------------------------------------
+     `auth.getUser()` only has a session to validate when the request carries a
+     Supabase auth cookie. A visitor who has never signed in (the majority of
+     storefront traffic) sent none, so the call could only answer "no session" —
+     but it still cost a full edge→Supabase HTTPS round-trip, and on a bad day
+     the whole middleware timeout, BEFORE the page started rendering. Measured
+     on this app: that is the first thing every anonymous visitor waits for.
+
+     Returning here is behaviour-preserving:
+       • nothing was refreshed (there was nothing to refresh),
+       • no cookie was rotated, so the pass-through response is complete,
+       • `user: null` is exactly what getUser() would have said.
+
+     The response still carries the CSP nonce (`options.nonce` was written onto
+     `requestHeaders` above), so scripts keep working on the very same request.
+     Signed-in visitors — and the admin panel, which passes `withRole` — fall
+     through to the unchanged path below. */
+  if (!hasSupabaseSessionCookie(req.cookies.getAll())) {
+    return { response, user: null, role: null, customRole: null, supabase: null, authError: null, profileError: false };
+  }
+
   /* The admin door gets a longer budget than the storefront shell: bouncing
      a correctly signed-in owner back to the login form because Supabase took
      3.1s to answer is exactly the "login success, but stays on login page"
@@ -110,9 +133,10 @@ export async function updateSession(
        sent: a single slow /auth/v1/user answer used to bounce a signed-in
        owner back to the login form labelled "session expired". An auth
        REJECTION (bad/expired token) is not retried — that answer is final. */
-    const sentAuthCookie = req.cookies
-      .getAll()
-      .some((c) => /^sb-.*-auth-token/.test(c.name) && c.value);
+    /* Reaching this point means the cookie existed when we started (see the
+       fast path above); re-check because a `Set-Cookie` during the retry may
+       have cleared it. */
+    const sentAuthCookie = hasSupabaseSessionCookie(req.cookies.getAll());
     for (let attempt = 0; attempt < 2 && !user; attempt++) {
       try {
         const { data, error } = await supabase.auth.getUser();

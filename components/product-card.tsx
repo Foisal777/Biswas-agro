@@ -131,9 +131,15 @@ export function ProductCard({ product, priority = false }: { product: CardProduc
         <div className="pc-head">
           <div className="min-w-0 flex-1">
             <h3 className="line-clamp-2 text-[12.5px] font-semibold leading-snug sm:text-[14px]">
+              {/* prefetch={true}: the product page is dynamic, so Next's
+                  default only warms the loading boundary. Full-route prefetch
+                  fetches the RSC payload (data included) while the finger is
+                  still travelling, and `experimental.staleTimes` keeps it for
+                  30 s — the tap opens the page instead of waiting for it. */}
               <Link
                 href={`/products/${product.slug}`}
                 className="card-stretch-link"
+                prefetch={true}
                 title={t(product.name_bn, product.name_en)}
               >
                 {t(product.name_bn, product.name_en)}
