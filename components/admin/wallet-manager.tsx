@@ -6,6 +6,7 @@ import { ChevronDown, Minus, Plus, Search, Users, Wallet as WalletIcon } from "l
 import { useToast } from "@/lib/toast";
 import { formatDateBn, money, toBn } from "@/lib/format";
 import { Spinner } from "@/components/ui";
+import { adminHref } from "@/lib/paths";
 
 /* ==========================================================================
    ওয়ালেট ও রেফারেল — admin
@@ -57,6 +58,25 @@ function contactOf(r: { phone: string | null; email: string | null }) {
   return r.phone || r.email || "—";
 }
 
+/** The subset an adjustment needs — a referrer row, or any account found by
+ *  the lookup box below the table. */
+type AdjustTarget = {
+  id: string;
+  full_name: string | null;
+  phone: string | null;
+  email: string | null;
+  wallet_balance: number;
+};
+
+export type LookupAccount = {
+  id: string;
+  full_name: string | null;
+  phone: string | null;
+  email: string | null;
+  wallet_balance: number;
+  referral_code: string | null;
+};
+
 export function WalletManager({
   initial,
   walletMaxPercent = 30,
@@ -70,11 +90,41 @@ export function WalletManager({
   const [rows] = useState<ReferrerRow[]>(initial);
   const [q, setQ] = useState("");
   const [openId, setOpenId] = useState<string | null>(null);
-  const [target, setTarget] = useState<ReferrerRow | null>(null);
+  const [target, setTarget] = useState<AdjustTarget | null>(null);
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
   const [saving, setSaving] = useState(false);
   const [sign, setSign] = useState<1 | -1>(1);
+
+  /* Every account still owns a wallet — this screen only lists the ones who
+     referred somebody. Crediting anyone else happens through this lookup, so
+     narrowing the table never takes a capability away. */
+  const [anyTerm, setAnyTerm] = useState("");
+  const [anyRows, setAnyRows] = useState<LookupAccount[]>([]);
+  const [anyBusy, setAnyBusy] = useState(false);
+  const [anyTouched, setAnyTouched] = useState(false);
+
+  async function findAnyone(e: React.FormEvent) {
+    e.preventDefault();
+    const term = anyTerm.trim();
+    if (term.length < 2) {
+      toast.error("খোঁজ ছোট", "কমপক্ষে ২ অক্ষরের নাম, ফোন বা ইমেইল দিন");
+      return;
+    }
+    setAnyBusy(true);
+    setAnyTouched(true);
+    try {
+      const res = await fetch(`/api/foisal/wallet?q=${encodeURIComponent(term)}`);
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.message ?? "খোঁজা যায়নি");
+      setAnyRows((Array.isArray(json.data) ? json.data : []).slice(0, 6) as LookupAccount[]);
+    } catch (err) {
+      setAnyRows([]);
+      toast.error("ব্যর্থ", (err as Error).message);
+    } finally {
+      setAnyBusy(false);
+    }
+  }
 
   const filtered = useMemo(() => {
     const term = q.trim().toLowerCase();
@@ -104,7 +154,7 @@ export function WalletManager({
     );
   }, [rows]);
 
-  function openAdjust(row: ReferrerRow, direction: 1 | -1) {
+  function openAdjust(row: AdjustTarget, direction: 1 | -1) {
     setTarget(row);
     setAmount("");
     setNote("");
@@ -155,7 +205,7 @@ export function WalletManager({
         <p className="text-[11px] text-sand-100/50">
           শুধু যাঁরা রেফার করেছেন তাঁদেরই তালিকা · এক অর্ডারে সর্বোচ্চ{" "}
           {toBn(walletMaxPercent)}% ব্যালেন্স ব্যবহারযোগ্য{" "}
-          <a href="/foisal/wallet-settings" className="text-leaf-300 underline decoration-dotted">
+          <a href={adminHref("/wallet-settings")} className="text-leaf-300 underline decoration-dotted">
             (সেটিংস থেকে বদলান)
           </a>
         </p>
@@ -280,6 +330,66 @@ export function WalletManager({
           </p>
         ) : null}
       </div>
+
+      <form
+        onSubmit={findAnyone}
+        className="card space-y-2 p-3"
+      >
+        <p className="text-[11.5px] font-semibold text-sand-100/70">
+          অন্য কারও ব্যালেন্স বাড়ান / কমান (যিনি কাউকে রেফার করেননি)
+        </p>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex min-w-[220px] flex-1 items-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-3">
+            <Search className="h-4 w-4 shrink-0 text-sand-100/60" />
+            <input
+              value={anyTerm}
+              onChange={(e) => setAnyTerm(e.target.value)}
+              className="w-full bg-transparent py-2 text-[12.5px] outline-none"
+              placeholder="ফোন, ইমেইল বা নাম"
+            />
+          </div>
+          <button type="submit" className="btn-ghost btn-sm" disabled={anyBusy}>
+            {anyBusy ? <Spinner className="h-4 w-4" /> : null} খুঁজুন
+          </button>
+        </div>
+
+        {anyRows.length ? (
+          <ul className="divide-y divide-white/[0.06]">
+            {anyRows.map((a) => (
+              <li key={a.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-1.5">
+                <span className="font-medium text-sand-100/90">{a.full_name || "নাম নেই"}</span>
+                <span className="text-[11px] text-sand-100/55">{contactOf(a)}</span>
+                {a.referral_code ? (
+                  <span className="font-mono text-[10.5px] text-leaf-300">{a.referral_code}</span>
+                ) : null}
+                <span className="text-[11px] text-sand-100/70">
+                  ব্যালেন্স {money(Number(a.wallet_balance ?? 0), true)}
+                </span>
+                <span className="ml-auto flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => openAdjust(a, 1)}
+                    className="rounded p-1.5 text-leaf-300 hover:bg-leaf-500/10"
+                    aria-label="ক্রেডিট"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => openAdjust(a, -1)}
+                    className="rounded p-1.5 text-red-300 hover:bg-red-500/10"
+                    aria-label="ডেবিট"
+                  >
+                    <Minus className="h-3.5 w-3.5" />
+                  </button>
+                </span>
+              </li>
+            ))}
+          </ul>
+        ) : anyTouched && !anyBusy ? (
+          <p className="text-[11.5px] text-sand-100/55">এই খোঁজে কোনো অ্যাকাউন্ট পাওয়া যায়নি</p>
+        ) : null}
+      </form>
 
       {target ? (
         <div className="fixed inset-0 z-[90] flex items-start justify-center overflow-y-auto bg-ink-950/80 p-3 backdrop-blur-sm sm:p-6">
