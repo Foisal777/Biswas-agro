@@ -9,6 +9,9 @@
  *      that happens to hold four items earns NOTHING, and the only thing that
  *      can change that is a `combo_bundles` token the server itself issued —
  *      unused, unexpired, owned by the customer, covering the lines it names.
+ *      A receipt a GUEST earned must survive that guest signing in at checkout:
+ *      place_order() claims an owner-less row and adopts it for the buyer,
+ *      under a row lock, so two checkouts can never spend the same receipt.
  *   2. `credit_referral()` never pays a commission on a cancelled order, even
  *      when staff later verify a payment that arrived while it was in flight.
  *   3. Cancelling a paid order takes back a commission that was ALREADY paid,
@@ -213,6 +216,63 @@ console.log("\n— 1. combo eligibility —");
     "another customer's token earns nothing",
     Number(stolen.bundle_discount) === 0,
     String(stolen.bundle_discount)
+  );
+
+  /* ---- a guest's receipt must survive login ---------------------------- */
+  /* The builder is open to visitors, so the row is written with user_id NULL.
+     The same person signing in at checkout used to lose the whole discount on
+     the last screen (the token was "not theirs"). */
+  const guestToken = await issueBundle([{ product_id: rice.id, qty: 4 }], null);
+  check("a guest can build a combo (token issued with no owner)", typeof guestToken.token === "string");
+  const guestRow = await one(`select user_id from public.combo_bundles where token = $1`, [guestToken.token]);
+  check("…stored with user_id = null", guestRow.user_id === null);
+
+  const adopted = await placeOrder({
+    items: [{ id: rice.id, kind: "product", quantity: 4 }],
+    bundles: [guestToken.token],
+    user: CAROL,
+  });
+  check(
+    "the guest's token still earns 5% after they sign in at checkout",
+    Number(adopted.bundle_discount) === 40,
+    String(adopted.bundle_discount)
+  );
+  const adoptedRow = await one(
+    `select user_id, used_at, used_order_id from public.combo_bundles where token = $1`,
+    [guestToken.token]
+  );
+  check("…the receipt is now bound to that buyer", adoptedRow.user_id === CAROL);
+  check("…and spent on that order", adoptedRow.used_order_id === adopted.order_id);
+
+  /* A guest who stays a guest is just as entitled to the tier. */
+  const guestOnly = await issueBundle([{ product_id: rice.id, qty: 4 }], null);
+  const anonymous = await placeOrder({
+    items: [{ id: rice.id, kind: "product", quantity: 4 }],
+    bundles: [guestOnly.token],
+    user: null,
+  });
+  check(
+    "a guest checking out as a guest keeps the tier",
+    Number(anonymous.bundle_discount) === 40,
+    String(anonymous.bundle_discount)
+  );
+
+  /* …and once adopted it is nobody else's. */
+  const guestAgain = await issueBundle([{ product_id: rice.id, qty: 4 }], null);
+  await placeOrder({
+    items: [{ id: rice.id, kind: "product", quantity: 4 }],
+    bundles: [guestAgain.token],
+    user: CAROL,
+  });
+  const secondOwner = await placeOrder({
+    items: [{ id: rice.id, kind: "product", quantity: 4 }],
+    bundles: [guestAgain.token],
+    user: BOB,
+  });
+  check(
+    "a spent guest token cannot be replayed by anyone else",
+    Number(secondOwner.bundle_discount) === 0,
+    String(secondOwner.bundle_discount)
   );
 
   /* ---- expiry ---------------------------------------------------------- */

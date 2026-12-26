@@ -221,7 +221,26 @@ export const sellerFarmSchema = z.object({
   cover: z.string().trim().max(600).optional().or(z.literal("")),
 });
 
-export const sellerProductSchema = z.object({
+/* ==========================================================================
+   Create vs. PATCH — why the defaults live in their own object
+   --------------------------------------------------------------------------
+   Zod 4 keeps a `ZodDefault` when a schema is `.partial()`-ed:
+
+     const s = z.object({ unit: z.string().default("কেজি"), price: z.number() });
+     s.partial().parse({ price: 90 })   // → { unit: "কেজি", price: 90 }   ← BAD
+
+   So every PATCH built as `createSchema.partial()` quietly re-sent every
+   defaulted field. A seller changing a price also reset the unit to কেজি; an
+   admin renaming a payment method reset its code, limits, flags and sort
+   order; correcting an address label un-defaulted the customer's address.
+
+   The fix used by all three PATCH-able resources below is the same: the fields
+   are declared ONCE without `.default()`, the create schema adds the defaults
+   on top, and the patch schema is `.partial()` of the bare fields. A key the
+   caller did not send is then simply not in the output.
+   ========================================================================== */
+
+const sellerProductFields = {
   id: z.string().uuid().optional(),
   slug: z
     .string()
@@ -243,8 +262,8 @@ export const sellerProductSchema = z.object({
   name_bn: z.string().trim().min(2, "বাংলা নাম দিন").max(120),
   name_en: z.string().trim().min(2).max(120),
   description_bn: z.string().trim().max(2000).optional().or(z.literal("")),
-  unit: z.string().trim().min(1).default("কেজি"),
-  unit_en: z.string().trim().default("kg"),
+  unit: z.string().trim().min(1),
+  unit_en: z.string().trim(),
   price: z.coerce.number().min(1, "দাম দিন"),
   compare_price: z.coerce.number().min(0).optional().nullable(),
   stock: z.coerce.number().int().min(0),
@@ -261,7 +280,17 @@ export const sellerProductSchema = z.object({
     .regex(/^(\d{4}-\d{2}-\d{2})?$/, "সঠিক তারিখ দিন (YYYY-MM-DD)")
     .optional()
     .or(z.literal("")),
+};
+
+export const sellerProductSchema = z.object({
+  ...sellerProductFields,
+  /** A new product needs a unit; only the CREATE path may assume one. */
+  unit: sellerProductFields.unit.default("কেজি"),
+  unit_en: sellerProductFields.unit_en.default("kg"),
 });
+
+/** PATCH /api/sellers/products — only the keys the seller actually sent. */
+export const sellerProductPatchSchema = z.object(sellerProductFields).partial();
 
 export const preOrderCreateSchema = z.object({
   product_id: z.string().uuid("সঠিক পণ্য নির্বাচন করুন"),
@@ -401,7 +430,9 @@ export const bannerSchema = z.object({
    Payment methods (admin-managed receiving methods) + editable content
    ========================================================================== */
 
-export const paymentMethodSchema = z.object({
+/** Fields of a payment method, WITHOUT the create-only defaults — see the
+ *  create-vs-PATCH note above `sellerProductFields`. */
+const paymentMethodFields = {
   id: z.string().uuid().optional(),
   code: z
     .string()
@@ -412,7 +443,7 @@ export const paymentMethodSchema = z.object({
     .regex(/^[a-z0-9-]+$/, "কোডে শুধু ছোট হাতের ইংরেজি অক্ষর, সংখ্যা ও হাইফেন"),
   name_bn: z.string().trim().min(2, "বাংলা নাম দিন").max(80),
   name_en: z.string().trim().max(80).optional().or(z.literal("")),
-  kind: z.enum(["mfs", "bank", "cod", "gateway", "other"]).default("mfs"),
+  kind: z.enum(["mfs", "bank", "cod", "gateway", "other"]),
   logo_url: z.string().trim().max(400).optional().or(z.literal("")),
   account_type: z.enum(["personal", "agent", "merchant", "account"]).optional().nullable(),
   account_number: z.string().trim().max(60).optional().or(z.literal("")),
@@ -421,7 +452,7 @@ export const paymentMethodSchema = z.object({
   branch_name: z.string().trim().max(120).optional().or(z.literal("")),
   routing_number: z.string().trim().max(60).optional().or(z.literal("")),
   instruction_bn: z.string().trim().max(600).optional().or(z.literal("")),
-  min_amount: z.coerce.number().min(0).default(1),
+  min_amount: z.coerce.number().min(0),
   max_amount: z.coerce.number().min(0).optional().nullable(),
   trx_pattern: z
     .string()
@@ -438,14 +469,54 @@ export const paymentMethodSchema = z.object({
         return false;
       }
     }, "রেগুলার এক্সপ্রেশনটি সঠিক নয়"),
-  requires_trx: z.coerce.boolean().default(true),
-  requires_sender: z.coerce.boolean().default(true),
-  is_active: z.coerce.boolean().default(true),
+  requires_trx: z.coerce.boolean(),
+  requires_sender: z.coerce.boolean(),
+  is_active: z.coerce.boolean(),
   /** Footer/checkout tile visibility — false keeps the logo off the payment
    *  row while the method still accepts orders. */
-  show_on_checkout: z.coerce.boolean().default(true),
-  sort_order: z.coerce.number().int().default(0),
+  show_on_checkout: z.coerce.boolean(),
+  sort_order: z.coerce.number().int(),
+};
+
+export const paymentMethodSchema = z.object({
+  ...paymentMethodFields,
+  kind: paymentMethodFields.kind.default("mfs"),
+  min_amount: paymentMethodFields.min_amount.default(1),
+  requires_trx: paymentMethodFields.requires_trx.default(true),
+  requires_sender: paymentMethodFields.requires_sender.default(true),
+  is_active: paymentMethodFields.is_active.default(true),
+  show_on_checkout: paymentMethodFields.show_on_checkout.default(true),
+  sort_order: paymentMethodFields.sort_order.default(0),
 });
+
+/** PATCH /api/foisal/payment-methods — renaming a method must not also reset
+ *  its code, limits, flags or footer position. */
+export const paymentMethodPatchSchema = z.object(paymentMethodFields).partial();
+
+/* ---------------------------------------------------------------- addresses
+   The customer's address book (checkout "save this address", and the account
+   page that edits it). `label` and `is_default` are conveniences on CREATE
+   only: a PATCH that fixes the house number must not rename the address back
+   to "বাসা" or drop its default flag. */
+const addressFields = {
+  label: z.string().trim().max(30),
+  full_name: z.string().trim().min(2).max(80),
+  phone: bdPhone,
+  division: z.string().trim().min(1),
+  district: z.string().trim().min(1),
+  upazila: z.string().trim().min(1),
+  address: z.string().trim().min(8).max(400),
+  is_default: z.coerce.boolean(),
+};
+
+export const addressSchema = z.object({
+  ...addressFields,
+  label: addressFields.label.default("বাসা"),
+  is_default: addressFields.is_default.default(false),
+});
+
+/** PATCH /api/addresses — only the fields the customer actually corrected. */
+export const addressPatchSchema = z.object(addressFields).partial();
 
 export const socialLinkSchema = z.object({
   id: z.string().uuid().optional(),

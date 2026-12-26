@@ -5527,13 +5527,22 @@ begin
          selection; that call writes a `combo_bundles` row and returns an
          unguessable token,
        • the cart carries those tokens to checkout,
-       • here each token is re-read from its own row: unused, unexpired and
-         owned by this customer. Its stored lines say exactly which products
-         and how many are covered.
-     Anything else — a token this customer does not own, one already spent on
-     another order, an expired one, a hand-written string — contributes
+       • here each token is re-read from its own row, FOR UPDATE, so a row
+         can be spent by exactly one order even when two checkouts race; its
+         stored lines say exactly which products and how many are covered.
+     Anything else — a token that belongs to somebody else, one already spent
+     on another order, an expired one, a hand-written string — contributes
      nothing. The amount is then computed from the SERVER prices of the
      covered lines, so a client price is irrelevant.
+
+     GUEST RECEIPTS SURVIVE LOGIN. A visitor may build a combo before signing
+     in, so the row carries `user_id = null`. Checking only `user_id = p_user`
+     made that receipt worthless the moment the same person signed in at
+     checkout (place_order() runs with p_user set) — the builder's 5%/8%
+     silently vanished on the last screen. So a NULL owner is claimable by
+     whoever presents the token, and it is bound to that buyer when the order
+     is written (update below). A token issued to a signed-in customer is
+     still theirs alone.
      Like a coupon the discount is store-funded: sellers are paid on the gross. */
   v_bundle_qty := 0;
   v_bundle_base := 0;
@@ -5543,13 +5552,19 @@ begin
     foreach v_token in array p_bundles
     loop
       v_bundle_lines := null;
+      /* FOR UPDATE: the row is read under a lock, so two simultaneous
+         checkouts carrying the same token cannot both discount with it (the
+         second one re-checks `used_at is null` after the first commits). */
       select b.lines into v_bundle_lines
         from public.combo_bundles b
        where b.token = v_token
          and b.used_at is null
          and b.expires_at > now()
-         and b.user_id is not distinct from p_user
-       limit 1;
+         /* a guest receipt (user_id is null) belongs to whoever holds it —
+            including that same guest after they sign in at checkout */
+         and (b.user_id is null or b.user_id = p_user)
+       limit 1
+         for update;
 
       if v_bundle_lines is null then
         continue;
@@ -5661,11 +5676,14 @@ begin
   )
   returning id into v_order_id;
 
-  /* Each token is single-use: the same bundle can never discount two orders. */
+  /* Each token is single-use: the same bundle can never discount two orders.
+     A guest receipt is adopted here — it now belongs to the buyer who used it,
+     so the same token in somebody else's cart earns nothing. */
   if coalesce(array_length(v_used_tokens, 1), 0) > 0 then
     update public.combo_bundles
        set used_order_id = v_order_id,
-           used_at = now()
+           used_at = now(),
+           user_id = coalesce(user_id, p_user)
      where token = any (v_used_tokens)
        and used_at is null;
   end if;

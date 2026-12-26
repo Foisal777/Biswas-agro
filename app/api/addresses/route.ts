@@ -1,20 +1,16 @@
-import { z } from "zod";
 import { db } from "@/lib/db";
+import type { TablesUpdate } from "@/lib/database.types";
 import { created, currentUser, fail, handleError, limitGuard, ok } from "@/lib/api";
-import { bdPhone } from "@/lib/validation";
+import { addressSchema, addressPatchSchema } from "@/lib/validation";
 
 export const dynamic = "force-dynamic";
 
-const schema = z.object({
-  label: z.string().trim().max(30).default("বাসা"),
-  full_name: z.string().trim().min(2).max(80),
-  phone: bdPhone,
-  division: z.string().trim().min(1),
-  district: z.string().trim().min(1),
-  upazila: z.string().trim().min(1),
-  address: z.string().trim().min(8).max(400),
-  is_default: z.coerce.boolean().default(false),
-});
+/* The POST/PATCH shapes live in lib/validation.ts next to the other zod
+   schemas, and in TWO flavours on purpose: `addressSchema` adds the create-only
+   defaults (`label`, `is_default`), `addressPatchSchema` has no defaults at
+   all, so a PATCH that only fixes the house number cannot rename the address
+   back to "বাসা" or clear its default flag. (Zod 4 keeps `.default()` inside
+   `.partial()`, which is exactly what used to happen here.) */
 
 export async function GET() {
   try {
@@ -42,7 +38,7 @@ export async function POST(req: Request) {
     const user = await currentUser();
     if (!user) return fail("লগইন করুন", 401);
 
-    const data = schema.parse(await req.json());
+    const data = addressSchema.parse(await req.json());
 
     if (data.is_default) {
       await db().from("addresses").update({ is_default: false }).eq("user_id", user.id);
@@ -88,25 +84,33 @@ export async function PATCH(req: Request) {
     const id = new URL(req.url).searchParams.get("id");
     if (!id) return fail("আইডি দিন", 422);
 
-    /* Every field optional: the caller may be fixing just the house number. */
-    const data = schema.partial().parse(await req.json());
+    /* Every field optional, and NOTHING filled in: the caller may be fixing
+       just the house number, and the other columns must stay as they are. */
+    const data = addressPatchSchema.parse(await req.json());
 
     const { data: existing, error: readError } = await db()
       .from("addresses")
-      .select("id")
+      .select("*")
       .eq("id", id)
       .eq("user_id", user.id)
       .maybeSingle();
     if (readError) throw readError;
     if (!existing) return fail("ঠিকানাটি পাওয়া যায়নি", 404);
 
-    if (data.is_default) {
+    /* An empty body (or one that only carried a stale label) must not send an
+       UPDATE with no columns — PostgREST answers that with a 400. */
+    const patch = Object.fromEntries(
+      Object.entries(data).filter(([, v]) => v !== undefined)
+    ) as TablesUpdate<"addresses">;
+    if (Object.keys(patch).length === 0) return ok(existing);
+
+    if (patch.is_default) {
       await db().from("addresses").update({ is_default: false }).eq("user_id", user.id);
     }
 
     const { data: address, error } = await db()
       .from("addresses")
-      .update(data)
+      .update(patch)
       .eq("id", id)
       .eq("user_id", user.id)
       .select()

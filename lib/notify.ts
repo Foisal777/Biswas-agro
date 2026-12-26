@@ -1,4 +1,5 @@
 import { db } from "./db";
+import { internalLinkPath } from "./internal-link";
 import { sendSms } from "./sms";
 import type { NotificationKind } from "./types";
 
@@ -47,6 +48,11 @@ export async function notify(input: NotifyInput): Promise<void> {
     storeInApp = true,
   } = input;
 
+  /* Only an in-app path may be stored or pushed (lib/internal-link.ts): a
+     message that appears in the bell must never send the customer to another
+     site. Anything that is not "/…" becomes no link at all. */
+  const safeLink = internalLinkPath(link);
+
   // 1) store the in-app notification (unless the caller already did)
   if (userId && storeInApp) {
     /* `notifications` carries `kind`/`title_bn`/`body_bn`/`link`/`meta`. These
@@ -59,7 +65,7 @@ export async function notify(input: NotifyInput): Promise<void> {
       kind,
       title_bn: title,
       body_bn: body ?? null,
-      link: link ?? null,
+      link: safeLink,
       meta: meta as unknown as import("./database.types").Json,
     });
     if (error) console.error("[notify] in-app insert failed:", error.message, error.details ?? "");
@@ -67,7 +73,8 @@ export async function notify(input: NotifyInput): Promise<void> {
 
   const tasks: Promise<unknown>[] = [];
 
-  if (push && userId) tasks.push(sendWebPush(userId, { title, body: body ?? "", link, kind }).catch(() => {}));
+  if (push && userId)
+    tasks.push(sendWebPush(userId, { title, body: body ?? "", link: safeLink ?? undefined, kind }).catch(() => {}));
 
   if (email) tasks.push(sendEmail(email, title, body ?? "", link).catch(() => {}));
 

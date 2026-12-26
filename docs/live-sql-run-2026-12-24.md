@@ -101,3 +101,16 @@ insert into public.orders select * from ba_backup_20261224.orders;
 - **Vercel:** কোডের দিক থেকে নতুন কিছু নেই — `main` আগেই `0847ab7`-এ। স্কিমা এখন কোডের সাথে মিলে গেছে, তাই deploy করলেই কাজ করবে (আগে করলে refund/cancel/combo সব ফিচার error দিত)।
 - **পরীক্ষা:** সাইটে গিয়ে একটা কম্বো বানিয়ে দেখুন — কার্টে ৪+ আইটেম যোগ করলেই ডিসকাউন্ট আসবে **না**; কম্বো বিল্ডার/সেভড কম্বো থেকে যোগ করলেই আসবে। অ্যাডমিন প্যানেলে cancelled অর্ডারে "রিফান্ড বাকি" ব্যাজ দেখা উচিত।
 - **backup schema:** `ba_backup_20261224` আপাতত রেখে দেওয়া হয়েছে। নিশ্চিন্ত হলে `drop schema ba_backup_20261224 cascade;`।
+
+---
+
+## ৭. পরের রান (একই দিনে, `place_order` টোকেন লক)
+
+গেস্টের বানানো কম্বো টোকেন লগইনের পরেও কাজ করানো হয়েছে — বিস্তারিত
+[`docs/partial-update-and-guest-combo.md`](partial-update-and-guest-combo.md)-এ।
+
+- `ba_backup_20261224.function_snapshots`-এ আগের `place_order` ডেফিনিশন রাখা হয়েছে।
+- লাইভ `place_order`-এ শুধু দুটি টার্গেটেড বদল: `(b.user_id is null or b.user_id = p_user)`,
+  আর ওই SELECT-এ `for update`; টোকেন খরচের UPDATE-এ `user_id = coalesce(user_id, p_user)`।
+- প্রিভিলেজ (postgres / service_role EXECUTE) আগের মতোই আছে — `create or replace`
+  ACL ধরে রাখে।
