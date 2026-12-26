@@ -1,23 +1,39 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Minus, Plus, Search, Wallet as WalletIcon } from "lucide-react";
+import { ChevronDown, Minus, Plus, Search, Users, Wallet as WalletIcon } from "lucide-react";
 import { useToast } from "@/lib/toast";
-import { money, toBn } from "@/lib/format";
+import { formatDateBn, money, toBn } from "@/lib/format";
 import { Spinner } from "@/components/ui";
 
 /* ==========================================================================
    ওয়ালেট ও রেফারেল — admin
    --------------------------------------------------------------------------
-   Read: every account with a balance, plus the code it shares.
-   Write: one manual adjustment (credit or debit) with a note. The arithmetic
+   WHO IS ON THIS SCREEN: only the accounts that actually referred somebody.
+   Every other account still owns a wallet and can still be credited by hand
+   (that lives in /foisal/customers), but listing all of them here buried the
+   people who did the referring — the whole point of the screen.
+
+   WHAT EACH ROW SHOWS: how many accounts this person brought in, what the
+   programme has paid them (from the `referral` ledger rows), and — expanded —
+   exactly who they brought, so an unexplained signup can be traced.
+
+   WRITE: one manual adjustment (credit or debit) with a note. The arithmetic
    happens in `wallet_apply()`, never here — this form only says how much and
-   why. Money that moved by mistake is corrected with a second adjustment: the
-   ledger is append-only, so there is always a history to point at.
+   why. Mistakes are corrected with a second adjustment: the ledger is
+   append-only, so there is always a history to point at.
    ========================================================================== */
 
-type Row = {
+export type InvitedAccount = {
+  id: string;
+  full_name: string | null;
+  phone: string | null;
+  email: string | null;
+  referred_at: string | null;
+};
+
+export type ReferrerRow = {
   id: string;
   full_name: string | null;
   phone: string | null;
@@ -26,42 +42,74 @@ type Row = {
   wallet_earned: number;
   wallet_spent: number;
   referral_code: string | null;
+  invited_count: number;
+  referral_earned: number;
+  last_referred_at: string | null;
+  invited: InvitedAccount[];
 };
 
-export function WalletManager({ initial }: { initial: Row[] }) {
+/** "বিশ্বাস" — the account's display name, never empty. */
+function accountName(r: { full_name: string | null; phone: string | null; email: string | null }) {
+  return r.full_name || r.phone || r.email || "নাম নেই";
+}
+
+function contactOf(r: { phone: string | null; email: string | null }) {
+  return r.phone || r.email || "—";
+}
+
+export function WalletManager({
+  initial,
+  walletMaxPercent = 30,
+}: {
+  initial: ReferrerRow[];
+  walletMaxPercent?: number;
+}) {
   const router = useRouter();
   const toast = useToast();
 
-  const [rows] = useState<Row[]>(initial);
+  const [rows] = useState<ReferrerRow[]>(initial);
   const [q, setQ] = useState("");
-  const [target, setTarget] = useState<Row | null>(null);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [target, setTarget] = useState<ReferrerRow | null>(null);
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
   const [saving, setSaving] = useState(false);
+  const [sign, setSign] = useState<1 | -1>(1);
 
   const filtered = useMemo(() => {
     const term = q.trim().toLowerCase();
     if (!term) return rows;
-    return rows.filter((r) =>
-      [r.full_name, r.phone, r.email, r.referral_code]
+    return rows.filter((r) => {
+      const own = [r.full_name, r.phone, r.email, r.referral_code]
         .filter(Boolean)
-        .some((v) => String(v).toLowerCase().includes(term))
-    );
+        .some((v) => String(v).toLowerCase().includes(term));
+      if (own) return true;
+      /* searching a customer's name should still find whoever brought them */
+      return r.invited.some((i) =>
+        [i.full_name, i.phone, i.email]
+          .filter(Boolean)
+          .some((v) => String(v).toLowerCase().includes(term))
+      );
+    });
   }, [q, rows]);
 
-  const total = useMemo(
-    () => rows.reduce((sum, r) => sum + Number(r.wallet_balance ?? 0), 0),
-    [rows]
-  );
+  const totals = useMemo(() => {
+    return rows.reduce(
+      (acc, r) => ({
+        balance: acc.balance + Number(r.wallet_balance ?? 0),
+        invited: acc.invited + Number(r.invited_count ?? 0),
+        earned: acc.earned + Number(r.referral_earned ?? 0),
+      }),
+      { balance: 0, invited: 0, earned: 0 }
+    );
+  }, [rows]);
 
-  function open(row: Row, sign: 1 | -1) {
+  function openAdjust(row: ReferrerRow, direction: 1 | -1) {
     setTarget(row);
     setAmount("");
-    setNote(sign === 1 ? "" : "");
-    setSign(sign);
+    setNote("");
+    setSign(direction);
   }
-
-  const [sign, setSign] = useState<1 | -1>(1);
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
@@ -83,7 +131,7 @@ export function WalletManager({ initial }: { initial: Row[] }) {
       if (!res.ok) throw new Error(json.message ?? "সেভ হয়নি");
       toast.success(
         sign === 1 ? "ব্যালেন্স বাড়ানো হয়েছে" : "ব্যালেন্স কমানো হয়েছে",
-        `${target.full_name ?? target.phone ?? "অ্যাকাউন্ট"} — নতুন ব্যালেন্স ${money(Number(json.data?.balance ?? 0), true)}`
+        `${accountName(target)} — নতুন ব্যালেন্স ${money(Number(json.data?.balance ?? 0), true)}`
       );
       setTarget(null);
       router.refresh();
@@ -101,8 +149,15 @@ export function WalletManager({ initial }: { initial: Row[] }) {
           <WalletIcon className="h-5 w-5 text-leaf-400" /> ওয়ালেট ও রেফারেল
         </h1>
         <p className="text-[12px] text-sand-100/60">
-          {toBn(rows.length)}টি অ্যাকাউন্ট · মোট ব্যালেন্স {money(total, true)} · এক অর্ডারে সর্বোচ্চ{" "}
-          {toBn(30)}% ব্যবহারযোগ্য (সেটিংস থেকে বদলান)
+          {toBn(rows.length)} জন রেফার করেছেন · মোট {toBn(totals.invited)} জন রেফার হয়েছে · রেফারেল
+          আয় {money(totals.earned, true)} · মোট ব্যালেন্স {money(totals.balance, true)}
+        </p>
+        <p className="text-[11px] text-sand-100/50">
+          শুধু যাঁরা রেফার করেছেন তাঁদেরই তালিকা · এক অর্ডারে সর্বোচ্চ{" "}
+          {toBn(walletMaxPercent)}% ব্যালেন্স ব্যবহারযোগ্য{" "}
+          <a href="/foisal/wallet-settings" className="text-leaf-300 underline decoration-dotted">
+            (সেটিংস থেকে বদলান)
+          </a>
         </p>
       </div>
 
@@ -112,60 +167,117 @@ export function WalletManager({ initial }: { initial: Row[] }) {
           value={q}
           onChange={(e) => setQ(e.target.value)}
           className="w-full bg-transparent py-2.5 text-[12.5px] outline-none"
-          placeholder="নাম, ফোন, ইমেইল বা রেফারেল কোড"
+          placeholder="রেফারারের নাম, ফোন, ইমেইল, কোড — অথবা যাকে রেফার করেছেন তার নাম"
         />
       </div>
 
       <div className="card overflow-x-auto">
-        <table className="w-full min-w-[720px] text-[12px]">
+        <table className="w-full min-w-[860px] text-[12px]">
           <thead>
             <tr className="border-b border-white/10 text-left text-sand-100/60">
-              <th className="px-3 py-2">অ্যাকাউন্ট</th>
+              <th className="px-3 py-2">রেফারার</th>
               <th className="px-3 py-2">রেফারেল কোড</th>
+              <th className="px-3 py-2">কতজন রেফার করেছেন</th>
+              <th className="px-3 py-2">রেফারেল আয়</th>
               <th className="px-3 py-2">ব্যালেন্স</th>
               <th className="px-3 py-2">আয় / খরচ</th>
               <th className="px-3 py-2" />
             </tr>
           </thead>
           <tbody>
-            {filtered.map((r) => (
-              <tr key={r.id} className="border-b border-white/[0.06] last:border-0">
-                <td className="px-3 py-2">
-                  <p className="font-medium text-sand-100/90">{r.full_name || "নাম নেই"}</p>
-                  <p className="text-[10.5px] text-sand-100/60">{r.phone || r.email || "—"}</p>
-                </td>
-                <td className="px-3 py-2 font-mono text-[11.5px] text-leaf-300">
-                  {r.referral_code || "—"}
-                </td>
-                <td className="whitespace-nowrap px-3 py-2 font-semibold">
-                  {money(Number(r.wallet_balance ?? 0), true)}
-                </td>
-                <td className="whitespace-nowrap px-3 py-2 text-[11px] text-sand-100/70">
-                  ↑{money(Number(r.wallet_earned ?? 0), true)} · ↓
-                  {money(Number(r.wallet_spent ?? 0), true)}
-                </td>
-                <td className="whitespace-nowrap px-3 py-2 text-right">
-                  <button
-                    onClick={() => open(r, 1)}
-                    className="rounded p-1.5 text-leaf-300 hover:bg-leaf-500/10"
-                    aria-label="ক্রেডিট"
-                  >
-                    <Plus className="h-3.5 w-3.5" />
-                  </button>
-                  <button
-                    onClick={() => open(r, -1)}
-                    className="rounded p-1.5 text-red-300 hover:bg-red-500/10"
-                    aria-label="ডেবিট"
-                  >
-                    <Minus className="h-3.5 w-3.5" />
-                  </button>
-                </td>
-              </tr>
-            ))}
+            {filtered.map((r) => {
+              const expanded = openId === r.id;
+              return (
+                <Fragment key={r.id}>
+                  <tr className="border-b border-white/[0.06] last:border-0">
+                    <td className="px-3 py-2">
+                      <p className="font-medium text-sand-100/90">{r.full_name || "নাম নেই"}</p>
+                      <p className="text-[10.5px] text-sand-100/60">{contactOf(r)}</p>
+                    </td>
+                    <td className="px-3 py-2 font-mono text-[11.5px] text-leaf-300">
+                      {r.referral_code || "—"}
+                    </td>
+                    <td className="whitespace-nowrap px-3 py-2">
+                      <button
+                        type="button"
+                        onClick={() => setOpenId(expanded ? null : r.id)}
+                        className="inline-flex items-center gap-1.5 rounded-full border border-leaf-500/30 bg-leaf-500/10 px-2 py-0.5 text-[11.5px] font-semibold text-leaf-200 hover:bg-leaf-500/20"
+                        aria-expanded={expanded}
+                        title="কাদের রেফার করেছেন দেখুন"
+                      >
+                        <Users className="h-3 w-3" />
+                        {toBn(r.invited_count)} জন
+                        <ChevronDown
+                          className={`h-3 w-3 transition-transform ${expanded ? "rotate-180" : ""}`}
+                        />
+                      </button>
+                      <p className="mt-0.5 text-[10px] text-sand-100/45">
+                        সর্বশেষ {formatDateBn(r.last_referred_at)}
+                      </p>
+                    </td>
+                    <td className="whitespace-nowrap px-3 py-2 font-semibold text-leaf-300">
+                      {money(Number(r.referral_earned ?? 0), true)}
+                    </td>
+                    <td className="whitespace-nowrap px-3 py-2 font-semibold">
+                      {money(Number(r.wallet_balance ?? 0), true)}
+                    </td>
+                    <td className="whitespace-nowrap px-3 py-2 text-[11px] text-sand-100/70">
+                      ↑{money(Number(r.wallet_earned ?? 0), true)} · ↓
+                      {money(Number(r.wallet_spent ?? 0), true)}
+                    </td>
+                    <td className="whitespace-nowrap px-3 py-2 text-right">
+                      <button
+                        onClick={() => openAdjust(r, 1)}
+                        className="rounded p-1.5 text-leaf-300 hover:bg-leaf-500/10"
+                        aria-label="ক্রেডিট"
+                      >
+                        <Plus className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        onClick={() => openAdjust(r, -1)}
+                        className="rounded p-1.5 text-red-300 hover:bg-red-500/10"
+                        aria-label="ডেবিট"
+                      >
+                        <Minus className="h-3.5 w-3.5" />
+                      </button>
+                    </td>
+                  </tr>
+                  {expanded ? (
+                    <tr className="border-b border-white/[0.06] bg-white/[0.02]">
+                      <td colSpan={7} className="px-3 py-2.5">
+                        <p className="mb-1.5 text-[11px] font-semibold text-sand-100/70">
+                          {accountName(r)} যাদের রেফার করেছেন ({toBn(r.invited_count)} জন)
+                        </p>
+                        <ul className="space-y-1">
+                          {r.invited.map((i) => (
+                            <li
+                              key={i.id}
+                              className="flex flex-wrap items-center gap-x-2 gap-y-0.5 rounded border border-white/[0.06] bg-ink-950/40 px-2 py-1 text-[11px]"
+                            >
+                              <span className="font-medium text-sand-100/90">
+                                {i.full_name || "নাম নেই"}
+                              </span>
+                              <span className="text-sand-100/55">{contactOf(i)}</span>
+                              <span className="text-sand-100/40">
+                                যোগ দিয়েছেন {formatDateBn(i.referred_at)}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      </td>
+                    </tr>
+                  ) : null}
+                </Fragment>
+              );
+            })}
           </tbody>
         </table>
         {!filtered.length ? (
-          <p className="py-10 text-center text-[12px] text-sand-100/60">কোনো অ্যাকাউন্ট পাওয়া যায়নি</p>
+          <p className="py-10 text-center text-[12px] text-sand-100/60">
+            {rows.length
+              ? "এই খোঁজে কোনো রেফারার পাওয়া যায়নি"
+              : "এখনো কেউ কাউকে রেফার করেননি — রেফারেল কোড শেয়ার করলে এখানে দেখা যাবে"}
+          </p>
         ) : null}
       </div>
 
@@ -173,10 +285,11 @@ export function WalletManager({ initial }: { initial: Row[] }) {
         <div className="fixed inset-0 z-[90] flex items-start justify-center overflow-y-auto bg-ink-950/80 p-3 backdrop-blur-sm sm:p-6">
           <form onSubmit={save} className="card my-10 w-full max-w-md p-5">
             <h2 className="text-[15px] font-bold">
-              {sign === 1 ? "ব্যালেন্স বাড়ান" : "ব্যালেন্স কমান"} — {target.full_name || target.phone}
+              {sign === 1 ? "ব্যালেন্স বাড়ান" : "ব্যালেন্স কমান"} — {accountName(target)}
             </h2>
             <p className="mt-1 text-[11.5px] text-sand-100/60">
-              বর্তমান ব্যালেন্স {money(Number(target.wallet_balance ?? 0), true)}। প্রতিটি সমন্বয় লেজারে লেখা থাকবে।
+              বর্তমান ব্যালেন্স {money(Number(target.wallet_balance ?? 0), true)}। প্রতিটি সমন্বয়
+              লেজারে লেখা থাকবে।
             </p>
 
             <label className="mt-4 block">
