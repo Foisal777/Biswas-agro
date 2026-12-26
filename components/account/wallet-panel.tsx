@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Check, Copy, Gift, Link2, Share2 } from "lucide-react";
+import { Check, Copy, Gift, Link2, Share2, UserPlus } from "lucide-react";
 import { useToast } from "@/lib/toast";
-import { money, toBn } from "@/lib/format";
+import { formatDateBn, money, toBn } from "@/lib/format";
+import { emailToPhone } from "@/lib/phone-account";
 import { walletKindLabel, type WalletRow } from "@/lib/types-wallet";
 
 /* ==========================================================================
@@ -20,6 +21,32 @@ import { walletKindLabel, type WalletRow } from "@/lib/types-wallet";
    the link can still paste the code once.
    ========================================================================== */
 
+/** Someone who signed up with this account's code. */
+export type ReferredAccount = {
+  id: string;
+  full_name: string | null;
+  phone: string | null;
+  email: string | null;
+  referred_at: string | null;
+};
+
+/* What to call an invited account.
+   A person who set a name is shown by that name. Everyone else is shown by the
+   contact they signed up with — the Gmail address, or the mobile number. The
+   synthetic `…@phone.bishwasagro.local` address is an implementation detail
+   (lib/phone-account.ts) and must never leak onto this screen: it becomes the
+   number itself. */
+function invitedLabel(p: ReferredAccount): { name: string | null; contact: string | null } {
+  const name = p.full_name?.trim() || null;
+  const synthetic = emailToPhone(p.email);
+  const phone = p.phone?.trim() || synthetic || null;
+  const email = synthetic ? null : p.email?.trim() || null;
+  const contact = phone && email ? `${phone} · ${email}` : phone || email || null;
+  return { name, contact };
+}
+
+const SHOW_FIRST = 5;
+
 type Props = {
   code: string | null;
   /** An influencer's own promo code + its public share token (may be null). */
@@ -29,6 +56,8 @@ type Props = {
   spent: number;
   maxPercent: number;
   invited: number;
+  /** Who signed up with this code — name if they set one, else phone/Gmail. */
+  invitees?: ReferredAccount[];
   commissionPercent: number;
   minOrder: number;
   enabled: boolean;
@@ -44,6 +73,7 @@ export function WalletPanel({
   spent,
   maxPercent,
   invited,
+  invitees = [],
   commissionPercent,
   minOrder,
   enabled,
@@ -55,6 +85,8 @@ export function WalletPanel({
   const [codeInput, setCodeInput] = useState("");
   const [claiming, setClaiming] = useState(false);
   const [referred, setReferred] = useState(alreadyReferred);
+  const [showAllJoined, setShowAllJoined] = useState(false);
+  const visibleJoined = showAllJoined ? invitees : invitees.slice(0, SHOW_FIRST);
 
   const link = useMemo(
     () => (code ? `${typeof window !== "undefined" ? window.location.origin : ""}/?ref=${code}` : ""),
@@ -215,9 +247,71 @@ export function WalletPanel({
               >
                 <Share2 className="h-3.5 w-3.5" /> হোয়াটসঅ্যাপে পাঠান
               </a>
-              <span className="text-[11px] text-sand-100/60">
-                এখন পর্যন্ত যুক্ত হয়েছে <b className="text-sand-100/70">{toBn(invited)}</b> জন
-              </span>
+            </div>
+
+            {/* ------------------------------------------------- joined so far
+                The count is the number the sharer actually cares about, so it
+                gets the space of a statistic — not a footnote next to a
+                button. Under it, the people themselves: name if they set one,
+                otherwise the phone/Gmail they signed up with. */}
+            <div className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-3">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-leaf-500/15">
+                    <UserPlus className="h-4 w-4 text-leaf-300" />
+                  </span>
+                  <div>
+                    <p className="text-[11px] text-sand-100/60">এখন পর্যন্ত যুক্ত হয়েছে</p>
+                    <p className="flex items-baseline gap-1.5 leading-none">
+                      <span className="text-[30px] font-bold text-leaf-300">{toBn(invited)}</span>
+                      <span className="text-[12.5px] font-semibold text-sand-100/70">জন</span>
+                    </p>
+                  </div>
+                </div>
+                {invitees.length > SHOW_FIRST ? (
+                  <button
+                    type="button"
+                    onClick={() => setShowAllJoined((v) => !v)}
+                    className="btn-ghost btn-sm shrink-0"
+                  >
+                    {showAllJoined ? "কম দেখান" : `সব ${toBn(invited)} জন`}
+                  </button>
+                ) : null}
+              </div>
+
+              {visibleJoined.length ? (
+                <ul className="mt-2.5 space-y-1 border-t border-white/[0.06] pt-2.5">
+                  {visibleJoined.map((p) => {
+                    const { name, contact } = invitedLabel(p);
+                    return (
+                      <li
+                        key={p.id}
+                        className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-[11.5px]"
+                      >
+                        <span className="font-medium text-sand-100/90">
+                          {name || contact || "শনাক্ত করা যায়নি"}
+                        </span>
+                        {name && contact ? (
+                          <span className="text-sand-100/55">{contact}</span>
+                        ) : null}
+                        <span className="ml-auto text-[10px] text-sand-100/40">
+                          {formatDateBn(p.referred_at)}
+                        </span>
+                      </li>
+                    );
+                  })}
+                  {invited > invitees.length ? (
+                    <li className="pt-1 text-[10.5px] text-sand-100/45">
+                      আরও {toBn(invited - invitees.length)} জন — বাকিরা তালিকার সীমার বাইরে
+                    </li>
+                  ) : null}
+                </ul>
+              ) : (
+                <p className="mt-2 border-t border-white/[0.06] pt-2.5 text-[11px] leading-relaxed text-sand-100/55">
+                  এখনো কেউ আপনার কোড দিয়ে যোগ দেননি। কোড বা লিংকটি শেয়ার করলেই যাঁরা যোগ দেবেন
+                  তাঁদের নাম (বা ফোন/জিমেইল) এখানে দেখা যাবে।
+                </p>
+              )}
             </div>
 
             {!referred ? (

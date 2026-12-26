@@ -7,7 +7,7 @@ import {
   getWalletLedger,
   getWalletSummary,
 } from "@/lib/referral";
-import { WalletPanel } from "@/components/account/wallet-panel";
+import { WalletPanel, type ReferredAccount } from "@/components/account/wallet-panel";
 
 export const dynamic = "force-dynamic";
 
@@ -40,6 +40,7 @@ export default async function AccountWalletPage() {
   let code: string | null = null;
   let referredBy: string | null = null;
   let invited = 0;
+  let invitees: ReferredAccount[] = [];
 
   try {
     const { data } = await db()
@@ -50,11 +51,24 @@ export default async function AccountWalletPage() {
     code = data?.referral_code ?? null;
     referredBy = data?.referred_by ?? null;
 
-    const { count } = await db()
+    /* ONE query answers both questions: the exact total (count) and — up to
+       the cap — who they are. Asking twice was how the number and the list
+       could disagree. */
+    const { data: joined, count } = await db()
       .from("profiles")
-      .select("id", { count: "exact", head: true })
-      .eq("referred_by", user.id);
-    invited = count ?? 0;
+      .select("id, full_name, phone, email, referred_at", { count: "exact" })
+      .eq("referred_by", user.id)
+      .order("referred_at", { ascending: false })
+      .limit(60);
+
+    invitees = (joined ?? []).map((p) => ({
+      id: p.id,
+      full_name: p.full_name ?? null,
+      phone: p.phone ?? null,
+      email: p.email ?? null,
+      referred_at: p.referred_at ?? null,
+    }));
+    invited = Math.max(count ?? 0, invitees.length);
   } catch {
     /* a DB blip must not blank the balance the customer opened the page for */
   }
@@ -93,6 +107,7 @@ export default async function AccountWalletPage() {
       spent={summary.spent}
       maxPercent={summary.max_percent}
       invited={invited}
+      invitees={invitees}
       commissionPercent={settings.commission_percent}
       minOrder={settings.min_order}
       enabled={settings.enabled}
