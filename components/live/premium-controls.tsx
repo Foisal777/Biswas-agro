@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { toBn } from "@/lib/format";
 import { Loader2, XCircle } from "lucide-react";
 import { useToast } from "@/lib/toast";
 
@@ -10,10 +11,13 @@ export function PremiumControls({
   subNo,
   canCancel,
   autoRenew,
+  daysLeft = 0,
 }: {
   subNo: string;
   canCancel: boolean;
   autoRenew: boolean;
+  /** Days of paid access left — the cancel dialog promises exactly this. */
+  daysLeft?: number;
 }) {
   const router = useRouter();
   const { success, error: errorToast } = useToast();
@@ -37,7 +41,14 @@ export function PremiumControls({
         return;
       }
 
-      success("সাবস্ক্রিপশন বাতিল হয়েছে", "মেয়াদ শেষ পর্যন্ত অ্যাক্সেস থাকবে");
+      /* The row keeps its active status and only stops renewing, so this
+         promise is now literally true (it used to end the plan on the spot). */
+      success(
+        "নবায়ন বন্ধ হয়েছে",
+        json?.days_left
+          ? `মেয়াদ শেষ পর্যন্ত (আর ${toBn(json.days_left)} দিন) অ্যাক্সেস থাকবে`
+          : "মেয়াদ শেষ পর্যন্ত অ্যাক্সেস থাকবে"
+      );
       router.refresh();
     } catch {
       errorToast("নেটওয়ার্ক সমস্যা");
@@ -60,7 +71,10 @@ export function PremiumControls({
       ) : (
         <div className="rounded-lg border border-red-500/25 bg-red-500/8 p-3">
           <p className="text-[11.5px] leading-relaxed text-red-200">
-            নিশ্চিত? মেয়াদ শেষ পর্যন্ত লাইভ দেখা যাবে, এরপর আর রিনিউ হবে না।
+            নিশ্চিত?{" "}
+            {daysLeft > 0
+              ? `আর ${toBn(daysLeft)} দিন মেয়াদ আছে — শেষ দিন পর্যন্ত লাইভ দেখা যাবে, এরপর আর রিনিউ হবে না।`
+              : "মেয়াদ শেষ পর্যন্ত লাইভ দেখা যাবে, এরপর আর রিনিউ হবে না।"}
           </p>
           <div className="mt-2 flex gap-2">
             <button type="button" onClick={cancel} disabled={busy} className="btn-primary btn-sm">

@@ -29,6 +29,16 @@ import { useAdminAccess } from "./admin-access-context";
      cancel + new subscription for that.
    ========================================================================== */
 
+/* A reported reference is stored as "TRX | sender" — the same convention the
+   orders panel reads with splitRef(). Older rows carry the two pieces in
+   separate columns, so both shapes are handled here. */
+function splitRef(ref: string | null | undefined, sender: string | null | undefined) {
+  if (!ref) return { trx: "", sender: sender ?? null };
+  const [trx, ...rest] = ref.split(" | ");
+  const tail = rest.join(" | ").trim();
+  return { trx: trx.trim(), sender: tail || sender || null };
+}
+
 const statusLabel: Record<string, string> = {
   pending: "পেমেন্টের অপেক্ষায়",
   active: "সক্রিয়",
@@ -216,11 +226,14 @@ export function SubscriberTable({ initial, dbReady }: { initial: Subscription[];
                       </p>
                       <p className="mt-0.5 text-[11.5px] text-sand-100/60">
                         {money(Number(r.price_monthly), true)} · {r.payment_method ?? "—"}
-                        {r.payment_sender ? ` · পাঠানো নম্বর: ${r.payment_sender}` : ""}
+                        {(() => {
+                          const { sender } = splitRef(r.payment_ref, r.payment_sender);
+                          return sender ? ` · পাঠানো নম্বর: ${sender}` : "";
+                        })()}
                         {r.payment_submitted_at ? ` · জমা: ${formatDateBn(r.payment_submitted_at)}` : ""}
                       </p>
                       <p className="mt-0.5 font-mono text-[12px] text-leaf-200">
-                        TrxID: {r.payment_ref}
+                        TrxID: {splitRef(r.payment_ref, r.payment_sender).trx}
                       </p>
                       <p className="font-mono text-[10px] text-sand-100/40">{r.sub_no}</p>
                     </div>
@@ -288,9 +301,11 @@ export function SubscriberTable({ initial, dbReady }: { initial: Subscription[];
                   <td className="px-2 py-2.5">
                     {r.payment_ref ? (
                       <>
-                        <p className="font-mono text-[10.5px] text-leaf-200">{r.payment_ref}</p>
+                        <p className="font-mono text-[10.5px] text-leaf-200">
+                          {splitRef(r.payment_ref, r.payment_sender).trx}
+                        </p>
                         <p className="text-[9.5px] text-sand-100/30">
-                          {[r.payment_method, r.payment_sender].filter(Boolean).join(" · ") || "—"}
+                          {[r.payment_method, splitRef(r.payment_ref, r.payment_sender).sender].filter(Boolean).join(" · ") || "—"}
                         </p>
                       </>
                     ) : (

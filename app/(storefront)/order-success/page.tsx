@@ -154,6 +154,15 @@ export default async function OrderSuccessPage({
                         <dd>−{money(orderMoney.couponDiscount, true)}</dd>
                       </div>
                     ) : null}
+                    {orderMoney.hasBundle ? (
+                      <div className="flex justify-between text-leaf-300">
+                        <dt>
+                          কম্বো ছাড়
+                          {orderMoney.bundlePercent ? ` (${orderMoney.bundlePercent}%)` : ""}
+                        </dt>
+                        <dd>−{money(orderMoney.bundleDiscount, true)}</dd>
+                      </div>
+                    ) : null}
                     {orderMoney.hasWallet ? (
                       <div className="flex justify-between text-leaf-300">
                         <dt>ওয়ালেট ব্যালেন্স কর্তন</dt>

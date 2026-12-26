@@ -80,6 +80,9 @@ function hoursBetween(from: Date, to: Date): number {
  * Resolve a user's premium state, including an in-flight free trial.
  * Trial rows are keyed by fingerprint so an anonymous visitor can watch once.
  */
+export { premiumCancelPatch } from "./premium-cancel";
+export type { PremiumCancelPatch } from "./premium-cancel";
+
 export async function resolvePremiumState(
   userId: string | null,
   role: UserRole | null,

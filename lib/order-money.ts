@@ -11,7 +11,8 @@
      • subtotal         = sum of (price × quantity)
      • delivery_charge  = 0 when free/combo, else district/zone delivery fee
      • discount         = coupon discount (>= 0)
-     • total            = max(0, subtotal + delivery_charge - discount)
+     • bundle_discount   = combo-builder tier discount (>= 0), see lib/bundle.ts
+     • total            = max(0, subtotal + delivery_charge - discount - bundle_discount)
                           (pre-wallet total bill)
      • wallet_used      = amount deducted from customer referral wallet (>= 0)
      • netPayable       = max(0, total - wallet_used)
@@ -22,9 +23,13 @@ export type OrderMoneyInput = {
   subtotal?: number | string | null;
   delivery_charge?: number | string | null;
   discount?: number | string | null;
+  /** Combo-builder tier discount stored by place_order() (lib/bundle.ts). */
+  bundle_discount?: number | string | null;
   wallet_used?: number | string | null;
   total?: number | string | null;
   coupon_code?: string | null;
+  /** 0 / 5 / 8 — stored on the order with the discount (display only). */
+  bundle_percent?: number | string | null;
   payment_status?: string | null;
   payment_method?: string | null;
 };
@@ -36,6 +41,10 @@ export type OrderMoneySummary = {
   delivery: number;
   /** Coupon / promo discount (>= 0). */
   couponDiscount: number;
+  /** Combo-builder bundle discount (>= 0) — store-funded, not a coupon. */
+  bundleDiscount: number;
+  /** bundle_percent as stored (0 / 5 / 8), for the invoice line. */
+  bundlePercent: number;
   /** Wallet / virtual balance deduction (>= 0, clamped to totalAfterCoupon). */
   walletUsed: number;
   /** subtotal + delivery — total before any coupon or discount. */
@@ -47,6 +56,7 @@ export type OrderMoneySummary = {
   /** couponDiscount + walletUsed — total customer deductions/savings. */
   totalSavings: number;
   hasDiscount: boolean;
+  hasBundle: boolean;
   hasWallet: boolean;
   hasAnyReduction: boolean;
   isPaid: boolean;
@@ -73,7 +83,12 @@ export function computeOrderMoney(input: OrderMoneyInput): OrderMoneySummary {
 
   const computedGross = roundMoney(subtotal + delivery);
   const couponDiscount = roundMoney(Math.min(rawDiscount, computedGross));
-  const computedTotalAfterCoupon = roundMoney(Math.max(0, computedGross - couponDiscount));
+  /* Bundle discount is applied after the coupon, and never below zero. */
+  const rawBundle = roundMoney(toNonNeg(input.bundle_discount));
+  const bundleDiscount = roundMoney(Math.min(rawBundle, Math.max(0, computedGross - couponDiscount)));
+  const computedTotalAfterCoupon = roundMoney(
+    Math.max(0, computedGross - couponDiscount - bundleDiscount)
+  );
 
   /* If an explicit stored `orders.total` is provided and differs from the sum
      (e.g. a manual historical adjustment in DB), honour it for `totalAfterCoupon`
@@ -91,7 +106,7 @@ export function computeOrderMoney(input: OrderMoneyInput): OrderMoneySummary {
   const rawWallet = roundMoney(toNonNeg(input.wallet_used));
   const walletUsed = roundMoney(Math.min(rawWallet, totalAfterCoupon));
   const netPayable = roundMoney(Math.max(0, totalAfterCoupon - walletUsed));
-  const totalSavings = roundMoney(couponDiscount + walletUsed);
+  const totalSavings = roundMoney(couponDiscount + bundleDiscount + walletUsed);
 
   const isPaid = input.payment_status === "paid";
   const paymentMethod = (input.payment_method ?? "cod").trim() || "cod";
@@ -103,12 +118,15 @@ export function computeOrderMoney(input: OrderMoneyInput): OrderMoneySummary {
     subtotal,
     delivery,
     couponDiscount,
+    bundleDiscount,
+    bundlePercent: Number(input.bundle_percent ?? 0) || 0,
     walletUsed,
     grossBeforeDiscount,
     totalAfterCoupon,
     netPayable,
     totalSavings,
     hasDiscount: couponDiscount > 0,
+    hasBundle: bundleDiscount > 0,
     hasWallet: walletUsed > 0,
     hasAnyReduction: totalSavings > 0,
     isPaid,
@@ -125,14 +143,15 @@ export function computeOrderMoney(input: OrderMoneyInput): OrderMoneySummary {
  * receipts, labels, checkout, order-success and admin order views.
  */
 export function netPayableHeadingBn(m: OrderMoneySummary): string {
+  const discounted = m.hasDiscount || m.hasBundle;
   if (m.isPaid) {
-    if (m.hasDiscount && m.hasWallet) return "পরিশোধিত (ছাড় ও ওয়ালেট কর্তনের পর)";
-    if (m.hasDiscount) return "পরিশোধিত (ছাড়ের পর)";
+    if (discounted && m.hasWallet) return "পরিশোধিত (ছাড় ও ওয়ালেট কর্তনের পর)";
+    if (discounted) return "পরিশোধিত (ছাড়ের পর)";
     if (m.hasWallet) return "পরিশোধিত (ওয়ালেট কর্তনের পর)";
     return "মোট পরিশোধিত";
   }
-  if (m.hasDiscount && m.hasWallet) return "পরিশোধযোগ্য (ছাড় ও ওয়ালেট কর্তনের পর)";
-  if (m.hasDiscount) return "পরিশোধযোগ্য (ছাড়ের পর)";
+  if (discounted && m.hasWallet) return "পরিশোধযোগ্য (ছাড় ও ওয়ালেট কর্তনের পর)";
+  if (discounted) return "পরিশোধযোগ্য (ছাড়ের পর)";
   if (m.hasWallet) return "পরিশোধযোগ্য (ওয়ালেট কর্তনের পর)";
   return "সর্বমোট পরিশোধযোগ্য";
 }

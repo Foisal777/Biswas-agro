@@ -103,6 +103,13 @@ export default async function AccountPremiumPage() {
             </div>
           </div>
 
+          {state.subscription.status !== "grace" && !state.subscription.auto_renew && (
+            <p className="mt-3 flex items-center gap-2 rounded-lg border border-neu-line bg-neu-sunken px-3 py-2 text-[11.5px] leading-relaxed text-neu-muted">
+              <Clock className="h-5 w-5 shrink-0" strokeWidth={1.75} aria-hidden />
+              <span>নবায়ন বন্ধ করা হয়েছে — মেয়াদ শেষ হওয়ার দিন পর্যন্ত সব সুবিধা চালু থাকবে, এরপর স্বয়ংক্রিয়ভাবে শেষ হবে।</span>
+            </p>
+          )}
+
           {state.subscription.status === "grace" && (
             <p className="mt-3 flex items-center gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-[11.5px] leading-relaxed text-amber-900">
               <AlertTriangle className="h-5 w-5 shrink-0" strokeWidth={1.75} aria-hidden />
@@ -121,8 +128,9 @@ export default async function AccountPremiumPage() {
 
           <PremiumControls
             subNo={state.subscription.sub_no}
-            canCancel={state.subscription.status === "active"}
+            canCancel={state.subscription.status === "active" && Boolean(state.subscription.auto_renew)}
             autoRenew={Boolean(state.subscription.auto_renew)}
+            daysLeft={state.daysLeft ?? 0}
           />
         </div>
       ) : pendingSub ? (
