@@ -16,7 +16,7 @@
     "lighthouse": "node scripts/lighthouse-audit.mjs",
     "security": "node scripts/security-scan.mjs",
     "doctor": "node scripts/admin-doctor.mjs",
-    "verify": "npm run typecheck && npm run lint && npm run db:check && npm run db:chat && npm run db:columns && npm run db:permissions && npm run test:security && npm run test:admin-login && npm run test:orders && npm run test:cancel && npm run test:combo && npm run test:partial && npm run test:pricing && npm run test:payments && npm run test:tracking && npm run test:stream && npm run test:slots && npm run test:sellersync && npm run db:stream && npm run security && npm run budget",
+    "verify": "npm run typecheck && npm run lint && npm run db:check && npm run db:chat && npm run db:columns && npm run db:permissions && npm run test:security && npm run test:admin-login && npm run test:orders && npm run test:cancel && npm run test:combo && npm run test:partial && npm run test:fast && npm run test:pricing && npm run test:payments && npm run test:tracking && npm run test:stream && npm run test:slots && npm run test:sellersync && npm run db:stream && npm run security && npm run budget",
     "db:types": "node scripts/generate-db-types.mjs",
     "db:check": "node scripts/check-sql.mjs",
     "db:chat": "node scripts/test-live-chat.mjs",
@@ -35,7 +35,8 @@
     "test:cctv": "node scripts/test-stream-edge-live.mjs",
     "test:sellersync": "node scripts/test-seller-farm-sync.mjs",
     "test:combo": "node scripts/test-combo-referral-guard.mjs",
-    "test:partial": "node scripts/test-partial-updates.mjs"
+    "test:partial": "node scripts/test-partial-updates.mjs",
+    "test:fast": "node scripts/test-fast-load.mjs"
   },
   "dependencies": {
     "@fontsource/hind-siliguri": "^5.3.0",

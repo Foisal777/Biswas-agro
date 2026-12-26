@@ -205,9 +205,13 @@ export function SiteHeader({
               {nav.filter((item) => item.href !== "/categories").slice(0, 5).map((item) => {
                 const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
                 return (
+                  /* prefetch={true}: these five links are the routes a visitor
+                     is most likely to tap next, and every storefront page is
+                     dynamic — so warm the full payload (data included). */
                   <Link
                     key={item.href}
                     href={item.href}
+                    prefetch={true}
                     className={`rounded-full px-3.5 py-2 text-[13.5px] font-medium transition ${
                       active
                         ? "bg-forest-900 text-white shadow-sm"

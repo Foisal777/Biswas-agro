@@ -5,6 +5,7 @@ import { AuthContext, useAuth, type AuthState } from "@/components/auth/auth-con
 import { isSupabasePublicConfigured } from "@/lib/env";
 import { hasPanelShortcut } from "@/lib/permissions";
 import { normalizeCustomRole, normalizeRole, type SessionUser } from "@/lib/session";
+import { hasSupabaseSessionCookieInHeader } from "@/lib/session-cookie";
 
 /* ==========================================================================
    AuthProvider — one source of truth for "who is signed in" in the browser
@@ -28,10 +29,14 @@ type ProfileRow = {
   is_seller?: boolean | null;
 };
 
-/** True when a Supabase SSR session cookie exists in the browser. */
+/** True when a Supabase SSR session cookie exists in the browser.
+ *
+ *  The rule lives in lib/session-cookie.ts, shared with the Edge middleware —
+ *  one definition of "signed in". Reading the cookie does NOT import
+ *  supabase-js: anonymous visitors still never download it. */
 function hasSupabaseSessionCookie(): boolean {
   if (typeof document === "undefined") return false;
-  return /(?:^|;\s*)sb-[^=;]*-auth-token/.test(document.cookie);
+  return hasSupabaseSessionCookieInHeader(document.cookie);
 }
 
 export function AuthProvider({

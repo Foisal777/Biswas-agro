@@ -140,8 +140,16 @@ const nextConfig: NextConfig = {
        the hero passes quality={70} — without it the LCP image would fall back
        to the default quality (i.e. a bigger file) once we upgrade. */
     qualities: [70, 75],
-    deviceSizes: [360, 420, 640, 768, 1024, 1280, 1536, 1920],
-    imageSizes: [56, 64, 96, 128, 192, 256, 384],
+    /* FEWER CANDIDATE WIDTHS = FEWER BYTES IN THE HTML.
+       Every `srcSet` entry repeats the whole escaped image URL, and a home page
+       sends ~99 images. The old 8 + 7 list put 13–15 candidates in each of
+       them: measured 211 kB of the 970 kB HTML was srcSet attributes alone, on
+       top of 15 distinct optimizer variants per photo to warm up.
+       These six device widths still cover every phone/tablet/desktop bucket
+       the grid uses (360→3840 CSS px at 1–2×), and four imageSizes are enough
+       for the small squares (badges, avatars, thumbnails). */
+    deviceSizes: [420, 640, 768, 1024, 1440, 1920],
+    imageSizes: [96, 192, 256, 384],
     minimumCacheTTL: 60 * 60 * 24 * 30, // 30 days
     /* The Storage host comes from the environment so a new Supabase project
        does not need a code change: NEXT_PUBLIC_SUPABASE_URL already contains
@@ -164,6 +172,27 @@ const nextConfig: NextConfig = {
   // Smaller client payloads: the default is fine, but this matters most.
   experimental: {
     optimizePackageImports: ["lucide-react"],
+
+    /* ⚡ THE CLIENT-SIDE ROUTER CACHE — why "back" felt like a page reload.
+       ---------------------------------------------------------------------
+       Next's default for a DYNAMIC page is `dynamic: 0`: every navigation
+       re-fetches the RSC payload from the server, so going back to the
+       catalogue, tapping the same product twice, or returning from the cart to
+       the shop all queued a fresh render — 200–700 ms of "nothing happened"
+       per tap, on every device, forever.
+
+       The storefront is dynamic on purpose (per-request CSP nonce, so the HTML
+       cannot be cached at the edge). What CAN be cached is the payload the
+       browser already has. 30 seconds is short enough that a price change or a
+       new order status still shows up almost immediately, and long enough to
+       make the browse → product → back → cart journey feel instant. Static
+       assets keep Next's 300 s default.
+
+       Nothing security-sensitive rides on this: the cache lives in the tab, is
+       keyed by the same URL the visitor just saw, and is dropped on reload, on
+       sign-out (router.refresh) and on any client-side mutation that calls
+       revalidate. */
+    staleTimes: { dynamic: 30, static: 300 },
   },
 
   async headers() {

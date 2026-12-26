@@ -85,7 +85,15 @@ export function StaticProductCard({ product }: { product: CardProduct }) {
         <div className="pc-head">
           <div className="min-w-0 flex-1">
             <h3 className="line-clamp-2 text-[12.5px] font-semibold leading-snug sm:text-[14px]">
-              <Link href={`/products/${product.slug}`} className="card-stretch-link" title={product.name_bn}>
+              {/* prefetch: full-route prefetch so the product page (dynamic)
+                  is already in the client router cache when the tap lands —
+                  see `experimental.staleTimes` in next.config.ts. */}
+              <Link
+                href={`/products/${product.slug}`}
+                className="card-stretch-link"
+                prefetch={true}
+                title={product.name_bn}
+              >
                 <BiText bn={product.name_bn} en={product.name_en} />
               </Link>
             </h3>
