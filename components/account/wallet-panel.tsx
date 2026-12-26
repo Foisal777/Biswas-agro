@@ -6,6 +6,7 @@ import { useToast } from "@/lib/toast";
 import { formatDateBn, money, toBn } from "@/lib/format";
 import { emailToPhone } from "@/lib/phone-account";
 import { walletKindLabel, type WalletRow } from "@/lib/types-wallet";
+import type { WalletBreakdown } from "@/lib/wallet-summary";
 
 /* ==========================================================================
    ওয়ালেট ও রেফারেল — গ্রাহকের পাতা
@@ -52,8 +53,8 @@ type Props = {
   /** An influencer's own promo code + its public share token (may be null). */
   promo: { code: string; share_token: string | null; value: number; type: string } | null;
   balance: number;
-  earned: number;
-  spent: number;
+  /** What the balance is made of: commission vs refund vs bonus (lib/wallet-summary). */
+  breakdown: WalletBreakdown;
   maxPercent: number;
   invited: number;
   /** Who signed up with this code — name if they set one, else phone/Gmail. */
@@ -69,8 +70,7 @@ export function WalletPanel({
   code,
   promo,
   balance,
-  earned,
-  spent,
+  breakdown,
   maxPercent,
   invited,
   invitees = [],
@@ -161,15 +161,37 @@ export function WalletPanel({
           </div>
           <div className="grid grid-cols-2 gap-4 text-right">
             <div>
-              <p className="text-[11px] text-sand-100/60">মোট আয়</p>
-              <p className="text-[13px] font-semibold text-leaf-300">{money(earned, true)}</p>
+              <p className="text-[11px] text-sand-100/60">রেফারেল আয়</p>
+              <p className="text-[13px] font-semibold text-leaf-300">
+                {money(breakdown.referral, true)}
+              </p>
             </div>
             <div>
-              <p className="text-[11px] text-sand-100/60">মোট খরচ</p>
-              <p className="text-[13px] font-semibold">{money(spent, true)}</p>
+              <p className="text-[11px] text-sand-100/60">ওয়ালেট খরচ</p>
+              <p className="text-[13px] font-semibold">{money(breakdown.debited, true)}</p>
             </div>
           </div>
         </div>
+
+        {/* Where the rest of the money came from. A refund of the customer's
+            own money and an admin bonus are NOT referral earnings, so they are
+            never allowed to inflate the line above. */}
+        {breakdown.otherCredits > 0 ? (
+          <div className="border-b border-white/[0.06] px-4 py-2 text-[10.5px] leading-relaxed text-sand-100/55">
+            রেফারেল ছাড়া অন্য জমা {money(breakdown.otherCredits, true)} —
+            {[
+              breakdown.refund > 0 ? `রিফান্ড ${money(breakdown.refund, true)}` : null,
+              breakdown.bonus > 0 ? `বোনাস ${money(breakdown.bonus, true)}` : null,
+              breakdown.adminCredit > 0 ? `অ্যাডমিন সমন্বয় ${money(breakdown.adminCredit, true)}` : null,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+            {" "}— এগুলো রেফারেল আয় নয়, নিজের টাকা ফেরত বা বোনাস।
+            {breakdown.referralReversed > 0
+              ? ` (রেফারেল থেকে ${money(breakdown.referralReversed, true)} ফেরত নেওয়া হয়েছে)`
+              : ""}
+          </div>
+        ) : null}
 
         {/* ------------------------------------------------------- referral */}
         {enabled && code ? (

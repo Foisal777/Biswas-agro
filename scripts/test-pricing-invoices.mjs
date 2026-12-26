@@ -41,6 +41,7 @@ async function importTs(relPath) {
 
 const { computeDeliveryQuote, DEFAULT_DELIVERY_CONFIG } = await importTs("lib/delivery.ts");
 const { computeOrderMoney } = await importTs("lib/order-money.ts");
+const { summariseWallet } = await importTs("lib/wallet-summary.ts");
 
 /* ==========================================================================
    1. PGlite — real place_order() execution with full schema + seeds
@@ -401,6 +402,48 @@ async function placeOrderRpc({ userId = BUYER, customer, items, method = "bkash"
 }
 
 /* ==========================================================================
+   3b. Wallet split — a refund is not referral income
+   --------------------------------------------------------------------------
+   The customer's own repro: two ৳900 wallet debits, one ৳900 refund of a
+   cancelled order and one ৳900 admin bonus. `profiles.wallet_earned` calls that
+   ৳1,800 of "income", which used to be printed as the headline on the referral
+   page — reading as if the customer had earned it by referring people.
+   ========================================================================== */
+{
+  const rows = [
+    { kind: "order", amount: -900 },
+    { kind: "refund", amount: 900 },
+    { kind: "order", amount: -900 },
+    { kind: "admin", amount: 900 },
+  ];
+  const split = summariseWallet(rows);
+
+  check("wallet split: referral income stays ৳0 when nothing was referred", split.referral === 0, `got ${split.referral}`);
+  check("wallet split: the ৳900 refund is reported as refund, not income", split.refund === 900, `got ${split.refund}`);
+  check("wallet split: the ৳900 admin bonus is reported as bonus", split.adminCredit === 900, `got ${split.adminCredit}`);
+  check("wallet split: refund + bonus = other credits (৳1,800)", split.otherCredits === 1800, `got ${split.otherCredits}`);
+  check("wallet split: order spend totals both ৳900 debits", split.orderSpent === 1800, `got ${split.orderSpent}`);
+  check("wallet split: credited/debited totals stay ৳1,800 each", split.credited === 1800 && split.debited === 1800, `got ${split.credited}/${split.debited}`);
+
+  const withCommission = summariseWallet([
+    { kind: "referral", amount: 45 },
+    { kind: "referral", amount: 105 },
+    { kind: "refund", amount: 300 },
+  ]);
+  check("wallet split: real commission is summed as referral income (৳150)", withCommission.referral === 150, `got ${withCommission.referral}`);
+  check("wallet split: other credits exclude commission (৳300)", withCommission.otherCredits === 300, `got ${withCommission.otherCredits}`);
+
+  const reversed = summariseWallet([
+    { kind: "referral", amount: 100 },
+    { kind: "referral", amount: -40 },
+  ]);
+  check("wallet split: a reversed commission nets down (৳60) and is reported", reversed.referral === 60 && reversed.referralReversed === 40, `got ${reversed.referral}/${reversed.referralReversed}`);
+
+  check("wallet split: an empty ledger is all zeros", Object.values(summariseWallet([])).every((v) => v === 0));
+  check("wallet split: junk amounts are ignored", summariseWallet([{ kind: "refund", amount: "abc" }]).refund === 0);
+}
+
+/* ==========================================================================
    4. Source invariants — invoice, label, checkout CTA, payment, privacy
    ========================================================================== */
 function read(rel) {
@@ -430,6 +473,15 @@ function read(rel) {
 
   const parcelDetailsSrc = read("components/parcel/parcel-details.tsx");
   check("QR parcel scan page displays wallet_used and gross-vs-net breakdown", parcelDetailsSrc.includes("ওয়ালেট ব্যালেন্স কর্তন") && parcelDetailsSrc.includes("ছাড়ের আগে মোট মূল্য"));
+
+  const walletPanelSrc = read("components/account/wallet-panel.tsx");
+  check("customer wallet page labels referral income as রেফারেল আয়", walletPanelSrc.includes("রেফারেল আয়"));
+  check("customer wallet page no longer prints lifetime credits as a bare মোট আয়", !walletPanelSrc.includes("মোট আয়"));
+  check("customer wallet page discloses non-referral credits (refund/bonus) separately", walletPanelSrc.includes("রেফারেল ছাড়া অন্য জমা"));
+  check("customer wallet page reads the split from lib/wallet-summary, not profiles.wallet_earned", !walletPanelSrc.includes("wallet_earned") && walletPanelSrc.includes("WalletBreakdown"));
+
+  const walletPageSrc = read("app/(storefront)/account/wallet/page.tsx");
+  check("wallet page feeds the breakdown from getWalletBreakdown()", walletPageSrc.includes("getWalletBreakdown"));
 
   const trackApiSrc = read("app/api/orders/track/route.ts");
   check("tracking privacy preserved: /api/orders/track still excludes wallet_used", !trackApiSrc.includes('"wallet_used"') && !trackApiSrc.includes("wallet_used:"));

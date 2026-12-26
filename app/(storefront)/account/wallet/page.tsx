@@ -4,6 +4,7 @@ import { DbUnavailable } from "@/components/account/db-unavailable";
 import { db, isDbConfigured } from "@/lib/db";
 import {
   getReferralSettings,
+  getWalletBreakdown,
   getWalletLedger,
   getWalletSummary,
 } from "@/lib/referral";
@@ -31,8 +32,9 @@ export default async function AccountWalletPage() {
   const user = await currentUser();
   if (!user) return null;
 
-  const [summary, ledger, settings] = await Promise.all([
+  const [summary, breakdown, ledger, settings] = await Promise.all([
     getWalletSummary(user.id),
+    getWalletBreakdown(user.id),
     getWalletLedger(user.id, 30),
     getReferralSettings(),
   ]);
@@ -103,8 +105,7 @@ export default async function AccountWalletPage() {
       code={code}
       promo={promo}
       balance={summary.balance}
-      earned={summary.earned}
-      spent={summary.spent}
+      breakdown={breakdown}
       maxPercent={summary.max_percent}
       invited={invited}
       invitees={invitees}

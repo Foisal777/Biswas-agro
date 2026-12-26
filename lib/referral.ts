@@ -1,6 +1,7 @@
 import { db } from "./db";
 import { currentUser } from "./api";
 import type { WalletRow } from "./types-wallet";
+import { summariseWallet, type WalletBreakdown } from "./wallet-summary";
 
 /* ==========================================================================
    Referral + wallet helpers (migration 25)
@@ -111,6 +112,39 @@ export async function getWalletSummary(userId: string): Promise<WalletSummary> {
         Math.min(balance, Math.round(((Number(total) || 0) * settings.wallet_max_percent) / 100))
       ),
   };
+}
+
+/**
+ * Every ledger row for one account, paged.
+ *
+ * `wallet_earned` on the profile is one number covering referral commission,
+ * refunds and bonuses alike — see lib/wallet-summary.ts for why that must not
+ * be shown as "referral income". PostgREST caps a single response, so the
+ * ledger is walked in pages; a wallet with thousands of rows still totals
+ * exactly.
+ */
+export async function getWalletBreakdown(userId: string): Promise<WalletBreakdown> {
+  const PAGE = 1000;
+  const rows: { kind: string; amount: number | string }[] = [];
+
+  try {
+    for (let from = 0; from < 20_000; from += PAGE) {
+      const { data, error } = await db()
+        .from("wallet_transactions")
+        .select("kind, amount")
+        .eq("user_id", userId)
+        .order("created_at", { ascending: false })
+        .range(from, from + PAGE - 1);
+      if (error) throw error;
+      rows.push(...((data ?? []) as { kind: string; amount: number | string }[]));
+      if (!data || data.length < PAGE) break;
+    }
+  } catch {
+    /* a DB blip must not blank the wallet; a zero split is the safe answer */
+    return summariseWallet([]);
+  }
+
+  return summariseWallet(rows);
 }
 
 export async function getWalletLedger(userId: string, limit = 40): Promise<WalletRow[]> {
