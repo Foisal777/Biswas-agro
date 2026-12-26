@@ -236,7 +236,7 @@ async function balanceOf(id) {
 {
   const src = (
     await db.query(
-      `select pg_get_functiondef('public.place_order(uuid,jsonb,jsonb,text,text,numeric)'::regprocedure) as src`
+      `select pg_get_functiondef('public.place_order(uuid,jsonb,jsonb,text,text,numeric,text[])'::regprocedure) as src`
     )
   ).rows[0].src;
   check("place_order() carries the ORDER_FORBIDDEN guard", /ORDER_FORBIDDEN/.test(src));
@@ -584,7 +584,7 @@ async function balanceOf(id) {
 {
   const grants = await db.query(`
     select
-      has_function_privilege('anon','public.place_order(uuid,jsonb,jsonb,text,text,numeric)','execute') as anon_place,
+      has_function_privilege('anon','public.place_order(uuid,jsonb,jsonb,text,text,numeric,text[])','execute') as anon_place,
       has_function_privilege('authenticated','public.wallet_apply(uuid,text,numeric,uuid,text,text,uuid)','execute') as auth_wallet,
       has_function_privilege('authenticated','public.apply_referral(uuid,text)','execute') as auth_referral,
       has_function_privilege('authenticated','public.payment_claim(text,text,uuid,uuid)','execute') as auth_payment,

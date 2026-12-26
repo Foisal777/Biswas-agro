@@ -71,6 +71,10 @@ export const checkoutSchema = z.object({
    *  admin's `wallet_max_percent` — never trusted as-is. */
   wallet_amount: z.coerce.number().min(0).max(1_000_000).optional(),
   items: z.array(cartItemSchema).min(1, "কার্ট খালি"),
+  /* Combo-builder receipts. These are opaque server-issued strings — the
+     client cannot widen one, and place_order() ignores anything it does not
+     find live, unused and owned, so this is only a sanity check on shape. */
+  bundles: z.array(z.string().trim().min(8).max(64)).max(12).optional(),
 });
 
 /* ------------------------------------------------------- payment submit --- */

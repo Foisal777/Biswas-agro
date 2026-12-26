@@ -45,6 +45,9 @@ export type ReferrerRow = {
   referral_code: string | null;
   invited_count: number;
   referral_earned: number;
+  /** Commission clawed back after a cancel that the inviter had already spent
+   *  — recovered from their next commission, never by a negative balance. */
+  referral_debt?: number;
   last_referred_at: string | null;
   invited: InvitedAccount[];
 };
@@ -267,6 +270,11 @@ export function WalletManager({
                     </td>
                     <td className="whitespace-nowrap px-3 py-2 font-semibold text-leaf-300">
                       {money(Number(r.referral_earned ?? 0), true)}
+                      {Number(r.referral_debt ?? 0) > 0 ? (
+                        <span className="ml-1 text-[9.5px] font-normal text-amber-700">
+                          ({money(Number(r.referral_debt ?? 0), true)} বাকি)
+                        </span>
+                      ) : null}
                     </td>
                     <td className="whitespace-nowrap px-3 py-2 font-semibold">
                       {money(Number(r.wallet_balance ?? 0), true)}

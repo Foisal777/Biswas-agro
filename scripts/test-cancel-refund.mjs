@@ -143,10 +143,43 @@ console.log("\n— combo/bundle discount —");
   check("the cap is ৳300", bundle.computeBundleDiscount(10, 10000) === 300);
 
   const p = await makeProduct({ price: 200, stock: 50 });
-  const four = await placeOrder({
+
+  /* The tier belongs to the combo builder: four ordinary lines earn nothing.
+     (The eligible path — a server-issued combo_bundles token — is covered by
+     scripts/test-combo-referral-guard.mjs.) */
+  const plain = await placeOrder({
     items: [{ id: p.id, kind: "product", quantity: 4 }],
   });
-  check("4 items at ৳200: the order carries a 5% bundle discount", Number(four.bundle_discount) === 40, String(four.bundle_discount));
+  check(
+    "4 ordinary items (no builder token): no bundle discount",
+    Number(plain.bundle_discount) === 0,
+    String(plain.bundle_discount)
+  );
+
+  const token = (
+    await one(`select public.bundle_issue($1::uuid, $2::jsonb) as r`, [
+      ALICE,
+      JSON.stringify([{ product_id: p.id, qty: 4 }]),
+    ])
+  ).r;
+  const four = await one(
+    `select public.place_order($1::uuid, $2::jsonb, $3::jsonb, $4::text, null, 0::numeric, $5::text[]) as r`,
+    [
+      ALICE,
+      JSON.stringify({
+        customer_name: "Alice",
+        phone: "01700000000",
+        division: "ঢাকা",
+        district: "ঢাকা",
+        upazila: "সাভার",
+        address: "বাসা ১",
+      }),
+      JSON.stringify([{ id: p.id, kind: "product", quantity: 4 }]),
+      "bkash",
+      [token.token],
+    ]
+  ).then((row) => row.r);
+  check("4 builder items at ৳200: the order carries a 5% bundle discount", Number(four.bundle_discount) === 40, String(four.bundle_discount));
   const fourRow = await orderRow(four.order_id);
   check(
     "the discount is subtracted from the total (800 + delivery − 40)",
@@ -169,11 +202,31 @@ console.log("\n— combo/bundle discount —");
     `${sqlDiscount.d} vs ${bundle.computeBundleDiscount(4, 800)}`
   );
 
-  const many = await placeOrder({
-    items: [{ id: p.id, kind: "product", quantity: 20 }],
-  });
+  const manyToken = (
+    await one(`select public.bundle_issue($1::uuid, $2::jsonb) as r`, [
+      ALICE,
+      JSON.stringify([{ product_id: p.id, qty: 20 }]),
+    ])
+  ).r;
+  const many = await one(
+    `select public.place_order($1::uuid, $2::jsonb, $3::jsonb, $4::text, null, 0::numeric, $5::text[]) as r`,
+    [
+      ALICE,
+      JSON.stringify({
+        customer_name: "Alice",
+        phone: "01700000000",
+        division: "ঢাকা",
+        district: "ঢাকা",
+        upazila: "সাভার",
+        address: "বাসা ১",
+      }),
+      JSON.stringify([{ id: p.id, kind: "product", quantity: 20 }]),
+      "bkash",
+      [manyToken.token],
+    ]
+  ).then((row) => row.r);
   check(
-    "20 items: 8% but never more than ৳300",
+    "20 eligible items: 8% but never more than ৳300",
     Number(many.bundle_discount) === 300,
     String(many.bundle_discount)
   );

@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { Leaf, Loader2, Minus, Plus, ShoppingBag, Trash2 } from "lucide-react";
 import { useToast } from "@/lib/toast";
 import { useCart } from "@/lib/cart";
+import { addComboToken } from "@/lib/combo-tokens";
 import { money, toBn } from "@/lib/format";
 import { bundlePercent, computeBundleDiscount } from "@/lib/bundle";
 
@@ -51,6 +52,7 @@ export function ComboBuilder({
   const [picked, setPicked] = useState<Record<string, number>>({});
   const [repeat, setRepeat] = useState<"none" | "weekly" | "monthly">("none");
   const [saving, setSaving] = useState(false);
+  const [adding, setAdding] = useState(false);
 
   const visible = useMemo(() => {
     const term = search.trim().toLowerCase();
@@ -107,30 +109,87 @@ export function ComboBuilder({
 
   const clear = () => setPicked({});
 
-  /** Everything goes into the normal cart, so checkout/coupons keep working. */
-  const addToCart = () => {
+  /**
+   * Everything goes into the normal cart, so checkout/coupons keep working.
+   * ------------------------------------------------------------------------
+   * The tier is not a client-side promise any more: the server prices the
+   * selection and hands back a single-use `combo_bundles` token, which rides
+   * in the cart and is what `place_order()` accepts as proof. So this posts
+   * first, then adds the lines at the SERVER's prices. If the token cannot be
+   * issued the items are still added — just at full price, which is also what
+   * the cart will show, so the customer is never quoted a discount that the
+   * checkout will not honour.
+   */
+  const addToCart = async () => {
     if (lines.length < 2) {
       errorToast("কম্বো বানাতে কমপক্ষে ২টি পণ্য বাছুন");
       return;
     }
-    for (const line of lines) {
-      cart.add(
-        {
-          id: line.product.id,
-          kind: "product",
-          slug: line.product.id,
-          nameBn: line.product.name_bn,
-          nameEn: line.product.name_bn,
-          unit: line.product.unit,
-          price: line.product.price,
-          image: line.product.image,
-          stock: line.product.stock,
-        },
-        line.qty
+    setAdding(true);
+    try {
+      const res = await fetch("/api/combos/custom", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          name_bn: "আমার কম্বো",
+          items: lines.map((l) => ({ productId: l.product.id, qty: l.qty })),
+          repeat_interval: repeat,
+          save: false,
+        }),
+      });
+      const json = await res.json();
+
+      if (!res.ok || !json?.ok) {
+        errorToast("কম্বো কার্টে যোগ হয়নি", json?.message);
+        return;
+      }
+
+      const data = json.data as {
+        items: { productId: string; qty: number; price: number; slug: string; name_bn: string; unit: string; image: string | null }[];
+        token: string | null;
+        expires_at: string | null;
+        item_count: number;
+        total: number;
+      };
+
+      for (const item of data.items) {
+        const known = products.find((p) => p.id === item.productId);
+        cart.add(
+          {
+            id: item.productId,
+            kind: "product",
+            slug: item.slug,
+            nameBn: item.name_bn,
+            nameEn: known?.name_bn ?? item.name_bn,
+            unit: item.unit,
+            /* server price, not the one in this component's state */
+            price: item.price,
+            image: item.image,
+            stock: known?.stock ?? 99,
+          },
+          item.qty
+        );
+      }
+
+      if (data.token) {
+        addComboToken({
+          token: data.token,
+          lines: data.items.map((i) => ({ product_id: i.productId, qty: i.qty })),
+          itemCount: data.item_count,
+          expiresAt: data.expires_at ?? null,
+        });
+      }
+
+      success(
+        "কম্বো কার্টে যোগ হয়েছে",
+        `${data.item_count}টি আইটেম · ${money(data.total, true)}`
       );
+      router.push("/cart");
+    } catch {
+      errorToast("নেটওয়ার্ক সমস্যা");
+    } finally {
+      setAdding(false);
     }
-    success("কম্বো কার্টে যোগ হয়েছে", `${lines.length}টি পণ্য · ${money(priced.total, true)}`);
-    router.push("/cart");
   };
 
   const saveCombo = async () => {
@@ -336,10 +395,11 @@ export function ComboBuilder({
           <button
             type="button"
             onClick={addToCart}
-            disabled={lines.length < 2}
+            disabled={lines.length < 2 || adding}
             className="btn-primary mt-3 w-full"
           >
-            কার্টে যোগ করুন
+            {adding ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
+            {adding ? "যোগ হচ্ছে…" : "কার্টে যোগ করুন"}
           </button>
           <button
             type="button"

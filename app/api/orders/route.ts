@@ -37,6 +37,7 @@ export async function POST(req: Request) {
       items: data.items,
       couponCode: data.coupon_code || undefined,
       walletAmount: data.wallet_amount ?? 0,
+      bundles: data.bundles ?? [],
     });
 
     const orderMoney = computeOrderMoney({

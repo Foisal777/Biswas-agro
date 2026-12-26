@@ -9,6 +9,8 @@ import { useCart } from "@/lib/cart";
 import { useDeliveryConfig } from "@/lib/delivery-settings";
 import { useLocale } from "@/lib/locale";
 import { money } from "@/lib/format";
+import { bundleEligibility } from "@/lib/bundle";
+import { clearComboTokens, removeComboToken, useComboTokens } from "@/lib/combo-tokens";
 import { EmptyState } from "@/components/ui";
 
 
@@ -93,7 +95,14 @@ export default function CartPage() {
   const hasCombo = cart.items.some((l) => l.kind === "combo");
   const delivery =
     hasCombo || cart.subtotal >= rules.free_over || cart.subtotal === 0 ? 0 : rules.inside_dhaka;
-  const total = cart.subtotal + delivery;
+  /* The combo tier, previewed exactly as checkout will charge it: only lines a
+     live combo-builder token covers count (lib/bundle.ts ↔ place_order()). */
+  const comboTokens = useComboTokens();
+  const bundle = bundleEligibility(cart.items, comboTokens);
+  const total = Math.max(
+    0,
+    Math.round((cart.subtotal + delivery - bundle.discount) * 100) / 100
+  );
 
   if (!cart.ready) {
     return (
@@ -218,7 +227,13 @@ export default function CartPage() {
             ))}
 
             <li>
-              <button onClick={cart.clear} className="btn-ghost btn-sm">
+              <button
+                onClick={() => {
+                  cart.clear();
+                  clearComboTokens();
+                }}
+                className="btn-ghost btn-sm"
+              >
                 <Trash2 className="h-3.5 w-3.5" /> {t("কার্ট খালি করুন", "Clear cart")}
               </button>
             </li>
@@ -234,6 +249,17 @@ export default function CartPage() {
                   <dt className="text-sand-100/70">{t("সাবটোটাল", "Subtotal")}</dt>
                   <dd className="font-medium">{money(cart.subtotal, isBn)}</dd>
                 </div>
+                {bundle.discount > 0 ? (
+                  <div className="flex justify-between text-leaf-300">
+                    <dt>
+                      {t(
+                        `কম্বো ছাড় (${bundle.percent}% · ${bundle.itemCount} আইটেম)`,
+                        `Combo discount (${bundle.percent}% · ${bundle.itemCount} items)`
+                      )}
+                    </dt>
+                    <dd className="font-semibold">− {money(bundle.discount, isBn)}</dd>
+                  </div>
+                ) : null}
                 <div className="flex justify-between">
                   <dt className="text-sand-100/70">{t("ডেলিভারি চার্জ", "Delivery")}</dt>
                   <dd className="font-medium">
@@ -257,6 +283,35 @@ export default function CartPage() {
                       `${money(rules.free_over, isBn)}+ অর্ডারে সারা দেশে ডেলিভারি ফ্রি!`,
                       `Free nationwide delivery on orders ${money(rules.free_over, false)}+!`
                     )}
+                  </p>
+                ) : null}
+                {bundle.itemCount > 0 && bundle.percent < 8 ? (
+                  <p className="rounded-xl bg-leaf-600/10 px-3 py-2 text-[11.5px] text-leaf-700">
+                    {bundle.percent === 0
+                      ? t(
+                          `কম্বো বিল্ডারে আর ${4 - bundle.itemCount}টি আইটেম যোগ করলে ৫% ছাড় (সর্বোচ্চ ৳৩০০)`,
+                          `Add ${4 - bundle.itemCount} more item(s) in the combo builder for 5% off`
+                        )
+                      : t(
+                          `কম্বো বিল্ডারে আর ${7 - bundle.itemCount}টি আইটেম যোগ করলে ৮% ছাড় (সর্বোচ্চ ৳৩০০)`,
+                          `Add ${7 - bundle.itemCount} more item(s) in the combo builder for 8% off`
+                        )}
+                  </p>
+                ) : bundle.expired.length ? (
+                  <p className="rounded-xl bg-amber-400/10 px-3 py-2 text-[11.5px] text-amber-300">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        /* the store notifies every mounted reader */
+                        bundle.expired.forEach((token) => removeComboToken(token));
+                      }}
+                      className="underline decoration-dotted"
+                    >
+                      {t(
+                        "কম্বো ছাড়ের মেয়াদ শেষ — ট্যাপ করে সরান, বিল্ডার থেকে আবার যোগ করুন",
+                        "The combo discount expired — tap to drop it and re-add from the builder"
+                      )}
+                    </button>
                   </p>
                 ) : null}
               </dl>

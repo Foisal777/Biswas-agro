@@ -46,6 +46,7 @@ type RpcResult = {
   discount: number;
   bundle_discount?: number;
   bundle_percent?: number;
+  bundle_item_count?: number;
   wallet_used?: number;
   total: number;
   method_code: string;
@@ -127,6 +128,9 @@ export async function createOrder(params: {
   couponCode?: string;
   /** Taka to take from the wallet. Clamped server-side by place_order(). */
   walletAmount?: number;
+  /** Combo-builder tokens. Only these can earn the 5 %/8 % tier — see
+   *  lib/bundle.ts; the server verifies each one before it counts. */
+  bundles?: string[];
 }): Promise<{ order: Order & { order_items: OrderItem[] }; lines: OrderItem[] }> {
   const client = db();
 
@@ -156,6 +160,9 @@ export async function createOrder(params: {
     p_payment_method: params.paymentMethod,
     p_coupon: params.couponCode ?? null,
     p_wallet: Math.max(0, Number(params.walletAmount ?? 0)),
+    /* Anything that is not a plain string would be a lie about its shape;
+       the database then simply finds no matching receipt. */
+    p_bundles: (params.bundles ?? []).filter((t) => typeof t === "string" && t.length > 0),
   } as unknown as Database["public"]["Functions"]["place_order"]["Args"]);
 
   if (error) {
