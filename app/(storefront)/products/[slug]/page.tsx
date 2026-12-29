@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { ChevronRight } from "lucide-react";
 import { BackLink } from "@/components/back-link";
 import { decodeRouteParam } from "@/lib/format";
-import { getApprovedReviews, getCategories, getProducts, getRelatedProducts, lookupProductBySlug } from "@/lib/data";
+import { getApprovedReviews, getCategories, getProducts, getRelatedProducts, lookupProductBySlug, resolveProductAlias } from "@/lib/data";
 import { ProductDetail } from "@/components/shop/product-detail";
 import { SupplierCard } from "@/components/shop/supplier-card";
 import { ProductLiveBlock } from "@/components/live/product-live-block";
@@ -124,7 +124,17 @@ export default async function ProductPage({
     throw new Error(`product lookup failed for "${slug}" — retry instead of 404`);
   }
   const product = found.value;
-  if (!product) notFound();
+  if (!product) {
+    /* Legacy/English slugs (milk, sundarban-honey, deshi-ghi, …) permanently
+       redirect to the catalogue slug that actually exists — checked against
+       the live catalogue, never hard-coded, so the target cannot 404 the
+       way the old next.config redirect to khanti-gorur-dudh did when the
+       production milk product turned out to be `dudh`. Unknown slugs still
+       answer a real 404. (Same pattern as categories/[slug].) */
+    const alias = await resolveProductAlias(slug);
+    if (alias) permanentRedirect(`/products/${alias}`);
+    notFound();
+  }
 
   const [categories, related, reviews, verified, delivery, paymentMethods] = await Promise.all([
     getCategories(),

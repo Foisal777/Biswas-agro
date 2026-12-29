@@ -307,11 +307,16 @@ const nextConfig: NextConfig = {
       { source: "/privacy", destination: "/policies/privacy", permanent: true },
       { source: "/terms", destination: "/policies/terms", permanent: true },
       { source: "/refund", destination: "/policies/refund", permanent: true },
-      // Legacy English slugs → the Bengali catalogue slugs. `/products/milk`
-      // lands on khanti-gorur-dudh because no product uses the bare `dudh`
-      // slug; redirecting to a URL that 404s would hurt more than help.
-      { source: "/products/sundarban-honey", destination: "/products/sundarban-modhu", permanent: true },
-      { source: "/products/milk", destination: "/products/khanti-gorur-dudh", permanent: true },
+      /* Legacy product slugs (/products/milk, /products/sundarban-honey, …)
+         are NO LONGER redirected here. A hard-coded target has to guess the
+         catalogue slug, and the guess was wrong in production: `milk` was
+         sent to khanti-gorur-dudh (the fallback catalogue's slug) while the
+         live product is `dudh` — a redirect into a 404, which is how the
+         milk product ended up stuck in GSC as "Discovered – currently not
+         indexed". The product page now resolves aliases against the live
+         catalogue (resolveProductAlias in lib/data.ts, checked after the
+         real slug lookup) and permanently redirects to whichever candidate
+         actually exists, so the target can never 404. */
     ];
   },
 };

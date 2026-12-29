@@ -451,6 +451,46 @@ export async function resolveCategoryAlias(slug: string): Promise<string | null>
   return candidates.find((candidate) => known.has(candidate)) ?? null;
 }
 
+/* ==========================================================================
+   Product aliases — old/English slugs for products whose catalogue slug
+   changed. Same contract as the category aliases above: checked LAST (the
+   product page only consults this after a real slug lookup misses, so a
+   product genuinely named "milk" would still win), and a candidate only
+   counts when it exists in the live catalogue — so the redirect target can
+   never be a 404 of its own.
+   --------------------------------------------------------------------------
+   Why this exists (GSC, Dec 2026): next.config used to hard-redirect
+   /products/milk → /products/khanti-gorur-dudh. That target is the
+   FALLBACK catalogue's slug; the production product is `dudh`, so Google
+   and customers were sent to a 404 and the milk product stayed
+   "Discovered – currently not indexed". Which slug is correct depends on
+   the catalogue actually serving traffic, which is exactly what this
+   lookup checks. The alias groups mirror the slug spellings the seed SQL
+   (supabase/sql/ALL_IN_ONE.sql) already treats as the same product.
+   ========================================================================== */
+const PRODUCT_ALIASES: Record<string, string[]> = {
+  milk: ["dudh", "khanti-gorur-dudh"],
+  "khanti-gorur-dudh": ["dudh"],
+  "sundarban-honey": ["sundarban-modhu"],
+  "deshi-ghi": ["gawa-ghee"],
+  ghee: ["gawa-ghee"],
+  "organic-gur": ["khejur-gur"],
+  "khejur-gud": ["khejur-gur"],
+};
+
+/**
+ * Resolve a legacy product slug to a slug that really exists in the
+ * catalogue. Returns null when the alias is unknown or none of its
+ * candidates are in the catalogue (the page then answers a real 404).
+ */
+export async function resolveProductAlias(slug: string): Promise<string | null> {
+  const candidates = PRODUCT_ALIASES[slug.toLowerCase()];
+  if (!candidates?.length) return null;
+  const products = await getProducts({ limit: 500 });
+  const known = new Set(products.map((p) => p.slug));
+  return candidates.find((candidate) => known.has(candidate)) ?? null;
+}
+
 export async function lookupBlogPost(slug: string): Promise<Lookup<BlogPost | null>> {
   const result = await lookup((signal) => q.getBlogPost(slug, signal), "post");
   if (result.state === "ok" && result.value) {
