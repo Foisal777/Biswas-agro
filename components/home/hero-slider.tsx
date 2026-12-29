@@ -204,16 +204,33 @@ export function HeroSlider({ slides, autoplayMs = 6000, showArrows = true, showD
               style={{ zIndex: active ? 1 : 0 }}
             >
               {item.video_url ? (
-                <video
-                  className="h-full w-full object-cover"
-                  src={item.video_url}
-                  poster={item.image_url ?? undefined}
-                  autoPlay={active && !reduceMotion}
-                  muted
-                  loop
-                  playsInline
-                  preload={i === 0 ? "auto" : "none"}
-                />
+                /* The raw <video> used to render here, which made Googlebot
+                   find the clip on the homepage carousel — a non-watch page —
+                   and GSC then flagged "Video isn't on a watch page". The
+                   dedicated /watch/[id] page (with the VideoObject + a
+                   prominent <video>) is the only place the file should live, so
+                   the homepage now shows the poster + a play affordance that
+                   links to it. Crawlers never see a <video> element here. */
+                <Link
+                  href={`/watch/${item.id}`}
+                  aria-label={`${item.title_bn} — ভিডিওটি বড় করে দেখুন`}
+                  className="group relative block h-full w-full"
+                >
+                  {mobile ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={mobile}
+                      alt={item.alt_bn ?? item.title_bn}
+                      className="h-full w-full object-cover"
+                      loading={i === 0 ? "eager" : "lazy"}
+                    />
+                  ) : null}
+                  <span className="pointer-events-none absolute inset-0 grid place-items-center">
+                    <span className="grid h-16 w-16 place-items-center rounded-full bg-black/55 text-white ring-2 ring-white/70 backdrop-blur-sm transition group-hover:scale-110">
+                      <Play className="h-7 w-7 translate-x-0.5" aria-hidden />
+                    </span>
+                  </span>
+                </Link>
               ) : mobile ? (
                 (() => {
                   const sets = heroImageSrcSets(item.image_mobile_url, item.image_url);

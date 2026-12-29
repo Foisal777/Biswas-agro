@@ -7,6 +7,14 @@ import { alternatesFor } from "@/lib/seo";
 export const metadata: Metadata = {
   title: "অর্ডার ট্র্যাকিং",
   description: "অর্ডার নম্বর ও মোবাইল নম্বর দিয়ে আপনার বিশ্বাস এগ্রো অর্ডারের সর্বশেষ অবস্থা জানুন।",
+  /* This page is linked from the footer, mobile nav, the PWA manifest and the
+     order-success page, so Googlebot discovers it. robots.txt already
+     disallows `/track`, but until now the page inherited `index: true` from the
+     root layout — that disagreement is exactly what GSC reports as
+     "Indexed, though blocked by robots.txt". A tracking form must never be in
+     the index, so make the page's own robots directive match the robots.txt
+     block: noindex + nofollow, and its own canonical so it never competes. */
+  robots: { index: false, follow: false },
   alternates: alternatesFor("/track"),
 };
 
