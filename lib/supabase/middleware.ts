@@ -5,7 +5,7 @@ import { SUPABASE_PUBLIC_KEY, SUPABASE_URL, isSupabasePublicConfigured } from "@
 import { normalizeCustomRole, normalizeRole } from "@/lib/session";
 import { devAuthIdentity } from "@/lib/dev-auth";
 import { withDeadline } from "@/lib/fetch-deadline";
-import { hasSupabaseSessionCookie } from "@/lib/session-cookie";
+import { AUTH_COOKIE_NAME, hasSupabaseSessionCookie } from "@/lib/session-cookie";
 import type { UserRole } from "@/lib/types";
 
 /* ==========================================================================
@@ -117,9 +117,38 @@ export async function updateSession(
     cookies: {
       getAll: () => req.cookies.getAll(),
       setAll: (cookiesToSet) => {
-        for (const { name, value } of cookiesToSet) req.cookies.set(name, value);
+        /* ⚠️ STALE-SNAPSHOT GUARD — never let middleware DELETE the session
+           cookie. The request arriving here carries a SNAPSHOT of the cookie
+           jar. On a PC with several tabs open, tab A may already have rotated
+           the (single-use) refresh token and written the fresh pair to the
+           jar, while this in-flight request still presents the old snapshot.
+           auth-js then fails the refresh (old token already redeemed) and asks
+           to remove the session — which, applied to the response, would delete
+           the NEW valid cookie from the jar and log the owner out everywhere
+           ("refresh → logged out", the classic multi-tab desktop report;
+           phones use one tab and never diverge).
+
+           A batch that only EMPTIES sb auth cookies (no fresh token being
+           written) is exactly that death-knell — drop those entries and keep
+           the jar's cookie. Genuinely dead sessions stay dead either way:
+           getUser() keeps answering null, private pages still bounce to
+           /login, and the next real sign-in overwrites the cookie. Real
+           sign-outs never pass through here (they go through
+           /auth/signout and the browser client, untouched). Rotation batches
+           (which include a non-empty token plus chunk clean-ups) pass through
+           verbatim. */
+        const authCookies = cookiesToSet.filter((cookie) =>
+          AUTH_COOKIE_NAME.test(cookie.name)
+        );
+        const isPureDeletion =
+          authCookies.length > 0 && authCookies.every((cookie) => !cookie.value);
+        const effective = isPureDeletion
+          ? cookiesToSet.filter((cookie) => !AUTH_COOKIE_NAME.test(cookie.name))
+          : cookiesToSet;
+
+        for (const { name, value } of effective) req.cookies.set(name, value);
         response = NextResponse.next({ request: { headers: requestHeaders } });
-        for (const { name, value, options: cookieOptions } of cookiesToSet) {
+        for (const { name, value, options: cookieOptions } of effective) {
           response.cookies.set(name, value, cookieOptions);
         }
       },

@@ -54,10 +54,16 @@ export function AuthProvider({
   const [loading, setLoading] = useState(false);
 
   /*
-   * "এই ডিভাইসে লগইন রাখুন" unchecked → session-only login.
+   * "আমাকে মনে রাখুন" unchecked → session-only login.
    * The cookie from @supabase/ssr is always long-lived, so a fresh browser
-   * session (sessionStorage marker absent) signs the visitor out once. Doing it
-   * here, not in the login form, also covers a tab that was merely reopened.
+   * session signs the visitor out once. Doing it here, not in the login form,
+   * also covers a tab that was merely reopened.
+   *
+   * The "already booted" marker is a browser-SESSION cookie (see
+   * hasBootMarker/markBooted in lib/supabase/client.ts), shared by every tab
+   * and window. It used to be sessionStorage — per-tab — so on a PC simply
+   * opening a second tab looked like a new browser session and this effect
+   * signed the owner out of everywhere, cookie included.
    */
   useEffect(() => {
     if (!isSupabasePublicConfigured || !hasSupabaseSessionCookie()) return;
@@ -65,14 +71,11 @@ export function AuthProvider({
     // supabase-js is ~180 KB, so skip importing it completely for anonymous
     // visitors who have no session cookie.
     void (async () => {
-      const { createClient, readRememberSession } = await import("@/lib/supabase/client");
+      const { createClient, readRememberSession, hasBootMarker, markBooted } =
+        await import("@/lib/supabase/client");
       if (disposed || readRememberSession() !== false) return;
-      try {
-        if (sessionStorage.getItem("ba:boot") === "1") return;
-        sessionStorage.setItem("ba:boot", "1");
-      } catch {
-        return;
-      }
+      if (hasBootMarker()) return;
+      markBooted();
       await createClient()
         .auth.signOut()
         .catch(() => {

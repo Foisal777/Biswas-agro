@@ -17,7 +17,7 @@ import { SUPABASE_PUBLIC_KEY, SUPABASE_URL, isSupabasePublicConfigured } from "@
 let browserClient: SupabaseClient<Database> | null = null;
 
 /* --------------------------------------------------------------------------
-   "এই ডিভাইসে লগইন রাখুন" (remember me)
+   "আমাকে মনে রাখুন" (remember me)
    --------------------------------------------------------------------------
    @supabase/ssr always writes the session cookie with a 400-day max-age, so the
    checkbox cannot change the cookie itself. Instead the choice is remembered
@@ -26,18 +26,66 @@ let browserClient: SupabaseClient<Database> | null = null;
    -------------------------------------------------------------------------- */
 const REMEMBER_KEY = "ba:remember";
 
+/* "This browser session already booted" marker.
+   --------------------------------------------------------------------------
+   It used to live in sessionStorage — which is PER TAB. On a PC the owner
+   works with many tabs/windows open: log in (unchecked) in tab 1, open tab 2
+   and AuthProvider found no marker, concluded "new browser session", and
+   called signOut() — deleting the SHARED session cookie, so every tab was
+   logged out and a refresh anywhere looked like "login doesn't stick".
+   Mobile (effectively one tab) never hit it.
+
+   A cookie with NO Max-Age/Expires is a session cookie: one browser session
+   (all windows/tabs), deleted when the browser closes — exactly the scope
+   "once per browser session" means. sessionStorage is still written for
+   same-tab back-compat, but the cookie is the marker that counts. */
+const BOOT_COOKIE = "ba-boot";
+
+export function markBooted() {
+  try {
+    const secure = window.location.protocol === "https:" ? "; Secure" : "";
+    document.cookie = `${BOOT_COOKIE}=1; path=/; SameSite=Lax${secure}`;
+  } catch {
+    /* cookies blocked — sessionStorage below still covers this tab */
+  }
+  try {
+    sessionStorage.setItem("ba:boot", "1");
+  } catch {
+    /* private mode — the cookie above still covers this browser session */
+  }
+}
+
+export function hasBootMarker(): boolean {
+  try {
+    if (
+      document.cookie
+        .split(";")
+        .some((part) => part.trim() === `${BOOT_COOKIE}=1`)
+    ) {
+      return true;
+    }
+  } catch {
+    /* fall through to sessionStorage */
+  }
+  try {
+    return sessionStorage.getItem("ba:boot") === "1";
+  } catch {
+    return false;
+  }
+}
+
 export function setRememberSession(remember: boolean) {
   try {
     localStorage.setItem(REMEMBER_KEY, remember ? "1" : "0");
-    /* Mark this browser session as already booted: AuthProvider's
-       session-only sign-out must never kill a session that was created
-       seconds ago in this same browser session (admin login as the first
-       page, remember unchecked, then opening the storefront used to sign
-       the owner straight back out). */
-    sessionStorage.setItem("ba:boot", "1");
   } catch {
     /* private mode — the cookie still works, just always persistent */
   }
+  /* Mark this browser session as already booted: AuthProvider's
+     session-only sign-out must never kill a session that was created
+     seconds ago in this same browser session (admin login as the first
+     page, remember unchecked, then opening the storefront used to sign
+     the owner straight back out). */
+  markBooted();
 }
 
 /** null = never asked (treat as remembered) */
