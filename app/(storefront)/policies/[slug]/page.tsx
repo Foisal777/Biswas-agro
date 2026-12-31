@@ -30,7 +30,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const { slug: rawSlug } = await params;
   const slug = decodeRouteParam(rawSlug);
   const page = await getCmsPage(slug);
-  if (!page) return { title: "পৃষ্ঠা পাওয়া যায়নি" };
+  if (!page) notFound();
   return {
     title: page.seo_title ?? page.title_bn,
     description: page.seo_description ?? `${page.title_bn} — বিশ্বাস এগ্রো।`,

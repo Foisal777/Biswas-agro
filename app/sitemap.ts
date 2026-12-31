@@ -59,18 +59,20 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     getBlogPosts(100).catch(() => []),
   ]);
 
+  /* No lastModified for routes whose real change date we do not know:
+     stamping "now" on every hourly regeneration teaches Google to ignore
+     the field entirely. Blog posts below carry their real publish date. */
   const entries: MetadataRoute.Sitemap = STATIC_ROUTES.map((route) => ({
     url: `${BASE}${route.path}`,
-    lastModified: now,
     changeFrequency: route.freq,
     priority: route.priority,
   }));
 
-  // ── categories
-  for (const category of categories) {
+  // ── categories (only stocked ones — empty categories are noindex)
+  const stockedCategoryIds = new Set(products.map((p) => p.category_id));
+  for (const category of categories.filter((c) => stockedCategoryIds.has(c.id))) {
     entries.push({
       url: `${BASE}/categories/${category.slug}`,
-      lastModified: now,
       changeFrequency: "daily",
       priority: 0.85,
     });
@@ -80,7 +82,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   for (const product of products) {
     entries.push({
       url: `${BASE}/products/${product.slug}`,
-      lastModified: now,
       changeFrequency: "weekly",
       priority: 0.8,
     });
@@ -90,7 +91,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   for (const combo of combos) {
     entries.push({
       url: `${BASE}/combos/${combo.slug}`,
-      lastModified: now,
       changeFrequency: "weekly",
       priority: 0.7,
     });
@@ -102,7 +102,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   for (const slug of farmSlugs) {
     entries.push({
       url: `${BASE}/live/farms/${slug}`,
-      lastModified: now,
       changeFrequency: "weekly",
       priority: 0.7,
     });
@@ -112,7 +111,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   for (const slug of sellers) {
     entries.push({
       url: `${BASE}/market/${slug}`,
-      lastModified: now,
       changeFrequency: "daily",
       priority: 0.7,
     });
@@ -123,7 +121,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   for (const id of watchIds) {
     entries.push({
       url: `${BASE}/watch/${id}`,
-      lastModified: now,
       changeFrequency: "weekly",
       priority: 0.6,
     });

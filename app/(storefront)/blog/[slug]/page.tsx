@@ -29,7 +29,11 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const slug = decodeRouteParam(rawSlug);
   const found = await lookupBlogPost(slug);
   const post = found.state === "ok" ? found.value : null;
-  if (!post) return { title: "ব্লগ" };
+  if (!post) {
+    // Real 404 before the loading shell streams (else soft-404 in GSC).
+    if (found.state === "ok") notFound();
+    return { title: "ব্লগ" };
+  }
   const ogImage = absoluteImageUrl(post.cover);
   return {
     title: post.title_bn,

@@ -27,7 +27,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const data =
     (await getSellerBySlug(slug).catch(() => null)) ??
     (user ? await getSellerBySlug(slug, { ownerUserId: user.id }).catch(() => null) : null);
-  if (!data) return { title: "বিক্রেতা পাওয়া যায়নি" };
+  if (!data) notFound();
 
   const preview = data.seller.status !== "approved";
   return {

@@ -30,7 +30,10 @@ export async function generateMetadata({
   const slug = decodeRouteParam(rawSlug);
   const found = await lookupFarmBySlug(slug);
   const farm = found.state === "ok" ? found.value : null;
-  if (!farm) return { title: "খামার পাওয়া যায়নি" };
+  if (!farm) {
+    if (found.state === "ok") notFound();
+    return { title: "খামার পাওয়া যায়নি" };
+  }
 
   return {
     title: `${farm.name_bn} — লাইভ ক্যামেরা`,

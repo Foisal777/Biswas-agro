@@ -34,8 +34,19 @@ export async function generateMetadata({
   const slug = decodeRouteParam(rawSlug);
   const found = await lookupCategoryBySlug(slug);
   const category = found.state === "ok" ? found.value : null;
-  if (!category) return { title: "ক্যাটাগরি" };
+  if (!category) {
+    // Alias redirect / real 404 before the loading shell streams.
+    if (found.state === "ok") {
+      const alias = await resolveCategoryAlias(slug);
+      if (alias) permanentRedirect(`/categories/${alias}`);
+      notFound();
+    }
+    return { title: "ক্যাটাগরি" };
+  }
 
+  // Empty categories are thin pages: keep them crawlable for users but out
+  // of the index until they have products (auto-indexes once stocked).
+  const categoryProducts = await getProducts({ categorySlug: category.slug }).catch(() => []);
   const heroBanner = category.banner || category.image;
   const ogImage = absoluteImageUrl(heroBanner);
   return {
@@ -45,6 +56,7 @@ export async function generateMetadata({
       `${category.name_bn}${category.name_en ? ` (${category.name_en})` : ""} — ${site.nameBn} (${site.nameEn}) থেকে সরাসরি তাজা পণ্য।`,
     keywords: [category.name_bn, category.name_en ?? "", site.nameBn, site.nameEn].filter(Boolean),
     alternates: dynamicAlternates(`/categories/${category.slug}`),
+    ...(categoryProducts.length === 0 ? { robots: { index: false, follow: true } } : {}),
     openGraph: {
       title: `${category.name_bn} | ${site.nameBn} (${site.nameEn})`,
       description: category.description_bn ?? "",

@@ -301,6 +301,8 @@ const nextConfig: NextConfig = {
        has to re-crawl. Bangla-slug legacy paths map onto the new routes. */
     return [
       { source: "/shop", destination: "/products", permanent: true },
+      { source: "/category/:slug", destination: "/categories/:slug", permanent: true },
+      { source: "/category", destination: "/categories", permanent: true },
       { source: "/farmer", destination: "/farm", permanent: true },
       { source: "/farmers", destination: "/farm", permanent: true },
       { source: "/organic", destination: "/categories/modhu-organic", permanent: true },

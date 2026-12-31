@@ -54,12 +54,26 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   // Metadata must not cache a 404 title because of a hiccup either.
   const found = await lookupProductBySlug(slug);
   const product = found.state === "ok" ? found.value : null;
-  if (!product) return { title: "পণ্য" };
+  if (!product) {
+    /* Resolve legacy aliases / 404 HERE, before the storefront loading
+       shell streams: a notFound()/permanentRedirect() thrown from the page
+       body after streaming starts answers 200 (soft-404 / soft-redirect in
+       Search Console). Only on a genuine "no such row" — an outage keeps
+       the generic title and the page body throws for retry. */
+    if (found.state === "ok") {
+      const alias = await resolveProductAlias(slug);
+      if (alias) permanentRedirect(`/products/${alias}`);
+      notFound();
+    }
+    return { title: "পণ্য" };
+  }
 
   const title = `${product.name_bn} — ${product.unit}`;
+  const rawDescription = product.description_bn?.replace(/\s+/g, " ").trim();
   const description =
-    product.description_bn?.slice(0, 160) ??
-    `${product.name_bn}${product.name_en ? ` (${product.name_en})` : ""} — ${site.nameBn} (${site.nameEn}) থেকে সরাসরি তাজা পণ্য। সারা বাংলাদেশে ডেলিভারি।`;
+    rawDescription && rawDescription.length >= 70
+      ? rawDescription.slice(0, 160)
+      : `${rawDescription ? `${rawDescription} ` : ""}${product.name_bn}${product.name_en ? ` (${product.name_en})` : ""} কিনুন ${site.nameBn} (${site.nameEn}) থেকে — খামার থেকে সরাসরি তাজা পণ্য, সারা বাংলাদেশে হোম ডেলিভারি ও ক্যাশ অন ডেলিভারি।`.slice(0, 160);
 
   const ogImage = absoluteImageUrl(product.image);
 

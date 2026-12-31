@@ -38,7 +38,10 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const slug = decodeRouteParam(rawSlug);
   const found = await lookupComboBySlug(slug);
   const combo = found.state === "ok" ? found.value : null;
-  if (!combo) return { title: "কম্বো পাওয়া যায়নি" };
+  if (!combo) {
+    if (found.state === "ok") notFound();
+    return { title: "কম্বো পাওয়া যায়নি" };
+  }
   const ogImage = absoluteImageUrl(combo.image);
   return {
     title: combo.name_bn,
