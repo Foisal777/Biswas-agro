@@ -144,20 +144,35 @@ self.addEventListener("fetch", (event) => {
              and costs a stale-document/stale-chunk mismatch whenever the write
              survives a deploy. Offline navigation still works, from the static
              offline page below, which never references a hashed chunk. */
-          /* Bound the time-to-first-byte. On a flaky mobile connection a
-             navigation fetch can pend indefinitely, and because this worker
-             vouches for the response the browser just shows the streamed
-             loading skeleton forever (the reported stuck-page screenshot).
-             25 s is far beyond any healthy first byte — the server streams
-             the shell immediately and every read behind it is deadline-capped
-             — so breaching it means the load is wedged; the offline page
-             (with its retry affordance) beats an eternal skeleton. The timer
-             only covers headers: once fetch() resolves, the body keeps
-             streaming untouched. */
+          /* Bound the WHOLE document download, not just the first byte, and
+             hand the browser only a COMPLETE HTML response. On a flaky mobile
+             connection a streamed response can deliver the shell + loading
+             skeleton (~19 kB) and then stall or drop mid-body: because this
+             worker vouched for the response, the browser sits on the grey
+             skeleton forever, and no client-side recovery script (which lives
+             in the missing tail) can run. Buffering the body here turns a
+             truncated stream into a caught error → the offline page with its
+             retry button, never an eternal skeleton. 25 s covers the full
+             document on any healthy connection; every server read behind it
+             is deadline-capped (≤9 s). */
           const controller = new AbortController();
           const timer = setTimeout(() => controller.abort(), 25_000);
           try {
-            return await fetch(request, { signal: controller.signal });
+            const res = await fetch(request, { signal: controller.signal });
+            if (!res.ok || !res.body) return res;
+            const body = await res.arrayBuffer();
+            const headers = new Headers(res.headers);
+            // The fetched bytes are already decoded; leaving the original
+            // encoding/length headers would make the browser try to decompress
+            // or reject a mismatched body.
+            headers.delete("content-encoding");
+            headers.delete("content-length");
+            headers.delete("transfer-encoding");
+            return new Response(body, {
+              status: res.status,
+              statusText: res.statusText,
+              headers,
+            });
           } finally {
             clearTimeout(timer);
           }

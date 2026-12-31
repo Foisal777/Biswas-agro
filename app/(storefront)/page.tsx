@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { Suspense } from "react";
 import {
   catalogFallbackActive,
   getApprovedReviews,
@@ -78,7 +77,6 @@ import { withSeo } from "@/lib/seo-db";
    second, so the page is now statically cached and rebuilt every two minutes —
    the single biggest win in perceived load speed. */
 export const dynamic = "force-dynamic";
-export const revalidate = 120;
 
 /* The home page carries the money keywords, so its title/description live in
    seo_meta and can be tuned from the panel’s SEO screen without shipping a release. */
@@ -135,15 +133,33 @@ export async function generateMetadata(): Promise<Metadata> {
    ========================================================================== */
 
 export default async function HomePage() {
-  /* Resolve the hero slides once before streaming the rest of the page.
+  /* Render the COMPLETE homepage in one pass — no Suspense streaming
+     skeleton in the initial HTML.
+
+     The previous version wrapped <HomeSections /> in <Suspense
+     fallback={<HomeSectionsSkeleton />}>. That streamed a ~19 kB shell (header
+     + grey skeleton cards) first and the ~900 kB real content in the tail as
+     `$RC(...)` inline scripts. On a flaky mobile connection — or if the
+     streamed inline scripts were blocked — the tail never arrived, so the
+     browser sat on the grey skeleton forever. Worse, every JS-based recovery
+     (including PWARegister's watchdog) lives in those same bootstrap scripts,
+     so it could never run to fix the page it was supposed to fix.
+
+     Both reads are deadline-bounded (2 s for hero slides, 9 s for all
+     catalogue sections combined), so awaiting them here cannot hang: worst
+     case the page renders its built-in slides and section order with empty
+     catalogue rows. The result is one complete, self-contained HTML document
+     with no skeleton swap — a dropped connection now leaves a plain blank
+     page that the browser/head watchdog can simply retry, never a stuck
+     "loading" state.
+
      Using a Suspense fallback around a second <HeroSlider> emitted two <h1>s,
      two fetchPriority="high" hero images, and caused an LCP swap repaint when
-     the live slides resolved. `withShellDeadline` caps this read at the shell
-     budget and degrades straight to FALLBACK_SLIDES on slow/offline DBs. */
-  const slides = await withShellDeadline(
-    getHeroSlides().catch(() => FALLBACK_SLIDES),
-    FALLBACK_SLIDES
-  );
+     the live slides resolved. */
+  const [slides, sectionsData] = await Promise.all([
+    withShellDeadline(getHeroSlides().catch(() => FALLBACK_SLIDES), FALLBACK_SLIDES),
+    withDeadlineFallback(loadHomeSections(), emptyHomeSections(), 9000),
+  ]);
   const activeSlides = slides.length ? slides : FALLBACK_SLIDES;
   const firstSlide = activeSlides[0];
   const heroPreload = firstSlide && !firstSlide.video_url
@@ -193,27 +209,8 @@ export default async function HomePage() {
         showArrows
         showDots
       />
-      <Suspense fallback={<HomeSectionsSkeleton />}>
-        <HomeSections />
-      </Suspense>
+      <HomeSections data={sectionsData} />
     </>
-  );
-}
-
-function HomeSectionsSkeleton() {
-  return (
-    <div className="container-x py-10" aria-hidden>
-      <div className="skeleton h-8 w-56" />
-      <div className="mt-8 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-        {Array.from({ length: 4 }).map((_, i) => (
-          <div key={i} className="rounded-xl border border-neu-line/60 bg-neu-surface p-2.5">
-            <div className="skeleton aspect-square w-full rounded-lg" />
-            <div className="skeleton mt-3 h-3.5 w-3/4" />
-            <div className="skeleton mt-2 h-3 w-1/2" />
-          </div>
-        ))}
-      </div>
-    </div>
   );
 }
 
@@ -346,15 +343,7 @@ function emptyHomeSections(): Awaited<ReturnType<typeof loadHomeSections>> {
   };
 }
 
-async function HomeSections() {
-  /* Overall deadline as the last line of defence: every read inside is
-     individually capped (4 s), but `Promise.allSettled` still waits for the
-     slowest — and for any read whose SDK call ignores its abort signal. If
-     one wedges, the sections stream never completes and the visitor is left
-     on the skeleton forever (the reported stuck-page screenshot). Nine
-     seconds is beyond the slowest legitimate all-reads completion, so this
-     only ever fires on a genuine wedge, degrading to the empty shape above. */
-  const data = await withDeadlineFallback(loadHomeSections(), emptyHomeSections(), 9000);
+function HomeSections({ data }: { data: Awaited<ReturnType<typeof loadHomeSections>> }) {
   const {
     categories,
     featured,
