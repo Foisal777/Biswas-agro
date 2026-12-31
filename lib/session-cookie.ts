@@ -51,27 +51,67 @@ export function hasSupabaseSessionCookie(
   return cookies.some((cookie) => Boolean(cookie.value) && AUTH_COOKIE_NAME.test(cookie.name));
 }
 
+/** Group auth cookies by base name (`sb-<ref>-auth-token`), chunks sorted.
+ *  A browser that has signed in against more than one Supabase project (or
+ *  carries a stale cookie from an old project ref) holds several groups;
+ *  joining ALL of them concatenates unrelated sessions into garbage that
+ *  fails JSON.parse — identity null, header logged-out on every refresh,
+ *  while a fresh test browser (one group) works. Each group is therefore
+ *  parsed on its own and the first that yields a live session wins. */
+export function authCookieGroups(
+  cookies: readonly { name: string; value: string }[]
+): { base: string; chunks: { name: string; value: string }[] }[] {
+  const groups = new Map<string, { name: string; value: string }[]>();
+  for (const c of cookies) {
+    if (!AUTH_COOKIE_NAME.test(c.name) || !c.value) continue;
+    const base = c.name.replace(/\.\d+$/, "");
+    const arr = groups.get(base) ?? [];
+    arr.push(c);
+    groups.set(base, arr);
+  }
+  return [...groups.entries()].map(([base, chunks]) => ({
+    base,
+    chunks: chunks.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true })),
+  }));
+}
+
+function decodeSessionGroup(chunks: readonly { value: string }[]): Record<string, unknown> | null {
+  try {
+    let raw = chunks.map((c) => c.value).join("");
+    if (raw.startsWith("base64-")) {
+      const b64 = raw.slice(7).replace(/-/g, "+").replace(/_/g, "/");
+      raw = decodeURIComponent(atob(b64).split("").map((ch) => `%${ch.charCodeAt(0).toString(16).padStart(2, "0")}`).join(""));
+    }
+    const session = JSON.parse(raw) as Record<string, unknown>;
+    const token = session.access_token as string | undefined;
+    const part = token?.split(".")[1];
+    if (!part) return null;
+    const claims = JSON.parse(decodeURIComponent(atob(part.replace(/-/g, "+").replace(/_/g, "/")).split("").map((ch) => `%${ch.charCodeAt(0).toString(16).padStart(2, "0")}`).join(""))) as Record<string, unknown>;
+    if (!claims.sub || !claims.exp || (claims.exp as number) * 1000 < Date.now()) return null;
+    return claims;
+  } catch { return null; }
+}
+
+/** Claims of the first auth-cookie group that parses to a live session. */
+export function sessionClaimsFromCookies(
+  cookies: readonly { name: string; value: string }[]
+): Record<string, unknown> | null {
+  for (const group of authCookieGroups(cookies)) {
+    const claims = decodeSessionGroup(group.chunks);
+    if (claims) return claims;
+  }
+  return null;
+}
+
 /** Decode the session cookie locally into display identity (no network,
  *  no signature check — display only; every data read still validates the
  *  JWT server-side via RLS). Null when absent/unparseable/expired. */
 export function sessionIdentityFromCookies(
   cookies: readonly { name: string; value: string }[]
 ): { id: string; email: string | null; name: string | null } | null {
-  try {
-    const chunks = cookies
-      .filter((c) => AUTH_COOKIE_NAME.test(c.name) && c.value)
-      .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
-    if (!chunks.length) return null;
-    let raw = chunks.map((c) => c.value).join("");
-    if (raw.startsWith("base64-")) {
-      const b64 = raw.slice(7).replace(/-/g, "+").replace(/_/g, "/");
-      raw = decodeURIComponent(atob(b64).split("").map((ch) => `%${ch.charCodeAt(0).toString(16).padStart(2, "0")}`).join(""));
-    }
-    const token = (JSON.parse(raw) as { access_token?: string }).access_token;
-    const part = token?.split(".")[1];
-    if (!part) return null;
-    const claims = JSON.parse(decodeURIComponent(atob(part.replace(/-/g, "+").replace(/_/g, "/")).split("").map((ch) => `%${ch.charCodeAt(0).toString(16).padStart(2, "0")}`).join(""))) as { sub?: string; exp?: number; email?: string; user_metadata?: { full_name?: string } };
-    if (!claims.sub || !claims.exp || claims.exp * 1000 < Date.now()) return null;
-    return { id: claims.sub, email: claims.email ?? null, name: claims.user_metadata?.full_name ?? null };
-  } catch { return null; }
+  const claims = sessionClaimsFromCookies(cookies) as
+    | { sub?: string; email?: string; user_metadata?: { full_name?: string } }
+    | null;
+  if (!claims?.sub) return null;
+  return { id: claims.sub, email: claims.email ?? null, name: claims.user_metadata?.full_name ?? null };
 }

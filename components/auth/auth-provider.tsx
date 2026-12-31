@@ -5,7 +5,7 @@ import { AuthContext, useAuth, type AuthState } from "@/components/auth/auth-con
 import { isSupabasePublicConfigured } from "@/lib/env";
 import { hasPanelShortcut } from "@/lib/permissions";
 import { normalizeCustomRole, normalizeRole, type SessionUser } from "@/lib/session";
-import { hasSupabaseSessionCookieInHeader } from "@/lib/session-cookie";
+import { hasSupabaseSessionCookieInHeader, sessionIdentityFromCookies } from "@/lib/session-cookie";
 
 /* ==========================================================================
    AuthProvider — one source of truth for "who is signed in" in the browser
@@ -179,6 +179,32 @@ export function AuthProvider({
         const next = await loadProfile(localSession.session.user);
         if (!disposed) {
           setUser(next);
+          setLoading(false);
+        }
+      }
+      if (!disposed && !localSession.session?.user && hasSupabaseSessionCookie()) {
+        /* Cookie present but the SDK could not restore a session from it
+           (stale cookie group from another project ref, chunk damage).
+           The header must not paint logged-out while a live session
+           cookie is in the jar: decode display identity straight from
+           the cookie, exactly like the server layout does. */
+        const pairs = document.cookie.split(";").map((part) => {
+          const eq = part.indexOf("=");
+          return eq > 0
+            ? { name: part.slice(0, eq).trim(), value: part.slice(eq + 1).trim() }
+            : { name: part.trim(), value: "" };
+        });
+        const identity = sessionIdentityFromCookies(pairs);
+        if (identity) {
+          setUser({
+            id: identity.id,
+            name: identity.name,
+            email: identity.email,
+            phone: null,
+            role: "customer",
+            avatarUrl: null,
+            isSeller: false,
+          });
           setLoading(false);
         }
       }
