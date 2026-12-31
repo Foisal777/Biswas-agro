@@ -125,7 +125,45 @@ export function PWARegister() {
     if (document.readyState === "complete") register();
     else window.addEventListener("load", register, { once: true });
 
+    /* ── 4. stuck-skeleton watchdog ────────────────────────────────────────
+       The route loading boundary (SiteShellSkeleton: role="status" +
+       aria-busy="true") is replaced the moment the server stream or the RSC
+       payload arrives. If the SAME skeleton element is still in the DOM after
+       20 s, something wedged — a stalled stream on a flaky mobile connection,
+       a worker killed mid-navigation, a chunk that never landed — and no
+       error boundary will ever fire to say so. The visitor just stares at
+       grey boxes forever (the reported screenshot).
+
+       A healthy page never comes close: every server read on this path is
+       deadline-bounded (≤6 s), so 20 s of the identical skeleton means the
+       load itself is broken, not slow. Recovery goes through the same
+       once-per-build-guarded path as chunk errors, but forced: the visitor
+       has already waited out the budget, and a reload that lands on the
+       offline page beats an eternal skeleton. A NEW skeleton element (a
+       fresh navigation) resets the clock. */
+    const STUCK_SKELETON_MS = 20_000;
+    let skeletonEl: Element | null = null;
+    let skeletonSince = 0;
+    const watchdog = window.setInterval(() => {
+      const el = document.querySelector('[role="status"][aria-busy="true"]');
+      if (!el) {
+        skeletonEl = null;
+        return;
+      }
+      const now = Date.now();
+      if (el !== skeletonEl) {
+        skeletonEl = el;
+        skeletonSince = now;
+        return;
+      }
+      if (now - skeletonSince > STUCK_SKELETON_MS) {
+        window.clearInterval(watchdog);
+        void recoverFromStaleChunks(true);
+      }
+    }, 2000);
+
     return () => {
+      window.clearInterval(watchdog);
       window.clearTimeout(timer);
       window.removeEventListener("error", onWindowError);
       window.removeEventListener("unhandledrejection", onUnhandledRejection);
