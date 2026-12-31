@@ -68,7 +68,7 @@ export function LoginForm({
   const callbackReason = params.get("reason");
   const callbackFlow = params.get("flow");
 
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(() => params.get("email") ?? "");
   const [password, setPassword] = useState("");
   const [remember, setRemember] = useState(true);
   const [pending, setPending] = useState(false);
@@ -107,7 +107,7 @@ export function LoginForm({
         setError("লিংকটির মেয়াদ শেষ অথবা আগেই ব্যবহার করা হয়েছে। আবার লগইন করুন অথবা নতুন লিংক নিন।");
       } else if (callbackError === "invalid_credentials") {
         setError(
-          "ইমেইল বা পাসওয়ার্ড ঠিক নয়। গুগল দিয়ে অ্যাকাউন্ট খুলে থাকলে নিচের গুগল বাটনে চাপুন, অথবা “পাসওয়ার্ড ভুলে গেছেন?” থেকে নতুন পাসওয়ার্ড দিন।"
+          "ইমেইল বা পাসওয়ার্ড মিলছে না। খেয়াল করুন: গুগলের পাসওয়ার্ড আর এই সাইটের পাসওয়ার্ড আলাদা হতে পারে — গুগল দিয়ে ঢুকলে নিচের গুগল বাটন ব্যবহার করুন। ইমেইলের বানান ঠিক আছে কিনা দেখুন, অথবা “পাসওয়ার্ড ভুলে গেছেন?” থেকে নতুন পাসওয়ার্ড সেট করুন।"
         );
       } else if (callbackError === "email_not_confirmed") {
         setError(

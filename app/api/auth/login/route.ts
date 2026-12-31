@@ -92,11 +92,15 @@ export async function POST(req: Request) {
     });
 
     if (error || !data.user) {
-      if (isForm)
-        return NextResponse.redirect(
-          new URL(`/login?error=${failureCode(error?.message)}`, req.url),
-          303
-        );
+      if (isForm) {
+        const back = new URL("/login", req.url);
+        back.searchParams.set("error", failureCode(error?.message));
+        /* Keep the typed identifier visible so a spelling slip
+           (foisal vs foysal) is obvious instead of looking like a
+           wrong-password mystery. Never echo the password. */
+        back.searchParams.set("email", parsed.data.email);
+        return NextResponse.redirect(back, 303);
+      }
       /* Pass Supabase's message through: the form translates the known
          ones (invalid credentials / email not confirmed / rate limit). */
       return fail(error?.message ?? "Invalid login credentials", 401);
