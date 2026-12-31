@@ -115,9 +115,11 @@ export function PWARegister() {
         .register("/sw.js", { scope: "/", updateViaCache: "none" })
         .then((registration) => {
           registration.waiting?.postMessage({ type: "skip-waiting" });
-          if (lastSeen && lastSeen !== BUILD_ID) {
-            void registration.update().catch(() => undefined);
-          }
+          /* Update-check on EVERY load, not only build change: a worker that
+             breaks auth must self-heal on the next visit without the visitor
+             clearing site data. updateViaCache:"none" makes this a real
+             byte check against the server. */
+          void registration.update().catch(() => undefined);
         })
         .catch((error) => console.warn("[pwa] service worker registration failed:", error));
     };

@@ -143,9 +143,13 @@ self.addEventListener("fetch", (event) => {
        that Set-Cookie left the jar holding the already-redeemed token,
        so the NEXT reload presented a dead session: "sign in, refresh,
        logged out". Only an outright network failure falls back offline. */
-    event.respondWith(
-      fetch(request).catch(async () => (await caches.match(OFFLINE_URL)) || Response.error())
-    );
+    /* DO NOT respondWith at all. Even a passthrough fetch(request) puts the
+       worker between the navigation response and the cookie jar: Set-Cookie
+       on a worker-answered navigation is not reliably committed (the
+       a0be4f7 passthrough still reproduced "sign in, refresh, logged out"
+       live). Not intercepting is the only version where middleware's
+       rotated session cookie is guaranteed to land. Offline navigation
+       fallback is sacrificed — auth correctness wins. */
     return;
   }
 

@@ -110,7 +110,17 @@ export function createClient(): SupabaseClient<Database> {
     );
   }
 
-  browserClient = createBrowserClient<Database>(SUPABASE_URL, SUPABASE_PUBLIC_KEY);
+  browserClient = createBrowserClient<Database>(SUPABASE_URL, SUPABASE_PUBLIC_KEY, {
+    auth: {
+      /* Middleware is the session refresher on navigation; a second
+         auto-refresh timer in every tab races it for the single-use
+         refresh token, and reuse detection can revoke the whole session
+         family ("refresh -> logged out"). getSession() on mount still
+         recovers an expired session once. */
+      autoRefreshToken: false,
+    },
+    cookieOptions: { path: "/", sameSite: "lax", secure: true, maxAge: 60 * 60 * 24 * 400 },
+  });
   return browserClient;
 }
 

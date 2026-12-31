@@ -241,8 +241,13 @@ export function AuthProvider({
          session-only (remember-me unchecked) guard on the next refresh. */
       if (event === "SIGNED_IN") markBooted();
       if (event === "SIGNED_OUT") {
-        setUser(null);
-        setLoading(false);
+        /* Only clear when the cookie is actually gone. A refresh race can
+           emit SIGNED_OUT in one client while the jar still holds a valid
+           rotated session; clearing then paints logged-out on refresh. */
+        if (!hasSupabaseSessionCookie()) {
+          setUser(null);
+          setLoading(false);
+        }
         return;
       }
       if (!session?.user) {
