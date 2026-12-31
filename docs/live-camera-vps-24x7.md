@@ -147,7 +147,7 @@ paths:
 ```
 - `subtype=1` = সাব-স্ট্রিম (হালকা, মোবাইলে ভালো) · `subtype=0` = HD
 - `sourceOnDemand: true` → **কেউ না দেখলে ক্যামেরার সাথে সংযোগই থাকবে না** (CPU/ব্যান্ডউইথ বাঁচে)
-- নিরাপত্তার জন্য `publishUser`/`publishPass` বদলান
+- পাসওয়ার্ড `mediamtx.yml`-এ লেখা হয় না: `.env`-এর `MEDIAMTX_PUBLISH_PASS` / `MEDIAMTX_READ_PASS` থেকে আসে
 
 > ✅ `record: false` আগেই আছে — **কিছুই ডিস্কে সেভ হবে না**।
 
@@ -160,7 +160,12 @@ paths:
 3. `.env` ফাইলে (repo-র রুটে):
 ```bash
 STREAM_PUBLIC_HOST=stream.yourdomain.com
-STREAM_EDGE_SECRET=k7Qm2vXp9LrT4wZb      # openssl rand -hex 8
+STREAM_EDGE_SECRET=<র্যান্ডম_৩২_অক্ষর>      # openssl rand -hex 16 — দর্শকরা এটা দেখতে পায়
+STREAM_CONTROL_SECRET=<আলাদা_র্যান্ডম_৪৮_অক্ষর>   # openssl rand -hex 24 — EDGE_SECRET-এর সমান নয়
+MEDIAMTX_PUBLISH_PASS=<র্যান্ডম>                  # openssl rand -base64 24
+MEDIAMTX_READ_PASS=<র্যান্ডম>                     # openssl rand -base64 24
+MEDIAMTX_READ_AUTH=<printf 'reader:%s' "$MEDIAMTX_READ_PASS" | base64 এর আউটপুট>
+APP_INTERNAL_URL=https://<আপনার-সাইট>
 ACME_EMAIL=you@yourdomain.com
 ```
 4. চালু:
@@ -172,22 +177,23 @@ docker logs ba-caddy --tail 20      # সার্টিফিকেট এস�
 **URL-এ একটা গোপন প্রিফিক্স থাকে কেন?**
 ব্রাউজার ভিডিও ডাউনলোড করে এই ঠিকানা থেকে:
 ```
-https://stream.yourdomain.com/live-k7Qm2vXp9LrT4wZb/hls/farm-savar-01/index.m3u8?t=<token>
-                          └──── STREAM_EDGE_SECRET ────┘
+https://stream.yourdomain.com/live-<STREAM_EDGE_SECRET>/hls/farm-savar-01/index.m3u8?t=<token>
 ```
 - প্রিফিক্স ছাড়া MediaMTX-এর সমস্ত path (`/`,`/api`,`/config`) ইন্টারনেটে খোলা
   থাকত — কেউ অনুমান করে ঢুকে পড়ত।
-- ১৬+ র‍্যান্ডম অক্ষর অনুমান করা অসম্ভব; ভুল হলে **404**।
-- ভেতরের স্তর: `?t=` টোকেন — ৫ মিনিটের, revocable, শুধু প্রিমিয়াম/ট্রায়াল
-  ইউজারের জন্য.
+- ভুল প্রিফিক্স হলে **404**। তবে মনে রাখুন: এই প্রিফিক্স **প্রতিটি দর্শক দেখতে পায়**
+  (তার নিজের প্লেলিস্ট URL-এ), তাই এটা দর্শকদের কাছ থেকে গোপন নয়।
+- আসল তালা: `?t=` টোকেন — সর্বোচ্চ ৫ মিনিটের (ট্রায়াল/প্ল্যান শেষ হলে তার আগেই
+  শেষ), revocable, আর প্রতিটি প্লেলিস্ট ও সেগমেন্টে Caddy `forward_auth` দিয়ে যাচাই হয়।
+- সার্ভার-টু-সার্ভার কন্ট্রোল রুট `/health-<STREAM_CONTROL_SECRET>/` আলাদা গোপন মান
+  ব্যবহার করে, যেটা কোনো ব্রাউজারে যায় না। আগে এটা `STREAM_EDGE_SECRET` দিয়েই খুলত, ফলে
+  যেকোনো ট্রায়াল/ফ্রি দর্শক টোকেন ছাড়াই সব প্রিমিয়াম ক্যামেরা দেখতে পারত।
 
-> **এজ টোকেনের সিগনেচার ভেরিফাই করে না — এটা কি ঝুঁকি?**
-> স্টক Caddy HS256 JWT চেক করতে পারে না; এজে ভেরিফায়ার বসালে আলাদা সার্ভিস/খরচ।
-> তাই সীমাটা স্পষ্ট করে বলে রাখি: কেউ লাইভ URL বন্ধুকে পাঠালে বন্ধু **সর্বোচ্চ ৫
-> মিনিট** দেখতে পারবে (টোকেনের মেয়াদ)। মেয়াদ শেষে প্লেয়ার নতুন টোকেন চায়, সেটা
-> পায় শুধু পেইড ইউজার। সেগমেন্ট ফাইলের নিজের টোকেন নেই — কিন্তু তাদের নাম জানা
-> যায় শুধু টোকেন-যুক্ত প্লেলিস্ট থেকে, আর ৬০ সেকেন্ড কেউ না দেখলে MediaMTX সেগুলো
-> মুছে ফেলে। অর্থাৎ **স্কেলে চুরি হয় না**, একটা লিংক শেয়ার হলে ৫ মিনিট।
+> **লিংক শেয়ার করলে কী হয়?**
+> Caddy প্রতিটি প্লেলিস্ট আর সেগমেন্টের জন্য অ্যাপের `/api/stream/auth`-কে জিজ্ঞেস করে।
+> কেউ লাইভ URL বন্ধুকে পাঠালে বন্ধু **সর্বোচ্চ ৫ মিনিট** দেখতে পারবে (টোকেনের মেয়াদ,
+> আর ট্রায়াল/প্ল্যান তার আগে শেষ হলে সেই মুহূর্ত পর্যন্ত)। এরপর নতুন টোকেন পায় শুধু
+> যার সাবস্ক্রিপশন বা ট্রায়াল চালু আছে।
 
 > ### ❌ Cloudflare Tunnel দিয়ে ভিডিও — এখন আর সুপারিশ করছি না
 > Cloudflare-এর Free প্ল্যানের শর্তে (Service-Specific Terms → CDN) **ভিডিও/বড়
@@ -213,14 +219,15 @@ https://stream.yourdomain.com/live-k7Qm2vXp9LrT4wZb/hls/farm-savar-01/index.m3u8
 
 ### ধাপ ৫ — Vercel env
 ```
-STREAM_PUBLIC_BASE  = https://stream.yourdomain.com/live-k7Qm2vXp9LrT4wZb  # ← ভিডিও Vercel bypass
-STREAM_PROXY_TARGET = https://stream.yourdomain.com/health-k7Qm2vXp9LrT4wZb # ← শুধু অনলাইন প্রোব
+STREAM_PUBLIC_BASE  = https://stream.yourdomain.com/live-<STREAM_EDGE_SECRET>      # ← ভিডিও Vercel bypass
+STREAM_PROXY_TARGET = https://stream.yourdomain.com/health-<STREAM_CONTROL_SECRET> # ← প্রোব + WebRTC signaling
 STREAM_PROXY_SECRET = <লম্বা র‍্যান্ডম স্ট্রিং>   # শুধু proxy মোডে দরকার
 STREAM_TOKEN_SECRET = <আলাদা র‍্যান্ডম স্ট্রিং>   # ঐচ্ছিক, ভালো
 ```
 - **`STREAM_PUBLIC_BASE`** — প্লেয়ার এখান থেকেই ভিডিও নেবে (Caddy-র `live-` রুট)
-- **`STREAM_PROXY_TARGET`** — এখন শুধু অ্যাডমিন প্যানেলের "ক্যামেরা অনলাইন?" প্রোব
-  আর WebRTC signaling-এ ব্যবহৃত হয়; HLS-এ আর ভিডিও টানে না
+- **`STREAM_PROXY_TARGET`** — অ্যাডমিন প্যানেলের "ক্যামেরা অনলাইন?" প্রোব আর WebRTC
+  signaling-এ ব্যবহৃত হয়। এতে থাকে `STREAM_CONTROL_SECRET`, যেটা কোনো ব্রাউজারে যায় না।
+  দুই URL-এ একই গোপন মান দিলে অ্যাপ সরাসরি ভিডিও বন্ধ করে দেয় (সব Vercel প্রক্সি দিয়ে যায়)।
 - env বদলানোর পর **অবশ্যই Redeploy** — `middleware.ts`-এর CSP বিল্ডের সময় বসে
 
 > ### ⚠️ এই লাইনটাই সবচেয়ে জরুরি (খরচের জন্য)
@@ -247,7 +254,9 @@ STREAM_TOKEN_SECRET = <আলাদা র‍্যান্ডম স্ট্�
 
 ### ধাপ ৭ — যাচাই
 ```bash
-H=https://stream.yourdomain.com/live-k7Qm2vXp9LrT4wZb
+H=https://stream.yourdomain.com/live-$STREAM_EDGE_SECRET
+# কন্ট্রোল রুট দর্শকের প্রিফিক্সে খোলে না → 404 আসা উচিত:
+curl -s -o /dev/null -w '%{http_code}\n' "https://stream.yourdomain.com/health-$STREAM_EDGE_SECRET/farm-savar-01/index.m3u8"
 
 curl -s -o /dev/null -w '%{http_code}\n' "$H/hls/farm-savar-01/index.m3u8"        # → 401 (টোকেন নেই)
 curl -s -o /dev/null -w '%{http_code}\n' https://stream.yourdomain.com/hls/x/index.m3u8  # → 404 (প্রিফিক্স নেই)

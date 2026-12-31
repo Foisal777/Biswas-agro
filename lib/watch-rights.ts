@@ -1,7 +1,7 @@
 import type { NextResponse } from "next/server";
 import { db } from "./db";
-import { fail } from "./api";
-import { deviceFingerprint, STREAM_TOKEN_TTL } from "./stream-auth";
+import { clientIp, fail } from "./api";
+import { deviceFingerprint, streamTtlFor, STREAM_TOKEN_TTL } from "./stream-auth";
 import { resolvePremiumState } from "./premium";
 import type { SessionUser } from "./session";
 
@@ -13,10 +13,12 @@ import type { SessionUser } from "./session";
      POST /api/stream/token   MediaMTX + go2rtc (RTSP cameras)
      POST /api/cam/token      vendor cloud bridge (Imou / EZVIZ / direct HLS)
 
-   They started as copies and drifted: the cloud route never got the basic-tier
-   restriction and never registered a device, so a Basic subscriber could open
-   camera #4 and an unlimited number of phones could watch on one plan. Doing
+   They started as copies and drifted: the cloud route never registered a
+   device, so an unlimited number of phones could watch on one plan. Doing
    the checks in one function is the only way they cannot drift again.
+
+   Access rule: any paid plan (any tier) or a running trial opens EVERY
+   channel and camera. There is no per-tier camera restriction.
 
    Returns either { denied } (a ready-made response) or the entitlement data
    the caller needs to mint a token and record the session.
@@ -42,6 +44,12 @@ export type WatchCheck =
        * no viewer cap to enforce, so there is no row to reserve.
        */
       slot: { jti: string; expiresAt: string } | null;
+      /**
+       * Seconds the token may live: min(STREAM_TOKEN_TTL, time left on the
+       * trial / subscription). Routes MUST sign with this and return it as
+       * `expiresIn`, so access ends when the entitlement ends.
+       */
+      ttlSeconds: number;
     };
 
 type CameraGate = {
@@ -59,7 +67,7 @@ type CameraGate = {
  * A source with nothing to sell: a free TV channel, or a camera the owner has
  * opened to everyone.
  *
- * Premium state, device limits, the basic-tier rule and the viewer cap all
+ * Premium state, device limits and the viewer cap all
  * exist to protect something that costs money — a vendor's media quota, a paid
  * plan. A free public playlist has none of that, and running the whole gate on
  * it made a login-free TV channel impossible: an anonymous visitor has no
@@ -90,11 +98,19 @@ export async function checkWatchRights(
   camera: CameraGate,
   user: SessionUser | null
 ): Promise<WatchCheck> {
-  const fingerprint = deviceFingerprint(req);
+  const fingerprint = deviceFingerprint(req, clientIp(req));
   const client = db();
 
   if (camera.cloud_provider === "tv") {
-    return { denied: null, user, mode: "public", fingerprint, subscribed: false, slot: null };
+    return {
+      denied: null,
+      user,
+      mode: "public",
+      fingerprint,
+      subscribed: false,
+      slot: null,
+      ttlSeconds: STREAM_TOKEN_TTL,
+    };
   }
 
   /* `cameras.is_premium = false` → the farm opened this one to everyone. Same
@@ -116,10 +132,14 @@ export async function checkWatchRights(
 
   if (!isOpen && !state?.canWatch) {
     const trialUsed = Boolean(state?.trial?.expiresAt && !state.trial.active);
+    /* A plan in its grace window no longer plays (renew banner only). */
+    const lapsed = state?.subscription?.status === "grace";
     return {
       denied: fail(
         state?.reason === "anonymous"
           ? "লাইভ দেখতে লগইন করুন বা ফ্রি ট্রায়াল শুরু করুন"
+          : lapsed && trialUsed
+            ? "আপনার প্ল্যানের মেয়াদ শেষ হয়েছে — লাইভ দেখতে রিনিউ করুন।"
           : trialUsed
             ? "আপনি ইতিমধ্যে আপনার ফ্রি ট্রায়াল ব্যবহার করেছেন — চালিয়ে যেতে প্রিমিয়াম প্ল্যান নিন।"
             : "লাইভ দেখতে প্রিমিয়াম প্ল্যান নিন বা ফ্রি ট্রায়াল শুরু করুন",
@@ -128,28 +148,38 @@ export async function checkWatchRights(
     };
   }
 
-  /* ---- basic tier: first camera of the farm only -------------------------
-     This is a plan promise, not a nicety: Basic is priced as "one camera".
-     The cloud route never had it, so Basic subscribers watched every camera. */
-  if (state?.subscription?.tier === "basic") {
-    const { data: first } = await client
-      .from("cameras")
-      .select("id")
-      .eq("farm_id", camera.farm_id)
-      .eq("is_active", true)
-      .order("sort_order")
-      .limit(1);
+  /* No per-tier restriction: one paid plan (basic or full) opens every
+     camera. The old "basic tier: first camera of the farm only" rule was
+     removed on the owner's instruction. */
+  const subscribed = state?.reason === "premium" && Boolean(state.subscription);
 
-    if (first?.[0]?.id !== camera.id) {
-      return { denied: fail("বেসিক প্ল্যানে শুধু প্রথম ক্যামেরা দেখা যায় — ফুল অ্যাক্সেস নিন", 403) };
-    }
+  /* ---- the token may not outlive the entitlement -------------------------
+     A trial that ends at 10:00:00 must stop at 10:00:00, not at 10:04:59.
+     The token, the reserved slot and therefore every segment check end at
+     min(5 minutes, entitlement end). The player re-mints before expiry and
+     gets the paywall when the mint refuses. */
+  const entitlementEnd = isOpen
+    ? null
+    : state?.reason === "trial"
+      ? state.trial?.expiresAt ?? null
+      : state?.subscription?.expires_at ?? null;
+  /* No end date on a paid/trial entitlement would be a data error — refuse
+     rather than hand out a full-length token. */
+  const ttlSeconds = isOpen ? STREAM_TOKEN_TTL : entitlementEnd ? streamTtlFor(entitlementEnd) : 0;
+  if (!isOpen && ttlSeconds < 1) {
+    return {
+      denied: fail(
+        state?.reason === "trial"
+          ? "আপনার ফ্রি ট্রায়াল শেষ হয়েছে। চালিয়ে যেতে প্রিমিয়াম প্ল্যান নিন।"
+          : "আপনার প্ল্যানের মেয়াদ শেষ হয়েছে — লাইভ দেখতে রিনিউ করুন।",
+        402
+      ),
+    };
   }
 
-  const subscribed = Boolean(state?.subscription);
-
   /* ---- device limit for real subscriptions -------------------------------
-     A trial is anonymous-ish and has its own one-per-device rule; a paid plan
-     has `device_limit` slots.
+     A trial is one per account and has no device list; a paid plan has
+     `device_limit` slots.
 
      This used to be a SELECT then an UPSERT: two phones opening the app at the
      same moment both read "known = 1" and both inserted, so a 2-device plan
@@ -216,7 +246,7 @@ export async function checkWatchRights(
     p_camera: camera.id,
     p_user: user?.id ?? null,
     p_fingerprint: fingerprint,
-    p_ttl_seconds: STREAM_TOKEN_TTL,
+    p_ttl_seconds: ttlSeconds,
   } as never);
 
   if (slotError) {
@@ -250,5 +280,6 @@ export async function checkWatchRights(
     fingerprint,
     subscribed,
     slot: { jti: reserved.jti, expiresAt: reserved.expires_at },
+    ttlSeconds,
   };
 }

@@ -64,9 +64,9 @@
 	# Vercel), a secret-only gate turns the edge into an open video server.
 	# With this, a leaked secret buys nothing without a valid viewer token.
 	#
-	# The `X-Proxy-Secret` check is kept as a cheap first line — it keeps
-	# arbitrary internet traffic off the auth endpoint — but it no longer
-	# decides access on its own.
+	# There is no `X-Proxy-Secret` matcher in this file: forward_auth on the
+	# viewer token is the lock for every request. STREAM_PROXY_SECRET is still
+	# sent by the app and passed in by compose, but nothing here checks it.
 	handle {
 		forward_auth {$APP_INTERNAL_URL:http://127.0.0.1:3000} {
 			# Who the token is: ?t= for a browser, X-Stream-Token for the
@@ -83,7 +83,10 @@
 		# this note exists because it is the kind of detail that looks
 		# missing and invites a "fix" that breaks it.
 
-		reverse_proxy 127.0.0.1:8888 {
+		# mediamtx:8888 on the compose bridge (docker-compose.stream-vps.yml,
+		# the only file that runs this). 127.0.0.1 was wrong there: inside the
+		# caddy-proxy container loopback is Caddy itself.
+		reverse_proxy {$MEDIAMTX_UPSTREAM:mediamtx:8888} {
 			header_up -X-Stream-Key
 			header_up -X-Stream-Camera
 			header_up -X-Stream-Token

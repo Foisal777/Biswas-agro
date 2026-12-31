@@ -5,7 +5,7 @@ import {
   fail,
   handleError,
   ok,
-  rateLimit,
+  rateLimitShared,
   tooMany,
 } from "@/lib/api";
 import { paymentSubmitSchema } from "@/lib/validation";
@@ -219,11 +219,20 @@ async function submitMonthlySubscription(
 
 export async function POST(req: Request) {
   try {
-    const limited = rateLimit(clientKey(req, "payment-submit"), 6, 60_000);
+    const limited = await rateLimitShared(clientKey(req, "payment-submit"), 6, 60_000);
     if (!limited.ok) return tooMany(limited.retryAfter);
 
     const body = paymentSubmitSchema.parse(await req.json());
     const user = await currentUser().catch(() => null);
+
+    /* Per target as well as per IP: a guest submission is authorised by the
+       order's phone number, so phone guesses against one order number must
+       be capped no matter how many addresses they come from. */
+    const targetRef = (body.order_no ?? body.sub_no ?? body.preorder_no ?? "").toUpperCase();
+    if (targetRef) {
+      const perTarget = await rateLimitShared(`payment-submit-ref:${targetRef}`, 10, 60 * 60_000);
+      if (!perTarget.ok) return tooMany(perTarget.retryAfter);
+    }
 
     // Resolve the order or subscription the payment belongs to.
     let target: Target | null = null;

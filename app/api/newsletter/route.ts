@@ -1,5 +1,5 @@
 import { db, isUniqueViolation } from "@/lib/db";
-import { clientKey, created, handleError, rateLimit, tooMany } from "@/lib/api";
+import { clientKey, created, handleError, rateLimitShared, tooMany } from "@/lib/api";
 import { newsletterSchema } from "@/lib/validation";
 import { notifyAdmins } from "@/lib/notify";
 import { adminHref } from "@/lib/paths";
@@ -8,15 +8,22 @@ export const dynamic = "force-dynamic";
 
 export async function POST(req: Request) {
   try {
-    const limited = rateLimit(clientKey(req, "newsletter"), 5, 10 * 60_000);
+    // Shared across instances, keyed on the platform-supplied client IP.
+    const limited = await rateLimitShared(clientKey(req, "newsletter"), 5, 10 * 60_000);
     if (!limited.ok) return tooMany(limited.retryAfter);
 
     const { email } = newsletterSchema.parse(await req.json());
 
+    // Per-address cap too, so rotating IPs cannot hammer one inbox's row.
+    const perEmail = await rateLimitShared(`newsletter-email:${email.trim().toLowerCase()}`, 3, 60 * 60_000);
+    if (!perEmail.ok) return tooMany(perEmail.retryAfter);
+
     const { error } = await db().from("newsletter_subscribers").insert({ email });
 
     if (error) {
-      if (isUniqueViolation(error)) return created({ email, already: true });
+      /* Same answer as a fresh signup: telling the caller "already
+         subscribed" would reveal who is on the list. */
+      if (isUniqueViolation(error)) return created({ email });
       throw error;
     }
 
@@ -27,7 +34,7 @@ export async function POST(req: Request) {
       link: adminHref("newsletter"),
     }).catch(() => {});
 
-    return created({ email, already: false });
+    return created({ email });
   } catch (error) {
     return handleError(error);
   }

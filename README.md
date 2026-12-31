@@ -463,6 +463,7 @@ contains placeholders only.
 | `EZVIZ_APP_KEY`, `EZVIZ_APP_SECRET`, `EZVIZ_API_HOST` | EZVIZ cloud bridge |
 | `CAM_ALLOW_DIRECT_HLS` | Allow public `.m3u8` camera links (bypasses proxy origin check) |
 | `STREAM_PROXY_SECRET`, `STREAM_EDGE_SECRET`, `STREAM_TOKEN_SECRET` | Shared/signing secrets for the stream edge and 5-minute tokens |
+| `STREAM_CONTROL_SECRET` | Server-only secret for the edge `/health-<secret>/` control route (admin probe, WebRTC signalling). Must differ from `STREAM_EDGE_SECRET`, which viewers can see |
 | `MEDIAMTX_PUBLISH_PASS`, `MEDIAMTX_READ_PASS`, `MEDIAMTX_READ_AUTH` | MediaMTX publish/read passwords (required by docker-compose) |
 | `APP_INTERNAL_URL` | Public app URL for stream-edge `forward_auth` |
 

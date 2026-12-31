@@ -8,6 +8,13 @@ import { listSellerFarms } from "@/lib/seller-farm";
 import { slugifyAscii } from "@/lib/format";
 import { notifyAdmins } from "@/lib/notify";
 import { ADMIN_BASE } from "@/lib/paths";
+import { STORAGE_BUCKETS } from "@/lib/storage-buckets";
+import { isAllowedImage } from "@/lib/storage-url";
+
+/** Farm covers come from /api/upload: the farm manager uses product-images,
+    the store banner (mirrored onto the primary farm) uses farm-images. */
+const COVER_BUCKETS = [STORAGE_BUCKETS.PRODUCT_IMAGES, STORAGE_BUCKETS.FARM_IMAGES] as const;
+const BAD_COVER = "কভার ছবির লিংক সঠিক নয় — ছবিটি আবার আপলোড করুন";
 
 export const dynamic = "force-dynamic";
 
@@ -68,6 +75,7 @@ export async function POST(req: Request) {
 
     const { user, seller } = await requireApprovedSeller();
     const data = sellerFarmSchema.parse(await req.json());
+    if (data.cover && !isAllowedImage(data.cover, COVER_BUCKETS)) return fail(BAD_COVER, 422);
     const client = db();
 
     const base = slugifyAscii(data.name_en || data.name_bn, "farm");
@@ -142,13 +150,17 @@ export async function PATCH(req: Request) {
     const client = db();
     const { data: existing } = await client
       .from("farms")
-      .select("id, owner_user_id")
+      .select("id, owner_user_id, cover")
       .eq("id", data.id)
       .maybeSingle();
 
     const ownsFarm =
       existing && (existing.owner_user_id === user.id || existing.id === seller.farm_id);
     if (!ownsFarm) return fail("খামার পাওয়া যায়নি", 404);
+    // An unchanged cover (possibly set by an admin) may be re-sent as is.
+    if (data.cover && !isAllowedImage(data.cover, COVER_BUCKETS, [existing?.cover])) {
+      return fail(BAD_COVER, 422);
+    }
 
     const patch: TablesUpdate<"farms"> = {
       name_bn: data.name_bn,

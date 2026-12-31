@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { clientKey, currentUser, fail, handleError, ok, rateLimit, tooMany } from "@/lib/api";
+import { clientKey, currentUser, fail, handleError, ok, rateLimitShared, tooMany } from "@/lib/api";
 import { getCouponByCode } from "@/lib/data";
 import { listMyCoupons } from "@/lib/referral";
 
@@ -22,7 +22,7 @@ const schema = z.object({
  */
 export async function POST(req: Request) {
   try {
-    const limited = rateLimit(clientKey(req, "coupon"), 20, 60_000);
+    const limited = await rateLimitShared(clientKey(req, "coupon"), 20, 60_000);
     if (!limited.ok) return tooMany(limited.retryAfter);
 
     const body = await req.json();

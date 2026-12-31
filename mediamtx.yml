@@ -58,28 +58,53 @@ srtAddress: :8890
 # docker-compose.mediamtx.yml runs with `network_mode: host`, where "not
 # published" means "reachable on the host's network".
 #
-# Now two users, and neither password lives in this file:
+# The user list is declared IN FULL below, permissions included. It used to be
+# left to MediaMTX's built-in defaults with only USER/PASS overridden from env,
+# and the env loader edits existing list entries field by field. Entry 1 of
+# the defaults is "localhost only, api/metrics/pprof", so `reader` ended up
+# with NO read permission and an IP list of 127.0.0.1 — every Caddy → MediaMTX
+# request got 401 and no camera ever played through the edge.
 #
-#   publisher  → publish + read   (the DVR pushing RTMP, go2rtc pulling RTSP)
-#   reader     → read + playback  (Caddy's server-side hop to MediaMTX)
+#   0  publisher → publish + read   (DVR pushing RTMP, ffmpeg/Pi pushing RTSP)
+#   1  reader    → read             (Caddy's server-side hop; any source IP,
+#                                    because Caddy is another container)
+#   2  any       → api + metrics    (localhost only; MediaMTX's own default
+#                                    admin entry, kept for local debugging)
 #
-# They are supplied per index through the environment, which MediaMTX maps
-# onto list entries (MTX_AUTHINTERNALUSERS_<i>_<FIELD>):
+# There is no anonymous publish/read entry: the defaults' `any` user with
+# publish+read is gone on purpose.
 #
-#   MTX_AUTHINTERNALUSERS_0_USER=publisher
-#   MTX_AUTHINTERNALUSERS_0_PASS=<secret>
-#   MTX_AUTHINTERNALUSERS_1_USER=reader
-#   MTX_AUTHINTERNALUSERS_1_PASS=<secret>
-#
-# Both compose files set all four from .env with `${VAR:?...}`, so a missing
-# password stops the stack instead of opening the cameras. Deliberately not
-# written here: this file is in git, and `CHANGE_ME_PUBLISH_PASSWORD` was a
-# WORKING password — worse than none, because it looks secure.
+# Passwords never live in this file. The compose files set them per index
+# from .env (MTX_AUTHINTERNALUSERS_<i>_PASS), with `${VAR:?...}` so a missing
+# password stops the stack. The `sha256:` values below are hashes of random
+# bytes nobody kept: if the env override is ever missing, the user simply
+# cannot log in (unlike a readable placeholder, which is a working password).
 #
 # If a URL ever needs credentials inline, MediaMTX also accepts
 # ?user=…&pass=… — but the app never does that; credentials in URLs leak into
 # access logs.
 authMethod: internal
+authInternalUsers:
+  - user: publisher
+    pass: "sha256:KViB7ISzdqQiQSdu3T9xckQx690neVgpW9M/fyR4NSQ="
+    ips: []
+    permissions:
+      - action: publish
+        path:
+      - action: read
+        path:
+  - user: reader
+    pass: "sha256:Z1qdrNYLth4eu4nKvM4Buszc4ioYfKhicpUbB6su4Js="
+    ips: []
+    permissions:
+      - action: read
+        path:
+  - user: any
+    pass:
+    ips: ["127.0.0.1", "::1"]
+    permissions:
+      - action: api
+      - action: metrics
 
 paths:
   # ════════════════════════════════════════════════════════════════════════

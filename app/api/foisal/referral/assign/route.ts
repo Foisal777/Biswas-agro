@@ -72,16 +72,26 @@ export async function POST(req: Request) {
     const referrer = (resolved as { referrer?: string | null } | null)?.referrer ?? null;
     if (!referrer) return fail("রেফারেল কোডটি খুঁজে পাওয়া যায়নি", 404);
 
-    const { error } = await admin
-      .from("profiles")
-      .update({
-        referred_by: referrer,
-        referred_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", userId)
-      .is("referred_by", null);
-    if (error) throw error;
+    /* A direct UPDATE of referred_by is now refused by the
+       trg_guard_referral_claim trigger outside the 7-day claim window.
+       admin_assign_referrer() is the staff path: it may assign outside the
+       window but still refuses self-referral and A↔B cycles. */
+    const { data: assigned, error } = await admin.rpc("admin_assign_referrer" as never, {
+      p_user: userId,
+      p_inviter: referrer,
+    } as never);
+    if (error) {
+      if (/REFERRAL_CYCLE/.test(error.message)) {
+        return fail("এই দুজন একে অপরের রেফারেল হতে পারবেন না", 409);
+      }
+      if (/REFERRAL_INVALID/.test(error.message)) {
+        return fail("নিজেকে নিজের রেফারেল করা যায় না", 422);
+      }
+      throw error;
+    }
+    if (!assigned) {
+      return fail("এই কাস্টমার ইতিমধ্যে কারো রেফারেল — প্রথমে রেফারেলটি মুছে দিন", 409);
+    }
 
     await recordAudit({
       actor,

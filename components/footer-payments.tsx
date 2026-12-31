@@ -16,7 +16,10 @@ function isSupabaseStorageUrl(url: string | null | undefined): boolean {
   if (!url) return false;
   try {
     const u = new URL(url);
-    return u.hostname.endsWith(".supabase.co") && u.pathname.startsWith("/storage/v1/object/public/");
+    /* Only this project's host: next.config.ts now allows nothing else, so
+       any other *.supabase.co URL would fail in the optimiser. */
+    const own = process.env.NEXT_PUBLIC_SUPABASE_URL ? new URL(process.env.NEXT_PUBLIC_SUPABASE_URL).hostname : "";
+    return Boolean(own) && u.hostname === own && u.pathname.startsWith("/storage/v1/object/public/");
   } catch {
     return false;
   }

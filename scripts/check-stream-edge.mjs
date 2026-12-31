@@ -11,13 +11,24 @@
  * block that can return video bytes:
  *
  *   1. the block contains a `forward_auth` directive, or
- *   2. the block is provably not internet-facing (it is the loopback health
- *      probe reached only with the edge secret), or
+ *   2. the block is inside the server-to-server control route, which is
+ *      gated on STREAM_CONTROL_SECRET (never the viewer-visible
+ *      STREAM_EDGE_SECRET), or
  *   3. the block terminates locally (`respond 404/403`) — it serves no bytes.
  *
  * It also fails if a `forward_auth` target is not /api/stream/auth, or if the
  * token-bearing path is not forwarded (a forward_auth that forgets `path=`
  * would authorise every segment against an empty key).
+ *
+ * And it pins the infrastructure fixes from audit part 4:
+ *   F1  the /health- control route must use STREAM_CONTROL_SECRET; the old
+ *       /health-{$STREAM_EDGE_SECRET} (unlockable by every viewer) fails
+ *   F2  go2rtc's RTSP server must not listen publicly or be published
+ *   F3  mediamtx.yml must declare `reader` with read, and no anonymous user
+ *       with publish/read
+ *   F4  Caddy upstreams are env-configurable; the host-network compose file
+ *       points them at 127.0.0.1 and passes MEDIAMTX_READ_AUTH; go2rtc's API
+ *       listen comes from go2rtc.yaml (GO2RTC_API_LISTEN), not GO2RTC_API
  *
  * Run: node scripts/check-stream-edge.mjs   (wired into `npm run security`)
  */
@@ -149,15 +160,16 @@ for (const file of files) {
     // Blocks that serve nothing: they terminate with a local response.
     const servesLocally = /^\s*respond\b/m.test(block.body) && !/reverse_proxy|file_server/.test(block.body);
 
-    // The loopback health probe: reached only by Vercel with the edge secret,
-    // and it returns the playlist, never video bytes to a browser.
-    const healthProbe = /health-\{\$STREAM_EDGE_SECRET\}/.test(block.header) || /health-/.test(block.path);
+    // The server-to-server control route: reached only by Vercel with the
+    // CONTROL secret. (The edge secret is in every viewer's URL, so a
+    // /health-{$STREAM_EDGE_SECRET} block is NOT a gate; see the F1 check.)
+    const healthProbe = /health-\{\$STREAM_CONTROL_SECRET\}/.test(block.header);
 
     const hasAuth = /forward_auth\s/.test(block.body);
     const proxies = /reverse_proxy\s/.test(block.body);
     /* An enclosing handle that already forward_auths covers this one — that is
        exactly how the health block wraps its two inner handles. */
-    const inheritedAuth = block.ancestors.some((h) => /health-/.test(h));
+    const inheritedAuth = block.ancestors.some((h) => /health-\{\$STREAM_CONTROL_SECRET\}/.test(h));
 
     const label = `${file}:${block.line} "${block.header}"`;
 
@@ -191,13 +203,14 @@ for (const file of files) {
   /* Count reverse_proxy directives that are provably behind a gate: either in
      a block with its own forward_auth, or anywhere inside the secret-gated
      health tree. Anything left over is a directive nobody is checking. */
+  const isControl = (text) => /health-\{\$STREAM_CONTROL_SECRET\}/.test(text);
   const healthBodies = blocks
-    .filter((b) => /health-/.test(b.path) || b.ancestors.some((h) => /health-/.test(h)))
+    .filter((b) => isControl(b.header) || b.ancestors.some(isControl))
     .map((b) => b.body)
     .join("\n");
 
   const gatedBodies = blocks
-    .filter((b) => /forward_auth\s/.test(b.body) || /health-/.test(b.path) || b.ancestors.some((h) => /health-/.test(h)))
+    .filter((b) => /forward_auth\s/.test(b.body) || isControl(b.header) || b.ancestors.some(isControl))
     .map((b) => b.body)
     .join("\n");
 
@@ -212,6 +225,102 @@ for (const file of files) {
       `${file}: every reverse_proxy sits behind a gate`,
       `${totalProxies} total, ${gatedProxies} gated, ${healthProxies} on the secret health tree`
     );
+  }
+}
+
+/* ---- part 4 F1: the control route is NOT unlockable by viewers --------- */
+{
+  const caddy = stripComments(fs.readFileSync(path.join(root, "Caddyfile"), "utf8"));
+  if (/health-\{\$STREAM_EDGE_SECRET/.test(caddy)) {
+    failCheck(
+      "Caddyfile: /health- control route uses its own secret",
+      "/health-{$STREAM_EDGE_SECRET} — every viewer has that secret in their playlist URL"
+    );
+  } else if (!/handle_path\s+\/health-\{\$STREAM_CONTROL_SECRET\}\//.test(caddy)) {
+    failCheck("Caddyfile: /health- control route is gated on STREAM_CONTROL_SECRET", "no such handle_path");
+  } else {
+    pass("Caddyfile: /health- control route is gated on STREAM_CONTROL_SECRET, not the public edge secret");
+  }
+
+  for (const file of ["docker-compose.mediamtx.yml", "docker-compose.stream-vps.yml"]) {
+    const compose = fs.readFileSync(path.join(root, file), "utf8");
+    if (/STREAM_CONTROL_SECRET:\s*\$\{STREAM_CONTROL_SECRET:\?/.test(compose)) {
+      pass(`${file}: STREAM_CONTROL_SECRET is required (compose refuses to start without it)`);
+    } else {
+      failCheck(`${file}: STREAM_CONTROL_SECRET is required`, "an empty value would turn the route into /health-/");
+    }
+  }
+
+  const env = fs.readFileSync(path.join(root, ".env.example"), "utf8");
+  const concrete = /^STREAM_(EDGE|CONTROL)_SECRET=\S+/m.exec(env) || /STREAM_EDGE_SECRET=[A-Za-z0-9]{12,}/.exec(env);
+  if (concrete) failCheck(".env.example ships no concrete stream-edge secret", concrete[0]);
+  else pass(".env.example ships no concrete stream-edge secret");
+}
+
+/* ---- part 4 F2: go2rtc RTSP is not on the internet --------------------- */
+{
+  const go2rtc = stripComments(fs.readFileSync(path.join(root, "go2rtc.yaml"), "utf8"));
+  const rtspListen = /rtsp:\s*\n\s+listen:\s*"?([^"\n]+)"?/.exec(go2rtc)?.[1]?.trim() ?? "";
+  if (/^127\.0\.0\.1:/.test(rtspListen) || /^\[::1\]:/.test(rtspListen) || /^""$|^$/.test(rtspListen) && /rtsp:\s*\n\s+listen:\s*""/.test(go2rtc)) {
+    pass(`go2rtc.yaml: RTSP server bound to loopback (${rtspListen || "disabled"})`);
+  } else if (/username:/.test(go2rtc.split("rtsp:")[1]?.split(/\n\S/)[0] ?? "")) {
+    pass("go2rtc.yaml: RTSP server requires a username/password");
+  } else {
+    failCheck("go2rtc.yaml: RTSP server is loopback-only or authenticated", `listen "${rtspListen}" with no auth`);
+  }
+
+  for (const file of ["docker-compose.mediamtx.yml", "docker-compose.stream-vps.yml"]) {
+    const compose = stripComments(fs.readFileSync(path.join(root, file), "utf8"));
+    if (/["']?\d*:?8555:8555/.test(compose)) failCheck(`${file}: go2rtc RTSP 8555 is not published`, "found a 8555 port mapping");
+    else pass(`${file}: go2rtc RTSP 8555 is not published`);
+    if (/GO2RTC_API:/.test(compose)) failCheck(`${file}: no GO2RTC_API (go2rtc ignores it)`, "use GO2RTC_API_LISTEN");
+    else pass(`${file}: no ignored GO2RTC_API variable`);
+  }
+  if (/listen:\s*"\$\{GO2RTC_API_LISTEN:127\.0\.0\.1:1984\}"/.test(go2rtc)) {
+    pass("go2rtc.yaml: API listen comes from GO2RTC_API_LISTEN, loopback by default");
+  } else {
+    failCheck("go2rtc.yaml: API listen comes from GO2RTC_API_LISTEN, loopback by default");
+  }
+}
+
+/* ---- part 4 F3: MediaMTX users are declared with permissions ----------- */
+{
+  const mtx = stripComments(fs.readFileSync(path.join(root, "mediamtx.yml"), "utf8"));
+  const users = mtx.split(/\n(?=\s*-\s+user:)/).slice(1);
+  const block = (name) => users.find((u) => new RegExp(`-\\s+user:\\s*${name}\\b`).test(u)) ?? "";
+  const reader = block("reader");
+  const publisher = block("publisher");
+  if (/action:\s*read\b/.test(reader)) pass("mediamtx.yml: reader can read");
+  else failCheck("mediamtx.yml: reader can read", "without it Caddy gets 401 on every playlist");
+  if (/action:\s*publish\b/.test(publisher)) pass("mediamtx.yml: publisher can publish");
+  else failCheck("mediamtx.yml: publisher can publish");
+  const anonymous = users.filter((u) => /-\s+user:\s*any\b/.test(u));
+  const openAnon = anonymous.some(
+    (u) => /action:\s*(read|publish|playback)\b/.test(u) && !/ips:\s*\[\s*"?127\.0\.0\.1/.test(u)
+  );
+  if (openAnon) failCheck("mediamtx.yml: no anonymous publish/read", "an `any` user can publish or read from anywhere");
+  else pass("mediamtx.yml: no anonymous publish/read");
+  if (/pass:\s*"?CHANGE_ME/i.test(mtx)) failCheck("mediamtx.yml: no readable placeholder password");
+}
+
+/* ---- part 4 F4: upstreams fit the network mode ------------------------- */
+{
+  const caddy = stripComments(fs.readFileSync(path.join(root, "Caddyfile"), "utf8"));
+  if (/reverse_proxy\s+(mediamtx|go2rtc):/.test(caddy)) {
+    failCheck("Caddyfile: upstreams are env-configurable", "hard-coded service name breaks host networking");
+  } else {
+    pass("Caddyfile: upstreams are env-configurable");
+  }
+  const host = fs.readFileSync(path.join(root, "docker-compose.mediamtx.yml"), "utf8");
+  if (/MEDIAMTX_UPSTREAM:\s*127\.0\.0\.1:8888/.test(host) && /GO2RTC_UPSTREAM:\s*127\.0\.0\.1:1984/.test(host)) {
+    pass("docker-compose.mediamtx.yml: host-network Caddy talks to 127.0.0.1");
+  } else {
+    failCheck("docker-compose.mediamtx.yml: host-network Caddy talks to 127.0.0.1");
+  }
+  if (/MEDIAMTX_READ_AUTH:\s*\$\{MEDIAMTX_READ_AUTH:\?/.test(host)) {
+    pass("docker-compose.mediamtx.yml: Caddy receives MEDIAMTX_READ_AUTH");
+  } else {
+    failCheck("docker-compose.mediamtx.yml: Caddy receives MEDIAMTX_READ_AUTH");
   }
 }
 

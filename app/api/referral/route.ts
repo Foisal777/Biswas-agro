@@ -1,7 +1,7 @@
 import { cookies } from "next/headers";
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { currentUser, fail, handleError, ok } from "@/lib/api";
+import { currentUser, fail, handleError, ok, rateLimitShared, tooMany } from "@/lib/api";
 import { getReferralSettings } from "@/lib/referral";
 import { REF_COOKIE } from "@/lib/referral-cookie";
 
@@ -56,12 +56,16 @@ export async function GET() {
         };
 
         if (info.referrer) {
-          referredBy = info.referrer;
-          await db()
+          /* The database refuses a claim outside the signup window, after a
+             delivered order, or in an A↔B cycle (trg_guard_referral_claim);
+             only report a referrer when the row really changed. */
+          const { data: linked } = await db()
             .from("profiles")
             .update({ referred_by: info.referrer, referred_at: new Date().toISOString() })
             .eq("id", user.id)
-            .is("referred_by", null);
+            .is("referred_by", null)
+            .select("referred_by");
+          referredBy = linked?.[0]?.referred_by ?? null;
         } else {
           const { data: claimed, error: claimError } = await db().rpc("apply_referral", {
             p_user: user.id,
@@ -120,6 +124,9 @@ export async function POST(req: Request) {
     const user = await currentUser();
     if (!user?.id) return fail("লগইন করুন", 401);
 
+    const limited = await rateLimitShared(`referral-claim:${user.id}`, 10, 10 * 60_000);
+    if (!limited.ok) return tooMany(limited.retryAfter);
+
     const parsed = schema.safeParse(await req.json().catch(() => null));
     if (!parsed.success) return fail("রেফারেল কোড সঠিক নয়");
 
@@ -145,7 +152,13 @@ export async function POST(req: Request) {
         .update({ referred_by: info.referrer, referred_at: new Date().toISOString() })
         .eq("id", user.id)
         .is("referred_by", null);
-      if (linkError) throw linkError;
+      if (linkError) {
+        const refused = referralRefusal(linkError.message);
+        if (!refused) throw linkError;
+        /* No referral, but an influencer code is still a valid discount. */
+        if (info.coupon) return ok({ ok: true, coupon: info.coupon, via: "coupon" });
+        return fail(refused.message, refused.status);
+      }
 
       const { data: fresh } = await db()
         .from("profiles")
@@ -182,6 +195,8 @@ export async function POST(req: Request) {
       if (code === "REFERRAL_INVALID") {
         return fail("রেফারেল কোডটি খুঁজে পাওয়া যায়নি", 404);
       }
+      const refused = referralRefusal(error.message);
+      if (refused) return fail(refused.message, refused.status);
       throw error;
     }
 
@@ -189,4 +204,19 @@ export async function POST(req: Request) {
   } catch (error) {
     return handleError(error);
   }
+}
+
+/** Refusals raised by referral_claim_refusal() / trg_guard_referral_claim. */
+function referralRefusal(raw: string | null | undefined): { message: string; status: number } | null {
+  const code = String(raw ?? "").split(":")[0].trim();
+  if (code === "REFERRAL_WINDOW_CLOSED") {
+    return {
+      message: "রেফারেল কোড শুধু নতুন অ্যাকাউন্টে, প্রথম ডেলিভারি হওয়া অর্ডারের আগে ব্যবহার করা যায়।",
+      status: 409,
+    };
+  }
+  if (code === "REFERRAL_CYCLE") {
+    return { message: "যিনি আপনার কোড ব্যবহার করেছেন, তাঁর কোড আপনি ব্যবহার করতে পারবেন না।", status: 409 };
+  }
+  return null;
 }

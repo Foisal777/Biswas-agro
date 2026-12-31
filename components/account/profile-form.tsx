@@ -655,28 +655,26 @@ function SecurityPanel({
 
     setSaving(true);
     try {
-      if (!supabaseConfigured) throw new Error("Supabase কনফিগার করা নেই");
-      const supabase = createClient();
-      const {
-        data: { user: authUser },
-      } = await supabase.auth.getUser();
-      const email = authUser?.email;
-      if (!email) throw new Error("অ্যাকাউন্টের ইমেইল পাওয়া যায়নি");
-
-      if (hasPassword) {
-        // Prove the current password first, then set the new one.
-        const { error: checkError } = await supabase.auth.signInWithPassword({
-          email: email.toLowerCase(),
-          password: current,
-        });
-        if (checkError) {
-          setErrors({ currentPassword: "বর্তমান পাসওয়ার্ড মিলছে না" });
+      /* The server checks the current password (or that the account has
+         none yet) and signs out every other session afterwards. A check in
+         the browser could simply be skipped by calling the API directly. */
+      const res = await fetch("/api/auth/reset-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password: next, currentPassword: hasPassword ? current : undefined }),
+      });
+      const json = (await res.json().catch(() => null)) as {
+        ok?: boolean;
+        message?: string;
+        errors?: Record<string, string>;
+      } | null;
+      if (!res.ok || !json?.ok) {
+        if (json?.errors?.currentPassword) {
+          setErrors({ currentPassword: json.errors.currentPassword });
           return;
         }
+        throw new Error(json?.message ?? "পাসওয়ার্ড বদলানো যায়নি। আবার চেষ্টা করুন।");
       }
-
-      const { error: updateError } = await supabase.auth.updateUser({ password: next });
-      if (updateError) throw new Error(updateError.message);
 
       toast.success(
         hasPassword

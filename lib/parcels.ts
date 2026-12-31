@@ -235,8 +235,8 @@ export { deliveryRefusal } from "./delivery-guard";
  * message on the scanner screen; nothing is written for any of them.
  */
 export class DeliverRefusal extends Error {
-  readonly code: "CANCELLED" | "NOT_FOUND";
-  constructor(code: "CANCELLED" | "NOT_FOUND", message: string) {
+  readonly code: "CANCELLED" | "NOT_FOUND" | "ALREADY_DELIVERED";
+  constructor(code: "CANCELLED" | "NOT_FOUND" | "ALREADY_DELIVERED", message: string) {
     super(message);
     this.name = "DeliverRefusal";
     this.code = code;
@@ -257,7 +257,20 @@ export class DeliverRefusal extends Error {
  * written — the parcel, the order and the seller sub_orders all keep their
  * state. The ride/rider still gets a clear answer (`DeliverRefusal`) instead of
  * a green tick.
+ *
+ * The read above is only for the friendly message. The write itself is
+ * conditional — `status in (received, packing, shipped)` — so a cancel that
+ * commits between the read and the write cannot be overwritten (which would
+ * fire trg_order_delivered and pay referral commission on a cancelled sale),
+ * and a second scan of a delivered parcel changes nothing (audit F5).
  */
+const DELIVERABLE_FROM = ["received", "packing", "shipped"] as const;
+
+function alreadyDeliveredMessage(orderNo?: string | null) {
+  const ref = orderNo ? `অর্ডার ${orderNo}` : "এই অর্ডারটি";
+  return `${ref} আগেই ডেলিভারি হিসেবে চিহ্নিত হয়েছে।`;
+}
+
 export async function markDelivered(token: string, userId?: string | null) {
   const client = db();
   const now = new Date().toISOString();
@@ -277,6 +290,35 @@ export async function markDelivered(token: string, userId?: string | null) {
 
   const refusal = deliveryRefusal(orderStatus, found.order_no);
   if (refusal) throw new DeliverRefusal("CANCELLED", refusal);
+  if (orderStatus === "delivered") {
+    throw new DeliverRefusal("ALREADY_DELIVERED", alreadyDeliveredMessage(found.order_no));
+  }
+
+  /* The order flips first and only from a deliverable status. Zero matched
+     rows means it changed under us: re-read and refuse without writing. */
+  if (found.order_id) {
+    const { data: flipped, error: flipError } = await client
+      .from("orders")
+      .update({ status: "delivered", delivered_at: now })
+      .eq("id", found.order_id)
+      .in("status", [...DELIVERABLE_FROM])
+      .select("id");
+    if (flipError) throw flipError;
+    if (!flipped || flipped.length === 0) {
+      const { data: latestRow } = await client
+        .from("orders")
+        .select("status")
+        .eq("id", found.order_id)
+        .maybeSingle();
+      const latest = latestRow?.status;
+      const cancelled = deliveryRefusal(latest, found.order_no);
+      if (cancelled) throw new DeliverRefusal("CANCELLED", cancelled);
+      if (latest === "delivered") {
+        throw new DeliverRefusal("ALREADY_DELIVERED", alreadyDeliveredMessage(found.order_no));
+      }
+      throw new DeliverRefusal("NOT_FOUND", "অর্ডারটি পাওয়া যায়নি");
+    }
+  }
 
   const { data: parcel } = await client
     .from("parcels")
@@ -286,8 +328,11 @@ export async function markDelivered(token: string, userId?: string | null) {
     .maybeSingle();
 
   if (parcel?.order_id) {
-    await client.from("orders").update({ status: "delivered", delivered_at: now }).eq("id", parcel.order_id);
-    await client.from("sub_orders").update({ status: "delivered" }).eq("order_id", parcel.order_id);
+    await client
+      .from("sub_orders")
+      .update({ status: "delivered" })
+      .eq("order_id", parcel.order_id)
+      .neq("status", "cancelled");
 
     // invite the customer to review each supplier/product (section A)
     await notifyReviewInvite(parcel.order_id as string, parcel.order_no as string).catch(() => undefined);

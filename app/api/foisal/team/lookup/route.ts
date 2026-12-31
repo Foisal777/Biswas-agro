@@ -1,6 +1,5 @@
 import { dbDynamic, isDbConfigured } from "@/lib/db";
-import { currentUser, fail, handleError, ok } from "@/lib/api";
-import { can as hasPermission } from "@/lib/permissions";
+import { handleError, ok, requirePermission } from "@/lib/api";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -30,10 +29,10 @@ const RANK: Record<string, number> = { customer: 0, premium: 0, seller: 0, staff
 
 /** Roles a given actor may promote an account TO — mirrors canActOn() in ../route.ts. */
 function rolesActorCanGrant(actorRole: string): string[] {
+  /* Strictly below the actor's own rank (admin excepted), same as canActOn. */
   const rank = RANK[actorRole] ?? 0;
   if (rank >= 3) return ["staff", "manager", "admin"];
-  if (rank >= 2) return ["staff", "manager"];
-  if (rank >= 1) return ["staff"];
+  if (rank >= 2) return ["staff"];
   return [];
 }
 
@@ -51,9 +50,9 @@ export type LookupRow = {
 
 export async function GET(req: Request) {
   try {
-    const actor = await currentUser();
-    if (!actor) return fail("আগে লগইন করুন", 401);
-    if (!hasPermission(actor, "team.invite")) return fail("এই কাজের অনুমতি আপনার নেই", 403);
+    /* requirePermission applies the admin's role_permissions overrides, so a
+       manager granted team.invite can search as well as invite. */
+    const actor = await requirePermission("team.invite");
 
     if (!isDbConfigured()) return ok({ rows: [], q: "", grantable: rolesActorCanGrant(actor.role) });
 
@@ -100,7 +99,8 @@ export async function GET(req: Request) {
         role: row.custom_role || targetRole,
         is_active: row.is_active,
         created_at: row.created_at,
-        can_manage: actorRank > 0 && actorRank >= targetRank && grantable.size > 0,
+        can_manage:
+          grantable.size > 0 && (actor.role === "admin" || (actorRank > 0 && actorRank > targetRank)),
       };
     });
 

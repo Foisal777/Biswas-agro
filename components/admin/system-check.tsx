@@ -34,7 +34,7 @@ export function SystemCheck() {
     setBusy(true);
     setError(null);
     try {
-      const res = await fetch("/api/foisal/system-check", { cache: "no-store" });
+      const res = await fetch("/api/foisal/system-check", { method: "POST", cache: "no-store" });
       const json = await res.json().catch(() => null);
       if (!res.ok || !json?.data) {
         setError(json?.message ?? "চেক চালানো যায়নি — আবার চেষ্টা করুন");

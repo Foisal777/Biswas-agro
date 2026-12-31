@@ -11,8 +11,11 @@ import type { StreamMode } from "@/lib/stream-mode";
    Flow:
      1. POST /api/stream/token  → { url, expiresIn, mode }
      2. attach hls.js (or native HLS on Safari / iOS)
-     3. re-mint the token at ~80% of its life and hot-swap the source
-        without dropping the picture (hls.js loadSource keeps the buffer)
+     3. re-mint the token before it expires (80% of a full token; right at
+        expiry for a short one, which the server caps at the end of the trial
+        or plan) and hot-swap the source without dropping the picture
+     4. if the re-mint is refused (402/403: trial or plan ended), stop the
+        video and show the paywall
 
    Because the token is in the URL, hls.js segment requests carry it too, and
    the proxy rewrites playlist lines so nested playlists keep the token.
@@ -37,6 +40,21 @@ type TokenResponse = { url: string; expiresIn: number; mode: "premium" | "trial"
 /* No device "hint" is sent any more. It used to be mixed into the server-side
    trial identity, which made `hint` a client-controlled reset button. The token
    route now derives the fingerprint from IP + UA + language only. */
+
+/**
+ * When to re-mint a token that lives `expiresIn` seconds.
+ *
+ * A full 5-minute token is refreshed at 80% of its life. A short one (the
+ * server caps the token at the end of the trial or plan) is refreshed right
+ * at its expiry: that request is the one the server refuses, and the refusal
+ * is what puts the paywall up. The old floor of 60 s/120 s meant a trial with
+ * 20 seconds left kept "playing" a dead token for a minute.
+ */
+function refreshDelayMs(expiresIn: number): number {
+  const seconds = Number.isFinite(expiresIn) ? expiresIn : 0;
+  if (seconds >= 30) return Math.floor(seconds * 800);
+  return Math.max(1_000, Math.floor(seconds * 1000));
+}
 
 export function LiveStream({
   cameraId,
@@ -68,6 +86,17 @@ export function LiveStream({
     }
   }, []);
 
+  /** Tear down AND blank the <video>, so nothing keeps playing from buffer. */
+  const stopPlayback = useCallback(() => {
+    teardown();
+    const video = videoRef.current;
+    if (video) {
+      video.pause();
+      video.removeAttribute("src");
+      video.load();
+    }
+  }, [teardown]);
+
   const attach = useCallback(
     async (isRefresh = false) => {
       if (destroyedRef.current) return;
@@ -82,7 +111,18 @@ export function LiveStream({
 
         if (!res.ok || !json?.ok) {
           const locked = res.status === 402 || res.status === 403;
-          setStatus(locked ? "locked" : res.status === 409 || res.status === 404 ? "offline" : "error");
+          const gone = res.status === 409 || res.status === 404;
+          /* A refresh that fails for a transient reason (rate limit, 5xx)
+             keeps the picture and tries again shortly. A refusal — the trial
+             or plan ended, the camera was switched off — stops playback NOW:
+             the overlay alone would leave the video running underneath. */
+          if (isRefresh && !locked && !gone) {
+            if (refreshRef.current) clearTimeout(refreshRef.current);
+            refreshRef.current = setTimeout(() => attach(true), 5_000);
+            return;
+          }
+          if (isRefresh) stopPlayback();
+          setStatus(locked ? "locked" : gone ? "offline" : "error");
           setMessage(json?.message ?? "স্ট্রিম চালু করা যাচ্ছে না");
           onMode?.("locked");
           return;
@@ -91,10 +131,7 @@ export function LiveStream({
         const { data } = json as { data: TokenResponse };
 
         if (refreshRef.current) clearTimeout(refreshRef.current);
-        refreshRef.current = setTimeout(
-          () => attach(true),
-          Math.max(60_000, data.expiresIn * 0.8 * 1000)
-        );
+        refreshRef.current = setTimeout(() => attach(true), refreshDelayMs(data.expiresIn));
 
         onMode?.(data.mode);
 
@@ -158,7 +195,7 @@ export function LiveStream({
         setMessage("নেটওয়ার্ক সমস্যা — আবার চেষ্টা করুন");
       }
     },
-    [cameraId, autoPlay, onMode]
+    [cameraId, autoPlay, onMode, stopPlayback]
   );
 
   useEffect(() => {
@@ -271,7 +308,7 @@ export function LiveStream({
 }
 
 function LockedNotice({ message }: { message: string }) {
-  const hideTrial = /ব্যবহার করেছেন|শেষ|বেসিক/.test(message);
+  const hideTrial = /ব্যবহার করেছেন|শেষ/.test(message);
   return (
     <div className="space-y-3">
       <Lock className="mx-auto h-6 w-6 text-white/90" strokeWidth={1.75} aria-hidden />

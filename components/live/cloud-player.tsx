@@ -27,6 +27,21 @@ type Props = {
 
 type Token = { url: string; expiresIn: number; mode: "premium" | "trial" | "public" };
 
+/**
+ * When to re-mint a token that lives `expiresIn` seconds.
+ *
+ * A full 5-minute token is refreshed at 80% of its life. A short one (the
+ * server caps the token at the end of the trial or plan) is refreshed right
+ * at its expiry: that request is the one the server refuses, and the refusal
+ * is what puts the paywall up. The old floor of 60 s/120 s meant a trial with
+ * 20 seconds left kept "playing" a dead token for a minute.
+ */
+function refreshDelayMs(expiresIn: number): number {
+  const seconds = Number.isFinite(expiresIn) ? expiresIn : 0;
+  if (seconds >= 30) return Math.floor(seconds * 800);
+  return Math.max(1_000, Math.floor(seconds * 1000));
+}
+
 export function CloudPlayer({
   cameraId,
   cameraName,
@@ -66,6 +81,17 @@ export function CloudPlayer({
     }
   }, []);
 
+  /** Tear down AND blank the <video>, so nothing keeps playing from buffer. */
+  const stopPlayback = useCallback(() => {
+    teardown();
+    const video = videoRef.current;
+    if (video) {
+      video.pause();
+      video.removeAttribute("src");
+      video.load();
+    }
+  }, [teardown]);
+
   const attach = useCallback(
     async (isRefresh = false) => {
       if (gone.current) return;
@@ -81,7 +107,18 @@ export function CloudPlayer({
 
         if (!res.ok || !json?.ok) {
           const locked = res.status === 402 || res.status === 403;
-          setStatus(locked ? "locked" : res.status === 409 || res.status === 404 ? "offline" : "error");
+          const gone = res.status === 409 || res.status === 404;
+          /* A refresh that fails for a transient reason (rate limit, 5xx)
+             keeps the picture and tries again shortly. A refusal — the trial
+             or plan ended, the camera was switched off — stops playback NOW:
+             the overlay alone would leave the video running underneath. */
+          if (isRefresh && !locked && !gone) {
+            if (timerRef.current) clearTimeout(timerRef.current);
+            timerRef.current = setTimeout(() => attach(true), 5_000);
+            return;
+          }
+          if (isRefresh) stopPlayback();
+          setStatus(locked ? "locked" : gone ? "offline" : "error");
           setMessage(json?.message ?? "ক্যামেরা চালু করা যাচ্ছে না");
           onMode?.("locked");
           return;
@@ -91,7 +128,7 @@ export function CloudPlayer({
         onMode?.(data.mode);
 
         if (timerRef.current) clearTimeout(timerRef.current);
-        timerRef.current = setTimeout(() => attach(true), Math.max(120_000, data.expiresIn * 800));
+        timerRef.current = setTimeout(() => attach(true), refreshDelayMs(data.expiresIn));
 
         const video = videoRef.current;
         if (!video) return;
@@ -157,7 +194,7 @@ export function CloudPlayer({
         setMessage("নেটওয়ার্ক সমস্যা — আবার চেষ্টা করুন");
       }
     },
-    [cameraId, autoPlay, onMode, teardown]
+    [cameraId, autoPlay, onMode, teardown, stopPlayback]
   );
 
   useEffect(() => {
@@ -258,7 +295,7 @@ export function CloudPlayer({
 }
 
 function CloudLockedNotice({ message }: { message: string }) {
-  const hideTrial = /ব্যবহার করেছেন|শেষ|বেসিক/.test(message);
+  const hideTrial = /ব্যবহার করেছেন|শেষ/.test(message);
   return (
     <div className="space-y-3">
       <Lock className="mx-auto h-6 w-6 text-white/90" strokeWidth={1.75} aria-hidden />

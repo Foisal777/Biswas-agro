@@ -5,7 +5,7 @@ import { site } from "@/lib/site";
 import { created, fail, handleError, ok, requirePermission } from "@/lib/api";
 import { clientIp } from "@/lib/api";
 import { recordAudit } from "@/lib/audit";
-import { supabaseAdmin } from "@/lib/supabase/server";
+import { supabaseAdmin, syncAuthRoleMetadata } from "@/lib/supabase/server";
 import { isSupabaseAdminConfigured } from "@/lib/env";
 import { isValidRoleSlug, RESERVED_ROLE_SLUGS } from "@/lib/permissions";
 
@@ -34,10 +34,15 @@ const roleSchema = z.object({
   full_name: z.string().trim().min(2, "নাম অন্তত ২ অক্ষর").max(80, "নাম ৮০ অক্ষরের মধ্যে").optional(),
 });
 
+/** Strictly higher rank is required (a manager cannot act on another
+ *  manager, a staff/custom-role account cannot hand out "staff"). Only the
+ *  admin may act on peers. Custom roles are stored with base role "staff",
+ *  so they rank as staff here. */
 function canActOn(actorRole: string, targetRole: string): boolean {
+  if (actorRole === "admin") return true;
   const a = RANK[actorRole] ?? 0;
   const t = RANK[targetRole] ?? 99;
-  return a > 0 && a >= t;
+  return a > 0 && a > t;
 }
 
 /** Resolve any requested role string (`staff`, `seller`, `delivery_man`, etc.)
@@ -206,8 +211,26 @@ export async function PATCH(req: Request) {
 
     const action = body.full_name && !body.role && typeof body.is_active !== "boolean" ? "rename" : body.role ? "role" : "suspend";
 
+    /* A role change must also rewrite app_metadata.role; refuse up front when
+       the service key is missing instead of leaving the two out of step. */
+    if (patch.role && !isSupabaseAdminConfigured) {
+      return fail("সার্ভিস রোল কী নেই — রোল বদলানো যাবে না", 503);
+    }
+
     const { error } = await dbDynamic().from("profiles").update(patch).eq("id", body.userId);
     if (error) throw error;
+
+    if (patch.role) {
+      const syncError = await syncAuthRoleMetadata(body.userId, patch.role, patch.custom_role ?? null);
+      if (syncError) {
+        /* Roll the profile back so profile and auth metadata stay in step. */
+        await dbDynamic()
+          .from("profiles")
+          .update({ role: targetRow.role ?? "customer", custom_role: targetRow.custom_role ?? null })
+          .eq("id", body.userId);
+        return fail(`রোল বদলানো যায়নি (লগইন তথ্য আপডেট ব্যর্থ): ${syncError}`, 502);
+      }
+    }
 
     let admin = null;
     try {
@@ -216,11 +239,6 @@ export async function PATCH(req: Request) {
       /* ignore */
     }
     if (admin) {
-      if (patch.role) {
-        await admin.auth.admin.updateUserById(body.userId, {
-          app_metadata: { role: patch.role, custom_role: patch.custom_role ?? null },
-        });
-      }
       if (body.is_active === true) {
         const { error: unbanError } = await admin.auth.admin.updateUserById(body.userId, {
           ban_duration: "none",

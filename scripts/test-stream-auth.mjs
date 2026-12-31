@@ -13,12 +13,19 @@
  *   • the token is read from ?t= or from inside ?path= (both are real Caddy
  *     shapes — see Caddyfile)
  *   • camera credentials never appear in a refusal
+ *   • a token never outlives the trial / plan it was minted for
  *
  * The route handlers themselves are exercised against a stubbed PostgREST in
  * the live proof; this file pins the pure logic that both the edge and the
  * proxy depend on, so a regression here fails the build rather than the CCTV.
  */
-import { signStreamToken, verifyStreamToken, STREAM_TOKEN_TTL, deviceFingerprint } from "../lib/stream-auth.ts";
+import {
+  signStreamToken,
+  verifyStreamToken,
+  STREAM_TOKEN_TTL,
+  streamTtlFor,
+  deviceFingerprint,
+} from "../lib/stream-auth.ts";
 
 process.env.STREAM_TOKEN_SECRET = process.env.STREAM_TOKEN_SECRET ?? "0123456789abcdef0123456789abcdef";
 
@@ -181,15 +188,43 @@ const base = { sub: "user-1", jti: "jti-1", mode: "premium" };
 }
 
 /* ---- 9. fingerprint cannot be reset by the client -------------------- */
+/* The IP is an argument now: routes pass clientIp(req) from lib/api.ts
+   (platform headers / LAST X-Forwarded-For hop), never the first XFF entry,
+   which the visitor controls. */
 {
   const req = (headers) => new Request("http://x", { headers });
-  const a = deviceFingerprint(req({ "user-agent": "UA", "x-forwarded-for": "1.2.3.4", "accept-language": "bn" }));
-  const b = deviceFingerprint(req({ "user-agent": "UA", "x-forwarded-for": "1.2.3.4", "accept-language": "bn" }));
-  const c = deviceFingerprint(req({ "user-agent": "UA", "x-forwarded-for": "9.9.9.9", "accept-language": "bn" }));
+  const a = deviceFingerprint(req({ "user-agent": "UA", "accept-language": "bn" }), "1.2.3.4");
+  const b = deviceFingerprint(req({ "user-agent": "UA", "accept-language": "bn" }), "1.2.3.4");
+  const c = deviceFingerprint(req({ "user-agent": "UA", "accept-language": "bn" }), "9.9.9.9");
+  const spoof = deviceFingerprint(
+    req({ "user-agent": "UA", "accept-language": "bn", "x-forwarded-for": "6.6.6.6, 1.2.3.4" }),
+    "1.2.3.4"
+  );
 
   check("the same device fingerprints the same way", a === b);
   check("a different IP fingerprints differently", a !== c);
+  check("a forged first X-Forwarded-For entry does not change the fingerprint", spoof === a);
   check("the fingerprint is a fixed-length opaque hash", /^[0-9a-f]{40}$/.test(a), a);
+}
+
+/* ---- 10. the token never outlives the entitlement --------------------- */
+{
+  const now = Date.now();
+  check("no end date (free source) → full TTL", streamTtlFor(null, now) === STREAM_TOKEN_TTL);
+  check("plan ending in a month → capped at the full TTL", streamTtlFor(new Date(now + 30 * 86_400_000), now) === STREAM_TOKEN_TTL);
+  check("trial ending in 90 s → 90 s token", streamTtlFor(new Date(now + 90_000), now) === 90);
+  check("trial ending in 0.5 s → 0 (caller must refuse)", streamTtlFor(new Date(now + 500), now) === 0);
+  check("trial already over → 0", streamTtlFor(new Date(now - 60_000), now) === 0);
+  check("garbage end date → 0, never a full token", streamTtlFor("not-a-date", now) === 0);
+
+  const short = await signStreamToken({ ...base, cam: CAM_A }, 42);
+  const shortExp = JSON.parse(Buffer.from(short.split(".")[1], "base64url").toString()).exp;
+  const shortIat = JSON.parse(Buffer.from(short.split(".")[1], "base64url").toString()).iat;
+  check("a short TTL is written into exp", shortExp - shortIat === 42, String(shortExp - shortIat));
+
+  const long = await signStreamToken({ ...base, cam: CAM_A }, 99_999);
+  const lp = JSON.parse(Buffer.from(long.split(".")[1], "base64url").toString());
+  check("a TTL above the maximum is clamped to STREAM_TOKEN_TTL", lp.exp - lp.iat === STREAM_TOKEN_TTL, String(lp.exp - lp.iat));
 }
 
 /* ------------------------------------------------------------------ utils */

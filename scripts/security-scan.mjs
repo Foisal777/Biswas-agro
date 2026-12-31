@@ -48,6 +48,10 @@ for (const file of source.filter((f) => f.startsWith("app/api") && f.endsWith("r
     "app/api/auth/register/route.ts": "signup, rate-limited + validated",
     "app/api/auth/phone-signup/route.ts":
       "mobile-number signup (no OTP, by request) — the password is the credential, 5 attempts / 10 min per IP, validated number, returns no tokens",
+    "app/api/auth/email-signup/route.ts":
+      "e-mail signup — the password is the credential, shared rate limit per IP, account flagged email_unverified until Google/reset proves the inbox",
+    "app/api/auth/reset-password/route.ts":
+      "session checked with supabase.auth.getUser(); needs a recovery session or the current password verified server-side",
     "app/api/auth/otp/request/route.ts": "login by OTP, rate-limited per phone",
     "app/api/auth/otp/verify/route.ts": "login by OTP, rate-limited per phone",
     "app/api/contact/route.ts": "public contact form, rate-limited",

@@ -307,9 +307,17 @@ export function LinkedAccountsCard({
     }
     setBusy("password-set");
     try {
-      const { error } = await createClient().auth.updateUser({ password: newPassword });
-      if (error) {
-        toast.error(t("পাসওয়ার্ড সেট হয়নি", "Could not set password"), error.message);
+      /* Server route: it allows a first password only when the account has
+         none yet (or after /auth/callback replaced a pre-registered one), and
+         signs out every other session afterwards. */
+      const res = await fetch("/api/auth/reset-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password: newPassword }),
+      });
+      const json = (await res.json().catch(() => null)) as { ok?: boolean; message?: string } | null;
+      if (!res.ok || !json?.ok) {
+        toast.error(t("পাসওয়ার্ড সেট হয়নি", "Could not set password"), json?.message);
         return;
       }
       setSettingPassword(false);

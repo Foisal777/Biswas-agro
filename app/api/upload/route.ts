@@ -1,4 +1,4 @@
-import { clientKey, currentUser, fail, handleError, ok, rateLimit, tooMany } from "@/lib/api";
+import { clientKey, currentUser, fail, handleError, ok, rateLimitShared, tooMany } from "@/lib/api";
 import { db } from "@/lib/db";
 import { supabaseAdmin } from "@/lib/supabase/server";
 
@@ -133,11 +133,13 @@ function sniff(bytes: Uint8Array): string | null {
 
 export async function POST(req: Request) {
   try {
-    const limited = rateLimit(clientKey(req, "upload"), 20, 10 * 60_000);
+    const limited = await rateLimitShared(clientKey(req, "upload"), 20, 10 * 60_000);
     if (!limited.ok) return tooMany(limited.retryAfter);
 
     const user = await currentUser();
     if (!user) return fail("ছবি আপলোড করতে আগে লগইন করুন", 401);
+    const perUser = await rateLimitShared(`upload-user:${user.id}`, 30, 10 * 60_000);
+    if (!perUser.ok) return tooMany(perUser.retryAfter);
 
     const form = await req.formData().catch(() => null);
     if (!form) return fail("ফর্ম ডেটা পাওয়া যায়নি", 400);

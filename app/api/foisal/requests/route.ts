@@ -1,6 +1,16 @@
 import { z } from "zod";
 import { dbDynamic } from "@/lib/db";
-import { clientIp, created, fail, handleError, ok, requireAdmin, requireStaff } from "@/lib/api";
+import {
+  clientIp,
+  created,
+  fail,
+  handleError,
+  ok,
+  rateLimitShared,
+  requireAdmin,
+  requirePermission,
+  tooMany,
+} from "@/lib/api";
 import { recordAudit } from "@/lib/audit";
 import { notify, notifyAdmins } from "@/lib/notify";
 import { adminHref } from "@/lib/paths";
@@ -59,7 +69,7 @@ type RequestRow = {
 
 export async function GET(req: Request) {
   try {
-    const user = await requireStaff();
+    const user = await requirePermission("admin.access");
     const status = new URL(req.url).searchParams.get("status");
 
     let query = dbDynamic()
@@ -85,7 +95,13 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   try {
-    const actor = await requireStaff();
+    /* Panel members only (audit F8): the old staff gate also let in every
+       seller, even one with no panel access. A seller the admin granted panel
+       access (admin.access in /foisal/access) still uses the request modal. */
+    const actor = await requirePermission("admin.access");
+    /* Every request pings every admin, so cap it per account across instances. */
+    const limited = await rateLimitShared(`admin-change-request:${actor.id}`, 10, 10 * 60_000);
+    if (!limited.ok) return tooMany(limited.retryAfter);
     const body = createSchema.parse(await req.json());
 
     const roleSlug = actor.customRoleLabelBn ?? actor.customRole ?? actor.role;

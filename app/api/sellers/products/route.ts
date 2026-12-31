@@ -7,6 +7,8 @@ import { sellerProductPatchSchema, sellerProductSchema } from "@/lib/validation"
 import { getSellerByUser, getSellerSettings } from "@/lib/sellers";
 import { notifyAdmins } from "@/lib/notify";
 import { ADMIN_BASE } from "@/lib/paths";
+import { STORAGE_BUCKETS } from "@/lib/storage-buckets";
+import { isAllowedImage } from "@/lib/storage-url";
 
 export const dynamic = "force-dynamic";
 
@@ -93,6 +95,20 @@ export async function GET() {
   }
 }
 
+const PRODUCT_BUCKETS = [STORAGE_BUCKETS.PRODUCT_IMAGES] as const;
+const BAD_IMAGE = "ছবির লিংক সঠিক নয় — ছবিটি আবার আপলোড করুন";
+
+/** Every non-empty image must be our own product-images URL (or one already on the row). */
+function imagesAllowed(
+  values: readonly (string | null | undefined)[],
+  keep: readonly (string | null | undefined)[] = []
+): boolean {
+  return values.every((value) => !value || isAllowedImage(value, PRODUCT_BUCKETS, keep));
+}
+
+/** Fields a customer sees; changing any of them re-opens moderation. */
+const PUBLIC_FIELDS = ["name_bn", "name_en", "description_bn", "price", "compare_price", "image", "images"] as const;
+
 function slugify(input: string): string {
   const base = input
     .toLowerCase()
@@ -111,6 +127,7 @@ export async function POST(req: Request) {
     if (seller.status !== "approved") return fail("আপনার সেলার অ্যাকাউন্ট এখনো অনুমোদিত নয়", 403);
 
     const data = sellerProductSchema.parse(await req.json());
+    if (!imagesAllowed([data.image, ...(data.images ?? [])])) return fail(BAD_IMAGE, 422);
     const client = db();
     const settings = await getSellerSettings();
 
@@ -199,11 +216,14 @@ export async function PATCH(req: Request) {
     const client = db();
     const { data: existing } = await client
       .from("products")
-      .select("id, seller_id, approval_status, image, images")
+      .select("id, seller_id, approval_status, name_bn, name_en, description_bn, price, compare_price, image, images")
       .eq("id", id)
       .maybeSingle();
 
     if (!existing || existing.seller_id !== seller.id) return fail("পণ্য পাওয়া যায়নি", 404);
+
+    const keepImages = [existing.image, ...((existing.images as string[] | null) ?? [])];
+    if (!imagesAllowed([data.image, ...(data.images ?? [])], keepImages)) return fail(BAD_IMAGE, 422);
 
     const patch: Record<string, unknown> = {};
     for (const key of [
@@ -274,6 +294,22 @@ export async function PATCH(req: Request) {
       return ok(current);
     }
 
+    /* Moderation (site_settings.seller.auto_approve_products = false): an
+       approved product whose public content changed goes back to review, so
+       approval cannot be used to publish something else afterwards. */
+    const settings = await getSellerSettings();
+    const publicChanged = PUBLIC_FIELDS.some(
+      (key) =>
+        key in patch &&
+        JSON.stringify(patch[key] ?? null) !== JSON.stringify((existing as Record<string, unknown>)[key] ?? null)
+    );
+    const sentToReview =
+      !settings.auto_approve_products && existing.approval_status === "approved" && publicChanged;
+    if (sentToReview) {
+      patch.approval_status = "pending";
+      patch.rejection_reason = null;
+    }
+
     const { data: product, error } = await client
       .from("products")
       .update(patch as TablesUpdate<"products">)
@@ -283,6 +319,16 @@ export async function PATCH(req: Request) {
 
     if (error) throw error;
     refreshStorefront(seller.slug);
+
+    if (sentToReview) {
+      await notifyAdmins({
+        kind: "product",
+        title: "সম্পাদিত পণ্য পুনরায় অনুমোদনের অপেক্ষায়",
+        body: `${product.name_bn} · ${seller.name_bn}`,
+        link: `${ADMIN_BASE}/products`,
+      }).catch(() => undefined);
+    }
+
     return ok(product);
   } catch (error) {
     const code = (error as { status?: number }).status;

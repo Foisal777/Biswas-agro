@@ -16,7 +16,9 @@ export default async function AdminSeoPage() {
   if (dbUsable()) {
     try {
       const { data } = await db().from("seo_meta").select("*").order("path");
-      rows = data ?? [];
+      /* seo_meta is keyed by `path`; the manager edits/deletes by `id`, so
+         give each row a virtual id equal to its path (audit F11). */
+      rows = ((data ?? []) as Record<string, unknown>[]).map((row) => ({ ...row, id: row.path }));
     } catch {
       rows = [];
     }

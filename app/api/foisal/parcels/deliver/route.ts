@@ -44,7 +44,7 @@ export async function POST(req: Request) {
     /* A cancelled order's parcel must not become a delivered sale. The scan
        screen shows this verbatim, and nothing was written. */
     if (error instanceof DeliverRefusal) {
-      return fail(error.message, error.code === "CANCELLED" ? 409 : 404);
+      return fail(error.message, error.code === "NOT_FOUND" ? 404 : 409);
     }
 
     const code = (error as { status?: number }).status;

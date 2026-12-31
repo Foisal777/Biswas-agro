@@ -17,6 +17,14 @@ import type { Camera } from "./types";
    show "ক্যামেরা অফলাইন" without crashing.
    ========================================================================== */
 
+/**
+ * Server-only base of the stream edge's CONTROL route, e.g.
+ *   https://stream.bishwasagro.com/health-<STREAM_CONTROL_SECRET>
+ * (or http://<vps>:8080 for Caddyfile.proxy). Used by the same-origin proxy,
+ * the WebRTC signalling hop and the admin "online?" probe. It must never be
+ * sent to a browser, and its secret must differ from the public
+ * STREAM_EDGE_SECRET inside STREAM_PUBLIC_BASE (see edgeSecretsCollide()).
+ */
 export const STREAM_PROXY_TARGET = process.env.STREAM_PROXY_TARGET ?? "";
 
 /**
@@ -28,9 +36,10 @@ export const STREAM_PROXY_TARGET = process.env.STREAM_PROXY_TARGET ?? "";
  * all-day premium viewers is enough to cross it — 10 viewers × 24 h ≈ 1.5 TB
  * ≈ $73/month, none of which is product-page traffic.
  *
- * Entitlement is still enforced: the URL carries the same 5-minute signed
- * token, and the edge (Caddy/nginx in front of MediaMTX) can be asked to
- * verify it. Leave this unset and everything keeps flowing through the
+ * Entitlement is still enforced: the URL carries the same short-lived signed
+ * token, and the edge (Caddy in front of MediaMTX) verifies it on every
+ * playlist and segment. The /live-<STREAM_EDGE_SECRET> prefix in this URL is
+ * visible to every viewer, so it is not a secret from them. Leave this unset and everything keeps flowing through the
  * same-origin proxy exactly as before.
  */
 export const STREAM_PUBLIC_BASE = (process.env.STREAM_PUBLIC_BASE ?? "").replace(/\/$/, "");
@@ -56,7 +65,37 @@ export const STREAM_PUBLIC_BASE = (process.env.STREAM_PUBLIC_BASE ?? "").replace
  */
 export function directVideoEnabled(): boolean {
   if (process.env.STREAM_EDGE_AUTHORIZES_ALL === "0") return false;
-  return Boolean(STREAM_PUBLIC_BASE);
+  if (!STREAM_PUBLIC_BASE) return false;
+  // Same secret on /live- and /health-: handing out the URL would hand out
+  // the control route. Fall back to the proxy until the env is fixed.
+  return !edgeSecretsCollide();
+}
+
+let collisionLogged = false;
+
+/**
+ * True when the public prefix (/live-<x> in STREAM_PUBLIC_BASE) and the control
+ * prefix (/health-<x> in STREAM_PROXY_TARGET) use the same secret.
+ *
+ * Every viewer sees the /live- secret in their playlist URL. Before the
+ * control route got its own STREAM_CONTROL_SECRET, the same value opened
+ * /health-<x>/<any key>/index.m3u8 with no token — every premium camera, free.
+ * If an operator still configures one value for both, direct video is turned
+ * off (everything goes through the authorising proxy) and this logs once.
+ */
+export function edgeSecretsCollide(): boolean {
+  const live = /\/live-([^/?#]+)/.exec(STREAM_PUBLIC_BASE)?.[1];
+  const control = /\/health-([^/?#]+)/.exec(STREAM_PROXY_TARGET)?.[1];
+  const collide = Boolean(live && control && live === control);
+  if (collide && !collisionLogged) {
+    collisionLogged = true;
+    console.error(
+      "[streams] STREAM_PUBLIC_BASE and STREAM_PROXY_TARGET share one secret. " +
+        "Set STREAM_CONTROL_SECRET on the edge to a different value and use it in " +
+        "STREAM_PROXY_TARGET. Direct video is disabled until then."
+    );
+  }
+  return collide;
 }
 
 /**

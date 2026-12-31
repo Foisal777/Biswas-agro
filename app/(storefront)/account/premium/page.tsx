@@ -113,17 +113,25 @@ export default async function AccountPremiumPage() {
           {state.subscription.status === "grace" && (
             <p className="mt-3 flex items-center gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-[11.5px] leading-relaxed text-amber-900">
               <AlertTriangle className="h-5 w-5 shrink-0" strokeWidth={1.75} aria-hidden />
-              <span>মেয়াদ শেষ হয়েছে, গ্রেস পিরিয়ড চলছে। এখনই রিনিউ করলে ক্যামেরা বন্ধ হবে না।</span>
+              <span>মেয়াদ শেষ হয়েছে, তাই লাইভ ক্যামেরা এখন বন্ধ। রিনিউ করলে সাথে সাথে আবার চালু হবে।</span>
             </p>
           )}
 
           <div className="mt-4 flex flex-wrap gap-2">
-            <Link href="/live/farms" className="btn-primary btn-sm">
-              <Video className="h-3.5 w-3.5" /> লাইভ দেখুন
-            </Link>
-            <Link href="/live/plans" className="btn-ghost btn-sm">
-              রিনিউ / আপগ্রেড
-            </Link>
+            {state.isPremium ? (
+              <>
+                <Link href="/live/farms" className="btn-primary btn-sm">
+                  <Video className="h-3.5 w-3.5" /> লাইভ দেখুন
+                </Link>
+                <Link href="/live/plans" className="btn-ghost btn-sm">
+                  রিনিউ / আপগ্রেড
+                </Link>
+              </>
+            ) : (
+              <Link href="/live/plans" className="btn-primary btn-sm">
+                এখনই রিনিউ করুন
+              </Link>
+            )}
           </div>
 
           <PremiumControls

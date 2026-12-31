@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getProducts } from "@/lib/data";
+import { clientKey, rateLimitShared, tooMany } from "@/lib/api";
 
 /* ==========================================================================
    /api/search — the live suggestions behind the header search box
@@ -21,6 +22,10 @@ export async function GET(req: Request) {
   if (query.length < 2) {
     return NextResponse.json({ ok: true, data: { items: [] } });
   }
+
+  // Typing fires one request per pause; 60 a minute per client is generous.
+  const limited = await rateLimitShared(clientKey(req, "search"), 60, 60_000);
+  if (!limited.ok) return tooMany(limited.retryAfter);
 
   try {
     const products = await getProducts({ search: query.slice(0, 60) });

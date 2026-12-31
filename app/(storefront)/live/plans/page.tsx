@@ -40,8 +40,8 @@ const DEFAULT_FAQ = [
     id: "default-3",
     qBn: "মেয়াদ শেষ হলে কী হয়?",
     qEn: "What happens when a plan expires?",
-    aBn: "তিন দিন গ্রেস পিরিয়ড থাকে — এর মধ্যে রিনিউ করলে কোনো বিরতি হবে না। তারপর লাইভ বন্ধ হবে, তবে আপনার অর্ডার ও অ্যাকাউন্ট আগের মতোই থাকবে।",
-    aEn: "You get a 3-day grace period with zero interruption when renewed. After that, live access pauses while your orders and account remain intact.",
+    aBn: "মেয়াদ শেষ হওয়ার সাথে সাথে লাইভ দেখা বন্ধ হয়ে যায়। রিনিউ করলে আবার সাথে সাথে চালু হবে, আর আপনার অর্ডার ও অ্যাকাউন্ট আগের মতোই থাকবে।",
+    aEn: "Live viewing stops the moment your plan expires. Renew and it switches back on right away; your orders and account stay intact.",
   },
   {
     id: "default-4",

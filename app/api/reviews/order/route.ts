@@ -7,12 +7,13 @@ import {
   fail,
   handleError,
   ok,
-  rateLimit,
+  rateLimitShared,
   sanitizeText,
   tooMany,
 } from "@/lib/api";
 import { notify } from "@/lib/notify";
 import { ADMIN_BASE } from "@/lib/paths";
+import { isOwnReviewPhotoUrl } from "@/lib/reviews";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -72,15 +73,26 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   try {
-    const limited = rateLimit(clientKey(req, "order-review"), 8, 10 * 60_000);
+    const limited = await rateLimitShared(clientKey(req, "order-review"), 8, 10 * 60_000);
     if (!limited.ok) return tooMany(limited.retryAfter);
 
     const user = await currentUser();
     if (!user) return fail("রিভিউ দিতে আগে লগইন করুন", 401);
     if (!isDbConfigured()) return fail("ডেটাবেস কনফিগার করা নেই", 503);
 
+    /* Per account as well, so rotating IPs does not lift the cap. */
+    const perUser = await rateLimitShared(`order-review-user:${user.id}`, 8, 10 * 60_000);
+    if (!perUser.ok) return tooMany(perUser.retryAfter);
+
     const body = createSchema.parse(await req.json());
     const client = db();
+
+    /* Photos must be this customer's own uploads in our review-photos bucket
+       (what /api/upload returns). Any other URL would be rendered on the
+       public product page: a third-party image or a tracking pixel. */
+    if ((body.photos ?? []).some((url) => !isOwnReviewPhotoUrl(url, user.id))) {
+      return fail("শুধু এই সাইটে আপলোড করা ছবি যোগ করা যাবে — ছবিটি আবার আপলোড করুন", 422);
+    }
 
     // ---- 1. the order must be the caller's
     const { data: order } = await client
@@ -94,12 +106,22 @@ export async function POST(req: Request) {
     }
 
     // ---- 2. the line must be delivered
-    const { data: line } = await client
+    /* An order can hold the same product on more than one line (older carts
+       sent duplicates). `.maybeSingle()` errored on two rows, the error was
+       ignored and the customer was told the product was not in the order.
+       Prefer a delivered line, otherwise take any. */
+    const { data: lines } = await client
       .from("order_items")
       .select("id, product_id, sub_order_id, seller_id, sub_orders(status, seller_id)")
       .eq("order_id", body.orderId)
       .eq("product_id", body.productId)
-      .maybeSingle();
+      .limit(10);
+    const line =
+      (lines ?? []).find(
+        (row) => (row.sub_orders as unknown as { status: string } | null)?.status === "delivered"
+      ) ??
+      (lines ?? [])[0] ??
+      null;
 
     if (!line) return fail("এই পণ্যটি এই অর্ডারে নেই", 404);
 

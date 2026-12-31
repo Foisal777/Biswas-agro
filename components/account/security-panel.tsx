@@ -11,10 +11,10 @@ import { useToast } from "@/lib/toast";
 /* ==========================================================================
    Security panel — password + sessions
    --------------------------------------------------------------------------
-   Both actions are plain Supabase Auth calls from the browser:
-     • change password: re-authenticate with the current password, then
-       `updateUser({ password })`. Re-authenticating is what proves the person
-       at the keyboard knows the old password (Supabase itself does not ask).
+     • change password: POST /api/auth/reset-password with the current
+       password. The SERVER checks it (a browser-side check could be skipped
+       by calling the API directly), sets the new one and signs out every
+       other session.
      • sign out everywhere: `signOut({ scope: "global" })` revokes every refresh
        token, then the server route clears the cookies in this browser.
    ========================================================================== */
@@ -43,30 +43,14 @@ export function SecurityPanel({ email }: { email: string | null }) {
 
     setSaving(true);
     try {
-      const supabase = createClient();
-
-      // 1. prove the current password is right
-      const { error: checkError } = await supabase.auth.signInWithPassword({
-        email: email.toLowerCase(),
-        password: current,
+      const res = await fetch("/api/auth/reset-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password: next, currentPassword: current }),
       });
-      if (checkError) {
-        setError(
-          /invalid login credentials/i.test(checkError.message)
-            ? "বর্তমান পাসওয়ার্ড মিলছে না।"
-            : checkError.message
-        );
-        return;
-      }
-
-      // 2. set the new one
-      const { error: updateError } = await supabase.auth.updateUser({ password: next });
-      if (updateError) {
-        setError(
-          /should be|weak/i.test(updateError.message)
-            ? "পাসওয়ার্ডটি যথেষ্ট শক্তিশালী নয় — কমপক্ষে ৮ অক্ষর, অক্ষর ও সংখ্যা মিশিয়ে দিন।"
-            : updateError.message
-        );
+      const json = (await res.json().catch(() => null)) as { ok?: boolean; message?: string } | null;
+      if (!res.ok || !json?.ok) {
+        setError(json?.message ?? "পাসওয়ার্ড বদলানো যায়নি। আবার চেষ্টা করুন।");
         return;
       }
 

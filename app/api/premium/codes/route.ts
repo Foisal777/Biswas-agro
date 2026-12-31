@@ -237,19 +237,33 @@ export async function POST(req: Request) {
         .update({ subscription_id: sub.id })
         .eq("id", claimedRow.id);
     } else {
-      const { data: fresh } = await client
-        .from("access_codes")
-        .select("meta")
-        .eq("id", claimedRow.id)
-        .maybeSingle();
-      if (fresh) {
+      /* Compare-and-swap on meta._rev, like the claim above: a plain update
+         here could overwrite an admin adding a user to the same code at the
+         same moment. Retry a few times on a lost race. */
+      for (let attempt = 0; attempt < 5; attempt++) {
+        const { data: fresh } = await client
+          .from("access_codes")
+          .select("meta")
+          .eq("id", claimedRow.id)
+          .maybeSingle();
+        if (!fresh) break;
+        const freshMeta = parseMetaObject(fresh.meta);
+        const freshRev =
+          typeof freshMeta._rev === "number" && Number.isFinite(freshMeta._rev)
+            ? Math.floor(freshMeta._rev)
+            : null;
         const linked = parseExtraRedeemers(fresh.meta).map((e) =>
           e.user_id === user.id ? { ...e, subscription_id: sub.id } : e
         );
-        await client
+        const base = client
           .from("access_codes")
           .update({ meta: buildMetaWithExtraRedeemers(fresh.meta, linked) as Json })
           .eq("id", claimedRow.id);
+        const { data: swapped } = await (freshRev === null
+          ? base.is("meta->>_rev", null)
+          : base.eq("meta->>_rev", String(freshRev))
+        ).select("id");
+        if (swapped?.length) break;
       }
     }
 

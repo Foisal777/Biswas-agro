@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import { clientKey, created, currentUser, fail, handleError, rateLimit, tooMany } from "@/lib/api";
+import { clientKey, created, currentUser, fail, handleError, rateLimitShared, tooMany } from "@/lib/api";
 import { db } from "@/lib/db";
 import { preOrderCreateSchema } from "@/lib/validation";
 import { getMethodByCode } from "@/lib/payment-methods";
@@ -24,7 +24,7 @@ function generatePreOrderNo(): string {
 
 export async function POST(req: Request) {
   try {
-    const limited = rateLimit(clientKey(req, "preorder"), 6, 60_000);
+    const limited = await rateLimitShared(clientKey(req, "preorder"), 6, 60_000);
     if (!limited.ok) return tooMany(limited.retryAfter);
 
     const body = await req.json();

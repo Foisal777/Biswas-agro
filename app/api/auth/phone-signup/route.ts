@@ -2,7 +2,7 @@ import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
-import { clientKey, created, fail, handleError, rateLimit, tooMany } from "@/lib/api";
+import { clientKey, created, fail, handleError, rateLimitShared, tooMany } from "@/lib/api";
 import { isSupabaseAdminConfigured } from "@/lib/env";
 import { isBdMobile, phoneDigits, phoneToEmail } from "@/lib/phone-account";
 import { claimReferralCode } from "@/lib/referral-claim";
@@ -47,7 +47,7 @@ const bodySchema = z.object({
 
 export async function POST(req: Request) {
   try {
-    const limited = rateLimit(clientKey(req, "phone-signup"), 5, 600_000);
+    const limited = await rateLimitShared(clientKey(req, "phone-signup"), 5, 600_000);
     if (!limited.ok) return tooMany(limited.retryAfter);
 
     if (!isSupabaseAdminConfigured) {

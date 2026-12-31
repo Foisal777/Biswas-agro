@@ -47,10 +47,27 @@ function supabaseImageHost(): { protocol: "https"; hostname: string } | null {
   const raw = process.env.NEXT_PUBLIC_SUPABASE_URL;
   if (!raw) return null;
   try {
-    return { protocol: "https", hostname: new URL(raw).hostname };
+    const hostname = new URL(raw).hostname;
+    // Never let a wildcard or an empty host in through the env var either.
+    if (!hostname || hostname.includes("*")) return null;
+    return { protocol: "https", hostname };
   } catch {
     return null;
   }
+}
+
+/** remotePatterns entry for this project's public Storage objects only. */
+function supabaseImagePatterns(): { protocol: "https"; hostname: string; pathname: string }[] {
+  const host = supabaseImageHost();
+  if (!host) {
+    if (process.env.NODE_ENV === "production") {
+      console.warn(
+        "[next.config] NEXT_PUBLIC_SUPABASE_URL is not set at build time: Supabase Storage images will not be optimised."
+      );
+    }
+    return [];
+  }
+  return [{ ...host, pathname: "/storage/v1/object/public/**" }];
 }
 
 /* The deployment's identity, exposed to the client so the service worker can
@@ -158,14 +175,15 @@ const nextConfig: NextConfig = {
        Supabase project's images through the optimiser. */
     remotePatterns: [
       { protocol: "https", hostname: "images.unsplash.com" },
-      ...(supabaseImageHost() ? [supabaseImageHost()!] : []),
-      /* Product photos live in the owner's Supabase Storage. The exact host
-         above is derived from NEXT_PUBLIC_SUPABASE_URL at build time; if a
-         deploy was built before that env var was set, next/image would throw
-         "hostname not configured" and every product photo would break. The
-         supabase.co wildcard keeps owner-uploaded product images loading on
-         every device regardless of build-time env order. */
-      { protocol: "https", hostname: "*.supabase.co", pathname: "/storage/v1/object/public/**" },
+      /* Product photos live in the owner's Supabase Storage. ONLY this
+         project's host is allowed, derived from NEXT_PUBLIC_SUPABASE_URL at
+         build time. The old `*.supabase.co` wildcard let anyone point
+         /_next/image at their own Supabase project and have this site fetch,
+         resize and cache arbitrary images on our domain and image quota.
+         If the env var is missing at build time there is no Supabase entry
+         at all (images from Storage then fail loudly instead of the
+         optimiser serving every project); set it in Vercel and redeploy. */
+      ...supabaseImagePatterns(),
     ],
   },
 
