@@ -267,6 +267,7 @@ export function AccessEditor({
         data?: {
           role: { slug: string; label_bn: string; label_en: string | null; description_bn: string | null };
           effective: string[];
+          cloneError?: string | null;
         };
       };
       if (!res.ok || !json.ok || !json.data) throw new Error(json.message ?? "রোল তৈরি হয়নি");
@@ -293,7 +294,8 @@ export function AccessEditor({
       setSelectedRole(created.slug);
       setNewRole({ label_bn: "", label_en: "", slug: "", description_bn: "", clone_from: "none" });
       setShowCreate(false);
-      toast.success(`"${created.label_bn}" রোল তৈরি হয়েছে`);
+      if (json.data.cloneError) toast.error(json.data.cloneError);
+      else toast.success(`"${created.label_bn}" রোল তৈরি হয়েছে`);
       router.refresh();
     } catch (error) {
       toast.error((error as Error).message);

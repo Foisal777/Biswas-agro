@@ -19,17 +19,31 @@ api:
   #   GET /api/snapshot?src=… → a still from any camera
   # It also skips the password check for localhost requests, so binding to
   # loopback still lets Caddy (same host) in while the internet gets nothing.
-  # The compose files override this with GO2RTC_API; keep the safe default here.
-  listen: "127.0.0.1:1984"
+  #
+  # go2rtc substitutes ${VAR:default} from the environment when it loads this
+  # file (there is no GO2RTC_API variable; the old compose setting was ignored).
+  #   docker-compose.mediamtx.yml   (host network)  → 127.0.0.1:1984 (default)
+  #   docker-compose.stream-vps.yml (bridge)        → 0.0.0.0:1984 inside the
+  #     container, NOT published to the host, so only Caddy on the compose
+  #     network reaches it.
+  listen: "${GO2RTC_API_LISTEN:127.0.0.1:1984}"
   origin: "*"
 
+# RTSP restream server. Nothing in this stack reads from it (MediaMTX pulls
+# the cameras itself), and go2rtc's RTSP server has NO authentication unless
+# username/password are set. It used to listen on :8555 on every interface and
+# the VPS compose file published that port, so `ffplay rtsp://<vps>:8555/<key>`
+# played any camera with no token. Loopback only now; never publish 8555.
 rtsp:
-  listen: ":8555"
+  listen: "127.0.0.1:8555"
 
+# WebRTC media (ICE). Only carries media for a session whose signalling went
+# through /api/stream/whep (token-checked). Port 8556 tcp+udp is what must be
+# reachable from browsers; the old candidate pointed at 8555 (the RTSP port).
 webrtc:
   listen: ":8556"
   candidates:
-    - stun:8555
+    - stun:8556
   ice_servers:
     - urls: ["stun:stun.l.google.com:19302"]
 

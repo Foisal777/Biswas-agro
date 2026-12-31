@@ -360,7 +360,8 @@ export async function updateSession(
       } else {
         role = normalizeRole(row.role);
         customRole = role === "admin" ? null : normalizeCustomRole(row.custom_role);
-        if (role === "customer" && metadataRole !== "customer") role = metadataRole;
+        /* profiles.role is authoritative when the row exists; the metadata
+           role is only a fallback for a missing/unreadable row (F1). */
       }
     }
   } catch (error) {

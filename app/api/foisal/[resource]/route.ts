@@ -4,6 +4,15 @@ import { isFallbackId } from "@/lib/fallback-catalog";
 import { invalidateCatalogue } from "@/lib/catalogue-cache";
 import { dbDynamic } from "@/lib/db";
 import { canDeleteRecords, fail, handleError, ok, requirePermission } from "@/lib/api";
+import { can } from "@/lib/permissions";
+import { getRoleOverrides } from "@/lib/role-access";
+import { syncAuthRoleMetadata } from "@/lib/supabase/server";
+import {
+  SELLER_MONEY_WRITE,
+  canReadSellerPrivate,
+  changedSellerMoneyColumns,
+  redactSellerRows,
+} from "@/lib/admin-sellers";
 import { slugifyAscii, toBn } from "@/lib/format";
 import { recordAudit, diffOf } from "@/lib/audit";
 import { internalLinkPath } from "@/lib/internal-link";
@@ -415,6 +424,28 @@ function tableFor(resource: string): string | null {
   return tables[resource] ?? null;
 }
 
+/* Primary-key column per resource. `seo_meta` is keyed by `path` and has no
+   `id`, so edits and deletes used to fail (audit F11). The panel still talks
+   in `id`: rows are returned with a virtual `id` equal to their key. */
+const KEY_COLUMN: Record<string, string> = { seo: "path" };
+
+function keyFor(resource: string): string {
+  return KEY_COLUMN[resource] ?? "id";
+}
+
+function withVirtualId<T>(resource: string, row: T): T {
+  const key = keyFor(resource);
+  if (key === "id" || !row || typeof row !== "object") return row;
+  return { ...(row as Record<string, unknown>), id: (row as Record<string, unknown>)[key] } as T;
+}
+
+async function overridesFor(actor: { role: string }) {
+  return actor.role === "admin" ? null : await getRoleOverrides();
+}
+
+const SELLER_MONEY_MESSAGE =
+  "সেলারের মালিক অ্যাকাউন্ট, পেমেন্ট/ব্যাংক তথ্য, NID বা কমিশন বদলানোর অনুমতি শুধু মেইন অ্যাডমিনের।";
+
 /* Section F: the generic CRUD endpoint is no longer admin-only. Each resource
    declares the permission its READ and WRITE need, so a staff account can edit
    the blog but not coupons, and a manager can do everything except settings. */
@@ -781,7 +812,7 @@ async function walletBalances(q: string | null) {
 export async function GET(_req: Request, { params }: { params: Promise<{ resource: string }> }) {
   try {
     const { resource } = await params;
-    await requirePermission(accessFor(resource).read);
+    const actor = await requirePermission(accessFor(resource).read);
     const table = tableFor(resource);
     if (!table) return fail("অজানা রিসোর্স", 404);
 
@@ -798,7 +829,12 @@ export async function GET(_req: Request, { params }: { params: Promise<{ resourc
 
     const { data, error } = await dbDynamic().from(table).select("*").limit(500);
     if (error) throw error;
-    return ok(data ?? []);
+    let rows = (data ?? []) as Record<string, unknown>[];
+    /* NID and payout/bank details are not part of `sellers.read` (audit F3). */
+    if (resource === "sellers" && !canReadSellerPrivate(actor, await overridesFor(actor))) {
+      rows = redactSellerRows(rows);
+    }
+    return ok(rows.map((row) => withVirtualId(resource, row)));
   } catch (error) {
     return errorResponse(error);
   }
@@ -843,6 +879,16 @@ export async function POST(req: Request, { params }: { params: Promise<{ resourc
     }
 
     const parsed = schema.parse(raw);
+
+    /* Creating a seller row with an owner or payout target is the same money
+       decision as changing one (audit F4). */
+    if (
+      resource === "sellers" &&
+      changedSellerMoneyColumns(parsed, null).length > 0 &&
+      !can(actor, SELLER_MONEY_WRITE, await overridesFor(actor))
+    ) {
+      return fail(SELLER_MONEY_MESSAGE, 403);
+    }
 
     /* A coupon is saved first; the people it is handed to are a second table,
        so the audience is written after we have the coupon's id. */
@@ -918,13 +964,13 @@ export async function POST(req: Request, { params }: { params: Promise<{ resourc
       actor,
       action: "create",
       entity: table,
-      entityId: (data as { id?: string })?.id ?? null,
+      entityId: String((data as Record<string, unknown>)?.[keyFor(resource)] ?? "") || null,
       diff: diffOf(null, normalise(resource, parsed)),
       ip: clientIp(req),
       userAgent: req.headers.get("user-agent"),
     });
 
-    return ok(data);
+    return ok(withVirtualId(resource, data));
   } catch (error) {
     return errorResponse(error);
   }
@@ -1004,7 +1050,19 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ resour
       return ok({ ...updated, audience_missing: missing });
     }
 
-    const { data: before } = await dbDynamic().from(table).select("*").eq("id", id).maybeSingle();
+    const key = keyFor(resource);
+    const { data: before } = await dbDynamic().from(table).select("*").eq(key, id).maybeSingle();
+
+    /* `sellers.approve` decides status; it does not decide who owns the shop
+       or where its money goes (audit F4). Only columns whose value actually
+       changes count, so the approval form re-sending the same commission is
+       fine. */
+    if (resource === "sellers") {
+      const moneyChanges = changedSellerMoneyColumns(patch, before as Record<string, unknown> | null);
+      if (moneyChanges.length && !can(actor, SELLER_MONEY_WRITE, await overridesFor(actor))) {
+        return fail(SELLER_MONEY_MESSAGE, 403);
+      }
+    }
 
     /* Approving / rejecting a seller carries meaning beyond the status column:
        `approved_at` is what /market/<slug> and the payout report read, and a
@@ -1024,14 +1082,15 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ resour
       }
     }
 
-    const { data, error } = await dbDynamic()
+    const { data: updatedRow, error } = await dbDynamic()
       .from(table)
       .update(patch)
-      .eq("id", id)
+      .eq(key, id)
       .select()
       .single();
 
     if (error) throw error;
+    const data = withVirtualId(resource, updatedRow);
 
     await recordAudit({
       actor,
@@ -1153,10 +1212,11 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ resou
     /* A wallet ledger row is history — it is never deleted. */
     if (resource === "wallet") return fail("ওয়ালেট লেনদেন মুছা যায় না", 405);
 
-    const { data: before } = await dbDynamic().from(table).select("*").eq("id", id).maybeSingle();
+    const key = keyFor(resource);
+    const { data: before } = await dbDynamic().from(table).select("*").eq(key, id).maybeSingle();
     if (resource === "sellers" && !before) return fail("সেলার পাওয়া যায়নি", 404);
 
-    const { error } = await dbDynamic().from(table).delete().eq("id", id);
+    const { error } = await dbDynamic().from(table).delete().eq(key, id);
     if (error) throw error;
 
     /* If a deleted seller account still holds the `seller` role and has no
@@ -1170,11 +1230,17 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ resou
           .select("id", { count: "exact", head: true })
           .eq("user_id", sellerUserId);
         if ((count ?? 0) === 0) {
-          await dbDynamic()
+          const { data: demoted } = await dbDynamic()
             .from("profiles")
             .update({ role: "customer" })
             .eq("id", sellerUserId)
-            .eq("role", "seller");
+            .eq("role", "seller")
+            .select("id");
+          /* Keep the auth metadata in step so no fallback reads "seller" (F1). */
+          if (demoted && demoted.length) {
+            const syncError = await syncAuthRoleMetadata(sellerUserId, "customer", null);
+            if (syncError) console.error("[sellers] app_metadata reset failed:", syncError);
+          }
         }
       }
     }

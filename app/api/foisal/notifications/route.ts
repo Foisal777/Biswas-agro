@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { db, dbDynamic } from "@/lib/db";
-import { fail, handleError, ok, requireStaff } from "@/lib/api";
+import { fail, handleError, ok, requirePermission } from "@/lib/api";
 import { can, type Permission } from "@/lib/permissions";
 import { getRoleOverrides } from "@/lib/role-access";
 
@@ -40,7 +40,7 @@ async function safeCount(
  */
 export async function GET() {
   try {
-    const user = await requireStaff();
+    const user = await requirePermission("admin.access");
     const overrides = user.role === "admin" ? null : await getRoleOverrides();
     const hold = (perm: Permission) => can(user, perm, overrides);
     const isAdmin = user.role === "admin";
@@ -247,7 +247,7 @@ export async function GET() {
 /** PATCH /api/foisal/notifications — mark one or all admin notifications read. */
 export async function PATCH(req: Request) {
   try {
-    const user = await requireStaff();
+    const user = await requirePermission("admin.access");
     const body = z
       .object({ id: z.string().uuid().optional(), all: z.boolean().optional() })
       .parse(await req.json().catch(() => ({})));
@@ -282,7 +282,7 @@ export async function PATCH(req: Request) {
     of this staff member's own admin notifications. */
 export async function DELETE(req: Request) {
   try {
-    const user = await requireStaff();
+    const user = await requirePermission("admin.access");
     const body = z
       .object({ id: z.string().uuid().optional(), all: z.boolean().optional() })
       .parse(await req.json().catch(() => ({})));

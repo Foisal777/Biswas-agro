@@ -1,5 +1,6 @@
 import { supabaseAdmin } from "@/lib/supabase/server";
-import { STORAGE_BUCKETS } from "@/lib/storage-buckets";
+import { STORAGE_BUCKETS, PUBLIC_BUCKETS } from "@/lib/storage-buckets";
+import { parseOwnStoragePublicUrl } from "@/lib/storage-url";
 
 /* ==========================================================================
    Signed URLs for private storage objects
@@ -55,7 +56,12 @@ export async function signComplaintPhoto(
   /* A legacy public URL: it is already public and already in the owner's data,
      so returning it unchanged is the honest thing to do. It is not re-signed
      because it does not belong to the private bucket. */
-  if (!isStoragePath(stored)) return stored;
+  /* Only this project's own public storage. Anything else (a URL someone
+     typed into an older API) would make staff browsers load an attacker's
+     host, so it renders as the placeholder instead. */
+  if (!isStoragePath(stored)) {
+    return parseOwnStoragePublicUrl(stored, PUBLIC_BUCKETS) ? stored : null;
+  }
 
   const { data, error } = await supabaseAdmin()
     .storage.from(STORAGE_BUCKETS.COMPLAINT_PHOTOS)

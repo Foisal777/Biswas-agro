@@ -399,9 +399,16 @@ git clone https://github.com/farukhossain25/AGRO.git && cd AGRO
 `.env` ফাইল (repo রুটে):
 ```bash
 STREAM_PUBLIC_HOST=stream.yourdomain.com
-STREAM_EDGE_SECRET=ইচ্ছামতো_১৬_অক্ষর
+STREAM_EDGE_SECRET=<র্যান্ডম_৩২_অক্ষর>      # openssl rand -hex 16 — দর্শকরা এটা দেখতে পায়
+STREAM_CONTROL_SECRET=<আলাদা_র্যান্ডম_৪৮_অক্ষর>   # openssl rand -hex 24 — EDGE_SECRET-এর সমান নয়
+MEDIAMTX_PUBLISH_PASS=<র্যান্ডম>                  # openssl rand -base64 24
+MEDIAMTX_READ_PASS=<র্যান্ডম>                     # openssl rand -base64 24
+MEDIAMTX_READ_AUTH=<printf 'reader:%s' "$MEDIAMTX_READ_PASS" | base64 এর আউটপুট>
+APP_INTERNAL_URL=https://<আপনার-সাইট>
 ACME_EMAIL=you@yourdomain.com
 ```
+> ⚠ `STREAM_EDGE_SECRET` আর `STREAM_CONTROL_SECRET` **দুটো আলাদা মান** হতে হবে।
+> প্রথমটা প্রতিটি দর্শকের প্লেলিস্ট URL-এ থাকে; দ্বিতীয়টা শুধু সার্ভার জানে।
 
 `mediamtx.yml`-এর `paths:` নিচে ক্যামেরা যোগ করুন:
 ```yaml
@@ -421,7 +428,7 @@ docker logs ba-caddy --tail 20 # সার্টিফিকেট এসেছ�
 | নাম | মান |
 |---|---|
 | `STREAM_PUBLIC_BASE` | `https://stream.yourdomain.com/live-<EDGE_SECRET>` |
-| `STREAM_PROXY_TARGET` | `https://stream.yourdomain.com/health-<EDGE_SECRET>` |
+| `STREAM_PROXY_TARGET` | `https://stream.yourdomain.com/health-<STREAM_CONTROL_SECRET>` |
 | `STREAM_TOKEN_SECRET` | লম্বা র‍্যান্ডম স্ট্রিং |
 
 ### ধাপ ৫ — সাইটে ক্যামেরা যোগ
@@ -775,7 +782,7 @@ Contabo VPS ──► MediaMTX ──► সাইট
 [ ] RTSP চালু + H.264 সেট
 [ ] ক্যামেরার IP রিজার্ভ (DHCP)
 [ ] Oracle Free VPS (বা Contabo ~৳৭০০)
-[ ] VPS-এ .env: STREAM_PUBLIC_HOST, STREAM_EDGE_SECRET, ACME_EMAIL
+[ ] VPS-এ .env: STREAM_PUBLIC_HOST, STREAM_EDGE_SECRET, STREAM_CONTROL_SECRET (আলাদা), MEDIAMTX_*, APP_INTERNAL_URL, ACME_EMAIL
 [ ] mediamtx.yml: farm-savar-01 → rtsp://...@<public-ip>:1554/...
 [ ] docker compose --profile public up -d
 [ ] DNS: stream.yourdomain.com → VPS IP

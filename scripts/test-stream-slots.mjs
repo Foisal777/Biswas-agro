@@ -149,7 +149,39 @@ const release = async (jti) => {
 }
 
 /* ==========================================================================
-   4. the reserve call is service-role only
+   4. a short TTL is honoured (token capped at the end of a trial / plan)
+   ========================================================================== */
+{
+  /* The app asks for min(300, seconds left on the entitlement). The slot must
+     not outlive that by the old 30-second floor. Needs the definition from
+     audit SQL 40_stream_infra.sql (merged into ALL_IN_ONE.sql); on an older
+     schema this block reports SKIP instead of failing. */
+  const def = (await one(
+    `select pg_get_functiondef('public.stream_reserve_slot(uuid, uuid, text, integer)'::regprocedure) as d`
+  )).d;
+  if (!/least\s*\(\s*greatest/i.test(def)) {
+    console.log("SKIP short-TTL slot checks (stream_reserve_slot predates 40_stream_infra.sql)");
+  } else {
+    const ttlOf = async (ttl) => {
+      const r = (await one(
+        `select public.stream_reserve_slot($1::uuid, null::uuid, 'ttl', $2::int) as r`,
+        [camera.id, ttl]
+      )).r;
+      const secs = (await one(`select extract(epoch from ($1::timestamptz - now()))::float8 as s`, [r.expires_at])).s;
+      await release(r.jti);
+      return secs;
+    };
+    const five = await ttlOf(5);
+    check("a 5-second request reserves about 5 seconds, not 30", five > 0 && five <= 6, String(five));
+    const huge = await ttlOf(99_999);
+    check("a request above 300 s is capped at 300 s", huge <= 301, String(huge));
+    const zero = await ttlOf(0);
+    check("a zero/negative request still yields a positive, tiny TTL", zero > 0 && zero <= 2, String(zero));
+  }
+}
+
+/* ==========================================================================
+   5. the reserve call is service-role only
    ========================================================================== */
 {
   await db.exec(`select set_config('request.jwt.claims', '{"role":"authenticated","sub":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"}', false)`);

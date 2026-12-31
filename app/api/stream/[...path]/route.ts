@@ -14,6 +14,7 @@ export const revalidate = 0;
  * Security boundary:
  *   • a valid, unexpired, unrevoked token for THIS camera is required
  *   • the streamKey in the URL must belong to that camera
+ *   • the camera must still be active (not offline / maintenance)
  *   • the RTSP/IP source never appears in the response
  *   • if STREAM_PROXY_TARGET is unset we return 503 with a clear Bangla hint
  */
@@ -45,6 +46,13 @@ async function handle(req: Request, segments: string[]) {
 
   if (!camera) {
     return NextResponse.json({ ok: false, message: "ক্যামেরা পাওয়া যায়নি" }, { status: 404 });
+  }
+
+  /* Switched off or under maintenance → stop now, not when the token expires.
+     Same rule as /api/stream/auth and /api/cam/live. This row is read on every
+     playlist/segment request anyway, so the check costs nothing extra. */
+  if (!camera.is_active || camera.status === "offline" || camera.status === "maintenance") {
+    return NextResponse.json({ ok: false, message: "ক্যামেরাটি এখন বন্ধ আছে" }, { status: 403 });
   }
 
   // The URL's streamKey must match the camera the token was issued for.

@@ -1,13 +1,16 @@
 import { getProducts } from "@/lib/data";
-import { handleError, ok } from "@/lib/api";
+import { clientKey, handleError, ok, rateLimitShared, tooMany } from "@/lib/api";
 
 export const dynamic = "force-dynamic";
 
 /** Lightweight search endpoint used by the header search suggestions. */
 export async function GET(req: Request) {
   try {
+    const limited = await rateLimitShared(clientKey(req, "products"), 60, 60_000);
+    if (!limited.ok) return tooMany(limited.retryAfter);
+
     const url = new URL(req.url);
-    const search = url.searchParams.get("q") ?? undefined;
+    const search = url.searchParams.get("q")?.slice(0, 60) || undefined;
     const categorySlug = url.searchParams.get("category") ?? undefined;
     const sort = (url.searchParams.get("sort") as "price_asc" | "price_desc" | "newest" | "rating" | null) ?? undefined;
     const limit = Math.min(48, Number(url.searchParams.get("limit") ?? 24) || 24);

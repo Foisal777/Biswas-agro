@@ -1,5 +1,5 @@
 import { db } from "@/lib/db";
-import { clientKey, created, currentUser, fail, handleError, ok, rateLimit, sanitizeText, tooMany } from "@/lib/api";
+import { clientKey, created, currentUser, fail, handleError, ok, rateLimitShared, sanitizeText, tooMany } from "@/lib/api";
 import { reviewSchema } from "@/lib/validation";
 import { getApprovedReviews } from "@/lib/data";
 import { checkVerifiedPurchase } from "@/lib/reviews";
@@ -18,13 +18,16 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   try {
-    const limited = rateLimit(clientKey(req, "review"), 5, 30 * 60_000);
+    const limited = await rateLimitShared(clientKey(req, "review"), 5, 30 * 60_000);
     if (!limited.ok) return tooMany(limited.retryAfter);
 
     const data = reviewSchema.parse(await req.json());
 
     const user = await currentUser();
     if (!user) return fail("রিভিউ দিতে লগইন করুন", 401);
+
+    const perUser = await rateLimitShared(`review-user:${user.id}`, 5, 30 * 60_000);
+    if (!perUser.ok) return tooMany(perUser.retryAfter);
 
     // A null product_id means "site-wide" testimonial.
     const productId =
@@ -48,6 +51,10 @@ export async function POST(req: Request) {
         409
       );
     }
+    /* Site-wide testimonial: one per customer (see checkVerifiedPurchase). */
+    if (!productId && purchase.alreadyReviewed) {
+      return fail("আপনি ইতিমধ্যে একটি মতামত দিয়েছেন — প্রতিটি অ্যাকাউন্ট থেকে একবারই মতামত দেওয়া যায়।", 409);
+    }
 
     const { data: review, error } = await db()
       .from("reviews")
@@ -69,7 +76,12 @@ export async function POST(req: Request) {
 
     if (error) {
       if ((error as { code?: string }).code === "23505") {
-        return fail("এই পণ্যের রিভিউ আগেই দেওয়া হয়েছে — সম্পাদনা করুন।", 409);
+        return fail(
+          productId
+            ? "এই পণ্যের রিভিউ আগেই দেওয়া হয়েছে — সম্পাদনা করুন।"
+            : "আপনি ইতিমধ্যে একটি মতামত দিয়েছেন — প্রতিটি অ্যাকাউন্ট থেকে একবারই মতামত দেওয়া যায়।",
+          409
+        );
       }
       throw error;
     }

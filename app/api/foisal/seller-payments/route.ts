@@ -36,9 +36,6 @@ const deleteSchema = z.object({
   seller_id: z.string().uuid(),
 });
 
-type SubRow = { id: string; order_id: string; sub_no: string; seller_earning: number | string };
-type ItemRow = { price: number | string; quantity: number };
-
 function refreshPayoutPages() {
   try {
     revalidatePath(`${ADMIN_BASE}/seller-sales`);
@@ -216,17 +213,22 @@ export async function PATCH(req: Request) {
 /**
  * DELETE /api/foisal/seller-payments  { seller_id }
  *
- * "Reset this seller's payments": wipes the seller's sub_orders, order_items
- * and seller_payouts without touching products/farms/reviews.
+ * "Reset this seller's payments" (audit F6). Runs as ONE database transaction
+ * in public.seller_payments_reset() (audit/sql/20_admin.sql):
+ *   • main admin only
+ *   • refused while any customer order holding this seller's items is live,
+ *     paid, refunded or waiting for a refund — those go through the normal
+ *     cancel / refund / order-delete path first. Wiping payout rows next to
+ *     real sales would otherwise show the seller as owed money already paid.
+ *   • otherwise deletes the seller's payouts, sub_orders and their items and
+ *     re-totals the (already cancelled, unpaid) orders.
+ * Products, farms and reviews are never touched.
  */
 export async function DELETE(req: Request) {
   try {
     const actor = await requirePermission("payouts.write");
-    if (!(await canDeleteRecords(actor))) {
-      return fail(
-        "সেলার পেমেন্ট রেকর্ড রিসেট করার অনুমতি নেই। রোল ও অ্যাক্সেসে 'ডিলিট অনুমতি' চালু করুন বা মেইন অ্যাডমিনের কাছে অনুরোধ পাঠান।",
-        403
-      );
+    if (actor.role !== "admin" || !(await canDeleteRecords(actor))) {
+      return fail("সেলারের পেমেন্ট রেকর্ড রিসেট করার অনুমতি শুধু মেইন অ্যাডমিনের।", 403);
     }
     const { seller_id } = deleteSchema.parse(await req.json());
 
@@ -240,86 +242,40 @@ export async function DELETE(req: Request) {
     if (sellerError) throw sellerError;
     if (!seller) return fail("সেলার পাওয়া যায়নি", 404);
 
-    const { data: subs, error: subError } = await client
-      .from("sub_orders")
-      .select("id, order_id, sub_no, seller_earning")
-      .eq("seller_id", seller_id);
-    if (subError) throw subError;
+    const { data: result, error: resetError } = await client.rpc("seller_payments_reset" as never, {
+      p_seller: seller_id,
+      p_actor: actor.id,
+    } as never);
 
-    const subRows = (subs ?? []) as unknown as SubRow[];
-    const subIds = subRows.map((s) => s.id);
-    const affectedOrderIds = Array.from(new Set(subRows.map((s) => s.order_id)));
-
-    const { count: payoutCount, error: payoutError } = await client
-      .from("seller_payouts")
-      .delete()
-      .eq("seller_id", seller_id)
-      .select("id");
-    if (payoutError) throw payoutError;
-
-    let itemCount: number | null = 0;
-    if (subIds.length) {
-      const { count, error } = await client
-        .from("order_items")
-        .delete()
-        .in("sub_order_id", subIds)
-        .select("id");
-      if (error) throw error;
-      itemCount = count ?? 0;
-    }
-
-    const { count: subCount, error: subDeleteError } = await client
-      .from("sub_orders")
-      .delete()
-      .eq("seller_id", seller_id)
-      .select("id");
-    if (subDeleteError) throw subDeleteError;
-
-    const retotalled: string[] = [];
-    const cancelled: string[] = [];
-    for (const orderId of affectedOrderIds) {
-      const { data: order, error: orderError } = await client
-        .from("orders")
-        .select("id, order_no, subtotal, delivery_charge, discount, total, status")
-        .eq("id", orderId)
-        .maybeSingle();
-      if (orderError) throw orderError;
-      if (!order) continue;
-
-      const { data: rest, error: restError } = await client
-        .from("order_items")
-        .select("price, quantity")
-        .eq("order_id", orderId);
-      if (restError) throw restError;
-
-      const remaining = (rest ?? []) as unknown as ItemRow[];
-      const subtotal =
-        Math.round(remaining.reduce((sum, i) => sum + Number(i.price ?? 0) * Number(i.quantity ?? 0), 0) * 100) / 100;
-
-      if (remaining.length === 0) {
-        await client
-          .from("orders")
-          .update({
-            subtotal: 0,
-            total: 0,
-            status: "cancelled",
-            cancel_reason: "সেলারের পেমেন্ট রেকর্ড অ্যাডমিন রিসেট করেছেন",
-            updated_at: new Date().toISOString(),
-          })
-          .eq("id", orderId);
-        cancelled.push(order.order_no);
-      } else {
-        const total = Math.max(
-          0,
-          Math.round((subtotal + Number(order.delivery_charge ?? 0) - Number(order.discount ?? 0)) * 100) / 100
+    if (resetError) {
+      const message = resetError.message ?? "";
+      const blocked = /SELLER_RESET_BLOCKED:([^\s]*)/.exec(message);
+      if (blocked) {
+        const orders = blocked[1].split(",").filter(Boolean);
+        return fail(
+          `এই সেলারের ${toBn(orders.length)}টি অর্ডার এখনো চালু, পরিশোধিত বা রিফান্ডের অপেক্ষায় (${orders
+            .slice(0, 5)
+            .join(", ")}${orders.length > 5 ? " …" : ""}) — আগে অর্ডার পেজ থেকে সেগুলো বাতিল/রিফান্ড করুন, তারপর রিসেট করুন।`,
+          409
         );
-        await client
-          .from("orders")
-          .update({ subtotal, total, updated_at: new Date().toISOString() })
-          .eq("id", orderId);
-        retotalled.push(order.order_no);
       }
+      if (/SELLER_NOT_FOUND/.test(message)) return fail("সেলার পাওয়া যায়নি", 404);
+      if (/PERMISSION_ADMIN_ONLY|PERMISSION_FORBIDDEN/.test(message)) {
+        return fail("সেলারের পেমেন্ট রেকর্ড রিসেট করার অনুমতি শুধু মেইন অ্যাডমিনের।", 403);
+      }
+      if (/function .*seller_payments_reset|Could not find the function/i.test(message)) {
+        return fail("ডেটাবেসে seller_payments_reset() নেই — audit/sql/20_admin.sql চালান।", 503);
+      }
+      throw resetError;
     }
+
+    const removed = (result ?? {}) as {
+      seller_payouts?: number;
+      order_items?: number;
+      sub_orders?: number;
+      retotalled_orders?: string[];
+      emptied_orders?: string[];
+    };
 
     await recordAudit({
       actor,
@@ -328,11 +284,11 @@ export async function DELETE(req: Request) {
       entityId: seller_id,
       diff: {
         seller: seller.name_bn,
-        sub_orders: subCount ?? 0,
-        order_items: itemCount ?? 0,
-        seller_payouts: payoutCount ?? 0,
-        retotalled_orders: retotalled,
-        cancelled_orders: cancelled,
+        sub_orders: removed.sub_orders ?? 0,
+        order_items: removed.order_items ?? 0,
+        seller_payouts: removed.seller_payouts ?? 0,
+        retotalled_orders: removed.retotalled_orders ?? [],
+        cancelled_orders: removed.emptied_orders ?? [],
       },
       ip: clientIp(req),
       userAgent: req.headers.get("user-agent"),
@@ -343,12 +299,12 @@ export async function DELETE(req: Request) {
     return ok({
       seller: { id: seller.id, name_bn: seller.name_bn },
       removed: {
-        sub_orders: subCount ?? 0,
-        order_items: itemCount ?? 0,
-        seller_payouts: payoutCount ?? 0,
+        sub_orders: removed.sub_orders ?? 0,
+        order_items: removed.order_items ?? 0,
+        seller_payouts: removed.seller_payouts ?? 0,
       },
-      retotalled_orders: retotalled,
-      cancelled_orders: cancelled,
+      retotalled_orders: removed.retotalled_orders ?? [],
+      cancelled_orders: removed.emptied_orders ?? [],
     });
   } catch (error) {
     return handleError(error);

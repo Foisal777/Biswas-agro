@@ -2,6 +2,8 @@ import { invalidateCatalogue } from "@/lib/catalogue-cache";
 import { db, isDbConfigured } from "@/lib/db";
 import { clientIp, fail, handleError, ok, requirePermission } from "@/lib/api";
 import { recordAudit } from "@/lib/audit";
+import { can } from "@/lib/permissions";
+import { getRoleOverrides } from "@/lib/role-access";
 import {
   FALLBACK_CATEGORIES,
   FALLBACK_COMBOS,
@@ -72,6 +74,11 @@ async function existingSlugs(table: ImportTable, slugs: string[]): Promise<Set<s
 export async function POST(req: Request) {
   try {
     const actor = await requirePermission("products.write");
+    /* Monthly food plans carry prices customers pay every month — the generic
+       route reserves them for settings.write (admin). products.write alone
+       must not publish them through the demo import (audit F9). */
+    const overrides = actor.role === "admin" ? null : await getRoleOverrides();
+    const mayImportPlans = can(actor, "settings.write", overrides);
 
     /* Nothing to import INTO: answer with instructions instead of the generic
        "Supabase is not configured" 500. */
@@ -201,7 +208,10 @@ export async function POST(req: Request) {
     }
 
     /* ── 4. monthly packages (ফুড প্ল্যান) ───────────────────────────────── */
-    try {
+    let plansSkippedForPermission = false;
+    if (!mayImportPlans) {
+      plansSkippedForPermission = true;
+    } else try {
       const known = await existingSlugs(
         "subscription_plans",
         FALLBACK_PACKAGES.map((p) => p.slug)
@@ -256,13 +266,18 @@ export async function POST(req: Request) {
       );
     }
 
+    const planNote = plansSkippedForPermission
+      ? " ফুড প্ল্যান যোগ করা হয়নি — দাম ঠিক করা অ্যাডমিনের কাজ।"
+      : "";
     return ok({
       ...counts,
       imported,
       failures,
-      message: imported
-        ? `${imported}টি সারি ডেটাবেসে যোগ হয়েছে — এখন সবগুলো এডিট করা যাবে।`
-        : "সব ডেমো সারি আগেই ডেটাবেসে আছে — কিছু যোগ করার দরকার হয়নি।",
+      plansSkipped: plansSkippedForPermission,
+      message:
+        (imported
+          ? `${imported}টি সারি ডেটাবেসে যোগ হয়েছে — এখন সবগুলো এডিট করা যাবে।`
+          : "সব ডেমো সারি আগেই ডেটাবেসে আছে — কিছু যোগ করার দরকার হয়নি।") + planNote,
     });
   } catch (error) {
     const status = (error as { status?: number }).status;

@@ -8,13 +8,31 @@ import {
   fail,
   handleError,
   ok,
-  rateLimit,
+  rateLimitShared,
   sanitizeText,
   tooMany,
 } from "@/lib/api";
 import { notify } from "@/lib/notify";
 import { getComplaintsForUser } from "@/lib/reviews";
 import { ADMIN_BASE } from "@/lib/paths";
+import { STORAGE_BUCKETS } from "@/lib/storage-buckets";
+import { parseOwnStoragePublicUrl } from "@/lib/storage-url";
+
+/* Where a legacy absolute photo URL may point: our own storage only, in the
+   bucket complaint photos used before migration 29 moved them to the private
+   complaint-photos bucket. Anything else (a link to some other server) would
+   make every staff member who opens the ticket load the uploader's URL. */
+const LEGACY_PHOTO_BUCKETS = [STORAGE_BUCKETS.REVIEW_PHOTOS, STORAGE_BUCKETS.COMPLAINT_PHOTOS] as const;
+
+/** A photo is the caller's own storage path, or a legacy own-storage URL in their folder. */
+function isOwnComplaintPhoto(photo: string, userId: string): boolean {
+  const uid = `${userId.toLowerCase()}/`;
+  if (/^https?:\/\//i.test(photo)) {
+    const parsed = parseOwnStoragePublicUrl(photo, LEGACY_PHOTO_BUCKETS);
+    return Boolean(parsed && parsed.path.toLowerCase().startsWith(uid));
+  }
+  return photo.toLowerCase().startsWith(uid);
+}
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -44,7 +62,8 @@ const createSchema = z.object({
      below against the caller's own id, so one customer cannot attach (or
      later sign) another customer's upload.
      Legacy absolute URLs are still accepted so an older app build keeps
-     working; they are stored as-is and rendered as-is. */
+     working, but only when they point at our own storage and the caller's
+     own folder (isOwnComplaintPhoto below). */
   photos: z
     .array(
       z
@@ -73,14 +92,20 @@ export async function GET() {
 
 export async function POST(req: Request) {
   try {
-    const limited = rateLimit(clientKey(req, "complaint"), 5, 30 * 60_000);
+    const limited = await rateLimitShared(clientKey(req, "complaint"), 5, 30 * 60_000);
     if (!limited.ok) return tooMany(limited.retryAfter);
 
     const user = await currentUser();
     if (!user) return fail("অভিযোগ জানাতে আগে লগইন করুন", 401);
+    // Per account as well, so the cap does not depend on the caller's IP.
+    const perUser = await rateLimitShared(`complaint-user:${user.id}`, 5, 30 * 60_000);
+    if (!perUser.ok) return tooMany(perUser.retryAfter);
     if (!isDbConfigured()) return fail("ডেটাবেস কনফিগার করা নেই", 503);
 
     const data = createSchema.parse(await req.json());
+    if ((data.photos ?? []).some((photo) => !isOwnComplaintPhoto(photo, user.id))) {
+      return fail("ছবির ঠিকানা সঠিক নয় — ছবিটি আবার আপলোড করুন", 422);
+    }
     const client = db();
 
     // ---- the order must be the caller's and delivered
@@ -139,10 +164,7 @@ export async function POST(req: Request) {
              whoever can prove it — the upload route already namespaces every
              object under `<user.id>/`, so this is the matching read-side rule
              and it costs one string compare. */
-          .filter(
-            (photo) =>
-              /^https?:\/\//i.test(photo) || photo.toLowerCase().startsWith(`${user.id.toLowerCase()}/`)
-          ),
+          .filter((photo) => isOwnComplaintPhoto(photo, user.id)),
         preferred_resolution: data.resolution,
         status: "open",
       }) as TablesInsert<"complaints">)

@@ -6,10 +6,13 @@
 # network and are never exposed directly to the internet.
 #
 #   docker compose -f docker-compose.mediamtx.yml up -d
-#   # point the app at it:
-#   #   STREAM_PROXY_TARGET=http://<vps-host>:8888
-#   #   GO2RTC_WHEP_URL=http://<vps-host>:1984/api/webrtc
-#   #   STREAM_PROXY_SECRET=<random>
+#   # point the app (Vercel env) at the Caddy edge, never at raw ports:
+#   #   STREAM_PUBLIC_BASE=https://<STREAM_PUBLIC_HOST>/live-<STREAM_EDGE_SECRET>
+#   #   STREAM_PROXY_TARGET=https://<STREAM_PUBLIC_HOST>/health-<STREAM_CONTROL_SECRET>
+#
+# Everything here runs with network_mode: host, so Docker's service-name DNS
+# does not exist: Caddy reaches MediaMTX and go2rtc on 127.0.0.1 (see the
+# MEDIAMTX_UPSTREAM / GO2RTC_UPSTREAM values on the caddy service).
 # ============================================================================
 
 services:
@@ -35,8 +38,8 @@ services:
       MTX_HLS_ALWAYSREMOVESEGMENTS: "yes"
       MTX_HLS_ALLOWORIGIN: "*"
       MTX_RTSPTRANSPORTS: tcp
-      # authInternalUsers is a list and cannot come from a scalar env var.
-      # Publishing credentials live in mediamtx.yml (publishUser/publishPass).
+      # The user list and permissions are declared in mediamtx.yml; only the
+      # passwords come from here (entry 0 = publisher, entry 1 = reader).
       MTX_HLSDIRECTORY: /tmp/hls
       MTX_LOGLEVEL: info
     healthcheck:
@@ -56,19 +59,20 @@ services:
     # /api/snapshot?src=… hands out stills. The old `expose:` block was a
     # no-op here — `expose` only documents ports, it does not filter them.
     #
-    # The bind below keeps the API on loopback, where only Caddy (also host
-    # networked) can reach it. Do not change it to 0.0.0.0 or ":1984".
+    # go2rtc.yaml binds the API to ${GO2RTC_API_LISTEN:127.0.0.1:1984}; on
+    # loopback only Caddy (also host networked) can reach it. Do not change it
+    # to 0.0.0.0 or ":1984". (The old GO2RTC_API variable was never read by
+    # go2rtc.) RTSP :8555 is loopback-only in go2rtc.yaml for the same reason.
     network_mode: host
     environment:
-      GO2RTC_API: "127.0.0.1:1984"
+      GO2RTC_API_LISTEN: "127.0.0.1:1984"
     volumes:
       - ./go2rtc.yaml:/config/go2rtc.yaml:ro
     depends_on:
       - mediamtx
 
-  # Optional: expose the proxy only to Vercel via a token-guarded Caddy hop.
-  # In this single-host layout Caddy runs on the host network so it can reach
-  # go2rtc's loopback-only API (127.0.0.1:1984) and mediamtx:8888 → 127.0.0.1:8888.
+  # The HTTPS edge (./Caddyfile). Host networking so it can reach go2rtc's
+  # loopback-only API; that is also why the upstreams are 127.0.0.1 here.
   caddy:
     image: caddy:2-alpine
     container_name: ba-stream-edge
@@ -77,8 +81,16 @@ services:
     environment:
       STREAM_PUBLIC_HOST: ${STREAM_PUBLIC_HOST:?set STREAM_PUBLIC_HOST in .env}
       STREAM_EDGE_SECRET: ${STREAM_EDGE_SECRET:?set STREAM_EDGE_SECRET in .env}
+      # Server-only prefix of the /health-… control route. Must differ from
+      # STREAM_EDGE_SECRET (which every viewer sees in their playlist URL).
+      STREAM_CONTROL_SECRET: ${STREAM_CONTROL_SECRET:?set STREAM_CONTROL_SECRET in .env (different from STREAM_EDGE_SECRET)}
       ACME_EMAIL: ${ACME_EMAIL:-admin@example.com}
       APP_INTERNAL_URL: ${APP_INTERNAL_URL:-http://127.0.0.1:3000}
+      # base64("reader:<MEDIAMTX_READ_PASS>") — Caddy adds the "Basic " prefix.
+      MEDIAMTX_READ_AUTH: ${MEDIAMTX_READ_AUTH:?set MEDIAMTX_READ_AUTH in .env}
+      # host network: no service-name DNS, so talk to loopback
+      MEDIAMTX_UPSTREAM: 127.0.0.1:8888
+      GO2RTC_UPSTREAM: 127.0.0.1:1984
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data

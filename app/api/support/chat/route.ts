@@ -6,8 +6,9 @@ import {
   currentUser,
   fail,
   handleError,
+  limitGuardShared,
   ok,
-  rateLimit,
+  rateLimitShared,
   sanitizeText,
   tooMany,
 } from "@/lib/api";
@@ -32,6 +33,19 @@ export const runtime = "nodejs";
    Once 30 min pass, GET stops returning it automatically; the team/admin
    copy remains in /foisal/chats until a main admin deletes it.
    ========================================================================== */
+
+/** New chats one client (IP) may open per window: each one pings every admin. */
+const NEW_CHAT_PER_IP = 3;
+const NEW_CHAT_WINDOW_MS = 30 * 60_000;
+/** Site-wide ceiling on admin notifications for new/reopened chats per hour.
+    Past it the chat still opens (staff see it in /foisal/chats); only the
+    extra pings are dropped, so a flood cannot bury the notification feed. */
+const CHAT_NOTIFY_PER_HOUR = 40;
+
+async function mayNotifyAdmins(): Promise<boolean> {
+  const r = await rateLimitShared("support-chat-notify-global", CHAT_NOTIFY_PER_HOUR, 60 * 60_000);
+  return r.ok;
+}
 
 const GUEST_RE = /^[A-Za-z0-9_-]{16,64}$/;
 /** How long the store may stay silent before the chat closes itself. */
@@ -213,7 +227,8 @@ export async function POST(req: Request) {
   try {
     if (!isDbConfigured()) return fail("চ্যাট এখনো চালু হয়নি", 503);
 
-    const limited = rateLimit(clientKey(req, "support-chat-send"), 25, 60_000);
+    // Shared across instances, keyed on the platform-supplied client IP.
+    const limited = await rateLimitShared(clientKey(req, "support-chat-send"), 25, 60_000);
     if (!limited.ok) return tooMany(limited.retryAfter);
 
     const raw = (await req.json().catch(() => ({}))) as { action?: unknown };
@@ -282,13 +297,15 @@ export async function POST(req: Request) {
         is_system: true,
       });
 
-      await notifyAdmins({
-        kind: "system",
-        title: "লাইভ চ্যাট পুনরায় চালু হয়েছে",
-        body: `${chat.customer_name ?? "একজন কাস্টমার"} আগের চ্যাটটি আবার শুরু করেছেন।`,
-        link: adminHref("chats"),
-        meta: { chat_id: chat.id },
-      }).catch(() => {});
+      if (await mayNotifyAdmins()) {
+        await notifyAdmins({
+          kind: "system",
+          title: "লাইভ চ্যাট পুনরায় চালু হয়েছে",
+          body: `${chat.customer_name ?? "একজন কাস্টমার"} আগের চ্যাটটি আবার শুরু করেছেন।`,
+          link: adminHref("chats"),
+          meta: { chat_id: chat.id },
+        }).catch(() => {});
+      }
 
       const messages = await loadMessages(chat.id);
       return ok({ chat: shape(updated, messages, null) });
@@ -355,6 +372,15 @@ export async function POST(req: Request) {
     let chat = await findLiveChat(user?.id ?? null, guest ?? null);
 
     if (!chat) {
+      /* A fresh guest key costs nothing, so cap NEW chats per client IP (and
+         per account when signed in) in the shared store. */
+      const newChat = await rateLimitShared(clientKey(req, "support-chat-new"), NEW_CHAT_PER_IP, NEW_CHAT_WINDOW_MS);
+      if (!newChat.ok) return tooMany(newChat.retryAfter);
+      if (user) {
+        const perUser = await rateLimitShared(`support-chat-new-user:${user.id}`, NEW_CHAT_PER_IP, NEW_CHAT_WINDOW_MS);
+        if (!perUser.ok) return tooMany(perUser.retryAfter);
+      }
+
       const { data: profile } = user
         ? await db().from("profiles").select("full_name, phone, email").eq("id", user.id).maybeSingle()
         : { data: null };
@@ -380,13 +406,15 @@ export async function POST(req: Request) {
       } else {
         chat = data as ChatRow;
 
-        await notifyAdmins({
-          kind: "system",
-          title: "নতুন লাইভ চ্যাট",
-          body: `${insert.customer_name ?? "একজন কাস্টমার"}: ${insert.subject}`,
-          link: adminHref("chats"),
-          meta: { chat_id: chat.id, page: insert.page_path },
-        }).catch(() => {});
+        if (await mayNotifyAdmins()) {
+          await notifyAdmins({
+            kind: "system",
+            title: "নতুন লাইভ চ্যাট",
+            body: `${insert.customer_name ?? "একজন কাস্টমার"}: ${insert.subject}`,
+            link: adminHref("chats"),
+            meta: { chat_id: chat.id, page: insert.page_path },
+          }).catch(() => {});
+        }
       }
     }
 
@@ -415,6 +443,8 @@ export async function POST(req: Request) {
 export async function PATCH(req: Request) {
   try {
     if (!isDbConfigured()) return fail("চ্যাট এখনো চালু হয়নি", 503);
+    const guard = await limitGuardShared(req, "support-chat-close", 20, 60_000);
+    if (guard) return guard;
 
     const url = new URL(req.url);
     const guest = url.searchParams.get("guest");
@@ -452,9 +482,12 @@ export async function PATCH(req: Request) {
 /**
  * The auto-close sweep. The customer's widget calls this periodically while open.
  */
-export async function DELETE() {
+export async function DELETE(req: Request) {
   try {
     if (!isDbConfigured()) return ok({ closed: 0 });
+    // Unauthenticated: keep it cheap to call but not free to spam.
+    const guard = await limitGuardShared(req, "support-chat-sweep", 30, 60_000);
+    if (guard) return guard;
     const { data, error } = await db().rpc("chat_sweep" as never);
     if (error) throw error;
     return ok((data as { closed?: number } | null) ?? { closed: 0 });

@@ -185,6 +185,18 @@ function redirectKeepingSession(
   return res;
 }
 
+/**
+ * Pass-through that drops a client-supplied `x-pathname`. Only the admin
+ * branch may set that header (withRequestHeader); a value the browser sent
+ * must never reach a layout.
+ */
+function withoutClientPathHeader(req: NextRequest): NextResponse {
+  if (!req.headers.has("x-pathname")) return NextResponse.next();
+  const requestHeaders = new Headers(req.headers);
+  requestHeaders.delete("x-pathname");
+  return NextResponse.next({ request: { headers: requestHeaders } });
+}
+
 function randomNonce(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(16));
   let binary = "";
@@ -290,12 +302,19 @@ export async function middleware(req: NextRequest) {
     return res;
   }
 
-  // ── 2. static assets / manifest / images need no session work
-  if (isStaticAsset(pathname)) return NextResponse.next();
+  // ── 2. static assets / manifest / images need no session work.
+  /* Never for the panel or private pages (audit F10): `/foisal/x.json` used
+     to skip the admin guard entirely, and the panel layout then trusted an
+     `x-pathname` header the visitor sent. Those paths fall through to their
+     guards below, which also overwrite `x-pathname`. Anything else that skips
+     here has a client-sent `x-pathname` removed. */
+  if (isStaticAsset(pathname) && adminBaseOf(pathname) === null && !isPrivatePath(pathname)) {
+    return withoutClientPathHeader(req);
+  }
 
   // ── 3. the OAuth/PKCE callback owns its own cookies
   if (SKIP_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`))) {
-    return NextResponse.next();
+    return withoutClientPathHeader(req);
   }
 
   const nonce = randomNonce();
@@ -420,6 +439,14 @@ export async function middleware(req: NextRequest) {
 
   // ── 5. private customer pages
   if (isPrivatePath(pathname)) {
+    /* `user` may come from updateSession's fast path, which decodes the
+       cookie's JWT WITHOUT checking its signature (supabase === null). That
+       is only good enough to decide "don't bounce to /login": nothing here
+       grants access on it. Every private surface re-validates the session
+       itself (account layout → currentUser(), checkout → currentUser(), APIs
+       and RLS), so a forged token only reaches a page that then treats the
+       visitor as signed out (audit F10). Do not add identity- or role-based
+       decisions to this branch without a verified user. */
     const { response, user, authError } = await updateSession(req, { nonce, csp, privateRoute: true });
     if (!user) {
       const url = new URL("/login", req.url);

@@ -79,7 +79,9 @@ export async function GET(req: Request, ctx: { params: Promise<{ path?: string[]
     }
   }
 
-  if (!camera.is_active || camera.status === "offline") return fail("ক্যামেরাটি এখন অফলাইন", 409);
+  if (!camera.is_active || camera.status === "offline" || camera.status === "maintenance") {
+    return fail("ক্যামেরাটি এখন অফলাইন", 409);
+  }
 
   const upstreamPath = rest.join("/");
 

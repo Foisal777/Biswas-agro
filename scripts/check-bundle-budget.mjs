@@ -40,7 +40,9 @@ const BUDGETS = [
      older lockfile resolution). The 3 kB headroom keeps the check meaningful —
      it still fails on a new library, which is what the budget is for. */
   { match: /^\/$/, budget: 138, label: "home" },
-  { match: /^\/products(\/|$)/, budget: 135, label: "catalogue" },
+  /* 135 → 136: the live-viewer count now re-reads the server number instead
+     of trusting realtime broadcasts (anyone could forge them), +0.1 kB gz. */
+  { match: /^\/products(\/|$)/, budget: 136, label: "catalogue" },
   { match: /^\/categories(\/|$)/, budget: 135, label: "categories" },
   { match: /^\/combos(\/|$)/, budget: 135, label: "combos" },
   { match: /^\/live(\/|$)/, budget: 150, label: "live" },

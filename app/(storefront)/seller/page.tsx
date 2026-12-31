@@ -8,6 +8,7 @@ import { db } from "@/lib/db";
 import {
   getSellerByUser,
   approvePendingSellerProducts,
+  getSellerSettings,
   sellerStatusLabelBn,
   payoutStatusLabelBn,
   orderStatusLabelBn,
@@ -77,9 +78,15 @@ export default async function SellerDashboard() {
   const dueBalance = Math.max(0, deliveredNet - paidOut);
 
   // Products submitted before per-product review was removed — publish them
-  // now that the seller is verified (idempotent, pending rows only).
+  // now that the seller is verified (idempotent, pending rows only). Only when
+  // moderation is OFF (auto_approve_products): with moderation on, pending
+  // products wait for an admin, and opening this page must not approve them.
   let productRows = products ?? [];
-  if (seller.status === "approved" && productRows.some((p) => p.approval_status === "pending")) {
+  if (
+    seller.status === "approved" &&
+    productRows.some((p) => p.approval_status === "pending") &&
+    (await getSellerSettings()).auto_approve_products
+  ) {
     const published = await approvePendingSellerProducts(seller.id).catch(() => 0);
     if (published) {
       productRows = productRows.map((p) =>

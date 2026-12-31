@@ -97,7 +97,7 @@ const GROUPS: Group[] = [
         type: "number",
         suffix: "মিনিট",
       },
-      { path: "premium.grace_days", label: "মেয়াদ শেষে গ্রেস", type: "number", suffix: "দিন" },
+      { path: "premium.grace_days", label: "মেয়াদ শেষে রিনিউ রিমাইন্ডার (লাইভ বন্ধ থাকে)", type: "number", suffix: "দিন" },
       {
         path: "premium.default_device_limit",
         label: "প্ল্যানে ডিফল্ট ডিভাইস",

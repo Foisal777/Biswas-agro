@@ -9,9 +9,9 @@ import { invalidateEntitlement } from "@/lib/use-entitlement";
 /* ==========================================================================
    TrialStarter
    --------------------------------------------------------------------------
-   The trial lives entirely on the server (trial_grants keyed by device
-   fingerprint). This component only:
-     • asks /api/premium/state what the visitor already has
+   The trial lives entirely on the server (`trials`, one row per ACCOUNT,
+   never restartable). This component only:
+     • asks /api/premium/trial what the visitor already has
      • posts /api/premium/trial to start it
      • runs a cosmetic countdown from the server's expires_at
    ========================================================================== */
@@ -73,8 +73,8 @@ export function TrialStarter() {
       const res = await fetch("/api/premium/trial", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        // No body: the trial identity is the account plus a server-side
-        // device hash. Anything sent here is ignored by design.
+        // No body: the trial identity is the signed-in account. Anything sent
+        // here is ignored by design.
         body: JSON.stringify({}),
       });
       const json = await res.json();
@@ -156,8 +156,10 @@ export function TrialStarter() {
     );
   }
 
-  // expired
-  const expired = state?.trial && state.trial.expiresAt && !state.trial.active;
+  // expired — either the server said so, or the countdown above just hit 0
+  const expired =
+    Boolean(state?.trial && state.trial.expiresAt && !state.trial.active) ||
+    Boolean(expiresAt && left <= 0 && Date.parse(expiresAt) <= Date.now());
 
   if (expired) {
     return (

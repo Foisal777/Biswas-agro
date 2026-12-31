@@ -399,7 +399,7 @@ export function SimpleManager({
       return;
     }
     try {
-      const res = await fetch(`/api/foisal/${resource}?id=${id}`, { method: "DELETE" });
+      const res = await fetch(`/api/foisal/${resource}?id=${encodeURIComponent(id)}`, { method: "DELETE" });
       const json = await res.json();
       if (!res.ok) throw new Error(json.message ?? "মুছে ফেলা যায়নি");
       setRows((prev) => prev.filter((r) => r.id !== id));

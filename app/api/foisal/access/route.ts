@@ -11,6 +11,7 @@ import {
   type Permission,
 } from "@/lib/permissions";
 import { getRoleAccessSummary } from "@/lib/role-access";
+import { syncAuthRoleMetadata } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -192,6 +193,7 @@ export async function POST(req: Request) {
 
     /* Optionally clone permissions from an existing role (`staff`, `manager`, `seller`, or custom role). */
     let clonedPermissions: string[] = [];
+    let cloneError: string | null = null;
     if (parsed.clone_from && parsed.clone_from !== "none" && isValidRoleSlug(parsed.clone_from)) {
       const [{ data: base }, { data: ov }, validCatalog] = await Promise.all([
         db().rpc("role_permission_defaults" as never),
@@ -216,7 +218,13 @@ export async function POST(req: Request) {
           p_revokes: [],
           p_actor: actor.id,
         } as never);
-        if (permError) console.warn("[access] clone permissions failed:", permError.message);
+        if (permError) {
+          /* Surface it: the role exists but holds nothing, and the editor must
+             say so instead of showing the cloned set as saved. */
+          console.warn("[access] clone permissions failed:", permError.message);
+          cloneError = "রোল তৈরি হয়েছে, কিন্তু অনুমতি কপি করা যায়নি — নিচে থেকে অনুমতি দিয়ে সেভ করুন";
+          clonedPermissions = [];
+        }
       }
     }
 
@@ -225,12 +233,12 @@ export async function POST(req: Request) {
       action: "create",
       entity: "custom_roles",
       entityId: slug,
-      diff: { label_bn: parsed.label_bn, label_en: parsed.label_en || null, clonedPermissions },
+      diff: { label_bn: parsed.label_bn, label_en: parsed.label_en || null, clonedPermissions, cloneError },
       ip: clientIp(req),
       userAgent: req.headers.get("user-agent"),
     }).catch(() => undefined);
 
-    return ok({ role: createdRole, effective: clonedPermissions }, { status: 201 });
+    return ok({ role: createdRole, effective: clonedPermissions, cloneError }, { status: 201 });
   } catch (error) {
     return handleError(error);
   }
@@ -377,6 +385,18 @@ export async function DELETE(req: Request) {
         if (demoteError) throw demoteError;
       }
 
+      /* The members were given app_metadata.role = "staff" when the custom
+         role was assigned. Clear it too, so no fallback path can ever read
+         them as plain staff again (audit F1). */
+      const syncFailures: string[] = [];
+      for (const id of affectedIds) {
+        const syncError = await syncAuthRoleMetadata(id, "customer", null);
+        if (syncError) syncFailures.push(id);
+      }
+      if (syncFailures.length) {
+        console.error("[access] app_metadata reset failed for", syncFailures.length, "user(s)");
+      }
+
       await db().from("role_permissions").delete().eq("role", deleteRole);
       const { error: delError } = await dbDynamic()
         .from("custom_roles")
@@ -389,12 +409,16 @@ export async function DELETE(req: Request) {
         action: "delete",
         entity: "custom_roles",
         entityId: deleteRole,
-        diff: { label_bn: (existing as { label_bn?: string }).label_bn, demotedUsers: affectedIds.length },
+        diff: {
+          label_bn: (existing as { label_bn?: string }).label_bn,
+          demotedUsers: affectedIds.length,
+          metadataSyncFailed: syncFailures,
+        },
         ip: clientIp(req),
         userAgent: req.headers.get("user-agent"),
       }).catch(() => undefined);
 
-      return ok({ deleted: deleteRole, demotedUsers: affectedIds.length });
+      return ok({ deleted: deleteRole, demotedUsers: affectedIds.length, metadataSyncFailed: syncFailures.length });
     }
 
     const role = (params.get("role") ?? "").trim().toLowerCase();

@@ -141,7 +141,21 @@ async function timed<T>(fn: () => Promise<T>): Promise<{ value: T; ms: number }>
   return { value, ms: Date.now() - start };
 }
 
+/* GET is read-only (audit F7): session cookies are SameSite=Lax, so a link
+   from another site can make the admin's browser send a GET. The write probes
+   (audit_log insert/delete, no-op order UPDATE that fires triggers, storage
+   upload/delete) only run on POST, which the panel's button sends. */
 export async function GET() {
+  return runSystemCheck(false);
+}
+
+export async function POST() {
+  return runSystemCheck(true);
+}
+
+const WRITE_SKIPPED = "শুধু-পড়া চেক — লেখার পরীক্ষা চালাতে প্যানেলের “আবার চেক করুন” বোতাম ব্যবহার করুন।";
+
+async function runSystemCheck(writes: boolean) {
   try {
     await requirePermission("settings.write");
   } catch (error) {
@@ -284,7 +298,9 @@ export async function GET() {
   }
 
   /* ------------------------------------------------------------ db:write */
-  try {
+  if (!writes) {
+    checks.push({ id: "db:write:audit_log", label: "লেখা + মুছে ফেলা — audit_log", group: "db", status: "skip", detail: WRITE_SKIPPED });
+  } else try {
     const { ms } = await timed(async () => {
       const marker = `system-check-${Date.now()}`;
       const { data, error } = await db()
@@ -394,7 +410,9 @@ export async function GET() {
      ENUM column with '', so EVERY write to orders failed with 22P02 while the
      panel only said "ব্যর্থ". One click here now proves the write path works.
      Skipped (not failed) when there are no orders yet. */
-  try {
+  if (!writes) {
+    checks.push({ id: "db:orders:write", label: "অর্ডার স্টেটাস লেখা যায়", group: "db", status: "skip", detail: WRITE_SKIPPED });
+  } else try {
     const { data: anyOrder, error: pickError } = await db()
       .from("orders")
       .select("id, order_no, status")
@@ -488,6 +506,10 @@ export async function GET() {
   }
 
   for (const b of Array.from(bucketNames)) {
+    if (!writes) {
+      checks.push({ id: `storage:rw:${b}`, label: `বাকেট ${b} আপলোড ও ডিলিট`, group: "storage", status: "skip", detail: WRITE_SKIPPED });
+      continue;
+    }
     try {
       const path = `system-check/${Date.now()}-${b}-probe.png`;
       const tinyPng = new Blob([new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10])], { type: "image/png" });

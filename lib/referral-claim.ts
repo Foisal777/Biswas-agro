@@ -11,7 +11,9 @@ import type { Database } from "./database.types";
 
      • a profile code (ABCD2345) and an influencer share token both work —
        `resolve_ref()` answers both in one round-trip;
-     • self-referral, unknown codes and a second claim are refused;
+     • self-referral, unknown codes and a second claim are refused, and so
+       are claims more than 7 days after signup, after the first delivered
+       order, or back to someone this account referred (enforced in SQL);
      • NEVER throws — a bad code must not break a signup or a login.
        It returns the inviter's user id, or null when nothing was claimed.
 
@@ -49,13 +51,17 @@ export async function claimReferralCode(
     const info = (resolved ?? {}) as { referrer?: string | null };
 
     if (info.referrer) {
-      const { error } = await client
+      /* The database refuses a claim outside the signup window, after a
+         delivered order, or in an A↔B cycle (trg_guard_referral_claim, see
+         audit/sql/30_commerce.sql). Count it only when the row changed. */
+      const { data: linked, error } = await client
         .from("profiles")
         .update({ referred_by: info.referrer, referred_at: new Date().toISOString() })
         .eq("id", userId)
-        .is("referred_by", null);
-      if (!error) return info.referrer;
-      return null;
+        .is("referred_by", null)
+        .select("referred_by");
+      if (error || !linked?.length) return null;
+      return info.referrer;
     }
 
     /* resolve_ref already covers profile codes, but apply_referral is the

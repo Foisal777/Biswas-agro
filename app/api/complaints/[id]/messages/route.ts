@@ -7,7 +7,7 @@ import {
   fail,
   handleError,
   ok,
-  rateLimit,
+  rateLimitShared,
   sanitizeText,
   tooMany,
 } from "@/lib/api";
@@ -95,7 +95,7 @@ export async function GET(_req: Request, ctx: Ctx) {
 
 export async function POST(req: Request, ctx: Ctx) {
   try {
-    const limited = rateLimit(clientKey(req, "complaint-msg"), 20, 10 * 60_000);
+    const limited = await rateLimitShared(clientKey(req, "complaint-msg"), 20, 10 * 60_000);
     if (!limited.ok) return tooMany(limited.retryAfter);
 
     const { id } = await ctx.params;
@@ -103,6 +103,8 @@ export async function POST(req: Request, ctx: Ctx) {
 
     const auth = await authorise(id);
     if ("error" in auth) return auth.error;
+    const perUser = await rateLimitShared(`complaint-msg-user:${auth.user.id}`, 20, 10 * 60_000);
+    if (!perUser.ok) return tooMany(perUser.retryAfter);
 
     const { body } = schema.parse(await req.json());
     const text = sanitizeText(body, 2000);

@@ -11,6 +11,7 @@ import { money } from "@/lib/format";
 import { computeOrderMoney } from "@/lib/order-money";
 import { PaymentGateway } from "@/components/payment/payment-gateway";
 import { db } from "@/lib/db";
+import { hasPaymentViewAccess, verifyPaymentPhone } from "./view-access";
 
 /* Private surface — keep it out of the index and out of snippets. */
 export const metadata: Metadata = {
@@ -24,10 +25,10 @@ export default async function PaymentPage({
   searchParams,
 }: {
   params: Promise<{ method: string }>;
-  searchParams: Promise<{ order?: string; sub?: string; preorder?: string }>;
+  searchParams: Promise<{ order?: string; sub?: string; preorder?: string; verify?: string }>;
 }) {
   const { method: methodCode } = await params;
-  const { order: orderNo, sub: subNo, preorder: preorderNo } = await searchParams;
+  const { order: orderNo, sub: subNo, preorder: preorderNo, verify } = await searchParams;
 
   if (!orderNo && !subNo && !preorderNo) {
     return (
@@ -61,6 +62,66 @@ export default async function PaymentPage({
     : false;
   const ownSub = Boolean(sub && viewer && sub.user_id === viewer.id);
   const isCod = method.kind === "cod";
+
+  /* Order numbers are sequential, so a stranger must not see the amount,
+     discount or coupon code of someone else's order. Owner, staff and the
+     placing browser pass via canViewOrder(); anyone else confirms the
+     order's phone number first (same idea as /track). */
+  const gateRef = order ? order.order_no : !order && preorder ? preorder.preorder_no : null;
+  const gateKind: "order" | "preorder" = order ? "order" : "preorder";
+  const gated =
+    gateRef !== null &&
+    !(order ? ownOrder : ownPreOrder) &&
+    !(await hasPaymentViewAccess(gateRef));
+
+  if (gated && gateRef) {
+    const verifyMessage =
+      verify === "limited"
+        ? "অনেকবার চেষ্টা হয়েছে — কিছুক্ষণ পর আবার চেষ্টা করুন।"
+        : verify === "failed"
+          ? "ফোন নম্বরটি এই অর্ডারের সাথে মেলেনি।"
+          : null;
+    return (
+      <div className="min-h-[75vh] bg-[#eef2f5]/70 px-3 py-8 sm:px-6 sm:py-12">
+        <div className="mx-auto max-w-[420px] rounded-2xl bg-white p-6 shadow-xl ring-1 ring-black/5">
+          <h1 className="text-lg font-bold text-forest-900">পেমেন্টের তথ্য দেখতে ফোন নম্বর দিন</h1>
+          <p className="mt-1.5 text-[13px] text-neutral-600">
+            #{gateRef} অর্ডারের সময় যে মোবাইল নম্বর দিয়েছিলেন সেটি লিখুন।
+          </p>
+          <form action={verifyPaymentPhone} className="mt-4 space-y-3">
+            <input type="hidden" name="method" value={method.code} />
+            <input type="hidden" name="kind" value={gateKind} />
+            <input type="hidden" name="ref" value={gateRef} />
+            <label className="block text-[13px] font-medium text-neutral-700">
+              মোবাইল নম্বর
+              <input
+                name="phone"
+                type="tel"
+                inputMode="tel"
+                autoComplete="tel"
+                required
+                minLength={10}
+                maxLength={20}
+                placeholder="01XXXXXXXXX"
+                className="input mt-1 w-full"
+              />
+            </label>
+            {verifyMessage ? (
+              <p role="alert" className="text-[12px] font-medium text-red-600">
+                {verifyMessage}
+              </p>
+            ) : null}
+            <button type="submit" className="btn-primary w-full justify-center">
+              যাচাই করুন
+            </button>
+          </form>
+          <Link href="/track" className="mt-4 inline-block text-[12px] font-medium text-neutral-600 hover:text-forest-900">
+            অর্ডার ট্র্যাক করুন
+          </Link>
+        </div>
+      </div>
+    );
+  }
 
   const orderMoney = order
     ? computeOrderMoney({

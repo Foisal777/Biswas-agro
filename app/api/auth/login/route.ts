@@ -1,10 +1,11 @@
 import { z } from "zod";
-import { clientKey, fail, handleError, ok, rateLimit, tooMany } from "@/lib/api";
+import { clientKey, fail, handleError, ok, rateLimitShared, tooMany } from "@/lib/api";
 import { isSupabaseAdminConfigured, isSupabasePublicConfigured } from "@/lib/env";
 import { createServerSupabaseClient, supabaseAdmin } from "@/lib/supabase/server";
 import { identifierToEmail } from "@/lib/phone-account";
 import { safeNextPath } from "@/lib/session";
 import { NextResponse } from "next/server";
+import { isSameOriginRequest } from "@/app/api/auth/_shared/security";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -47,7 +48,18 @@ export async function POST(req: Request) {
     const isFormRequest = (req.headers.get("content-type") ?? "").match(
       /application\/x-www-form-urlencoded|multipart\/form-data/
     );
-    const limited = rateLimit(clientKey(req, "login"), 10, 300_000);
+    /* Login CSRF (audit F5): a foreign page must not be able to sign this
+       browser in to the attacker's account by auto-submitting a form. */
+    if (!isSameOriginRequest(req)) {
+      if (isFormRequest)
+        return NextResponse.redirect(new URL("/login?error=cross_site", req.url), 303);
+      return fail("Cross-site request blocked", 403);
+    }
+
+    /* Shared across every server instance (Postgres), keyed on the trusted
+       client IP. A second, per-address budget further down stops one
+       account being guessed from many IPs. */
+    const limited = await rateLimitShared(clientKey(req, "login"), 10, 300_000);
     if (!limited.ok) {
       if (isFormRequest)
         return NextResponse.redirect(new URL("/login?error=rate_limited", req.url), 303);
@@ -85,8 +97,14 @@ export async function POST(req: Request) {
       return fail("Invalid login credentials", 401);
     }
 
-    const supabase = await createServerSupabaseClient();
     const email = parsed.data.email.toLowerCase();
+    const perAccount = await rateLimitShared(`login-id:${email}`, 10, 900_000);
+    if (!perAccount.ok) {
+      if (isForm) return NextResponse.redirect(new URL("/login?error=rate_limited", req.url), 303);
+      return tooMany(perAccount.retryAfter);
+    }
+
+    const supabase = await createServerSupabaseClient();
     let { data, error } = await supabase.auth.signInWithPassword({
       email,
       password: parsed.data.password,
@@ -97,18 +115,28 @@ export async function POST(req: Request) {
        the password has checked out (wrong password = invalid_credentials,
        verified live). The password is proven, confirmation mail is
        unreliable here, so confirm the account and sign in — otherwise
-       those users can never log in with e-mail + password. */
+       those users can never log in with e-mail + password.
+
+       The inbox is still NOT proven, so the account is marked
+       app_metadata.email_unverified (server-only). /auth/callback resets
+       the password the first time Google/Facebook proves the address, so a
+       pre-registered account cannot capture the real owner (audit F1).
+       The user id comes from one indexed SQL lookup (auth_user_id_by_email,
+       service_role only) instead of paging listUsers (audit F8). */
     if (error && failureCode(error.message) === "email_not_confirmed" && isSupabaseAdminConfigured) {
       try {
         const admin = supabaseAdmin();
-        let userId: string | undefined;
-        for (let page = 1; page <= 10 && !userId; page++) {
-          const { data: list } = await admin.auth.admin.listUsers({ page, perPage: 200 });
-          userId = list?.users.find((u) => u.email?.toLowerCase() === email)?.id;
-          if (!list || list.users.length < 200) break;
-        }
+        const { data: foundId, error: lookupError } = await admin.rpc(
+          "auth_user_id_by_email" as never,
+          { p_email: email } as never
+        );
+        if (lookupError) throw lookupError;
+        const userId = typeof foundId === "string" ? foundId : undefined;
         if (userId) {
-          await admin.auth.admin.updateUserById(userId, { email_confirm: true });
+          await admin.auth.admin.updateUserById(userId, {
+            email_confirm: true,
+            app_metadata: { email_unverified: true },
+          });
           ({ data, error } = await supabase.auth.signInWithPassword({
             email,
             password: parsed.data.password,
@@ -119,10 +147,26 @@ export async function POST(req: Request) {
       }
     }
 
-    if (error || !data.user) {
+    /* A suspended account (profiles.is_active = false) gets the same answer as
+       a wrong password, exactly like phone-login, and the session that was
+       just issued is revoked again (audit F7). */
+    let suspended = false;
+    if (!error && data.user && isSupabaseAdminConfigured) {
+      const { data: profile } = await supabaseAdmin()
+        .from("profiles")
+        .select("is_active")
+        .eq("id", data.user.id)
+        .maybeSingle();
+      if ((profile as { is_active?: boolean | null } | null)?.is_active === false) {
+        await supabase.auth.signOut().catch(() => undefined);
+        suspended = true;
+      }
+    }
+
+    if (suspended || error || !data.user) {
       if (isForm) {
         const back = new URL("/login", req.url);
-        back.searchParams.set("error", failureCode(error?.message));
+        back.searchParams.set("error", suspended ? "invalid_credentials" : failureCode(error?.message));
         /* Keep the typed identifier visible so a spelling slip
            (foisal vs foysal) is obvious instead of looking like a
            wrong-password mystery. Never echo the password. */
@@ -131,7 +175,7 @@ export async function POST(req: Request) {
       }
       /* Pass Supabase's message through: the form translates the known
          ones (invalid credentials / email not confirmed / rate limit). */
-      return fail(error?.message ?? "Invalid login credentials", 401);
+      return fail(suspended ? "Invalid login credentials" : error?.message ?? "Invalid login credentials", 401);
     }
 
     if (isForm) return NextResponse.redirect(new URL(formNext, req.url), 303);

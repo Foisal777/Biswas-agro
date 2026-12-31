@@ -192,26 +192,63 @@ export function rateLimit(key: string, limit = 10, windowMs = 60_000): { ok: boo
   return { ok: true, remaining: limit - bucket.count, retryAfter: 0 };
 }
 
-/** Best-effort client IP from proxy headers. Audit metadata only. */
+/**
+ * Client IP from headers the hosting platform sets, not the visitor.
+ * (Production runs on Vercel, which overwrites x-vercel-forwarded-for,
+ * x-real-ip and x-forwarded-for. cf-connecting-ip is NOT read: without
+ * Cloudflare in front it is just another client-supplied header.)
+ *
+ * The first `X-Forwarded-For` entry is whatever the client sent: on a proxy
+ * that APPENDS to the header (Railway, Caddy, nginx) a visitor can put any
+ * value there and get a fresh rate-limit bucket per request. Platform headers
+ * win; otherwise the LAST X-Forwarded-For entry, which is the address our own
+ * edge proxy saw. On Vercel the header is overwritten, so first == last.
+ */
 export function clientIp(req: Request): string | null {
   const h = req.headers;
-  return (
-    h.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-    h.get("x-real-ip") ||
-    h.get("cf-connecting-ip") ||
-    null
-  );
+  const platform =
+    h.get("x-vercel-forwarded-for")?.split(",")[0]?.trim() ||
+    h.get("x-real-ip")?.trim();
+  if (platform) return platform;
+  const chain = (h.get("x-forwarded-for") ?? "")
+    .split(",")
+    .map((part) => part.trim())
+    .filter(Boolean);
+  return chain.length ? chain[chain.length - 1] : null;
 }
 
-/** Derive a stable client key from proxy headers. */
+/** Derive a stable client key from trusted proxy headers. */
 export function clientKey(req: Request, scope: string): string {
-  const h = req.headers;
-  const ip =
-    h.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-    h.get("x-real-ip") ||
-    h.get("cf-connecting-ip") ||
-    "unknown";
-  return `${scope}:${ip}`;
+  return `${scope}:${clientIp(req) ?? "unknown"}`;
+}
+
+/**
+ * Rate limiter shared by every server instance (Postgres-backed,
+ * public.rate_limit_hit). Use this on anything worth abusing: login, signup,
+ * guest orders, contact/newsletter/chat, trial. Same return shape as
+ * rateLimit(). If the database call fails it falls back to the in-memory
+ * limiter rather than locking everyone out.
+ */
+export async function rateLimitShared(
+  key: string,
+  limit = 10,
+  windowMs = 60_000
+): Promise<{ ok: boolean; remaining: number; retryAfter: number }> {
+  try {
+    const { db } = await import("./db");
+    const { data, error } = await db().rpc("rate_limit_hit" as never, {
+      p_key: key,
+      p_limit: limit,
+      p_window_seconds: Math.max(1, Math.ceil(windowMs / 1000)),
+    } as never);
+    if (error) throw error;
+    const r = data as { ok?: boolean; remaining?: number; retry_after?: number } | null;
+    if (!r || typeof r.ok !== "boolean") throw new Error("rate_limit_hit returned no result");
+    return { ok: r.ok, remaining: r.remaining ?? 0, retryAfter: r.retry_after ?? 0 };
+  } catch (problem) {
+    console.warn("[rate-limit] shared limiter unavailable, using in-memory:", (problem as Error).message);
+    return rateLimit(key, limit, windowMs);
+  }
 }
 
 /**
@@ -221,6 +258,12 @@ export function clientKey(req: Request, scope: string): string {
  */
 export function limitGuard(req: Request, scope: string, limit = 10, windowMs = 60_000) {
   const result = rateLimit(clientKey(req, scope), limit, windowMs);
+  return result.ok ? null : tooMany(result.retryAfter);
+}
+
+/** Shared-store version of limitGuard(): `const g = await limitGuardShared(...)`. */
+export async function limitGuardShared(req: Request, scope: string, limit = 10, windowMs = 60_000) {
+  const result = await rateLimitShared(clientKey(req, scope), limit, windowMs);
   return result.ok ? null : tooMany(result.retryAfter);
 }
 

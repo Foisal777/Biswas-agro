@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { fail, handleError, ok, rateLimit, currentUser } from "@/lib/api";
-import { signStreamToken, STREAM_TOKEN_TTL } from "@/lib/stream-auth";
+import { clientKey, fail, handleError, ok, rateLimit, currentUser } from "@/lib/api";
+import { signStreamToken } from "@/lib/stream-auth";
 import { checkWatchRights } from "@/lib/watch-rights";
 import { directHlsUrl, hlsPath, webrtcPath } from "@/lib/streams";
 
@@ -27,7 +27,8 @@ const schema = z.object({
  *  4. register the device (paid plans only) — one locked transaction
  *  5. reserve a viewer slot — one locked transaction that purges expired
  *     sessions, counts live ones and inserts the new stream_tokens row
- *  6. sign a 5-minute JWT bound to that row's jti
+ *  6. sign a JWT bound to that row's jti, living min(5 minutes, time left on
+ *     the trial/subscription) so access ends exactly when entitlement ends
  *  7. return { url, protocol, expiresIn } — never the RTSP source
  *
  * Steps 4 and 5 live in lib/watch-rights.ts because /api/cam/token needs the
@@ -57,8 +58,8 @@ async function releaseSlot(jti: string): Promise<void> {
 
 export async function POST(req: Request) {
   try {
-    const key = req.headers.get("x-forwarded-for") ?? "local";
-    const limited = rateLimit(`stream-token:${key}`, 30, 60_000);
+    // Trusted client IP (lib/api.ts), not the spoofable first XFF entry.
+    const limited = rateLimit(clientKey(req, "stream-token"), 30, 60_000);
     if (!limited.ok) {
       return NextResponse.json(
         { ok: false, message: "অনেকবার চেষ্টা হয়েছে, এক মিনিট পর আবার দিন" },
@@ -129,7 +130,7 @@ export async function POST(req: Request) {
 
     const user = await currentUser();
 
-    /* Entitlement, basic-tier restriction and device limit — all in one place,
+    /* Entitlement, token lifetime and device limit — all in one place,
        shared with /api/cam/token (lib/watch-rights.ts). Public cameras skip the
        premium check inside it; everything else is identical. */
     const gate = await checkWatchRights(req, camera, user);
@@ -158,7 +159,7 @@ export async function POST(req: Request) {
         jti: gate.slot.jti,
         mode: gate.mode,
         fp: gate.fingerprint.slice(0, 16),
-      });
+      }, gate.ttlSeconds);
     } catch (signError) {
       console.error("[stream/token] signing failed, releasing slot:", (signError as Error).message);
       await releaseSlot(gate.slot.jti);
@@ -175,7 +176,7 @@ export async function POST(req: Request) {
       url: direct || `${path}?t=${token}`,
       proxied: !direct,
       protocol: camera.protocol,
-      expiresIn: STREAM_TOKEN_TTL,
+      expiresIn: gate.ttlSeconds,
       mode: gate.mode,
       camera: { id: camera.id, name: camera.name_bn },
     });

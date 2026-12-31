@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { clientKey, fail, handleError, ok, rateLimit, tooMany } from "@/lib/api";
+import { clientKey, fail, handleError, ok, rateLimitShared, tooMany } from "@/lib/api";
+import { isSameOriginRequest } from "@/app/api/auth/_shared/security";
 import { isSupabaseAdminConfigured, isSupabasePublicConfigured } from "@/lib/env";
 import { isBdMobile, phoneDigits, phoneToEmail } from "@/lib/phone-account";
 import { createServerSupabaseClient, supabaseAdmin } from "@/lib/supabase/server";
@@ -28,7 +29,10 @@ const bodySchema = z.object({
 
 export async function POST(req: Request) {
   try {
-    const limited = rateLimit(clientKey(req, "phone-login"), 10, 300_000);
+    // Sets session cookies, so the same login-CSRF guard as /api/auth/login.
+    if (!isSameOriginRequest(req)) return fail("Cross-site request blocked", 403);
+
+    const limited = await rateLimitShared(clientKey(req, "phone-login"), 10, 300_000);
     if (!limited.ok) return tooMany(limited.retryAfter);
 
     if (!isSupabasePublicConfigured || !isSupabaseAdminConfigured) {
@@ -40,6 +44,11 @@ export async function POST(req: Request) {
 
     const digits = phoneDigits(parsed.data.phone);
     if (!isBdMobile(digits)) return fail(GENERIC_FAIL, 401);
+
+    /* Per-number budget on top of the per-IP one: a botnet rotating IPs
+       still gets only 10 guesses per number per 15 minutes. */
+    const perNumber = await rateLimitShared(`phone-login-id:${digits}`, 10, 900_000);
+    if (!perNumber.ok) return tooMany(perNumber.retryAfter);
 
     const admin = supabaseAdmin();
     let targetEmail = phoneToEmail(digits);

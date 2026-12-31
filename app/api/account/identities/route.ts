@@ -61,6 +61,12 @@ async function loadOwnIdentitySummary(userId: string) {
       hasPassword = row.has_password === true;
     }
   }
+  /* /auth/callback replaced a pre-registered password with a random one
+     (audit F1). Nobody knows it, so offer "set password" instead of
+     "change password"; api/auth/reset-password allows that for this case. */
+  if ((authUser.app_metadata as { password_unset?: unknown } | undefined)?.password_unset === true) {
+    hasPassword = false;
+  }
 
   return {
     authUser,

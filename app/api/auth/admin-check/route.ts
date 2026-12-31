@@ -28,9 +28,31 @@ export const dynamic = "force-dynamic";
        RLS/grant problem is distinguishable from a missing row?
      • what role does the service-written app_metadata carry?
 
-   No secrets, no other user's data: an unauthenticated caller learns only
-   "configured or not + project ref", both already public in the page.
+   No secrets, no other user's data. Only a signed-in panel role (admin /
+   manager / staff / seller / custom role) gets the deployment details
+   (adminBase, missingEnv, projectRef, buildId, raw authError, profile
+   probes). Everyone else gets just the verdict, the cookie counts and their
+   own role, which is all components/auth/login-form.tsx reads. Handing the
+   hidden panel path to anonymous callers undid the middleware's 404 (audit F9).
    ========================================================================== */
+
+/** Fields a non-panel caller may see. */
+function publicView(data: Record<string, unknown>): Record<string, unknown> {
+  const keep = [
+    "devMode",
+    "configured",
+    "secretConfigured",
+    "sessionCookieReceived",
+    "sessionCookieCount",
+    "serverSession",
+    "effectiveRole",
+    "isActive",
+    "verdict",
+  ];
+  return Object.fromEntries(keep.filter((key) => key in data).map((key) => [key, data[key]]));
+}
+
+const NO_STORE = { headers: { "Cache-Control": "no-store" } };
 
 type ProfileProbe = {
   found: boolean;
@@ -110,8 +132,8 @@ export async function GET() {
 
   if (!isSupabasePublicConfigured) {
     return NextResponse.json(
-      { ok: true, data: { ...base, serverSession: false, verdict: "not_configured" } },
-      { headers: { "Cache-Control": "no-store" } }
+      { ok: true, data: publicView({ ...base, serverSession: false, verdict: "not_configured" }) },
+      NO_STORE
     );
   }
 
@@ -124,17 +146,17 @@ export async function GET() {
     authError = result.error?.message ?? null;
 
     if (!user) {
+      if (authError) console.warn("[admin-check] session rejected:", authError);
       return NextResponse.json(
         {
           ok: true,
-          data: {
+          data: publicView({
             ...base,
             serverSession: false,
-            authError,
             verdict: base.sessionCookieReceived ? "session_rejected" : "no_session_cookie",
-          },
+          }),
         },
-        { headers: { "Cache-Control": "no-store" } }
+        NO_STORE
       );
     }
 
@@ -159,35 +181,38 @@ export async function GET() {
             ? "profile_missing"
             : "not_admin";
 
-    return NextResponse.json(
-      {
-        ok: true,
-        data: {
-          ...base,
-          serverSession: true,
-          email: user.email ?? null,
-          metadataRole,
-          profileAsUser: asUser,
-          profileAsService: asService,
-          effectiveRole,
-          isActive,
-          verdict,
-        },
-      },
-      { headers: { "Cache-Control": "no-store" } }
-    );
+    const full = {
+      ...base,
+      serverSession: true,
+      email: user.email ?? null,
+      metadataRole,
+      profileAsUser: asUser,
+      profileAsService: asService,
+      effectiveRole,
+      isActive,
+      verdict,
+    };
+    /* Panel candidates (same test as middleware.ts) see the full diagnostic;
+       a customer only learns the verdict and their own role. */
+    let customRole: string | null = null;
+    if (isSupabaseAdminConfigured) {
+      const { data: row } = await supabaseAdmin()
+        .from("profiles")
+        .select("custom_role")
+        .eq("id", user.id)
+        .maybeSingle()
+        .then((r) => r, () => ({ data: null }));
+      customRole = (row as { custom_role?: string | null } | null)?.custom_role ?? null;
+    }
+    const panelCandidate =
+      isActive !== false &&
+      (["admin", "manager", "staff", "seller"].includes(effectiveRole ?? "") || Boolean(customRole));
+    return NextResponse.json({ ok: true, data: panelCandidate ? full : publicView(full) }, NO_STORE);
   } catch (error) {
+    console.error("[admin-check] check failed:", authError ?? (error as Error)?.message ?? "unknown");
     return NextResponse.json(
-      {
-        ok: true,
-        data: {
-          ...base,
-          serverSession: false,
-          authError: authError ?? (error as Error)?.message ?? "unknown",
-          verdict: "check_failed",
-        },
-      },
-      { headers: { "Cache-Control": "no-store" } }
+      { ok: true, data: publicView({ ...base, serverSession: false, verdict: "check_failed" }) },
+      NO_STORE
     );
   }
 }

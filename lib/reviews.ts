@@ -44,6 +44,45 @@ function shapeReview(row: Record<string, unknown>): ReviewWithProfile {
   };
 }
 
+/* ------------------------------------------------- review photo URLs */
+
+const REVIEW_PHOTO_BUCKET = "review-photos";
+
+/**
+ * True when `url` is a public object in THIS project's `review-photos`
+ * bucket, inside the folder /api/upload gives the reviewer
+ * (`<user id>/<file>`). Anything else (another host, another bucket,
+ * someone else's upload, a non-https scheme, `..` tricks) is refused, so a
+ * review can never put a third-party image or tracking pixel on a public
+ * product page.
+ */
+export function isOwnReviewPhotoUrl(url: string, userId: string): boolean {
+  const base = (process.env.NEXT_PUBLIC_SUPABASE_URL ?? "").trim();
+  if (!base || !userId) return false;
+
+  let photo: URL;
+  let project: URL;
+  try {
+    photo = new URL(url);
+    project = new URL(base);
+  } catch {
+    return false;
+  }
+
+  if (photo.protocol !== "https:" && !(photo.protocol === "http:" && project.protocol === "http:")) {
+    return false;
+  }
+  if (photo.origin !== project.origin) return false;
+  if (photo.username || photo.password || photo.search || photo.hash) return false;
+
+  const prefix = `/storage/v1/object/public/${REVIEW_PHOTO_BUCKET}/${userId}/`;
+  /* URL() already resolved "." / ".." segments; the file name itself must be
+     the plain shape /api/upload writes (no "/", no %-escapes). */
+  if (!photo.pathname.startsWith(prefix)) return false;
+  const rest = photo.pathname.slice(prefix.length);
+  return /^[A-Za-z0-9_-][A-Za-z0-9._-]*$/.test(rest);
+}
+
 /* --------------------------------------------- verified purchase check */
 
 export type VerifiedPurchaseCheck = {
@@ -97,13 +136,28 @@ export async function checkVerifiedPurchase(
     ]);
 
     if (!ord && !pre) return none;
+
+    /* One site-wide testimonial per customer. Before this, `alreadyReviewed`
+       was always false here and the (order_id, product_id, user_id) unique
+       index never fires for a NULL product_id, so one delivered order let a
+       customer post any number of "verified" testimonials. Any status counts:
+       a testimonial the admin hid must not be replaced by a fresh one. The
+       partial unique index in audit/sql/30_commerce.sql backs this up. */
+    const { data: previous } = await client
+      .from("reviews")
+      .select("id")
+      .eq("user_id", userId)
+      .is("product_id", null)
+      .limit(1)
+      .maybeSingle();
+
     return {
       eligible: true,
       source: ord ? "order" : "preorder",
       orderId: ord?.id ?? null,
       subOrderId: null,
       sellerId: null,
-      alreadyReviewed: false,
+      alreadyReviewed: Boolean(previous),
     };
   }
 

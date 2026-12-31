@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { clientIp, handleError, ok } from "@/lib/api";
+import { clientKey, handleError, ok, rateLimitShared } from "@/lib/api";
 import { isSupabaseAdminConfigured } from "@/lib/env";
 
 export const dynamic = "force-dynamic";
@@ -42,21 +42,6 @@ const bodySchema = z.object({ email: z.string().trim().email().max(200) });
 /** 12 look-ups per IP per 5 minutes — enough for a person, useless for a scraper. */
 const WINDOW_MS = 5 * 60_000;
 const LIMIT = 12;
-const hits = new Map<string, { count: number; resetAt: number }>();
-
-function throttled(key: string): boolean {
-  const now = Date.now();
-  const entry = hits.get(key);
-  if (!entry || entry.resetAt < now) {
-    hits.set(key, { count: 1, resetAt: now + WINDOW_MS });
-    if (hits.size > 500) {
-      for (const [k, v] of hits) if (v.resetAt < now) hits.delete(k);
-    }
-    return false;
-  }
-  entry.count += 1;
-  return entry.count > LIMIT;
-}
 
 /**
  * The neutral answer. This is what an unidentified caller gets for any address,
@@ -76,7 +61,11 @@ export async function POST(req: Request) {
   try {
     const { email } = bodySchema.parse(await req.json());
 
-    if (throttled(clientIp(req) ?? "unknown")) {
+    /* Shared across server instances (Postgres) and keyed on the trusted
+       client IP, so neither a cold start nor a forged X-Forwarded-For
+       resets the budget. */
+    const limited = await rateLimitShared(clientKey(req, "login-help"), LIMIT, WINDOW_MS);
+    if (!limited.ok) {
       // Silent: the UI already shows its own message.
       return ok({ ...NEUTRAL });
     }

@@ -70,6 +70,8 @@ function translate(code: string, detail: string): { message: string; status: num
       return { message: "কুপন কোডটি সঠিক নয় বা মেয়াদ শেষ হয়েছে।", status: 422 };
     case "COUPON_USED_BY_USER":
       return { message: "এই কুপন আপনি ইতিমধ্যে ব্যবহার করেছেন — প্রতিটি অ্যাকাউন্টে একবারই চলে।", status: 409 };
+    case "COUPON_USED_BY_PHONE":
+      return { message: "এই মোবাইল নম্বর দিয়ে কুপনটি ইতিমধ্যে ব্যবহার করা হয়েছে — প্রতিটি গ্রাহক একবারই ব্যবহার করতে পারেন।", status: 409 };
     case "COUPON_NOT_FOR_USER":
       return { message: "এই কুপনটি আপনার অ্যাকাউন্টের জন্য প্রযোজ্য নয়।", status: 403 };
     case "COUPON_MIN_ORDER":
@@ -111,6 +113,35 @@ function translate(code: string, detail: string): { message: string; status: num
   }
 }
 
+/** Most distinct lines one order may carry (after merging duplicates). */
+export const MAX_ORDER_LINES = 30;
+
+/**
+ * One line per (kind, id). A cart that sent the same product twice used to
+ * produce two order_items rows, which then broke the review lookup for that
+ * order (finding 8). Quantities are added up and clamped to 1..99, the same
+ * bounds place_order() applies.
+ */
+export function mergeOrderLines(
+  input: IncomingItem[]
+): { id: string; kind: "product" | "combo"; quantity: number; slug?: string }[] {
+  const merged = new Map<string, { id: string; kind: "product" | "combo"; quantity: number; slug?: string }>();
+  for (const item of input) {
+    if (!item || !item.id) continue;
+    const kind: "product" | "combo" = item.kind === "combo" ? "combo" : "product";
+    const quantity = Math.max(1, Math.min(99, Math.trunc(Number(item.quantity) || 1)));
+    const key = `${kind}:${item.id}`;
+    const previous = merged.get(key);
+    if (previous) {
+      previous.quantity = Math.min(99, previous.quantity + quantity);
+      if (!previous.slug && item.slug) previous.slug = item.slug;
+    } else {
+      merged.set(key, { id: item.id, kind, quantity, ...(item.slug ? { slug: item.slug } : {}) });
+    }
+  }
+  return [...merged.values()];
+}
+
 export async function createOrder(params: {
   userId: string | null;
   customer: {
@@ -134,14 +165,7 @@ export async function createOrder(params: {
 }): Promise<{ order: Order & { order_items: OrderItem[] }; lines: OrderItem[] }> {
   const client = db();
 
-  const items = params.items
-    .filter((item) => item && item.id)
-    .map((item) => ({
-      id: item.id,
-      kind: item.kind === "combo" ? "combo" : "product",
-      quantity: Math.max(1, Math.min(99, Math.trunc(Number(item.quantity) || 1))),
-      ...(item.slug ? { slug: item.slug } : {}),
-    }));
+  const items = mergeOrderLines(params.items);
 
   const { data, error } = await client.rpc("place_order", {
     p_user: params.userId,

@@ -83,6 +83,34 @@ export function supabaseAdmin(): SupabaseClient<Database> {
   return adminClient;
 }
 
+/**
+ * Keep the service-written `app_metadata.role` in step with `profiles.role`.
+ * The session only falls back to it when the profile row is unreadable, but a
+ * stale elevated value would still resurface in that case, so every server-side
+ * role change (team PATCH, custom-role delete, seller delete) must call this.
+ * Returns an error message, or null on success.
+ */
+export async function syncAuthRoleMetadata(
+  userId: string,
+  role: string,
+  customRole: string | null = null
+): Promise<string | null> {
+  let admin: SupabaseClient<Database>;
+  try {
+    admin = supabaseAdmin();
+  } catch (error) {
+    return (error as Error)?.message || "service key missing";
+  }
+  try {
+    const { error } = await admin.auth.admin.updateUserById(userId, {
+      app_metadata: { role, custom_role: customRole },
+    });
+    return error ? error.message || "auth update failed" : null;
+  } catch (error) {
+    return (error as Error)?.message || "auth update failed";
+  }
+}
+
 /** Cached per request: one auth round-trip even if ten components ask. */
 export const getServerUser = cache(async () => {
   /* Local stand-in session (lib/dev-auth.ts) — see lib/supabase/middleware.ts.
@@ -199,9 +227,9 @@ export const getSessionUser = cache(async (): Promise<SessionUser | null> => {
     }
 
     /* Service-written app_metadata role (MAKE_ADMINS.sql sets it; only the
-       secret key / direct SQL can). Trusted as a fallback when the profile
-       row is missing or unreadable — never as an override of an explicit
-       is_active=false suspension. */
+       secret key / direct SQL can). Trusted ONLY as a fallback when the
+       profile row is missing or unreadable — never as an override of the
+       row's role, and never over an is_active=false suspension. */
     const metadataRole = normalizeRole(
       (user.app_metadata as { role?: unknown } | undefined)?.role
     );
@@ -210,11 +238,11 @@ export const getSessionUser = cache(async (): Promise<SessionUser | null> => {
     if (data?.is_active === false) return null;
 
     if (data) {
-      const profileRole = normalizeRole(data.role);
-      const resolvedRole =
-        profileRole === "customer" && metadataRole !== "customer"
-          ? metadataRole
-          : profileRole;
+      /* profiles.role is the source of truth whenever the row exists. The
+         app_metadata role used to override an explicit "customer", so a
+         demoted account (custom role deleted, seller removed, admin demoted
+         in SQL) kept its old elevated role from the JWT. */
+      const resolvedRole = normalizeRole(data.role);
       return {
         id: user.id,
         name: data.full_name ?? fallback.name,
@@ -268,15 +296,13 @@ export const getSessionUser = cache(async (): Promise<SessionUser | null> => {
           name: created.full_name ?? name,
           email: user.email ?? created.email ?? null,
           phone: created.phone ?? null,
-          role:
-            createdRole === "customer" && metadataRole !== "customer"
-              ? metadataRole
-              : createdRole,
+          role: createdRole,
           avatarUrl: created.avatar_url ?? null,
           isSeller: Boolean(created.is_seller) || created.role === "seller",
         };
       }
     }
+    /* Only reached when no profile row could be read or created. */
     if (metadataRole !== "customer") return { ...fallback, role: metadataRole };
   } catch {
     /* fall through to the metadata-only shape */

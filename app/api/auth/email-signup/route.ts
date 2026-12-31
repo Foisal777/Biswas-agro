@@ -2,11 +2,12 @@ import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
-import { clientKey, created, fail, handleError, rateLimit, tooMany } from "@/lib/api";
+import { clientKey, created, fail, handleError, rateLimitShared, tooMany } from "@/lib/api";
 import { isSupabaseAdminConfigured } from "@/lib/env";
 import { claimReferralCode } from "@/lib/referral-claim";
 import { REF_COOKIE } from "@/lib/referral-cookie";
 import { supabaseAdmin } from "@/lib/supabase/server";
+import { PHONE_ACCOUNT_DOMAIN } from "@/lib/phone-account";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -25,6 +26,14 @@ export const runtime = "nodejs";
    the user already confirmed, and returns only "created". The form then
    signs in through POST /api/auth/login so the session cookie is written
    by the server. No tokens are ever returned here.
+
+   "Confirmed" here proves nothing about the inbox, and Supabase links a
+   later Google/Facebook sign-in to a confirmed account with the same
+   address. So the account also carries app_metadata.email_unverified
+   (server-only); /auth/callback resets the password when an OAuth provider
+   proves the address, which shuts out anyone who pre-registered it
+   (audit F1). The 409 for an existing address stays: without inbox proof
+   it cannot be hidden, and the shared rate limit is the mitigation (F4).
    ========================================================================== */
 
 const bodySchema = z.object({
@@ -36,7 +45,7 @@ const bodySchema = z.object({
 
 export async function POST(req: Request) {
   try {
-    const limited = rateLimit(clientKey(req, "email-signup"), 5, 600_000);
+    const limited = await rateLimitShared(clientKey(req, "email-signup"), 5, 600_000);
     if (!limited.ok) return tooMany(limited.retryAfter);
 
     if (!isSupabaseAdminConfigured) {
@@ -50,12 +59,18 @@ export async function POST(req: Request) {
     }
 
     const email = parsed.data.email.toLowerCase();
+    /* The synthetic domain belongs to mobile accounts (lib/phone-account.ts);
+       an e-mail signup on it would claim that number for phone-login. */
+    if (email.endsWith(`@${PHONE_ACCOUNT_DOMAIN}`)) {
+      return fail("সঠিক ইমেইল লিখুন", 422);
+    }
     const admin = supabaseAdmin();
 
     const { data: createdUser, error: createError } = await admin.auth.admin.createUser({
       email,
       password: parsed.data.password,
       email_confirm: true,
+      app_metadata: { email_unverified: true },
       user_metadata: {
         full_name: parsed.data.name,
         phone: parsed.data.phone || null,

@@ -115,6 +115,11 @@ export function LoginForm({
         );
       } else if (callbackError === "rate_limited") {
         setError("অনেকবার চেষ্টা হয়েছে। কয়েক মিনিট পর আবার চেষ্টা করুন।");
+      } else if (callbackError === "cross_site") {
+        /* api/auth/login and /auth/callback refuse sign-ins posted from another
+           site (login CSRF). A real visitor only sees this after following a
+           foreign form, so ask them to sign in here directly. */
+        setError("নিরাপত্তার কারণে অন্য সাইট থেকে পাঠানো লগইন গ্রহণ করা হয়নি। এখানে আবার লগইন করুন।");
       } else if (callbackError === "access_denied") {
         setError("লগইন বাতিল করা হয়েছে। চাইলে আবার চেষ্টা করুন।");
       } else if (callbackError === "no_code") {

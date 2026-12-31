@@ -173,7 +173,10 @@ export async function listFarms(filters: FarmFilters = {}): Promise<Farm[]> {
       if (filters.type && filters.type !== "all") q = q.eq("type", filters.type);
       if (filters.district) q = q.eq("district", filters.district);
       if (filters.search) {
-        const term = filters.search.replace(/[%,]/g, " ").trim();
+        /* Same rule as the product search (lib/queries.ts), plus the other
+           characters PostgREST's or=() grammar treats specially: a stray
+           `)` or `"` used to break the filter and empty the directory. */
+        const term = filters.search.replace(/[%,()"\\*]/g, " ").replace(/\s+/g, " ").trim().slice(0, 60);
         if (term) q = q.or(`name_bn.ilike.%${term}%,district.ilike.%${term}%,owner_name_bn.ilike.%${term}%`);
       }
       if (filters.limit) q = q.limit(filters.limit);

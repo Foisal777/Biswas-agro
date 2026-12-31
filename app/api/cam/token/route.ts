@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { currentUser, fail, ok, limitGuard } from "@/lib/api";
-import { signStreamToken, STREAM_TOKEN_TTL } from "@/lib/stream-auth";
+import { signStreamToken } from "@/lib/stream-auth";
 import { checkWatchRights } from "@/lib/watch-rights";
 
 export const dynamic = "force-dynamic";
@@ -31,12 +31,12 @@ const schema = z.object({ cameraId: z.string().uuid() });
  *
  * which meant every trial user in the world shared one trial identity — the
  * first person to start a trial made `canWatch` true for everybody, and the
- * trial could never belong to the person actually watching. Worse, the
- * basic-tier restriction and the device limit were never copied over, so a
- * Basic plan saw every camera and one plan could be watched from fifty phones.
+ * trial could never belong to the person actually watching. Worse, the device
+ * limit was never copied over, so one plan could be watched from fifty phones.
  *
- * All three checks now come from lib/watch-rights.ts, the same function the
- * RTSP route uses, so the two cannot diverge again.
+ * Every check now comes from lib/watch-rights.ts, the same function the RTSP
+ * route uses, so the two cannot diverge again. That includes the token
+ * lifetime: min(5 minutes, time left on the trial/subscription).
  */
 export async function POST(req: Request) {
   /* Each token can occupy a viewer slot — one caller must not fill the cap. */
@@ -79,7 +79,7 @@ export async function POST(req: Request) {
 
   const user = await currentUser();
 
-  /* Entitlement + basic tier + device limit, identical to the RTSP route.
+  /* Entitlement + token lifetime + device limit, identical to the RTSP route.
      `is_premium = false` (a camera the farm opened to everyone) is handled
      inside — the token is still short-lived and revocable. */
   /* A free TV channel is not a paid camera: there is no vendor quota to
@@ -116,12 +116,12 @@ export async function POST(req: Request) {
     jti: token_jti,
     mode: gate.mode,
     fp: gate.fingerprint.slice(0, 16),
-  });
+  }, gate.ttlSeconds);
 
   return ok({
     url: `/api/cam/live/${camera.id}/index.m3u8?t=${token}`,
     protocol: "hls" as const,
-    expiresIn: STREAM_TOKEN_TTL,
+    expiresIn: gate.ttlSeconds,
     mode: gate.mode,
   });
 }

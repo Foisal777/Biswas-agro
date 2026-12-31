@@ -5,6 +5,8 @@ import type { TablesUpdate } from "@/lib/database.types";
 import { clientIp, fail, handleError, limitGuard, ok, requireUser } from "@/lib/api";
 import { recordAudit } from "@/lib/audit";
 import { getSellerByUser } from "@/lib/sellers";
+import { STORAGE_BUCKETS } from "@/lib/storage-buckets";
+import { isAllowedImage } from "@/lib/storage-url";
 
 export const dynamic = "force-dynamic";
 
@@ -26,10 +28,11 @@ const schema = z.object({
   banner: z.string().trim().max(600).nullable().optional(),
 });
 
-/** A stored asset is either our public storage URL or a local /images path. */
-function isAssetUrl(value: string): boolean {
-  return /^https:\/\/[^\s]+$/i.test(value) || /^\/[\w\-./%]+$/.test(value);
-}
+/** Each field only accepts our own public storage URL in the bucket /api/upload used for it. */
+const FIELD_BUCKETS = {
+  logo: [STORAGE_BUCKETS.LOGOS],
+  banner: [STORAGE_BUCKETS.FARM_IMAGES],
+} as const;
 
 export async function PATCH(req: Request) {
   try {
@@ -41,13 +44,19 @@ export async function PATCH(req: Request) {
 
     const seller = await getSellerByUser(user.id);
     if (!seller) return fail("সেলার অ্যাকাউন্ট প্রয়োজন", 403);
+    // The banner doubles as the public farm cover: a pending, rejected or
+    // suspended seller must not be able to change what the storefront shows.
+    if (seller.status !== "approved") {
+      return fail("আপনার সেলার অ্যাকাউন্ট এখনো অনুমোদিত নয় — স্টোরের ছবি বদলানো যাবে না", 403);
+    }
 
     const body = schema.parse(await req.json());
     const patch: TablesUpdate<"sellers"> = {};
     for (const key of ["logo", "banner"] as const) {
       if (body[key] === undefined) continue;
       const value = body[key];
-      if (value && !isAssetUrl(value)) return fail("ছবির লিংক সঠিক নয় — আবার আপলোড করুন", 422);
+      // The value already on the row may be re-sent unchanged.
+      if (value && !isAllowedImage(value, FIELD_BUCKETS[key], [seller[key]])) return fail("ছবির লিংক সঠিক নয় — আবার আপলোড করুন", 422);
       patch[key] = value || null;
     }
     if (!Object.keys(patch).length) return fail("কিছু পরিবর্তন করা হয়নি", 422);

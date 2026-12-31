@@ -1,5 +1,8 @@
 import { db, isDbConfigured } from "@/lib/db";
 import { SellerReviewManager, type SellerRow } from "@/components/admin/seller-review-manager";
+import { getSessionUser } from "@/lib/supabase/server";
+import { getRoleOverrides } from "@/lib/role-access";
+import { canReadSellerPrivate, redactSellerRows } from "@/lib/admin-sellers";
 
 export const dynamic = "force-dynamic";
 
@@ -23,6 +26,13 @@ export default async function AdminSellersPage() {
         .select("*")
         .order("created_at", { ascending: false });
       rows = (data ?? []) as unknown as SellerRow[];
+      /* NID and payout/bank details need sellers.approve or payouts.read —
+         a default staff account only sees the shop (audit F3). */
+      const user = await getSessionUser();
+      const overrides = user && user.role !== "admin" ? await getRoleOverrides() : null;
+      if (!canReadSellerPrivate(user, overrides)) {
+        rows = redactSellerRows(rows as unknown as Record<string, unknown>[]) as unknown as SellerRow[];
+      }
     } catch {
       dbReady = false;
     }

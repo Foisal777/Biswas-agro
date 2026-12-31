@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { clientKey, fail, handleError, ok, rateLimit, tooMany } from "@/lib/api";
+import { clientKey, fail, handleError, ok, rateLimitShared, tooMany } from "@/lib/api";
 
 export const dynamic = "force-dynamic";
 
@@ -77,7 +77,7 @@ type TrackedOrder = {
 export async function GET(req: Request) {
   try {
     // Tracking is an enumeration target — keep the window tight.
-    const limited = rateLimit(clientKey(req, "track"), 10, 60_000);
+    const limited = await rateLimitShared(clientKey(req, "track"), 10, 60_000);
     if (!limited.ok) return tooMany(limited.retryAfter);
 
     const url = new URL(req.url);

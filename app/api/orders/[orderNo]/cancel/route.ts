@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-import { clientKey, currentUser, fail, handleError, ok, rateLimit, tooMany } from "@/lib/api";
+import { clientKey, currentUser, fail, handleError, ok, rateLimitShared, tooMany } from "@/lib/api";
 import { notify, notifyAdmins } from "@/lib/notify";
 import { ADMIN_BASE } from "@/lib/paths";
 import { supabaseAdmin } from "@/lib/supabase/server";
@@ -44,7 +44,7 @@ const REASON = "গ্রাহক নিজে বাতিল করেছে�
 
 export async function POST(req: Request, { params }: { params: Promise<{ orderNo: string }> }) {
   try {
-    const limited = rateLimit(clientKey(req, "order-cancel"), 10, 60_000);
+    const limited = await rateLimitShared(clientKey(req, "order-cancel"), 10, 60_000);
     if (!limited.ok) return tooMany(limited.retryAfter);
 
     const user = await currentUser().catch(() => null);

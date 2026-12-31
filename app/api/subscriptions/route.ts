@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { db } from "@/lib/db";
 import type { TablesInsert } from "@/lib/database.types";
-import { clientKey, created, currentUser, fail, handleError, ok, rateLimit, tooMany } from "@/lib/api";
+import { clientKey, created, currentUser, fail, handleError, ok, rateLimitShared, tooMany } from "@/lib/api";
 import { subscriptionSchema } from "@/lib/validation";
 import { subNumber } from "@/lib/format";
 import { getPackages } from "@/lib/data";
@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
 
 export async function POST(req: Request) {
   try {
-    const limited = rateLimit(clientKey(req, "subscribe"), 5, 10 * 60_000);
+    const limited = await rateLimitShared(clientKey(req, "subscribe"), 5, 10 * 60_000);
     if (!limited.ok) return tooMany(limited.retryAfter);
 
     const data = subscriptionSchema.parse(await req.json());
@@ -116,7 +116,7 @@ export async function PATCH(req: Request) {
 
     const { data: sub } = await db()
       .from("subscriptions")
-      .select("id, user_id")
+      .select("id, user_id, status")
       .eq("sub_no", sub_no.toUpperCase())
       .maybeSingle();
 
@@ -139,6 +139,30 @@ export async function PATCH(req: Request) {
       return fail("অনুমতি নেই", 403);
     }
 
+    /* Allowed transitions on this route (for everyone, admins included —
+       staff activate paid requests from /foisal/subscriptions, which checks
+       the TrxID first):
+         pause:  active  -> paused
+         resume: paused  -> active
+         cancel: pending | active | paused -> cancelled
+       `resume` used to write `active` regardless of the current status, so a
+       customer could turn an unpaid `pending` request (or a cancelled one)
+       into a running plan. The UPDATE is also conditioned on the status we
+       checked, so a concurrent admin change is never overwritten. */
+    const allowedFrom: Record<typeof action, readonly string[]> = {
+      pause: ["active"],
+      resume: ["paused"],
+      cancel: ["pending", "active", "paused"],
+    };
+    const current = String(sub.status ?? "");
+    if (!allowedFrom[action].includes(current)) {
+      const message =
+        action === "resume" && current === "pending"
+          ? "পেমেন্ট যাচাই না হওয়া পর্যন্ত সাবস্ক্রিপশন চালু করা যাবে না"
+          : "এই অবস্থায় সাবস্ক্রিপশনটিতে এই পরিবর্তন করা যাবে না";
+      return fail(message, 409);
+    }
+
     const patch =
       action === "pause"
         ? { status: "paused" as const, paused_until: paused_until ?? null }
@@ -146,8 +170,16 @@ export async function PATCH(req: Request) {
         ? { status: "active" as const, paused_until: null }
         : { status: "cancelled" as const };
 
-    const { error } = await db().from("subscriptions").update(patch).eq("id", sub.id);
+    const { data: changed, error } = await db()
+      .from("subscriptions")
+      .update(patch)
+      .eq("id", sub.id)
+      .eq("status", current as never)
+      .select("id");
     if (error) throw error;
+    if (!changed || changed.length === 0) {
+      return fail("সাবস্ক্রিপশনের অবস্থা এইমাত্র বদলেছে — পেজ রিফ্রেশ করে আবার চেষ্টা করুন", 409);
+    }
 
     return ok({ sub_no, status: patch.status });
   } catch (error) {
