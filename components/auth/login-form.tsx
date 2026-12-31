@@ -105,6 +105,8 @@ export function LoginForm({
         );
       } else if (isExpired) {
         setError("লিংকটির মেয়াদ শেষ অথবা আগেই ব্যবহার করা হয়েছে। আবার লগইন করুন অথবা নতুন লিংক নিন।");
+      } else if (callbackError === "invalid_credentials") {
+        setError("ইমেইল বা পাসওয়ার্ড ঠিক নয়। আবার চেষ্টা করুন।");
       } else if (callbackError === "access_denied") {
         setError("লগইন বাতিল করা হয়েছে। চাইলে আবার চেষ্টা করুন।");
       } else if (callbackError === "no_code") {
@@ -242,6 +244,16 @@ export function LoginForm({
   }
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
+    /* Site email login = native HTML form POST to /api/auth/login.
+       No fetch, no client SDK, no bundle dependency: the server signs
+       in and answers Set-Cookie + 303, so the session cookie lands even
+       if hydration/cache/SW misbehave. Panel + mobile keep the JS path
+       (panel role check / linked-mobile lookup). */
+    if (!isPanel && email.trim().includes("@") && password) {
+      setRememberSession(remember);
+      setPending(true);
+      return; // let the browser submit the form natively
+    }
     event.preventDefault();
     setError(null);
     setEmailError(null);
@@ -415,7 +427,8 @@ export function LoginForm({
   }
 
   return (
-    <form onSubmit={onSubmit} className="space-y-3.5" noValidate>
+    <form onSubmit={onSubmit} method="post" action="/api/auth/login" className="space-y-3.5" noValidate>
+      {!isPanel && nextParam ? <input type="hidden" name="next" value={nextParam} /> : null}
       {error ? <Alert tone="error">{error}</Alert> : null}
 
       {canRetryPanel ? (

@@ -228,10 +228,11 @@ export function AuthProvider({
         /* Only clear when the cookie is actually gone. A refresh race can
            emit SIGNED_OUT in one client while the jar still holds a valid
            rotated session; clearing then paints logged-out on refresh. */
-        if (!hasSupabaseSessionCookie()) {
-          setUser(null);
-          setLoading(false);
-        }
+        /* NEVER clear here: owner report 2026-12-31 — header flipped to
+           logged-out by itself before any refresh. A client null/SIGNED_OUT
+           (no cookie visible to SDK, restore race) must not erase the
+           server-cookie identity. Only explicit signOut() clears. */
+        setLoading(false);
         return;
       }
       if (!session?.user) {
@@ -239,10 +240,7 @@ export function AuthProvider({
            while the cookie jar still holds a valid session (restore race
            on refresh). That is not a sign-out — only SIGNED_OUT above, or
            a genuinely absent cookie, clears the header. */
-        if (!hasSupabaseSessionCookie()) {
-          setUser(null);
-          setLoading(false);
-        }
+        setLoading(false);
         return;
       }
 
@@ -278,10 +276,7 @@ export function AuthProvider({
       const {
         data: { user: authUser },
       } = await createClient().auth.getUser();
-      if (!authUser) {
-        setUser(null);
-        return;
-      }
+      if (!authUser) return; // never clear identity on a null validation
       setUser(await loadProfile(authUser));
     } catch {
       /* keep the current user on a transient failure */

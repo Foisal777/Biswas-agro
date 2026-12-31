@@ -2,6 +2,9 @@ import { z } from "zod";
 import { clientKey, fail, handleError, ok, rateLimit, tooMany } from "@/lib/api";
 import { isSupabasePublicConfigured } from "@/lib/env";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { identifierToEmail } from "@/lib/phone-account";
+import { safeNextPath } from "@/lib/session";
+import { NextResponse } from "next/server";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -36,8 +39,32 @@ export async function POST(req: Request) {
       return fail("সার্ভার কনফিগারেশন পাওয়া যাচ্ছে না।", 503);
     }
 
-    const parsed = bodySchema.safeParse(await req.json().catch(() => null));
-    if (!parsed.success) return fail("Invalid login credentials", 401);
+    /* Native HTML form POST (no JS bundle dependency): a stale cached
+       bundle / broken hydration can never again swallow the session —
+       the browser posts the form, we sign in, Set-Cookie + 303 home. */
+    const contentType = req.headers.get("content-type") ?? "";
+    const isForm =
+      contentType.includes("application/x-www-form-urlencoded") ||
+      contentType.includes("multipart/form-data");
+    let formNext = "/";
+    let parsed: { success: true; data: { email: string; password: string } } | { success: false };
+    if (isForm) {
+      const form = await req.formData().catch(() => null);
+      const identifier = String(form?.get("email") ?? "").trim();
+      const password = String(form?.get("password") ?? "");
+      formNext = safeNextPath(String(form?.get("next") ?? ""), "/");
+      parsed =
+        identifier.includes("@") && password
+          ? { success: true, data: { email: identifierToEmail(identifier), password } }
+          : { success: false };
+    } else {
+      parsed = bodySchema.safeParse(await req.json().catch(() => null));
+    }
+    if (!parsed.success) {
+      if (isForm)
+        return NextResponse.redirect(new URL("/login?error=invalid_credentials", req.url), 303);
+      return fail("Invalid login credentials", 401);
+    }
 
     const supabase = await createServerSupabaseClient();
     const { data, error } = await supabase.auth.signInWithPassword({
@@ -46,11 +73,14 @@ export async function POST(req: Request) {
     });
 
     if (error || !data.user) {
+      if (isForm)
+        return NextResponse.redirect(new URL("/login?error=invalid_credentials", req.url), 303);
       /* Pass Supabase's message through: the form translates the known
          ones (invalid credentials / email not confirmed / rate limit). */
       return fail(error?.message ?? "Invalid login credentials", 401);
     }
 
+    if (isForm) return NextResponse.redirect(new URL(formNext, req.url), 303);
     return ok({ userId: data.user.id });
   } catch (error) {
     return handleError(error);
