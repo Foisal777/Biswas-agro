@@ -11,6 +11,9 @@ import { withShellDeadline } from "@/lib/fetch-deadline";
 import { getFooterPaymentMethods } from "@/lib/payment-methods";
 import { getAnnouncementSettings, getStoreSettings, defaultStoreSettings } from "@/lib/site-settings";
 import { StoreInfoProvider } from "@/lib/store-info";
+import { cookies } from "next/headers";
+import { sessionIdentityFromCookies } from "@/lib/session-cookie";
+import type { SessionUser } from "@/lib/session";
 
 /**
  * Storefront chrome lives here (not in the root layout) so that the panel can
@@ -74,9 +77,17 @@ export default async function StorefrontLayout({ children }: { children: React.R
     icon: c.icon,
   }));
 
+  /* Display identity straight from the session cookie (no network): the
+     header must show the signed-in user on reload even before/without the
+     browser SDK hydrating. Client AuthProvider upgrades role/profile. */
+  const identity = sessionIdentityFromCookies((await cookies()).getAll());
+  const initialUser: SessionUser | null = identity
+    ? { id: identity.id, name: identity.name, email: identity.email, phone: null, role: "customer", avatarUrl: null, isSeller: false }
+    : null;
+
   return (
     <StoreInfoProvider value={store}>
-    <AuthProvider initialUser={null}>
+    <AuthProvider initialUser={initialUser}>
       <CartSync />
       {announcement ? <AnnouncementMarquee settings={announcement} /> : null}
       <SiteHeader categories={navCats} user={null} />

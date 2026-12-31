@@ -50,3 +50,28 @@ export function hasSupabaseSessionCookie(
 ): boolean {
   return cookies.some((cookie) => Boolean(cookie.value) && AUTH_COOKIE_NAME.test(cookie.name));
 }
+
+/** Decode the session cookie locally into display identity (no network,
+ *  no signature check — display only; every data read still validates the
+ *  JWT server-side via RLS). Null when absent/unparseable/expired. */
+export function sessionIdentityFromCookies(
+  cookies: readonly { name: string; value: string }[]
+): { id: string; email: string | null; name: string | null } | null {
+  try {
+    const chunks = cookies
+      .filter((c) => AUTH_COOKIE_NAME.test(c.name) && c.value)
+      .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+    if (!chunks.length) return null;
+    let raw = chunks.map((c) => c.value).join("");
+    if (raw.startsWith("base64-")) {
+      const b64 = raw.slice(7).replace(/-/g, "+").replace(/_/g, "/");
+      raw = decodeURIComponent(atob(b64).split("").map((ch) => `%${ch.charCodeAt(0).toString(16).padStart(2, "0")}`).join(""));
+    }
+    const token = (JSON.parse(raw) as { access_token?: string }).access_token;
+    const part = token?.split(".")[1];
+    if (!part) return null;
+    const claims = JSON.parse(decodeURIComponent(atob(part.replace(/-/g, "+").replace(/_/g, "/")).split("").map((ch) => `%${ch.charCodeAt(0).toString(16).padStart(2, "0")}`).join(""))) as { sub?: string; exp?: number; email?: string; user_metadata?: { full_name?: string } };
+    if (!claims.sub || !claims.exp || claims.exp * 1000 < Date.now()) return null;
+    return { id: claims.sub, email: claims.email ?? null, name: claims.user_metadata?.full_name ?? null };
+  } catch { return null; }
+}

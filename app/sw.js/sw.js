@@ -135,51 +135,16 @@ self.addEventListener("fetch", (event) => {
   /* The HTML must always be the current deployment's HTML. Serving yesterday's
      document is what pairs new markup with old chunks. */
   if (request.mode === "navigate") {
+    /* Pass the network response through UNTOUCHED. Reconstructing it
+       (buffering the body into a new Response) silently drops Set-Cookie:
+       headers copied from a fetch response never include it. Middleware
+       rotates the Supabase session cookie on navigation when the access
+       token nears expiry, and the refresh token is single-use — losing
+       that Set-Cookie left the jar holding the already-redeemed token,
+       so the NEXT reload presented a dead session: "sign in, refresh,
+       logged out". Only an outright network failure falls back offline. */
     event.respondWith(
-      (async () => {
-        try {
-          /* No cache write, even though the document is fetched: an HTML
-             document is the ONE thing that pins a build — it names the chunk
-             hashes. Caching it buys nothing (the network is tried first anyway)
-             and costs a stale-document/stale-chunk mismatch whenever the write
-             survives a deploy. Offline navigation still works, from the static
-             offline page below, which never references a hashed chunk. */
-          /* Bound the WHOLE document download, not just the first byte, and
-             hand the browser only a COMPLETE HTML response. On a flaky mobile
-             connection a streamed response can deliver the shell + loading
-             skeleton (~19 kB) and then stall or drop mid-body: because this
-             worker vouched for the response, the browser sits on the grey
-             skeleton forever, and no client-side recovery script (which lives
-             in the missing tail) can run. Buffering the body here turns a
-             truncated stream into a caught error → the offline page with its
-             retry button, never an eternal skeleton. 25 s covers the full
-             document on any healthy connection; every server read behind it
-             is deadline-capped (≤9 s). */
-          const controller = new AbortController();
-          const timer = setTimeout(() => controller.abort(), 25_000);
-          try {
-            const res = await fetch(request, { signal: controller.signal });
-            if (!res.ok || !res.body) return res;
-            const body = await res.arrayBuffer();
-            const headers = new Headers(res.headers);
-            // The fetched bytes are already decoded; leaving the original
-            // encoding/length headers would make the browser try to decompress
-            // or reject a mismatched body.
-            headers.delete("content-encoding");
-            headers.delete("content-length");
-            headers.delete("transfer-encoding");
-            return new Response(body, {
-              status: res.status,
-              statusText: res.statusText,
-              headers,
-            });
-          } finally {
-            clearTimeout(timer);
-          }
-        } catch {
-          return (await caches.match(OFFLINE_URL)) || Response.error();
-        }
-      })()
+      fetch(request).catch(async () => (await caches.match(OFFLINE_URL)) || Response.error())
     );
     return;
   }

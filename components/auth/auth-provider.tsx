@@ -217,48 +217,18 @@ export function AuthProvider({
       const { data: localSession } = await supabase.auth
         .getSession()
         .catch(() => ({ data: { session: null } }));
-      if (!disposed && localSession.session?.user && localSession.session.user.id !== initialUserId) {
+      if (!disposed && localSession.session?.user) {
         const next = await loadProfile(localSession.session.user);
         if (!disposed) {
           setUser(next);
           setLoading(false);
         }
       }
-      let { data, error } = await supabase.auth.getUser();
-      /* A transient failure (network/timeout, or a refresh-token rotation
-         racing middleware/another tab on this very reload) must not paint
-         the header as logged out while the session cookie is still here —
-         that is exactly "refresh → automatically logged out" on a PC.
-         Retry once, then fall back to the cookie session for display; a
-         definitive auth rejection with no session still signs out below. */
-      if (!data.user && hasSupabaseSessionCookie()) {
-        await new Promise((resolve) => setTimeout(resolve, 800));
-        if (disposed) return;
-        ({ data, error } = await supabase.auth.getUser());
-        if (!data.user) {
-          const { data: sessionData } = await supabase.auth
-            .getSession()
-            .catch(() => ({ data: { session: null } }));
-          if (sessionData.session?.user) {
-            data = { user: sessionData.session.user };
-            error = null;
-          }
-        }
-      }
-      if (disposed) return;
-      if (!data.user) {
-        void error;
-        /* A failed validation while the session cookie is still in the
-           jar must not paint logged-out — the cookie session above is
-           the display truth until a real SIGNED_OUT. */
-        if (!hasSupabaseSessionCookie()) setUser(null);
-        setLoading(false);
-        return;
-      }
-      if (data.user.id !== initialUserId) {
-        const next = await loadProfile(data.user);
-        if (!disposed) setUser(next);
-      }
+      /* No auth.getUser() here: it is a second network validation racing
+         middleware's session refresh on the same reload, and a failed/
+         rotated-token answer painted the header logged-out. The cookie
+         session above + the RLS-scoped profile read are the truth; a real
+         sign-out arrives via SIGNED_OUT below. */
       if (!disposed) setLoading(false);
     })();
 
