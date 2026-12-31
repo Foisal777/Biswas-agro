@@ -152,7 +152,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       []
     ),
   ]);
-  void hdrs.get("x-nonce");
+  const nonce = hdrs.get("x-nonce");
   const graph = [
     organizationLdFrom(
       store,
@@ -182,6 +182,46 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <meta name="format-detection" content="telephone=no" />
 
       <body className="min-h-dvh">
+        {/* Zero-dependency stuck-stream watchdog. It is inline (with the CSP
+            nonce) and sits at the very start of <body>, so it executes from
+            the first ~2 kB of the HTML response — BEFORE any streamed
+            Suspense skeleton, BEFORE any /_next/static chunk, and even if the
+            tail of the document never arrives or React fails to hydrate.
+
+            Why this must not live only in PWARegister (a client component):
+            when a streamed HTML response is cut off mid-body, the browser
+            keeps showing the `loading.tsx` grey skeleton while Next's
+            bootstrap scripts — which contain PWARegister — never arrive. No
+            client-side watchdog can rescue a page whose JavaScript did not
+            load. This tiny script is the floor beneath every other recovery
+            layer: if the SAME skeleton element is still on screen 15 s later,
+            unregister the worker, drop ba-* caches and retry once with a
+            cache-busted URL (max 2 attempts per 10 min, so no reload loop). */}
+        {process.env.NODE_ENV === "production" ? (
+          <script
+            nonce={nonce ?? undefined}
+            dangerouslySetInnerHTML={{
+              __html: `(function(){
+var K='ba_stream_reload',T=K+'_t',MS=15000,MAX=2,WINDOW=600000;
+function reads(){try{return [Number(sessionStorage.getItem(K)||0),Number(sessionStorage.getItem(T)||0)];}catch(e){return [0,0];}}
+function mark(){try{var r=reads();if(Date.now()-r[1]>WINDOW){sessionStorage.setItem(K,'1');sessionStorage.setItem(T,String(Date.now()));}else{sessionStorage.setItem(K,String(r[0]+1));sessionStorage.setItem(T,String(Date.now()));}}catch(e){}}
+var last=null,since=0,tick=setInterval(function(){
+var el=document.querySelector('[role="status"][aria-busy="true"]');
+if(!el||el!==last){last=el;since=Date.now();return;}
+if(Date.now()-since<MS)return;
+clearInterval(tick);
+var r=reads();if(Date.now()-r[1]>WINDOW)r=[0,0];
+if(r[0]>=MAX)return;
+mark();
+try{if('caches' in window){caches.keys().then(function(ks){ks.forEach(function(k){if(k.indexOf('ba-')===0)caches.delete(k);});});}}catch(e){}
+try{if('serviceWorker' in navigator){navigator.serviceWorker.getRegistrations().then(function(rs){rs.forEach(function(x){x.unregister();});});}}catch(e){}
+var u=new URL(location.href);u.searchParams.set('_r',String(Date.now()));location.replace(u.pathname+u.search+u.hash);
+},2000);
+})();`,
+            }}
+          />
+        ) : null}
+
         {/* Mirrors the Metadata API's streamed tags into <head> — see
             components/head-mirror.tsx. Renders nothing itself. */}
         <HeadMirror />
