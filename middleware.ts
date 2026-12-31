@@ -411,10 +411,13 @@ export async function middleware(req: NextRequest) {
 
   // ── 5. private customer pages
   if (isPrivatePath(pathname)) {
-    const { response, user } = await updateSession(req, { nonce, csp });
+    const { response, user, authError } = await updateSession(req, { nonce, csp, privateRoute: true });
     if (!user) {
       const url = new URL("/login", req.url);
       url.searchParams.set("next", `${pathname}${search}`);
+      /* A timeout/network failure is not an expired session: say so, so the
+         login screen explains instead of looking like a silent sign-out. */
+      if (authError) url.searchParams.set("error", "session_check_failed");
       return redirectKeepingSession(req, url, response);
     }
     response.headers.set("Content-Security-Policy", csp);

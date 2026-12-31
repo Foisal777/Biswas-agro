@@ -104,9 +104,36 @@ function userFromSessionCookie(
   }
 }
 
+/**
+ * Apply rotated/cleared cookies to the FORWARDED request's Cookie header.
+ *
+ * `req.cookies.set()` only changes the middleware's own view. The page render
+ * (layouts, server components, getServerUser) reads the forwarded request
+ * headers, so without this it still saw the access token that middleware had
+ * just replaced: the header painted logged-out for that navigation, and the
+ * render redeemed the already-rotated refresh token a second time.
+ */
+function applyCookiesToRequestHeader(
+  headers: Headers,
+  cookies: readonly { name: string; value: string }[]
+): void {
+  const jar = new Map<string, string>();
+  for (const part of (headers.get("cookie") ?? "").split(";")) {
+    const eq = part.indexOf("=");
+    const name = (eq >= 0 ? part.slice(0, eq) : part).trim();
+    if (!name) continue;
+    jar.set(name, eq >= 0 ? part.slice(eq + 1).trim() : "");
+  }
+  for (const { name, value } of cookies) {
+    if (value) jar.set(name, value);
+    else jar.delete(name);
+  }
+  headers.set("cookie", [...jar].map(([name, value]) => `${name}=${value}`).join("; "));
+}
+
 export async function updateSession(
   req: NextRequest,
-  options: { nonce?: string; csp?: string; withRole?: boolean } = {}
+  options: { nonce?: string; csp?: string; withRole?: boolean; privateRoute?: boolean } = {}
 ): Promise<SessionResult> {
   const requestHeaders = new Headers(req.headers);
   if (options.nonce) requestHeaders.set("x-nonce", options.nonce);
@@ -201,9 +228,12 @@ export async function updateSession(
      3.1s to answer is exactly the "login success, but stays on login page"
      report. Storefront pages keep the short deadline — degraded chrome beats
      a slow page there, but the panel gate must not fail closed on latency. */
-  const timeoutMs = options.withRole
-    ? Math.max(MIDDLEWARE_AUTH_TIMEOUT_MS, 8000)
-    : MIDDLEWARE_AUTH_TIMEOUT_MS;
+  /* Private customer pages get the same budget as the panel: a 3 s answer
+     that is merely slow used to bounce a signed-in customer to /login. */
+  const timeoutMs =
+    options.withRole || options.privateRoute
+      ? Math.max(MIDDLEWARE_AUTH_TIMEOUT_MS, 8000)
+      : MIDDLEWARE_AUTH_TIMEOUT_MS;
 
   const supabase = createServerClient(SUPABASE_URL, SUPABASE_PUBLIC_KEY, {
     global: { fetch: withDeadline(timeoutMs) },
@@ -240,6 +270,7 @@ export async function updateSession(
           : cookiesToSet;
 
         for (const { name, value } of effective) req.cookies.set(name, value);
+        applyCookiesToRequestHeader(requestHeaders, effective);
         response = NextResponse.next({ request: { headers: requestHeaders } });
         for (const { name, value, options: cookieOptions } of effective) {
           response.cookies.set(name, value, cookieOptions);
