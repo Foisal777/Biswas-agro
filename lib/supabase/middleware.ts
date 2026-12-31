@@ -42,6 +42,68 @@ export type SessionResult = {
   profileError: boolean;
 };
 
+/**
+ * Decode the session cookie locally (chunked `sb-…-auth-token.0/.1`, value
+ * optionally `base64-`-prefixed JSON) and return a claims-shaped user when
+ * the access token has >2 minutes of life left. Null on any parse failure
+ * or near expiry — the caller then takes the network validation path.
+ * Claims are NOT signature-verified here; see the fast-path comment in
+ * updateSession for why that is safe for the route gate.
+ */
+function userFromSessionCookie(
+  cookies: readonly { name: string; value: string }[]
+): User | null {
+  try {
+    const chunks = cookies
+      .filter((c) => AUTH_COOKIE_NAME.test(c.name) && c.value)
+      .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+    if (!chunks.length) return null;
+    let raw = chunks.map((c) => c.value).join("");
+    if (raw.startsWith("base64-")) {
+      const b64 = raw.slice("base64-".length).replace(/-/g, "+").replace(/_/g, "/");
+      raw = decodeURIComponent(
+        atob(b64)
+          .split("")
+          .map((ch) => `%${ch.charCodeAt(0).toString(16).padStart(2, "0")}`)
+          .join("")
+      );
+    }
+    const session = JSON.parse(raw) as { access_token?: string };
+    const token = session.access_token;
+    if (!token) return null;
+    const payloadPart = token.split(".")[1];
+    if (!payloadPart) return null;
+    const payloadB64 = payloadPart.replace(/-/g, "+").replace(/_/g, "/");
+    const claims = JSON.parse(
+      decodeURIComponent(
+        atob(payloadB64)
+          .split("")
+          .map((ch) => `%${ch.charCodeAt(0).toString(16).padStart(2, "0")}`)
+          .join("")
+      )
+    ) as {
+      sub?: string;
+      exp?: number;
+      email?: string;
+      aud?: string;
+      app_metadata?: Record<string, unknown>;
+      user_metadata?: Record<string, unknown>;
+    };
+    if (!claims.sub || !claims.exp) return null;
+    if (claims.exp * 1000 - Date.now() < 120_000) return null;
+    return {
+      id: claims.sub,
+      email: claims.email,
+      aud: claims.aud ?? "authenticated",
+      app_metadata: claims.app_metadata ?? {},
+      user_metadata: claims.user_metadata ?? {},
+      created_at: new Date().toISOString(),
+    } as User;
+  } catch {
+    return null;
+  }
+}
+
 export async function updateSession(
   req: NextRequest,
   options: { nonce?: string; csp?: string; withRole?: boolean } = {}
@@ -108,6 +170,30 @@ export async function updateSession(
      through to the unchanged path below. */
   if (!hasSupabaseSessionCookie(req.cookies.getAll())) {
     return { response, user: null, role: null, customRole: null, supabase: null, authError: null, profileError: false };
+  }
+
+  /* ⚡ VALID-TOKEN FAST PATH — no auth round-trip on every refresh.
+     ---------------------------------------------------------------------
+     This used to call auth.getUser() (a network validation, 3s deadline,
+     one retry) on EVERY document request carrying a session cookie, and
+     the browser AuthProvider called it again on mount. Any slow/failed
+     validation — or a refresh-token rotation racing the browser client /
+     another tab — answered "no user", so a private page bounced to /login
+     and the header painted logged-out: "sign in, refresh, logged out",
+     even though the cookie in the jar was perfectly valid.
+
+     When the access token inside the cookie still has comfortable life
+     left there is nothing to refresh and nothing to prove here: the
+     claims identify the visitor for the route gate, and every data read
+     behind it (account layout, APIs, RLS) still validates the JWT
+     server-side. Only a token near/past expiry — or the admin door
+     (withRole), which must not trust claims — takes the network path
+     below, where rotation actually happens. */
+  if (!options.withRole) {
+    const claimsUser = userFromSessionCookie(req.cookies.getAll());
+    if (claimsUser) {
+      return { response, user: claimsUser, role: null, customRole: null, supabase: null, authError: null, profileError: false };
+    }
   }
 
   /* The admin door gets a longer budget than the storefront shell: bouncing

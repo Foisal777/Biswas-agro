@@ -87,10 +87,13 @@ export function AuthProvider({
         .getSession()
         .catch(() => ({ data: { session: null } }));
       const lastSignIn = sessionData.session?.user?.last_sign_in_at;
+      const lastSignInMs = lastSignIn ? new Date(lastSignIn).getTime() : NaN;
+      /* Unknown sign-in time (admin-created / phone accounts can carry a
+         null last_sign_in_at) is NOT proof of an old session — never end
+         a session on missing evidence. */
       const signedInRecently =
-        lastSignIn !== undefined &&
-        lastSignIn !== null &&
-        Date.now() - new Date(lastSignIn).getTime() < 12 * 60 * 60 * 1000;
+        !Number.isFinite(lastSignInMs) ||
+        Date.now() - lastSignInMs < 12 * 60 * 60 * 1000;
       markBooted();
       if (disposed || signedInRecently) return;
       await supabase.auth.signOut().catch(() => {
@@ -208,6 +211,19 @@ export function AuthProvider({
     // Initial read: covers a page that was cached, or a session restored in
     // another tab before this one mounted.
     void (async () => {
+      /* Local cookie session first: it needs no network, so the header
+         shows the signed-in user immediately on refresh instead of
+         waiting on (or being cleared by) a validation round-trip. */
+      const { data: localSession } = await supabase.auth
+        .getSession()
+        .catch(() => ({ data: { session: null } }));
+      if (!disposed && localSession.session?.user && localSession.session.user.id !== initialUserId) {
+        const next = await loadProfile(localSession.session.user);
+        if (!disposed) {
+          setUser(next);
+          setLoading(false);
+        }
+      }
       let { data, error } = await supabase.auth.getUser();
       /* A transient failure (network/timeout, or a refresh-token rotation
          racing middleware/another tab on this very reload) must not paint
@@ -232,7 +248,10 @@ export function AuthProvider({
       if (disposed) return;
       if (!data.user) {
         void error;
-        setUser(null);
+        /* A failed validation while the session cookie is still in the
+           jar must not paint logged-out — the cookie session above is
+           the display truth until a real SIGNED_OUT. */
+        if (!hasSupabaseSessionCookie()) setUser(null);
         setLoading(false);
         return;
       }
@@ -251,9 +270,20 @@ export function AuthProvider({
       /* A fresh sign-in in this browser session must never be ended by the
          session-only (remember-me unchecked) guard on the next refresh. */
       if (event === "SIGNED_IN") markBooted();
-      if (event === "SIGNED_OUT" || !session?.user) {
+      if (event === "SIGNED_OUT") {
         setUser(null);
         setLoading(false);
+        return;
+      }
+      if (!session?.user) {
+        /* INITIAL_SESSION / TOKEN_REFRESHED can fire with a null session
+           while the cookie jar still holds a valid session (restore race
+           on refresh). That is not a sign-out — only SIGNED_OUT above, or
+           a genuinely absent cookie, clears the header. */
+        if (!hasSupabaseSessionCookie()) {
+          setUser(null);
+          setLoading(false);
+        }
         return;
       }
 
