@@ -30,10 +30,29 @@ const bodySchema = z.object({
   password: z.string().min(1).max(200),
 });
 
+/* Why a sign-in failed, as a short code the login page can explain.
+   The native form path used to collapse EVERY failure into
+   invalid_credentials, so an unconfirmed address read as "wrong password".
+   The reason is only ever sent after the server has checked the password
+   itself, so it reveals nothing an attacker could not already learn. */
+function failureCode(message: string | undefined): "email_not_confirmed" | "rate_limited" | "invalid_credentials" {
+  const m = (message ?? "").toLowerCase();
+  if (m.includes("email not confirmed")) return "email_not_confirmed";
+  if (m.includes("too many requests") || m.includes("rate limit")) return "rate_limited";
+  return "invalid_credentials";
+}
+
 export async function POST(req: Request) {
   try {
+    const isFormRequest = (req.headers.get("content-type") ?? "").match(
+      /application\/x-www-form-urlencoded|multipart\/form-data/
+    );
     const limited = rateLimit(clientKey(req, "login"), 10, 300_000);
-    if (!limited.ok) return tooMany(limited.retryAfter);
+    if (!limited.ok) {
+      if (isFormRequest)
+        return NextResponse.redirect(new URL("/login?error=rate_limited", req.url), 303);
+      return tooMany(limited.retryAfter);
+    }
 
     if (!isSupabasePublicConfigured) {
       return fail("সার্ভার কনফিগারেশন পাওয়া যাচ্ছে না।", 503);
@@ -74,7 +93,10 @@ export async function POST(req: Request) {
 
     if (error || !data.user) {
       if (isForm)
-        return NextResponse.redirect(new URL("/login?error=invalid_credentials", req.url), 303);
+        return NextResponse.redirect(
+          new URL(`/login?error=${failureCode(error?.message)}`, req.url),
+          303
+        );
       /* Pass Supabase's message through: the form translates the known
          ones (invalid credentials / email not confirmed / rate limit). */
       return fail(error?.message ?? "Invalid login credentials", 401);

@@ -106,7 +106,15 @@ export function LoginForm({
       } else if (isExpired) {
         setError("লিংকটির মেয়াদ শেষ অথবা আগেই ব্যবহার করা হয়েছে। আবার লগইন করুন অথবা নতুন লিংক নিন।");
       } else if (callbackError === "invalid_credentials") {
-        setError("ইমেইল বা পাসওয়ার্ড ঠিক নয়। আবার চেষ্টা করুন।");
+        setError(
+          "ইমেইল বা পাসওয়ার্ড ঠিক নয়। গুগল দিয়ে অ্যাকাউন্ট খুলে থাকলে নিচের গুগল বাটনে চাপুন, অথবা “পাসওয়ার্ড ভুলে গেছেন?” থেকে নতুন পাসওয়ার্ড দিন।"
+        );
+      } else if (callbackError === "email_not_confirmed") {
+        setError(
+          "ইমেইল এখনো নিশ্চিত হয়নি। ইনবক্স (বা স্প্যাম ফোল্ডার) এর নিশ্চিতকরণ লিংকে ক্লিক করুন, তারপর আবার লগইন করুন।"
+        );
+      } else if (callbackError === "rate_limited") {
+        setError("অনেকবার চেষ্টা হয়েছে। কয়েক মিনিট পর আবার চেষ্টা করুন।");
       } else if (callbackError === "access_denied") {
         setError("লগইন বাতিল করা হয়েছে। চাইলে আবার চেষ্টা করুন।");
       } else if (callbackError === "no_code") {
