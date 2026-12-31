@@ -144,7 +144,23 @@ self.addEventListener("fetch", (event) => {
              and costs a stale-document/stale-chunk mismatch whenever the write
              survives a deploy. Offline navigation still works, from the static
              offline page below, which never references a hashed chunk. */
-          return await fetch(request);
+          /* Bound the time-to-first-byte. On a flaky mobile connection a
+             navigation fetch can pend indefinitely, and because this worker
+             vouches for the response the browser just shows the streamed
+             loading skeleton forever (the reported stuck-page screenshot).
+             25 s is far beyond any healthy first byte — the server streams
+             the shell immediately and every read behind it is deadline-capped
+             — so breaching it means the load is wedged; the offline page
+             (with its retry affordance) beats an eternal skeleton. The timer
+             only covers headers: once fetch() resolves, the body keeps
+             streaming untouched. */
+          const controller = new AbortController();
+          const timer = setTimeout(() => controller.abort(), 25_000);
+          try {
+            return await fetch(request, { signal: controller.signal });
+          } finally {
+            clearTimeout(timer);
+          }
         } catch {
           return (await caches.match(OFFLINE_URL)) || Response.error();
         }

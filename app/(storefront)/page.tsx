@@ -29,7 +29,7 @@ import {
   WhyChoose,
 } from "@/components/home/sections";
 import { DEFAULT_SECTIONS, FALLBACK_SLIDES, getHeroSlides, getVisibleSections, sectionConfig } from "@/lib/content";
-import { withShellDeadline } from "@/lib/fetch-deadline";
+import { withDeadlineFallback, withShellDeadline } from "@/lib/fetch-deadline";
 import { logHomepage, redact } from "@/lib/log";
 import { heroImageSrcSets } from "@/lib/remote-images";
 import { SectionBoundary } from "@/components/home/section-boundary";
@@ -324,8 +324,37 @@ async function loadHomeSections() {
   };
 }
 
+/** The shape `loadHomeSections` returns, emptied — used only if the overall
+ *  deadline below fires, so the page renders its built-in section order with
+ *  no catalogue rows instead of never rendering at all. */
+function emptyHomeSections(): Awaited<ReturnType<typeof loadHomeSections>> {
+  return {
+    categories: [],
+    featured: [],
+    freshPicks: [],
+    combos: [],
+    packages: [],
+    ringPool: [],
+    posts: [],
+    farmers: [],
+    reviews: [],
+    faqGroups: [],
+    preorderItems: [],
+    hasFlaggedPreorders: false,
+    sections: DEFAULT_SECTIONS,
+    failed: ["deadline"],
+  };
+}
+
 async function HomeSections() {
-  const data = await loadHomeSections();
+  /* Overall deadline as the last line of defence: every read inside is
+     individually capped (4 s), but `Promise.allSettled` still waits for the
+     slowest — and for any read whose SDK call ignores its abort signal. If
+     one wedges, the sections stream never completes and the visitor is left
+     on the skeleton forever (the reported stuck-page screenshot). Nine
+     seconds is beyond the slowest legitimate all-reads completion, so this
+     only ever fires on a genuine wedge, degrading to the empty shape above. */
+  const data = await withDeadlineFallback(loadHomeSections(), emptyHomeSections(), 9000);
   const {
     categories,
     featured,
