@@ -224,6 +224,16 @@ export function AuthProvider({
       /* A fresh sign-in in this browser session must never be ended by the
          session-only (remember-me unchecked) guard on the next refresh. */
       if (event === "SIGNED_IN") markBooted();
+      /* A token refresh never changes the profile. Reloading it here made
+         every refresh fire a profile read, and each read asks getSession()
+         for a token, which refreshes again: a self-sustaining loop. On a PC
+         whose clock ran ahead this produced ~9,000 refreshes in 3 s, the
+         refresh chain was revoked, and the user was signed out seconds
+         after login. */
+      if (event === "TOKEN_REFRESHED") {
+        setLoading(false);
+        return;
+      }
       if (event === "SIGNED_OUT") {
         /* Only clear when the cookie is actually gone. A refresh race can
            emit SIGNED_OUT in one client while the jar still holds a valid

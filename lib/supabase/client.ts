@@ -112,14 +112,13 @@ export function createClient(): SupabaseClient<Database> {
 
   browserClient = createBrowserClient<Database>(SUPABASE_URL, SUPABASE_PUBLIC_KEY, {
     auth: {
-      /* Keep the access token fresh while a tab sits open. With auto-refresh
-         OFF, a PC tab left idle past the 1-hour JWT expiry kept a dead token
-         in memory and the next client read 401'd, so the session looked
-         "logged out" even though the refresh token was still valid. supabase-js
-         serialises refreshes across tabs with the Web Locks API and re-reads
-         the stored session under that lock, so several PC tabs never redeem
-         the same single-use refresh token. */
-      autoRefreshToken: true,
+      /* OFF on purpose. The background ticker refreshes whenever the local
+         clock says the token is near expiry; on a PC whose clock runs fast
+         that is true at every tick, so every open tab rotated the refresh
+         token every 30 s. Idle tabs are still covered: every PostgREST call
+         goes through auth.getSession(), which refreshes an expired session
+         on demand (verified in supabase-js _getSessionToken). */
+      autoRefreshToken: false,
     },
     cookieOptions: { path: "/", sameSite: "lax", secure: true, maxAge: 60 * 60 * 24 * 400 },
   });
