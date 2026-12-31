@@ -437,6 +437,9 @@ export function LoginForm({
   return (
     <form onSubmit={onSubmit} method="post" action="/api/auth/login" className="space-y-3.5" noValidate>
       {!isPanel && nextParam ? <input type="hidden" name="next" value={nextParam} /> : null}
+      {params.get("reset") === "done" && !error ? (
+        <Alert tone="success">পাসওয়ার্ড বদলানো হয়েছে। এখন নতুন পাসওয়ার্ড দিয়ে লগইন করুন।</Alert>
+      ) : null}
       {error ? <Alert tone="error">{error}</Alert> : null}
 
       {canRetryPanel ? (

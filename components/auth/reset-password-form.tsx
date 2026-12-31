@@ -1,129 +1,70 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
-import { CheckCircle2, Eye, EyeOff, Loader2, Lock, ShieldAlert } from "lucide-react";
-import { createClient, supabaseConfigured } from "@/lib/supabase/client";
-import { useToast } from "@/lib/toast";
+import { useState } from "react";
+import { Eye, EyeOff, Lock, ShieldAlert } from "lucide-react";
 
 /* ==========================================================================
    ResetPasswordForm — /reset-password
    --------------------------------------------------------------------------
-   The recovery link is exchanged by /auth/callback, so by the time this page
-   renders the browser already holds a temporary Supabase session. All we do is
-   `updateUser({ password })` — Supabase re-hashes and stores it. No server
-   route, no password ever leaves the browser except to Supabase over TLS.
+   Native HTML form POST to /api/auth/reset-password: the SERVER reads the
+   recovery session cookie and calls updateUser(). The old browser-client
+   updateUser() could change a different signed-in account's password (or
+   none) while still showing "successful". The account email is rendered
+   by the server so the visitor sees exactly whose password is changing.
    ========================================================================== */
 
-export function ResetPasswordForm() {
-  const toast = useToast();
-  const [checking, setChecking] = useState(true);
-  const [hasSession, setHasSession] = useState(false);
-  const [password, setPassword] = useState("");
-  const [confirm, setConfirm] = useState("");
+const ERRORS: Record<string, string> = {
+  session_missing:
+    "রিসেট সেশন পাওয়া যায়নি — লিংকটির মেয়াদ শেষ বা অন্য ব্রাউজারে খোলা হয়েছে। নতুন রিসেট লিংক নিন।",
+  too_short: "পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের হতে হবে।",
+  mismatch: "দুটি পাসওয়ার্ড এক নয় — আবার লিখুন।",
+  rate_limited: "অনেকবার চেষ্টা হয়েছে। কয়েক মিনিট পর আবার চেষ্টা করুন।",
+  not_configured: "লগইন সেবাটি এখন কনফিগার করা হয়নি। একটু পরে আবার চেষ্টা করুন।",
+  update_failed: "পাসওয়ার্ড বদলানো যায়নি। নতুন রিসেট লিংক নিয়ে আবার চেষ্টা করুন।",
+};
+
+export function ResetPasswordForm({
+  email,
+  error,
+}: {
+  email: string | null;
+  error?: string;
+}) {
   const [show, setShow] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [done, setDone] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const errorText = error ? (ERRORS[error] ?? ERRORS.update_failed) : null;
 
-  useEffect(() => {
-    if (!supabaseConfigured) {
-      setChecking(false);
-      return;
-    }
-    let alive = true;
-    createClient()
-      .auth.getUser()
-      .then(({ data }) => {
-        if (!alive) return;
-        setHasSession(Boolean(data.user));
-        setChecking(false);
-      })
-      .catch(() => {
-        if (alive) setChecking(false);
-      });
-    return () => {
-      alive = false;
-    };
-  }, []);
-
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
-    if (busy) return;
-    setError(null);
-
-    if (password.length < 8) return setError("পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের হতে হবে।");
-    if (password !== confirm) return setError("দুটি পাসওয়ার্ড এক নয় — আবার লিখুন।");
-
-    setBusy(true);
-    try {
-      const { error: updateError } = await createClient().auth.updateUser({ password });
-      if (updateError) {
-        setError(
-          /expired|invalid/i.test(updateError.message)
-            ? "লিঙ্কের মেয়াদ শেষ। আবার “পাসওয়ার্ড ভুলে গেছি” থেকে নতুন লিঙ্ক নিন।"
-            : `পাসওয়ার্ড বদলানো যায়নি: ${updateError.message}`
-        );
-        return;
-      }
-      setDone(true);
-      toast.success("পাসওয়ার্ড বদলানো হয়েছে", "নতুন পাসওয়ার্ড দিয়ে লগইন করুন");
-    } catch (err) {
-      setError((err as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  if (checking) {
-    return (
-      <div className="grid h-52 place-items-center text-neu-muted">
-        <Loader2 className="h-6 w-6 animate-spin" />
-      </div>
-    );
-  }
-
-  if (!hasSession && !done) {
+  if (!email) {
     return (
       <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-5 text-center">
         <ShieldAlert className="mx-auto h-6 w-6 text-[#a35c07]" />
         <p className="mt-2 text-[14px] font-bold text-neu-ink">লিঙ্কটি আর কাজ করছে না</p>
         <p className="mt-1 text-[12.5px] leading-relaxed text-neu-muted">
-          পাসওয়ার্ড রিসেট লিঙ্ক একবারই ব্যবহার করা যায় এবং সময়সীমা থাকে। নতুন লিঙ্ক নিতে নিচের বাটনে ক্লিক করুন।
+          পাসওয়ার্ড রিসেট লিঙ্ক একবারই ব্যবহার করা যায় এবং সময়সীমা থাকে। নতুন লিংক নিতে নিচের বাটনে ক্লিক করুন।
         </p>
-        <Link href="/login?mode=forgot" className="btn-primary mt-4 inline-flex min-h-[44px] items-center">
-          নতুন রিসেট লিঙ্ক নিন
-        </Link>
-      </div>
-    );
-  }
-
-  if (done) {
-    return (
-      <div className="rounded-2xl border border-neu-accent/25 bg-neu-accent-soft/70 p-5 text-center">
-        <CheckCircle2 className="mx-auto h-6 w-6 text-neu-accent" />
-        <p className="mt-2 text-[14px] font-bold text-neu-ink">পাসওয়ার্ড বদলানো হয়েছে</p>
-        <p className="mt-1 text-[12.5px] text-neu-muted">এখন নতুন পাসওয়ার্ড দিয়ে লগইন করুন।</p>
-        <Link href="/login" className="btn-primary mt-4 inline-flex min-h-[44px] items-center">
-          লগইনে যান
+        <Link href="/forgot-password" className="btn-primary mt-4 inline-flex min-h-[44px] items-center">
+          নতুন রিসেট লিংক নিন
         </Link>
       </div>
     );
   }
 
   return (
-    <form onSubmit={submit} className="space-y-3.5" noValidate>
+    <form action="/api/auth/reset-password" method="post" className="space-y-3.5">
+      <p className="rounded-xl border border-neu-accent/25 bg-neu-accent-soft/70 px-3 py-2 text-[12.5px] text-neu-ink">
+        <span className="font-bold">{email}</span> — এই অ্যাকাউন্টের পাসওয়ার্ড বদলানো হচ্ছে।
+      </p>
+
       <label className="block">
         <span className="label">নতুন পাসওয়ার্ড</span>
         <div className="relative mt-1.5">
           <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-neu-faint" />
           <input
+            name="password"
             type={show ? "text" : "password"}
             autoComplete="new-password"
             required
             minLength={8}
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
             className="input !min-h-[52px] !rounded-2xl !border-[#e2d8c9] !bg-white !pl-10 !pr-12 !text-[16px] !text-[#1c1917]"
             placeholder="কমপক্ষে ৮ অক্ষর"
             aria-label="নতুন পাসওয়ার্ড"
@@ -144,11 +85,11 @@ export function ResetPasswordForm() {
         <div className="relative mt-1.5">
           <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-neu-faint" />
           <input
+            name="confirm"
             type={show ? "text" : "password"}
             autoComplete="new-password"
             required
-            value={confirm}
-            onChange={(e) => setConfirm(e.target.value)}
+            minLength={8}
             className="input !min-h-[52px] !rounded-2xl !border-[#e2d8c9] !bg-white !pl-10 !text-[16px] !text-[#1c1917]"
             placeholder="••••••••"
             aria-label="পাসওয়ার্ড নিশ্চিত করুন"
@@ -156,15 +97,15 @@ export function ResetPasswordForm() {
         </div>
       </label>
 
-      {error ? (
+      {errorText ? (
         <p role="alert" className="rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-[12.5px] text-[#c0392b]">
-          {error}
+          {errorText}
         </p>
       ) : null}
 
-      <button type="submit" disabled={busy} className="btn-primary min-h-[48px] w-full !text-[15px]">
-        {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Lock className="h-4 w-4" />}
-        {busy ? "সংরক্ষণ হচ্ছে…" : "নতুন পাসওয়ার্ড সংরক্ষণ করুন"}
+      <button type="submit" className="btn-primary min-h-[48px] w-full !text-[15px]">
+        <Lock className="h-4 w-4" />
+        নতুন পাসওয়ার্ড সংরক্ষণ করুন
       </button>
     </form>
   );

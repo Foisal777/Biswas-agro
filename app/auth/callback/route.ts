@@ -155,7 +155,13 @@ export async function GET(req: Request) {
          already completed and set the session cookies, send the signed-in user
          straight to their destination instead of flashing a PKCE error. */
       const { data: existing } = await supabase.auth.getUser().catch(() => ({ data: { user: null } }));
-      if (existing?.user) {
+      /* NEVER for recovery: the browser may already be signed in as a
+         DIFFERENT account (e.g. Google). Falling back to that session sent
+         the visitor to /reset-password, where updateUser() happily changed
+         the OTHER account's password and showed "successful" — while the
+         account the reset link was for kept its old password and login
+         stayed invalid_credentials. A failed recovery exchange must fail. */
+      if (existing?.user && !isRecovery) {
         return redirectTo(next, true);
       }
       if (isProfileLinkFlow) {

@@ -2,6 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { KeyRound, ShieldCheck } from "lucide-react";
 import { ResetPasswordForm } from "@/components/auth/reset-password-form";
+import { getServerUser } from "@/lib/supabase/server";
+
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "নতুন পাসওয়ার্ড",
@@ -9,7 +12,14 @@ export const metadata: Metadata = {
 };
 
 /** /reset-password — same brand shell as /login, one job: set a new password. */
-export default function ResetPasswordPage() {
+export default async function ResetPasswordPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ error?: string }>;
+}) {
+  /* Server reads the recovery session cookie — the form shows exactly
+     which account's password will change, or the expired-link state. */
+  const [user, params] = await Promise.all([getServerUser(), searchParams]);
   return (
     <div className="relative flex min-h-[calc(100dvh-64px)] items-start justify-center overflow-x-clip sm:items-center bg-[#faf7f2] px-4 py-10 text-[#1c1917] pb-[max(2rem,env(safe-area-inset-bottom))]">
       <div className="pointer-events-none absolute inset-0" aria-hidden>
@@ -43,7 +53,7 @@ export default function ResetPasswordPage() {
             কমপক্ষে ৮ অক্ষরের একটি পাসওয়ার্ড দিন। এই পাসওয়ার্ড দিয়েই পরেরবার লগইন করবেন।
           </p>
           <div className="mt-5">
-            <ResetPasswordForm />
+            <ResetPasswordForm email={user?.email ?? null} error={params.error} />
           </div>
         </div>
 
