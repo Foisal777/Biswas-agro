@@ -238,6 +238,15 @@ export async function middleware(req: NextRequest) {
     return NextResponse.redirect(new URL(`https://bishwasagro.com${pathname}${search}`), 308);
   }
 
+  // The sign-in POST must also move to the apex BEFORE it runs. If it stays on
+  // www, the session cookie is set on www, and the 303 back to "/" is then
+  // redirected to the apex, which never receives the cookie: the visitor looks
+  // logged out even though the server accepted the password. 308 keeps the
+  // POST method and body intact.
+  if (hostHeader === "www.bishwasagro.com" && req.method === "POST" && pathname === "/api/auth/login") {
+    return NextResponse.redirect(new URL(`https://bishwasagro.com${pathname}${search}`), 308);
+  }
+
   // ── 0a2. legacy `?preorder=1` product URLs → the clean canonical URL.
   // Cards linked there to auto-open the pre-order modal; the query variant
   // is a separate crawlable duplicate, and Google evaluated
