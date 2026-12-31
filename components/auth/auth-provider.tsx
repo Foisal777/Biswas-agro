@@ -75,12 +75,27 @@ export function AuthProvider({
         await import("@/lib/supabase/client");
       if (disposed || readRememberSession() !== false) return;
       if (hasBootMarker()) return;
+      /* Fresh-session guard: the boot marker is a session cookie, and on a PC
+         it can be missing for reasons that are NOT a browser restart (cookie
+         cleanup, a sign-in path that never set it — magic link, restored
+         tab). Killing the session then reads as "sign in, refresh, logged
+         out". A session whose actual sign-in (last_sign_in_at, unaffected by
+         token refresh) is recent is never ended here; only a genuinely old
+         session in a new browser session gets the session-only sign-out. */
+      const supabase = createClient();
+      const { data: sessionData } = await supabase.auth
+        .getSession()
+        .catch(() => ({ data: { session: null } }));
+      const lastSignIn = sessionData.session?.user?.last_sign_in_at;
+      const signedInRecently =
+        lastSignIn !== undefined &&
+        lastSignIn !== null &&
+        Date.now() - new Date(lastSignIn).getTime() < 12 * 60 * 60 * 1000;
       markBooted();
-      await createClient()
-        .auth.signOut()
-        .catch(() => {
-          /* nothing to end */
-        });
+      if (disposed || signedInRecently) return;
+      await supabase.auth.signOut().catch(() => {
+        /* nothing to end */
+      });
     })();
     return () => {
       disposed = true;
@@ -186,15 +201,37 @@ export function AuthProvider({
     let unsubscribe: (() => void) | null = null;
 
     void (async () => {
-      const { createClient } = await import("@/lib/supabase/client");
+      const { createClient, markBooted } = await import("@/lib/supabase/client");
       if (disposed) return;
       const supabase = createClient();
 
     // Initial read: covers a page that was cached, or a session restored in
     // another tab before this one mounted.
-    void supabase.auth.getUser().then(async ({ data }) => {
+    void (async () => {
+      let { data, error } = await supabase.auth.getUser();
+      /* A transient failure (network/timeout, or a refresh-token rotation
+         racing middleware/another tab on this very reload) must not paint
+         the header as logged out while the session cookie is still here —
+         that is exactly "refresh → automatically logged out" on a PC.
+         Retry once, then fall back to the cookie session for display; a
+         definitive auth rejection with no session still signs out below. */
+      if (!data.user && hasSupabaseSessionCookie()) {
+        await new Promise((resolve) => setTimeout(resolve, 800));
+        if (disposed) return;
+        ({ data, error } = await supabase.auth.getUser());
+        if (!data.user) {
+          const { data: sessionData } = await supabase.auth
+            .getSession()
+            .catch(() => ({ data: { session: null } }));
+          if (sessionData.session?.user) {
+            data = { user: sessionData.session.user };
+            error = null;
+          }
+        }
+      }
       if (disposed) return;
       if (!data.user) {
+        void error;
         setUser(null);
         setLoading(false);
         return;
@@ -204,13 +241,16 @@ export function AuthProvider({
         if (!disposed) setUser(next);
       }
       if (!disposed) setLoading(false);
-    });
+    })();
 
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((event, session) => {
       if (disposed) return;
 
+      /* A fresh sign-in in this browser session must never be ended by the
+         session-only (remember-me unchecked) guard on the next refresh. */
+      if (event === "SIGNED_IN") markBooted();
       if (event === "SIGNED_OUT" || !session?.user) {
         setUser(null);
         setLoading(false);
