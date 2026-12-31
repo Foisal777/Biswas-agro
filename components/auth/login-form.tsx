@@ -344,6 +344,28 @@ export function LoginForm({
         }
       }
 
+      /* Verify the session cookie actually landed in this browser. Proven
+         2026-12-31: server login returned Set-Cookie (3,044 bytes, curl
+         jar + session-check identityPresent:true), yet the owner's Chrome
+         still showed zero auth cookies after sign-in. If the cookie is
+         missing here, fall back to the browser client's own sign-in, which
+         writes document.cookie directly (chunked by @supabase/ssr), and
+         only navigate once a session cookie is really present. */
+      const hasAuthCookie = () =>
+        document.cookie.split(";").some((part) => /^\s*sb-.+-auth-token(\.\d+)?=/.test(part));
+      if (!hasAuthCookie() && !isMobileLogin) {
+        await supabase.auth
+          .signInWithPassword({ email: cleanEmail, password })
+          .catch(() => undefined);
+      }
+      if (!hasAuthCookie()) {
+        setError(
+          "লগইন হয়েছে, কিন্তু এই ব্রাউজার সেশনের কুকি রাখছে না — Chrome-এ এই সাইটের cookie allow করে আবার চেষ্টা করুন।"
+        );
+        setPending(false);
+        return;
+      }
+
       /* Referral link clicked earlier? Claim the parked code now that a
          session exists, so the referrer's count rises without the visitor
          having to visit /account/wallet first. Idempotent — a claim only

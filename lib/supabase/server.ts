@@ -43,6 +43,7 @@ export async function createServerSupabaseClient(): Promise<SupabaseClient<Datab
        RLS-scoped query — now has a deadline. Without it a slow Supabase held the
        whole tree open and the visitor watched the route skeleton. */
     global: { fetch: withDeadline() },
+    cookieOptions: { path: "/", sameSite: "lax", secure: true, maxAge: 60 * 60 * 24 * 400 },
     cookies: {
       getAll() {
         return cookieStore.getAll().map(({ name, value }) => ({ name, value }));

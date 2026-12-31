@@ -20,6 +20,7 @@ export async function GET() {
         groups: groups.map((g) => ({ base: g.base, chunks: g.chunks.length })),
         identityPresent: Boolean(identity),
         totalCookies: all.length,
+        allCookieNames: all.map((c) => c.name),
       },
     },
     { headers: { "Cache-Control": "private, no-store" } }
