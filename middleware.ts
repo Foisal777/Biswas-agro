@@ -203,6 +203,16 @@ function randomNonce(): string {
 function withRequestHeader(req: NextRequest, response: NextResponse, name: string, value: string): NextResponse {
   const requestHeaders = new Headers(req.headers);
   requestHeaders.set(name, value);
+  /* Carry the CSP nonce headers updateSession() put on the forwarded request.
+     Rebuilding from req.headers alone drops them, Next then emits nonce-less
+     scripts, and 'strict-dynamic' blocks all JS in the panel. The response
+     CSP header already holds the exact string (set by the caller). */
+  const csp = response.headers.get("Content-Security-Policy");
+  if (csp) {
+    requestHeaders.set("Content-Security-Policy", csp);
+    const nonce = csp.match(/'nonce-([^']+)'/)?.[1];
+    if (nonce) requestHeaders.set("x-nonce", nonce);
+  }
   const next = NextResponse.next({ request: { headers: requestHeaders } });
   for (const [key, val] of response.headers.entries()) next.headers.append(key, val);
   return next;
@@ -280,6 +290,7 @@ export async function middleware(req: NextRequest) {
   }
 
   const nonce = randomNonce();
+  const csp = contentSecurityPolicy(nonce, isDev);
 
   // ── 4. admin panel — role = 'admin' only, checked server-side ───────────
   /* Both bases: the configured ADMIN_BASE (rewritten onto app/foisal by
@@ -296,7 +307,7 @@ export async function middleware(req: NextRequest) {
          into the panel — never sit on the login form after a "login
          successful" toast. A signed-in NON-admin gets a clear reason on
          the form instead of a silent loop. */
-      const { response, user, role, customRole } = await updateSession(req, { nonce, withRole: true });
+      const { response, user, role, customRole } = await updateSession(req, { nonce, csp, withRole: true });
       /* Loop breaker: if we ARRIVED here with an error reason, a guard just
          bounced this browser. Auto-redirecting a signed-in admin straight
          back into the panel can ping-pong login ↔ panel (middleware sees
@@ -330,11 +341,11 @@ export async function middleware(req: NextRequest) {
           return noStore(redirectKeepingSession(req, url, response));
         }
       }
-      response.headers.set("Content-Security-Policy", contentSecurityPolicy(nonce, isDev));
+      response.headers.set("Content-Security-Policy", csp);
       return noStore(response);
     }
 
-    const { response, user, role, customRole, authError } = await updateSession(req, { nonce, withRole: true });
+    const { response, user, role, customRole, authError } = await updateSession(req, { nonce, csp, withRole: true });
 
     if (!user) {
       /* Always carry `next` — including for the panel root. Without it an owner
@@ -394,25 +405,25 @@ export async function middleware(req: NextRequest) {
     /* The panel layout has to re-check "is this sub-path open to staff?" and it
        cannot read the URL on the server otherwise. Passed as a REQUEST header
        so `headers()` inside the layout sees it. */
-    response.headers.set("Content-Security-Policy", contentSecurityPolicy(nonce, isDev));
+    response.headers.set("Content-Security-Policy", csp);
     return noStore(withRequestHeader(req, response, "x-pathname", pathname));
   }
 
   // ── 5. private customer pages
   if (isPrivatePath(pathname)) {
-    const { response, user } = await updateSession(req, { nonce });
+    const { response, user } = await updateSession(req, { nonce, csp });
     if (!user) {
       const url = new URL("/login", req.url);
       url.searchParams.set("next", `${pathname}${search}`);
       return redirectKeepingSession(req, url, response);
     }
-    response.headers.set("Content-Security-Policy", contentSecurityPolicy(nonce, isDev));
+    response.headers.set("Content-Security-Policy", csp);
     return response;
   }
 
   // ── 6. everything else: refresh the session + set the CSP
-  const { response } = await updateSession(req, { nonce });
-  response.headers.set("Content-Security-Policy", contentSecurityPolicy(nonce, isDev));
+  const { response } = await updateSession(req, { nonce, csp });
+  response.headers.set("Content-Security-Policy", csp);
 
   if (process.env.VERCEL_ENV === "preview") {
     response.headers.set("X-Robots-Tag", "noindex, nofollow");

@@ -44,10 +44,17 @@ export type SessionResult = {
 
 export async function updateSession(
   req: NextRequest,
-  options: { nonce?: string; withRole?: boolean } = {}
+  options: { nonce?: string; csp?: string; withRole?: boolean } = {}
 ): Promise<SessionResult> {
   const requestHeaders = new Headers(req.headers);
   if (options.nonce) requestHeaders.set("x-nonce", options.nonce);
+  /* Next.js stamps its bootstrap/chunk/flight scripts with a nonce ONLY when
+     it can read one from the REQUEST Content-Security-Policy header
+     (getScriptNonceFromHeader). Setting CSP on the response alone left every
+     script nonce-less, and 'strict-dynamic' then made the browser block all
+     JS — blank skeleton page, dead buttons. Forward the same CSP string as a
+     request header so Next nonces its scripts. */
+  if (options.csp) requestHeaders.set("Content-Security-Policy", options.csp);
 
   // Build the pass-through response up-front; `setAll` replaces it whenever
   // Supabase rotates a cookie so the new values always land on the response.
