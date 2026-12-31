@@ -110,18 +110,18 @@ export function PWARegister() {
     };
     navigator.serviceWorker.addEventListener("message", onWorkerMessage);
 
+    /* KILL SWITCH: do not register a worker. Unregister any existing one
+       and clear its caches — a worker between navigation responses and the
+       cookie jar is the remaining suspect in "sign in, refresh, logged
+       out" after server-side cookie flow was proven correct. */
     const register = () => {
       navigator.serviceWorker
-        .register("/sw.js", { scope: "/", updateViaCache: "none" })
-        .then((registration) => {
-          registration.waiting?.postMessage({ type: "skip-waiting" });
-          /* Update-check on EVERY load, not only build change: a worker that
-             breaks auth must self-heal on the next visit without the visitor
-             clearing site data. updateViaCache:"none" makes this a real
-             byte check against the server. */
-          void registration.update().catch(() => undefined);
-        })
-        .catch((error) => console.warn("[pwa] service worker registration failed:", error));
+        .getRegistrations()
+        .then((regs) => Promise.all(regs.map((r) => r.unregister().catch(() => false))))
+        .catch(() => undefined);
+      if ("caches" in window) {
+        caches.keys().then((keys) => Promise.all(keys.filter((k) => k.startsWith("ba-")).map((k) => caches.delete(k).catch(() => false)))).catch(() => undefined);
+      }
     };
 
     if (document.readyState === "complete") register();

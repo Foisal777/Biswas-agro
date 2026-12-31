@@ -53,57 +53,15 @@ export function AuthProvider({
      `useState` caused React hydration mismatch #418 on logged-in visits. */
   const [loading, setLoading] = useState(false);
 
-  /*
-   * "আমাকে মনে রাখুন" unchecked → session-only login.
-   * The cookie from @supabase/ssr is always long-lived, so a fresh browser
-   * session signs the visitor out once. Doing it here, not in the login form,
-   * also covers a tab that was merely reopened.
-   *
-   * The "already booted" marker is a browser-SESSION cookie (see
-   * hasBootMarker/markBooted in lib/supabase/client.ts), shared by every tab
-   * and window. It used to be sessionStorage — per-tab — so on a PC simply
-   * opening a second tab looked like a new browser session and this effect
-   * signed the owner out of everywhere, cookie included.
-   */
-  useEffect(() => {
-    if (!isSupabasePublicConfigured || !hasSupabaseSessionCookie()) return;
-    let disposed = false;
-    // supabase-js is ~180 KB, so skip importing it completely for anonymous
-    // visitors who have no session cookie.
-    void (async () => {
-      const { createClient, readRememberSession, hasBootMarker, markBooted } =
-        await import("@/lib/supabase/client");
-      if (disposed || readRememberSession() !== false) return;
-      if (hasBootMarker()) return;
-      /* Fresh-session guard: the boot marker is a session cookie, and on a PC
-         it can be missing for reasons that are NOT a browser restart (cookie
-         cleanup, a sign-in path that never set it — magic link, restored
-         tab). Killing the session then reads as "sign in, refresh, logged
-         out". A session whose actual sign-in (last_sign_in_at, unaffected by
-         token refresh) is recent is never ended here; only a genuinely old
-         session in a new browser session gets the session-only sign-out. */
-      const supabase = createClient();
-      const { data: sessionData } = await supabase.auth
-        .getSession()
-        .catch(() => ({ data: { session: null } }));
-      const lastSignIn = sessionData.session?.user?.last_sign_in_at;
-      const lastSignInMs = lastSignIn ? new Date(lastSignIn).getTime() : NaN;
-      /* Unknown sign-in time (admin-created / phone accounts can carry a
-         null last_sign_in_at) is NOT proof of an old session — never end
-         a session on missing evidence. */
-      const signedInRecently =
-        !Number.isFinite(lastSignInMs) ||
-        Date.now() - lastSignInMs < 12 * 60 * 60 * 1000;
-      markBooted();
-      if (disposed || signedInRecently) return;
-      await supabase.auth.signOut().catch(() => {
-        /* nothing to end */
-      });
-    })();
-    return () => {
-      disposed = true;
-    };
-  }, []);
+  /* NO automatic sign-out here, ever. The old remember-me guard called
+     supabase.auth.signOut() on mount when its boot marker was missing —
+     the only automatic sign-out in the app, and signOut() defaults to
+     GLOBAL scope, revoking the refresh-token family server-side. On a PC
+     (many tabs, restored sessions, cookie cleanup) that read exactly as
+     "sign in, refresh, logged out", repeatedly, while server-side cookie
+     simulation proved the session itself was fine. Session-only login is
+     not worth a guard that can kill a fresh session; the cookie's own
+     expiry governs persistence now. */
 
   const loadProfile = useCallback(async (authUser: { id: string; email?: string | null; user_metadata?: Record<string, unknown> }) => {
     const fallback: SessionUser = {
