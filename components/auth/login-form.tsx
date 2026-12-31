@@ -466,7 +466,13 @@ export function LoginForm({
         onChange={(e) => setEmail(e.target.value)}
         icon={<AtSign className="h-4 w-4" />}
         error={emailError}
-        disabled={pending}
+        /* readOnly, NOT disabled: the site email login is a native form
+           POST, and setPending(true) in onSubmit re-renders before the
+           browser collects the form data. A disabled input is left out of
+           that data, so the server got an empty email + password and every
+           email login failed as invalid_credentials. readOnly still blocks
+           typing but keeps the value in the POST. */
+        readOnly={pending}
         required
       />
 
@@ -478,7 +484,7 @@ export function LoginForm({
         value={password}
         onChange={(e) => setPassword(e.target.value)}
         icon={<KeyRound className="h-4 w-4" />}
-        disabled={pending}
+        readOnly={pending}
         required
         hint={
           !isPanel ? (
