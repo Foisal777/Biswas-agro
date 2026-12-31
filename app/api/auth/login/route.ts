@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { clientKey, fail, handleError, ok, rateLimit, tooMany } from "@/lib/api";
-import { isSupabasePublicConfigured } from "@/lib/env";
-import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { isSupabaseAdminConfigured, isSupabasePublicConfigured } from "@/lib/env";
+import { createServerSupabaseClient, supabaseAdmin } from "@/lib/supabase/server";
 import { identifierToEmail } from "@/lib/phone-account";
 import { safeNextPath } from "@/lib/session";
 import { NextResponse } from "next/server";
@@ -86,10 +86,38 @@ export async function POST(req: Request) {
     }
 
     const supabase = await createServerSupabaseClient();
-    const { data, error } = await supabase.auth.signInWithPassword({
-      email: parsed.data.email.toLowerCase(),
+    const email = parsed.data.email.toLowerCase();
+    let { data, error } = await supabase.auth.signInWithPassword({
+      email,
       password: parsed.data.password,
     });
+
+    /* Accounts created before e-mail signup moved server-side sit
+       UNCONFIRMED, and Supabase answers "Email not confirmed" only after
+       the password has checked out (wrong password = invalid_credentials,
+       verified live). The password is proven, confirmation mail is
+       unreliable here, so confirm the account and sign in — otherwise
+       those users can never log in with e-mail + password. */
+    if (error && failureCode(error.message) === "email_not_confirmed" && isSupabaseAdminConfigured) {
+      try {
+        const admin = supabaseAdmin();
+        let userId: string | undefined;
+        for (let page = 1; page <= 10 && !userId; page++) {
+          const { data: list } = await admin.auth.admin.listUsers({ page, perPage: 200 });
+          userId = list?.users.find((u) => u.email?.toLowerCase() === email)?.id;
+          if (!list || list.users.length < 200) break;
+        }
+        if (userId) {
+          await admin.auth.admin.updateUserById(userId, { email_confirm: true });
+          ({ data, error } = await supabase.auth.signInWithPassword({
+            email,
+            password: parsed.data.password,
+          }));
+        }
+      } catch (confirmProblem) {
+        console.error("[login] auto-confirm failed:", (confirmProblem as Error).message);
+      }
+    }
 
     if (error || !data.user) {
       if (isForm) {

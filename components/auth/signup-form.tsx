@@ -25,7 +25,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import type { FormEvent } from "react";
-import { AtSign, CheckCircle2, Phone, User, UserPlus } from "lucide-react";
+import { AtSign, Phone, User, UserPlus } from "lucide-react";
 
 import {
   Alert,
@@ -69,7 +69,6 @@ export function SignUpForm() {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fieldError, setFieldError] = useState<{ email?: string; phone?: string; password?: string; confirm?: string }>({});
-  const [sent, setSent] = useState(false);
 
   async function afterAccount() {
     /* A referral code parked in a cookie (clicked a share/product link
@@ -112,25 +111,40 @@ export function SignUpForm() {
   }
 
   async function signUpWithEmail() {
-    setRememberSession(true);
-    const { data, error: signUpError } = await createClient().auth.signUp({
-      email: email.trim(),
-      password,
-      options: {
-        data: { full_name: fullName.trim(), phone: phone.trim() || null, signup_channel: "email" },
-        emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(destination)}`,
-      },
+    /* Server-created + already confirmed (like mobile): client signUp left
+       the account unconfirmed and password login then failed with
+       "Email not confirmed" for every new e-mail user. */
+    const response = await fetch("/api/auth/email-signup", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: fullName.trim(),
+        email: email.trim(),
+        password,
+        phone: phone.trim() || undefined,
+      }),
     });
+    const json = (await response.json().catch(() => null)) as
+      | { ok: boolean; message?: string }
+      | null;
+    if (!response.ok || !json?.ok) {
+      setError(json?.message ?? "অ্যাকাউন্ট তৈরি করা যায়নি — আবার চেষ্টা করুন।");
+      return;
+    }
 
-    if (signUpError) {
-      setError(explain(signUpError.message));
+    setRememberSession(true);
+    /* Server login writes the session cookie (client cookie writes were
+       proven unreliable in the owner's browser). */
+    const login = await fetch("/api/auth/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: email.trim().toLowerCase(), password }),
+    });
+    if (!login.ok) {
+      setError("অ্যাকাউন্ট তৈরি হয়েছে — এখন ইমেইল ও পাসওয়ার্ড দিয়ে লগইন করুন।");
       return;
     }
-    if (data.session) {
-      await afterAccount();
-      return;
-    }
-    setSent(true);
+    await afterAccount();
   }
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
@@ -193,33 +207,6 @@ export function SignUpForm() {
     } finally {
       setPending(false);
     }
-  }
-
-  if (sent) {
-    return (
-      <div className="space-y-4 text-center">
-        <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-[#fceee6] text-[#c2410c]">
-          <CheckCircle2 className="h-7 w-7" />
-        </span>
-        <div>
-          <h2 className="text-[16px] font-bold text-[#1d2a1f]">ইমেইল দেখুন</h2>
-          <p className="mt-1.5 text-[12.5px] leading-relaxed text-[#6b7866]">
-            <span className="font-semibold text-[#1c1917]">{email}</span>-এ একটি নিশ্চিতকরণ লিংক পাঠানো হয়েছে।
-            লিংকে ক্লিক করলেই অ্যাকাউন্ট চালু হবে।
-          </p>
-        </div>
-        <p className="text-[11.5px] leading-relaxed text-[#8b9587]">
-          মেইল না পেলে স্প্যাম ফোল্ডার দেখুন। Gmail অ্যাপ থেকে লিংক খোলার পর সরাসরি লগইন না হলে নিচের বাটন থেকে
-          ইমেইল ও পাসওয়ার্ড দিয়ে লগইন করুন।
-        </p>
-        <Link
-          href="/login"
-          className="inline-flex w-full items-center justify-center rounded-xl border border-[#dfd8c2] bg-white px-4 py-2.5 text-[13.5px] font-semibold text-[#33402f] transition hover:bg-[#fbf8ee]"
-        >
-          লগইনে ফিরে যান
-        </Link>
-      </div>
-    );
   }
 
   return (
