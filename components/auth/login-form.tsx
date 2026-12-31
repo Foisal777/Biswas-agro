@@ -289,16 +289,26 @@ export function LoginForm({
         }
         signedInUserId = json.data.userId;
       } else {
-        const { data, error: signInError } = await supabase.auth.signInWithPassword({
-          email: cleanEmail,
-          password,
+        /* Server-side sign-in: the session cookies arrive as Set-Cookie
+           response headers. Client signInWithPassword relied on the browser
+           client writing document.cookie, which provably never landed in
+           the owner's Chrome (session-check saw zero auth cookies), so
+           every refresh was a logout. Same pattern as phone-login. */
+        const res = await fetch("/api/auth/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email: cleanEmail, password }),
         });
-
-        if (signInError || !data.user) {
-          setError(explain(signInError?.message ?? "লগইন সম্পন্ন হয়নি।"));
+        const json = (await res.json().catch(() => null)) as {
+          ok?: boolean;
+          message?: string;
+          data?: { userId?: string };
+        } | null;
+        if (!res.ok || !json?.ok || !json.data?.userId) {
+          setError(explain(json?.message ?? "লগইন সম্পন্ন হয়নি।"));
           return;
         }
-        signedInUserId = data.user.id;
+        signedInUserId = json.data.userId;
       }
 
       if (isPanel) {
